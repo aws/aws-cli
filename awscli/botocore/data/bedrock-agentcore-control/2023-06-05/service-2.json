@@ -614,6 +614,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Creates a new registry in your Amazon Web Services account. A registry serves as a centralized catalog for organizing and managing registry records, including MCP servers, A2A agents, agent skills, and custom resource types.</p> <p>If you specify <code>CUSTOM_JWT</code> as the <code>authorizerType</code>, you must provide an <code>authorizerConfiguration</code>.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "idempotent":true
     },
     "CreateRegistryRecord":{
@@ -635,6 +638,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Creates a new registry record within the specified registry. A registry record represents an individual AI resource's metadata in the registry. This could be an MCP server (and associated tools), A2A agent, agent skill, or a custom resource with a custom schema.</p> <p>The record is processed asynchronously and returns HTTP 202 Accepted.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "idempotent":true
     },
     "CreateWorkloadIdentity":{
@@ -1196,6 +1202,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Deletes a registry. The registry must contain zero records before it can be deleted. This operation initiates the deletion process asynchronously.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "idempotent":true
     },
     "DeleteRegistryRecord":{
@@ -1216,6 +1225,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Deletes a registry record. The record's status transitions to <code>DELETING</code> and the record is removed asynchronously.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "idempotent":true
     },
     "DeleteResourcePolicy":{
@@ -1871,6 +1883,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Retrieves information about a specific registry.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "readonly":true
     },
     "GetRegistryRecord":{
@@ -1891,6 +1906,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Retrieves information about a specific registry record.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "readonly":true
     },
     "GetResourcePolicy":{
@@ -2657,6 +2675,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Lists all registries in the account. You can optionally filter results by status using the <code>status</code> parameter, or by authorizer type using the <code>authorizerType</code> parameter.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "readonly":true
     },
     "ListRegistryRecords":{
@@ -2677,6 +2698,9 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Lists registry records within a registry. You can optionally filter results using the <code>name</code>, <code>status</code>, and <code>descriptorType</code> parameters. When multiple filters are specified, they are combined using AND logic.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30",
       "readonly":true
     },
     "ListTagsForResource":{
@@ -2835,7 +2859,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Submits a registry record for approval. This transitions the record from <code>DRAFT</code> status to <code>PENDING_APPROVAL</code> status. If the registry has auto-approval enabled, the record is automatically approved.</p>"
+      "documentation":"<p>Submits a registry record for approval. This transitions the record from <code>DRAFT</code> status to <code>PENDING_APPROVAL</code> status. If the registry has auto-approval enabled, the record is automatically approved.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30"
     },
     "SynchronizeGatewayTargets":{
       "name":"SynchronizeGatewayTargets",
@@ -3419,7 +3446,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Updates an existing registry. This operation uses PATCH semantics, so you only need to specify the fields you want to change.</p>"
+      "documentation":"<p>Updates an existing registry. This operation uses PATCH semantics, so you only need to specify the fields you want to change.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30"
     },
     "UpdateRegistryRecord":{
       "name":"UpdateRegistryRecord",
@@ -3438,7 +3468,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Updates an existing registry record. This operation uses PATCH semantics, so you only need to specify the fields you want to change. The update is processed asynchronously and returns HTTP 202 Accepted.</p>"
+      "documentation":"<p>Updates an existing registry record. This operation uses PATCH semantics, so you only need to specify the fields you want to change. The update is processed asynchronously and returns HTTP 202 Accepted.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30"
     },
     "UpdateRegistryRecordStatus":{
       "name":"UpdateRegistryRecordStatus",
@@ -3457,7 +3490,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Updates the status of a registry record. Use this operation to approve, reject, or deprecate a registry record.</p>"
+      "documentation":"<p>Updates the status of a registry record. Use this operation to approve, reject, or deprecate a registry record.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Legacy Amazon Bedrock AgentCore Registry reached end of support on 2026-10-30. Use AWS Agent Registry instead.",
+      "deprecatedSince":"2026-10-30"
     },
     "UpdateWorkloadIdentity":{
       "name":"UpdateWorkloadIdentity",
@@ -8815,7 +8851,7 @@
         },
         "tokenRefreshConfig":{
           "shape":"TokenRefreshConfigType",
-          "documentation":"<p>The configuration for access token refresh. This controls how long before an access token expires AgentCore Identity will attempt to obtain a new access token.</p>"
+          "documentation":"<p>The configuration for access token refresh. This controls how long before an access token expires, AgentCore Identity attempts to obtain a new access token.</p>"
         },
         "clientAuthenticationMethod":{
           "shape":"ClientAuthenticationMethodType",
@@ -8858,7 +8894,7 @@
         },
         "tokenRefreshConfig":{
           "shape":"TokenRefreshConfigType",
-          "documentation":"<p>The configuration for access token refresh. This controls how long before an access token expires AgentCore Identity will attempt to obtain a new access token.</p>"
+          "documentation":"<p>The configuration for access token refresh. This controls how long before an access token expires, AgentCore Identity attempts to obtain a new access token.</p>"
         },
         "clientAuthenticationMethod":{
           "shape":"ClientAuthenticationMethodType",
@@ -24407,7 +24443,7 @@
       "members":{
         "refreshBeforeExpirySeconds":{
           "shape":"RefreshBeforeExpirySeconds",
-          "documentation":"<p>The number of seconds before the access token expires at which AgentCore Identity attempts to obtain a new access token. When the remaining lifetime of a stored access token is at or below this value, AgentCore Identity no longer returns the stored access token from the token vault. Instead, AgentCore Identity will attempt to obtain a new access token. Valid values are 0 to 3600.</p>"
+          "documentation":"<p>The number of seconds before the access token expires at which AgentCore Identity attempts to obtain a new access token. When the remaining lifetime of a stored access token is at or below this value, AgentCore Identity no longer returns the stored access token from the token vault. Instead, AgentCore Identity attempts to obtain a new access token. Valid values are 0 to 3600.</p>"
         }
       },
       "documentation":"<p>Configuration for access token refresh.</p>"

@@ -556,6 +556,7 @@
         "UPDATE_FAILED_APPROVAL",
         "UPDATE_FAILED_ACTIVATION",
         "UPDATE_FAILED_VALIDATION",
+        "DELETE_PENDING_LOCKING",
         "DELETE_PENDING_APPROVAL",
         "DELETE_FAILED_APPROVAL",
         "DELETE_FAILED_VALIDATION"
@@ -740,6 +741,22 @@
       "type":"structure",
       "members":{}
     },
+    "DeletionFailureDetail":{
+      "type":"structure",
+      "members":{
+        "ServiceName":{
+          "shape":"String",
+          "documentation":"<p>The name of the service that prevented the team from being deleted.</p>"
+        }
+      },
+      "documentation":"<p>Contains details about a service that prevented an approval team from being deleted.</p>"
+    },
+    "DeletionFailureDetailsList":{
+      "type":"list",
+      "member":{"shape":"DeletionFailureDetail"},
+      "max":100,
+      "min":0
+    },
     "Description":{
       "type":"string",
       "max":256,
@@ -855,6 +872,10 @@
         "PendingUpdate":{
           "shape":"PendingUpdate",
           "documentation":"<p>A <code>PendingUpdate</code> object. Contains details for the pending updates for the team, if applicable.</p>"
+        },
+        "DeletionFailureDetails":{
+          "shape":"DeletionFailureDetailsList",
+          "documentation":"<p>An array of <code>DeletionFailureDetail</code> objects. Contains details about the services that prevented the team from being deleted. Returned only when the team's status code is <code>DELETE_FAILED_VALIDATION</code>.</p>"
         }
       }
     },

@@ -65,7 +65,7 @@
         {"shape":"ServiceQuotaExceededException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>This API is in preview release for Connect Customer and is subject to change.</p> <p>Associates an approved origin to an Connect Customer instance.</p>"
+      "documentation":"<p>This API is in preview release for Connect Customer and is subject to change.</p> <p>Associates an approved origin to a Connect Customer instance.</p>"
     },
     "AssociateBot":{
       "name":"AssociateBot",
@@ -138,7 +138,7 @@
         {"shape":"ResourceConflictException"},
         {"shape":"IdempotencyException"}
       ],
-      "documentation":"<p>Associates an email address alias with an existing email address in an Connect Customer instance. This creates a forwarding relationship where emails sent to the alias email address are automatically forwarded to the primary email address. </p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p> <b>Unified customer support</b>: Create multiple entry points (for example, support@example.com, help@example.com, customercare@example.com) that all forward to a single agent queue for streamlined management.</p> </li> <li> <p> <b>Department consolidation</b>: Forward emails from legacy department addresses (for example, sales@example.com, info@example.com) to a centralized customer service email during organizational restructuring.</p> </li> <li> <p> <b>Brand management</b>: Enable you to use familiar brand-specific email addresses that forward to the appropriate Connect Customer instance email address.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>Each email address can have a maximum of one alias. You cannot create multiple aliases for the same email address. </p> </li> <li> <p>If the alias email address already receives direct emails, it continues to receive direct emails plus forwarded emails.</p> </li> <li> <p>You cannot chain email aliases together (that is, create an alias of an alias).</p> </li> </ul> <p> <code>AssociateEmailAddressAlias</code> does not return the following information:</p> <ul> <li> <p>A confirmation of the alias relationship details (you must call <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeEmailAddress.html\">DescribeEmailAddress</a> to verify).</p> </li> <li> <p>The timestamp of when the association occurred.</p> </li> <li> <p>The status of the forwarding configuration.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p> <p> <b>Related operations</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DisassociateEmailAddressAlias.html\">DisassociateEmailAddressAlias</a>: Removes the alias association between two email addresses in an Connect Customer instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeEmailAddress.html\">DescribeEmailAddress</a>: View current alias configurations for an email address.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_SearchEmailAddresses.html\">SearchEmailAddresses</a>: Find email addresses and their alias relationships across an instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_CreateEmailAddress.html\">CreateEmailAddress</a>: Create new email addresses that can participate in alias relationships.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DeleteEmailAddress.html\">DeleteEmailAddress</a>: Remove email addresses (automatically removes any alias relationships).</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_UpdateEmailAddressMetadata.html\">UpdateEmailAddressMetadata</a>: Modify email address properties (does not affect alias relationships).</p> </li> </ul>"
+      "documentation":"<p>Associates an email address alias with an existing email address in a Connect Customer instance. This creates a forwarding relationship where emails sent to the alias email address are automatically forwarded to the primary email address. </p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p> <b>Unified customer support</b>: Create multiple entry points (for example, support@example.com, help@example.com, customercare@example.com) that all forward to a single agent queue for streamlined management.</p> </li> <li> <p> <b>Department consolidation</b>: Forward emails from legacy department addresses (for example, sales@example.com, info@example.com) to a centralized customer service email during organizational restructuring.</p> </li> <li> <p> <b>Brand management</b>: Enable you to use familiar brand-specific email addresses that forward to the appropriate Connect Customer instance email address.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>Each email address can have a maximum of one alias. You cannot create multiple aliases for the same email address. </p> </li> <li> <p>If the alias email address already receives direct emails, it continues to receive direct emails plus forwarded emails.</p> </li> <li> <p>You cannot chain email aliases together (that is, create an alias of an alias).</p> </li> </ul> <p> <code>AssociateEmailAddressAlias</code> does not return the following information:</p> <ul> <li> <p>A confirmation of the alias relationship details (you must call <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeEmailAddress.html\">DescribeEmailAddress</a> to verify).</p> </li> <li> <p>The timestamp of when the association occurred.</p> </li> <li> <p>The status of the forwarding configuration.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p> <p> <b>Related operations</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DisassociateEmailAddressAlias.html\">DisassociateEmailAddressAlias</a>: Removes the alias association between two email addresses in a Connect Customer instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeEmailAddress.html\">DescribeEmailAddress</a>: View current alias configurations for an email address.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_SearchEmailAddresses.html\">SearchEmailAddresses</a>: Find email addresses and their alias relationships across an instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_CreateEmailAddress.html\">CreateEmailAddress</a>: Create new email addresses that can participate in alias relationships.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DeleteEmailAddress.html\">DeleteEmailAddress</a>: Remove email addresses (automatically removes any alias relationships).</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_UpdateEmailAddressMetadata.html\">UpdateEmailAddressMetadata</a>: Modify email address properties (does not affect alias relationships).</p> </li> </ul>"
     },
     "AssociateFlow":{
       "name":"AssociateFlow",
@@ -607,6 +607,47 @@
       ],
       "documentation":"<p>Creates an agent status for the specified Connect Customer instance.</p>"
     },
+    "CreateAnalyticsDashboard":{
+      "name":"CreateAnalyticsDashboard",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/analytics-dashboards/{InstanceId}"
+      },
+      "input":{"shape":"CreateAnalyticsDashboardRequest"},
+      "output":{"shape":"CreateAnalyticsDashboardResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ResourceConflictException"}
+      ],
+      "documentation":"<p>Creates an analytics dashboard for the specified Connect Customer instance. A dashboard contains data segments, optional filters and filter options, and a list of widgets. Each widget is either a link to a saved analytics widget or an inline widget that is defined in the dashboard itself.</p>",
+      "idempotent":true
+    },
+    "CreateAnalyticsWidget":{
+      "name":"CreateAnalyticsWidget",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/analytics-widgets/{InstanceId}"
+      },
+      "input":{"shape":"CreateAnalyticsWidgetRequest"},
+      "output":{"shape":"CreateAnalyticsWidgetResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ResourceConflictException"}
+      ],
+      "documentation":"<p>Creates an analytics widget for the specified Connect Customer instance. A widget defines the metrics, groupings, data segments, filters, and presentation of a visualization. You can link a saved widget from one or more dashboards.</p>",
+      "idempotent":true
+    },
     "CreateAttachedFile":{
       "name":"CreateAttachedFile",
       "http":{
@@ -923,7 +964,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Creates an hours of operation override in an Connect Customer hours of operation resource.</p>"
+      "documentation":"<p>Creates an hours of operation override in a Connect Customer hours of operation resource.</p>"
     },
     "CreateInstance":{
       "name":"CreateInstance",
@@ -940,7 +981,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>This API is in preview release for Connect Customer and is subject to change.</p> <p>Initiates an Connect Customer instance with all the supported channels enabled. It does not attach any storage, such as Amazon Simple Storage Service (Amazon S3) or Amazon Kinesis. It also does not allow for any configurations on features, such as Contact Lens for Connect Customer. </p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-connect-instances.html\">Create an Connect Customer instance</a> in the <i>Connect Customer Administrator Guide</i>.</p> <p>Connect Customer enforces a limit on the total number of instances that you can create or delete in 30 days. If you exceed this limit, you will get an error message indicating there has been an excessive number of attempts at creating or deleting instances. You must wait 30 days before you can restart creating and deleting instances in your account.</p>"
+      "documentation":"<p>This API is in preview release for Connect Customer and is subject to change.</p> <p>Initiates a Connect Customer instance with all the supported channels enabled. It does not attach any storage, such as Amazon Simple Storage Service (Amazon S3) or Amazon Kinesis. It also does not allow for any configurations on features, such as Contact Lens for Connect Customer. </p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-connect-instances.html\">Create a Connect Customer instance</a> in the <i>Connect Customer Administrator Guide</i>.</p> <p>Connect Customer enforces a limit on the total number of instances that you can create or delete in 30 days. If you exceed this limit, you will get an error message indicating there has been an excessive number of attempts at creating or deleting instances. You must wait 30 days before you can restart creating and deleting instances in your account.</p>"
     },
     "CreateIntegrationAssociation":{
       "name":"CreateIntegrationAssociation",
@@ -957,7 +998,7 @@
         {"shape":"InvalidRequestException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Creates an Amazon Web Services resource association with an Connect Customer instance.</p>"
+      "documentation":"<p>Creates an Amazon Web Services resource association with a Connect Customer instance.</p>"
     },
     "CreateMetric":{
       "name":"CreateMetric",
@@ -1243,7 +1284,7 @@
         {"shape":"ResourceConflictException"},
         {"shape":"ResourceNotReadyException"}
       ],
-      "documentation":"<p>Creates a traffic distribution group given an Connect Customer instance that has been replicated.</p> <note> <p>The <code>SignInConfig</code> distribution is available only on a default <code>TrafficDistributionGroup</code> (see the <code>IsDefault</code> parameter in the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_TrafficDistributionGroup.html\">TrafficDistributionGroup</a> data type). If you call <code>UpdateTrafficDistribution</code> with a modified <code>SignInConfig</code> and a non-default <code>TrafficDistributionGroup</code>, an <code>InvalidRequestException</code> is returned.</p> </note> <p>For more information about creating traffic distribution groups, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/setup-traffic-distribution-groups.html\">Set up traffic distribution groups</a> in the <i>Connect Customer Administrator Guide</i>. </p>"
+      "documentation":"<p>Creates a traffic distribution group given a Connect Customer instance that has been replicated.</p> <note> <p>The <code>SignInConfig</code> distribution is available only on a default <code>TrafficDistributionGroup</code> (see the <code>IsDefault</code> parameter in the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_TrafficDistributionGroup.html\">TrafficDistributionGroup</a> data type). If you call <code>UpdateTrafficDistribution</code> with a modified <code>SignInConfig</code> and a non-default <code>TrafficDistributionGroup</code>, an <code>InvalidRequestException</code> is returned.</p> </note> <p>For more information about creating traffic distribution groups, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/setup-traffic-distribution-groups.html\">Set up traffic distribution groups</a> in the <i>Connect Customer Administrator Guide</i>. </p>"
     },
     "CreateUseCase":{
       "name":"CreateUseCase",
@@ -1439,6 +1480,45 @@
         {"shape":"AccessDeniedException"}
       ],
       "documentation":"<p>Deletes all active sessions for the specified entity in the specified Connect Customer instance. The operation supports only the <code>USER</code> entity type, so you can use it to sign out all of a user's active sessions. Use it when you need to end a user's access right away, for example when they leave your organization or you suspect that their credentials are compromised.</p>"
+    },
+    "DeleteAnalyticsDashboard":{
+      "name":"DeleteAnalyticsDashboard",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/analytics-dashboards/{InstanceId}/{DashboardId}"
+      },
+      "input":{"shape":"DeleteAnalyticsDashboardRequest"},
+      "output":{"shape":"DeleteAnalyticsDashboardResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ResourceConflictException"}
+      ],
+      "documentation":"<p>Deletes an analytics dashboard from the specified Connect Customer instance.</p>",
+      "idempotent":true
+    },
+    "DeleteAnalyticsWidget":{
+      "name":"DeleteAnalyticsWidget",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/analytics-widgets/{InstanceId}/{WidgetId}"
+      },
+      "input":{"shape":"DeleteAnalyticsWidgetRequest"},
+      "output":{"shape":"DeleteAnalyticsWidgetResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ResourceInUseException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Deletes an analytics widget from the specified Connect Customer instance. This operation fails with <code>ResourceInUseException</code> if the widget is linked from a dashboard.</p>",
+      "idempotent":true
     },
     "DeleteAttachedFile":{
       "name":"DeleteAttachedFile",
@@ -1721,7 +1801,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Deletes an hours of operation override in an Connect Customer hours of operation resource.</p>"
+      "documentation":"<p>Deletes an hours of operation override in a Connect Customer hours of operation resource.</p>"
     },
     "DeleteInstance":{
       "name":"DeleteInstance",
@@ -1750,7 +1830,7 @@
         {"shape":"InvalidRequestException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Deletes an Amazon Web Services resource association from an Connect Customer instance. The association must not have any use cases associated with it.</p>"
+      "documentation":"<p>Deletes an Amazon Web Services resource association from a Connect Customer instance. The association must not have any use cases associated with it.</p>"
     },
     "DeleteMetric":{
       "name":"DeleteMetric",
@@ -2168,6 +2248,40 @@
         {"shape":"InternalServiceException"}
       ],
       "documentation":"<p>Describes an agent status.</p>"
+    },
+    "DescribeAnalyticsDashboard":{
+      "name":"DescribeAnalyticsDashboard",
+      "http":{
+        "method":"GET",
+        "requestUri":"/analytics-dashboards/{InstanceId}/{DashboardId}"
+      },
+      "input":{"shape":"DescribeAnalyticsDashboardRequest"},
+      "output":{"shape":"DescribeAnalyticsDashboardResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Retrieves the full definition of an analytics dashboard in the specified Connect Customer instance.</p>"
+    },
+    "DescribeAnalyticsWidget":{
+      "name":"DescribeAnalyticsWidget",
+      "http":{
+        "method":"GET",
+        "requestUri":"/analytics-widgets/{InstanceId}/{WidgetId}"
+      },
+      "input":{"shape":"DescribeAnalyticsWidgetRequest"},
+      "output":{"shape":"DescribeAnalyticsWidgetResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Retrieves the full definition of an analytics widget in the specified Connect Customer instance.</p>"
     },
     "DescribeAttachedFilesConfiguration":{
       "name":"DescribeAttachedFilesConfiguration",
@@ -2753,7 +2867,7 @@
         {"shape":"InternalServiceException"},
         {"shape":"TooManyRequestsException"}
       ],
-      "documentation":"<p>Retrieves the view for the specified Connect Customer instance and view identifier.</p> <p>The view identifier can be supplied as a ViewId or ARN.</p> <p> <code>$SAVED</code> needs to be supplied if a view is unpublished.</p> <p>The view identifier can contain an optional qualifier, for example, <code>&lt;view-id&gt;:$SAVED</code>, which is either an actual version number or an Connect Customer managed qualifier <code>$SAVED | $LATEST</code>. If it is not supplied, then <code>$LATEST</code> is assumed for customer managed views and an error is returned if there is no published content available. Version 1 is assumed for Amazon Web Services managed views.</p>"
+      "documentation":"<p>Retrieves the view for the specified Connect Customer instance and view identifier.</p> <p>The view identifier can be supplied as a ViewId or ARN.</p> <p> <code>$SAVED</code> needs to be supplied if a view is unpublished.</p> <p>The view identifier can contain an optional qualifier, for example, <code>&lt;view-id&gt;:$SAVED</code>, which is either an actual version number or a Connect Customer managed qualifier <code>$SAVED | $LATEST</code>. If it is not supplied, then <code>$LATEST</code> is assumed for customer managed views and an error is returned if there is no published content available. Version 1 is assumed for Amazon Web Services managed views.</p>"
     },
     "DescribeVocabulary":{
       "name":"DescribeVocabulary",
@@ -2854,7 +2968,7 @@
         {"shape":"InternalServiceException"},
         {"shape":"ResourceConflictException"}
       ],
-      "documentation":"<p>Removes the alias association between two email addresses in an Connect Customer instance. After disassociation, emails sent to the former alias email address are no longer forwarded to the primary email address. Both email addresses continue to exist independently and can receive emails directly.</p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p> <b>Department separation</b>: Remove alias relationships when splitting a consolidated support queue back into separate department-specific queues.</p> </li> <li> <p> <b>Email address retirement</b>: Cleanly remove forwarding relationships before decommissioning old email addresses.</p> </li> <li> <p> <b>Organizational restructuring</b>: Reconfigure email routing when business processes change and aliases are no longer needed.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>Concurrent operations: This API uses distributed locking, so concurrent operations on the same email addresses may be temporarily blocked.</p> </li> <li> <p>Emails sent to the former alias address are still delivered directly to that address if it exists.</p> </li> <li> <p>You do not need to delete the email addresses after disassociation. Both addresses remain active independently.</p> </li> <li> <p>After a successful disassociation, you can immediately create a new alias relationship with the same addresses.</p> </li> <li> <p>200 status means alias was successfully disassociated.</p> </li> </ul> <p> <code>DisassociateEmailAddressAlias</code> does not return the following information:</p> <ul> <li> <p>Details in the response about the email that was disassociated. The response returns an empty body.</p> </li> <li> <p>The timestamp of when the disassociation occurred.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p> <p> <b>Related operations</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_AssociateEmailAddressAlias.html\">AssociateEmailAddressAlias</a>: Associates an email address alias with an existing email address in an Connect Customer instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeEmailAddress.html\">DescribeEmailAddress</a>: View current alias configurations for an email address.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_SearchEmailAddresses.html\">SearchEmailAddresses</a>: Find email addresses and their alias relationships across an instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_CreateEmailAddress.html\">CreateEmailAddress</a>: Create new email addresses that can participate in alias relationships.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DeleteEmailAddress.html\">DeleteEmailAddress</a>: Remove email addresses (automatically removes any alias relationships).</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_UpdateEmailAddressMetadata.html\">UpdateEmailAddressMetadata</a>: Modify email address properties (does not affect alias relationships).</p> </li> </ul>"
+      "documentation":"<p>Removes the alias association between two email addresses in a Connect Customer instance. After disassociation, emails sent to the former alias email address are no longer forwarded to the primary email address. Both email addresses continue to exist independently and can receive emails directly.</p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p> <b>Department separation</b>: Remove alias relationships when splitting a consolidated support queue back into separate department-specific queues.</p> </li> <li> <p> <b>Email address retirement</b>: Cleanly remove forwarding relationships before decommissioning old email addresses.</p> </li> <li> <p> <b>Organizational restructuring</b>: Reconfigure email routing when business processes change and aliases are no longer needed.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>Concurrent operations: This API uses distributed locking, so concurrent operations on the same email addresses may be temporarily blocked.</p> </li> <li> <p>Emails sent to the former alias address are still delivered directly to that address if it exists.</p> </li> <li> <p>You do not need to delete the email addresses after disassociation. Both addresses remain active independently.</p> </li> <li> <p>After a successful disassociation, you can immediately create a new alias relationship with the same addresses.</p> </li> <li> <p>200 status means alias was successfully disassociated.</p> </li> </ul> <p> <code>DisassociateEmailAddressAlias</code> does not return the following information:</p> <ul> <li> <p>Details in the response about the email that was disassociated. The response returns an empty body.</p> </li> <li> <p>The timestamp of when the disassociation occurred.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p> <p> <b>Related operations</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_AssociateEmailAddressAlias.html\">AssociateEmailAddressAlias</a>: Associates an email address alias with an existing email address in a Connect Customer instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeEmailAddress.html\">DescribeEmailAddress</a>: View current alias configurations for an email address.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_SearchEmailAddresses.html\">SearchEmailAddresses</a>: Find email addresses and their alias relationships across an instance.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_CreateEmailAddress.html\">CreateEmailAddress</a>: Create new email addresses that can participate in alias relationships.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DeleteEmailAddress.html\">DeleteEmailAddress</a>: Remove email addresses (automatically removes any alias relationships).</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_UpdateEmailAddressMetadata.html\">UpdateEmailAddressMetadata</a>: Modify email address properties (does not affect alias relationships).</p> </li> </ul>"
     },
     "DisassociateFlow":{
       "name":"DisassociateFlow",
@@ -3417,7 +3531,7 @@
         {"shape":"IdempotencyException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Imports a claimed phone number from an external service, such as Amazon Web Services End User Messaging, into an Connect Customer instance. You can call this API only in the same Amazon Web Services Region where the Connect Customer instance was created.</p> <important> <p>Call the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribePhoneNumber.html\">DescribePhoneNumber</a> API to verify the status of a previous <code>ImportPhoneNumber</code> operation. </p> </important> <p>If you plan to claim or import numbers and then release numbers frequently, contact us for a service quota exception. Otherwise, it is possible you will be blocked from claiming and releasing any more numbers until up to 180 days past the oldest number released has expired. </p> <p> By default you can claim or import and then release up to 200% of your maximum number of active phone numbers. If you claim or import and then release phone numbers using the UI or API during a rolling 180 day cycle that exceeds 200% of your phone number service level quota, you will be blocked from claiming or importing any more numbers until 180 days past the oldest number released has expired. </p> <p>For example, if you already have 99 claimed or imported numbers and a service level quota of 99 phone numbers, and in any 180 day period you release 99, claim 99, and then release 99, you will have exceeded the 200% limit. At that point you are blocked from claiming any more numbers until you open an Amazon Web Services Support ticket. </p>"
+      "documentation":"<p>Imports a claimed phone number from an external service, such as Amazon Web Services End User Messaging, into a Connect Customer instance. You can call this API only in the same Amazon Web Services Region where the Connect Customer instance was created.</p> <important> <p>Call the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribePhoneNumber.html\">DescribePhoneNumber</a> API to verify the status of a previous <code>ImportPhoneNumber</code> operation. </p> </important> <p>If you plan to claim or import numbers and then release numbers frequently, contact us for a service quota exception. Otherwise, it is possible you will be blocked from claiming and releasing any more numbers until up to 180 days past the oldest number released has expired. </p> <p> By default you can claim or import and then release up to 200% of your maximum number of active phone numbers. If you claim or import and then release phone numbers using the UI or API during a rolling 180 day cycle that exceeds 200% of your phone number service level quota, you will be blocked from claiming or importing any more numbers until 180 days past the oldest number released has expired. </p> <p>For example, if you already have 99 claimed or imported numbers and a service level quota of 99 phone numbers, and in any 180 day period you release 99, claim 99, and then release 99, you will have exceeded the 200% limit. At that point you are blocked from claiming any more numbers until you open an Amazon Web Services Support ticket. </p>"
     },
     "ImportWorkspaceMedia":{
       "name":"ImportWorkspaceMedia",
@@ -3453,6 +3567,24 @@
       ],
       "documentation":"<p>Lists agent statuses.</p>"
     },
+    "ListAnalyticsDashboards":{
+      "name":"ListAnalyticsDashboards",
+      "http":{
+        "method":"GET",
+        "requestUri":"/analytics-dashboards/{InstanceId}"
+      },
+      "input":{"shape":"ListAnalyticsDashboardsRequest"},
+      "output":{"shape":"ListAnalyticsDashboardsResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Retrieves a paginated list of analytics dashboard summaries for the specified Connect Customer instance. Use pagination to ensure that the operation returns quickly and successfully.</p>"
+    },
     "ListAnalyticsDataAssociations":{
       "name":"ListAnalyticsDataAssociations",
       "http":{
@@ -3486,6 +3618,23 @@
         {"shape":"InternalServiceException"}
       ],
       "documentation":"<p>Lists the data lake datasets available to associate with for a given Connect Customer instance.</p>"
+    },
+    "ListAnalyticsWidgets":{
+      "name":"ListAnalyticsWidgets",
+      "http":{
+        "method":"GET",
+        "requestUri":"/analytics-widgets/{InstanceId}"
+      },
+      "input":{"shape":"ListAnalyticsWidgetsRequest"},
+      "output":{"shape":"ListAnalyticsWidgetsResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Retrieves a paginated list of analytics widget summaries for the specified Connect Customer instance. Use pagination to ensure that the operation returns quickly and successfully.</p>"
     },
     "ListApprovedOrigins":{
       "name":"ListApprovedOrigins",
@@ -4796,7 +4945,7 @@
         {"shape":"IdempotencyException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Releases a phone number previously claimed to an Connect Customer instance or traffic distribution group. You can call this API only in the Amazon Web Services Region where the number was claimed.</p> <important> <p>To release phone numbers from a traffic distribution group, use the <code>ReleasePhoneNumber</code> API, not the Connect Customer admin website.</p> <p>After releasing a phone number, the phone number enters into a cooldown period for up to 180 days. It cannot be searched for or claimed again until the period has ended. If you accidentally release a phone number, contact Amazon Web Services Support.</p> </important> <p>If you plan to claim and release numbers frequently, contact us for a service quota exception. Otherwise, it is possible you will be blocked from claiming and releasing any more numbers until up to 180 days past the oldest number released has expired.</p> <p>By default you can claim and release up to 200% of your maximum number of active phone numbers. If you claim and release phone numbers using the UI or API during a rolling 180 day cycle that exceeds 200% of your phone number service level quota, you will be blocked from claiming any more numbers until 180 days past the oldest number released has expired. </p> <p>For example, if you already have 99 claimed numbers and a service level quota of 99 phone numbers, and in any 180 day period you release 99, claim 99, and then release 99, you will have exceeded the 200% limit. At that point you are blocked from claiming any more numbers until you open an Amazon Web Services support ticket.</p>"
+      "documentation":"<p>Releases a phone number previously claimed to a Connect Customer instance or traffic distribution group. You can call this API only in the Amazon Web Services Region where the number was claimed.</p> <important> <p>To release phone numbers from a traffic distribution group, use the <code>ReleasePhoneNumber</code> API, not the Connect Customer admin website.</p> <p>After releasing a phone number, the phone number enters into a cooldown period for up to 180 days. It cannot be searched for or claimed again until the period has ended. If you accidentally release a phone number, contact Amazon Web Services Support.</p> </important> <p>If you plan to claim and release numbers frequently, contact us for a service quota exception. Otherwise, it is possible you will be blocked from claiming and releasing any more numbers until up to 180 days past the oldest number released has expired.</p> <p>By default you can claim and release up to 200% of your maximum number of active phone numbers. If you claim and release phone numbers using the UI or API during a rolling 180 day cycle that exceeds 200% of your phone number service level quota, you will be blocked from claiming any more numbers until 180 days past the oldest number released has expired. </p> <p>For example, if you already have 99 claimed numbers and a service level quota of 99 phone numbers, and in any 180 day period you release 99, claim 99, and then release 99, you will have exceeded the 200% limit. At that point you are blocked from claiming any more numbers until you open an Amazon Web Services support ticket.</p>"
     },
     "ReplicateInstance":{
       "name":"ReplicateInstance",
@@ -4816,7 +4965,7 @@
         {"shape":"ResourceNotReadyException"},
         {"shape":"ResourceConflictException"}
       ],
-      "documentation":"<p>Replicates an Connect Customer instance in the specified Amazon Web Services Region and copies configuration information for Connect Customer resources across Amazon Web Services Regions. </p> <p>For more information about replicating an Connect Customer instance, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/create-replica-connect-instance.html\">Create a replica of your existing Connect Customer instance</a> in the <i>Connect Customer Administrator Guide</i>.</p>"
+      "documentation":"<p>Replicates a Connect Customer instance in the specified Amazon Web Services Region and copies configuration information for Connect Customer resources across Amazon Web Services Regions. </p> <p>For more information about replicating a Connect Customer instance, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/create-replica-connect-instance.html\">Create a replica of your existing Connect Customer instance</a> in the <i>Connect Customer Administrator Guide</i>.</p>"
     },
     "ResumeContact":{
       "name":"ResumeContact",
@@ -4868,7 +5017,41 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches AgentStatuses in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches AgentStatuses in a Connect Customer instance, with optional filtering.</p>"
+    },
+    "SearchAnalyticsDashboards":{
+      "name":"SearchAnalyticsDashboards",
+      "http":{
+        "method":"POST",
+        "requestUri":"/search-analytics-dashboards"
+      },
+      "input":{"shape":"SearchAnalyticsDashboardsRequest"},
+      "output":{"shape":"SearchAnalyticsDashboardsResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Searches for analytics dashboards in the specified Connect Customer instance using search criteria and optional tag-based filters. Use pagination to ensure that the operation returns quickly and successfully.</p>"
+    },
+    "SearchAnalyticsWidgets":{
+      "name":"SearchAnalyticsWidgets",
+      "http":{
+        "method":"POST",
+        "requestUri":"/search-analytics-widgets"
+      },
+      "input":{"shape":"SearchAnalyticsWidgetsRequest"},
+      "output":{"shape":"SearchAnalyticsWidgetsResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Searches for analytics widgets in the specified Connect Customer instance using search criteria and optional tag-based filters. Use pagination to ensure that the operation returns quickly and successfully.</p>"
     },
     "SearchAvailablePhoneNumbers":{
       "name":"SearchAvailablePhoneNumbers",
@@ -4901,7 +5084,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches contact evaluations in an Connect Customer instance, with optional filtering. </p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p>Find contact evaluations by using specific search criteria.</p> </li> <li> <p>Find contact evaluations that are tagged with a specific set of tags.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>A Search operation, unlike a List operation, takes time to index changes to resource (create, update or delete). If you don't see updated information for recently changed contact evaluations, try calling the API again in a few seconds.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>"
+      "documentation":"<p>Searches contact evaluations in a Connect Customer instance, with optional filtering. </p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p>Find contact evaluations by using specific search criteria.</p> </li> <li> <p>Find contact evaluations that are tagged with a specific set of tags.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>A Search operation, unlike a List operation, takes time to index changes to resource (create, update or delete). If you don't see updated information for recently changed contact evaluations, try calling the API again in a few seconds.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>"
     },
     "SearchContactFlowModules":{
       "name":"SearchContactFlowModules",
@@ -4918,7 +5101,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches the flow modules in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches the flow modules in a Connect Customer instance, with optional filtering.</p>"
     },
     "SearchContactFlows":{
       "name":"SearchContactFlows",
@@ -4935,7 +5118,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches the flows in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches the flows in a Connect Customer instance, with optional filtering.</p>"
     },
     "SearchContacts":{
       "name":"SearchContacts",
@@ -4952,7 +5135,7 @@
         {"shape":"InternalServiceException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Searches contacts in an Connect Customer instance.</p>"
+      "documentation":"<p>Searches contacts in a Connect Customer instance.</p>"
     },
     "SearchDataTables":{
       "name":"SearchDataTables",
@@ -5004,7 +5187,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches evaluation forms in an Connect Customer instance, with optional filtering.</p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p>List all evaluation forms in an instance.</p> </li> <li> <p>Find all evaluation forms that meet specific criteria, such as Title, Description, Status, and more.</p> </li> <li> <p>Find all evaluation forms that are tagged with a specific set of tags.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>A Search operation, unlike a List operation, takes time to index changes to resource (create, update or delete). If you don't see updated information for recently changed contact evaluations, try calling the API again in a few seconds.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>"
+      "documentation":"<p>Searches evaluation forms in a Connect Customer instance, with optional filtering.</p> <p> <b>Use cases</b> </p> <p>Following are common uses cases for this API:</p> <ul> <li> <p>List all evaluation forms in an instance.</p> </li> <li> <p>Find all evaluation forms that meet specific criteria, such as Title, Description, Status, and more.</p> </li> <li> <p>Find all evaluation forms that are tagged with a specific set of tags.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>A Search operation, unlike a List operation, takes time to index changes to resource (create, update or delete). If you don't see updated information for recently changed contact evaluations, try calling the API again in a few seconds.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>"
     },
     "SearchHoursOfOperationOverrides":{
       "name":"SearchHoursOfOperationOverrides",
@@ -5038,7 +5221,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches the hours of operation in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches the hours of operation in a Connect Customer instance, with optional filtering.</p>"
     },
     "SearchMetrics":{
       "name":"SearchMetrics",
@@ -5108,7 +5291,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches prompts in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches prompts in a Connect Customer instance, with optional filtering.</p>"
     },
     "SearchQueues":{
       "name":"SearchQueues",
@@ -5125,7 +5308,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches queues in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches queues in a Connect Customer instance, with optional filtering.</p>"
     },
     "SearchQuickConnects":{
       "name":"SearchQuickConnects",
@@ -5142,7 +5325,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches quick connects in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches quick connects in a Connect Customer instance, with optional filtering.</p>"
     },
     "SearchResourceTags":{
       "name":"SearchResourceTags",
@@ -5160,7 +5343,7 @@
         {"shape":"InternalServiceException"},
         {"shape":"MaximumResultReturnedException"}
       ],
-      "documentation":"<p>Searches tags used in an Connect Customer instance using optional search criteria.</p>"
+      "documentation":"<p>Searches tags used in a Connect Customer instance using optional search criteria.</p>"
     },
     "SearchRoutingProfiles":{
       "name":"SearchRoutingProfiles",
@@ -5177,7 +5360,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches routing profiles in an Connect Customer instance, with optional filtering.</p> <note> <p> <code>SearchRoutingProfiles</code> does not populate LastModifiedRegion, LastModifiedTime, MediaConcurrencies.CrossChannelBehavior, and AgentAvailabilityTimer in its response, but <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeRoutingProfile.html\">DescribeRoutingProfile</a> does.</p> </note>"
+      "documentation":"<p>Searches routing profiles in a Connect Customer instance, with optional filtering.</p> <note> <p> <code>SearchRoutingProfiles</code> does not populate LastModifiedRegion, LastModifiedTime, MediaConcurrencies.CrossChannelBehavior, and AgentAvailabilityTimer in its response, but <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeRoutingProfile.html\">DescribeRoutingProfile</a> does.</p> </note>"
     },
     "SearchRules":{
       "name":"SearchRules",
@@ -5195,7 +5378,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Searches rules in an Connect Customer instance, with optional filtering.</p>"
+      "documentation":"<p>Searches rules in a Connect Customer instance, with optional filtering.</p>"
     },
     "SearchSecurityProfiles":{
       "name":"SearchSecurityProfiles",
@@ -5212,7 +5395,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches security profiles in an Connect Customer instance, with optional filtering.</p> <p>For information about security profiles, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/connect-security-profiles.html\">Security Profiles</a> in the <i>Connect Customer Administrator Guide</i>. For a mapping of the API name and user interface name of the security profile permissions, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/security-profile-list.html\">List of security profile permissions</a>. </p>"
+      "documentation":"<p>Searches security profiles in a Connect Customer instance, with optional filtering.</p> <p>For information about security profiles, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/connect-security-profiles.html\">Security Profiles</a> in the <i>Connect Customer Administrator Guide</i>. For a mapping of the API name and user interface name of the security profile permissions, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/security-profile-list.html\">List of security profile permissions</a>. </p>"
     },
     "SearchTestCases":{
       "name":"SearchTestCases",
@@ -5247,7 +5430,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches UserHierarchyGroups in an Connect Customer instance, with optional filtering.</p> <important> <p>The UserHierarchyGroup with <code>\"LevelId\": \"0\"</code> is the foundation for building levels on top of an instance. It is not user-definable, nor is it visible in the UI.</p> </important>"
+      "documentation":"<p>Searches UserHierarchyGroups in a Connect Customer instance, with optional filtering.</p> <important> <p>The UserHierarchyGroup with <code>\"LevelId\": \"0\"</code> is the foundation for building levels on top of an instance. It is not user-definable, nor is it visible in the UI.</p> </important>"
     },
     "SearchUsers":{
       "name":"SearchUsers",
@@ -5264,7 +5447,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServiceException"}
       ],
-      "documentation":"<p>Searches users in an Connect Customer instance, with optional filtering. </p> <note> <p> <code>AfterContactWorkTimeLimit</code> is returned in milliseconds. </p> </note>"
+      "documentation":"<p>Searches users in a Connect Customer instance, with optional filtering. </p> <note> <p> <code>AfterContactWorkTimeLimit</code> is returned in milliseconds. </p> </note>"
     },
     "SearchViews":{
       "name":"SearchViews",
@@ -5716,7 +5899,7 @@
         {"shape":"InternalServiceException"},
         {"shape":"InvalidActiveRegionException"}
       ],
-      "documentation":"<p>Ends the specified contact. Use this API to stop queued callbacks. It does not work for voice contacts that use the following initiation methods:</p> <ul> <li> <p>DISCONNECT</p> </li> <li> <p>TRANSFER</p> </li> <li> <p>QUEUE_TRANSFER</p> </li> <li> <p>EXTERNAL_OUTBOUND</p> </li> <li> <p>MONITOR</p> </li> </ul> <p>Chat and task contacts can be terminated in any state, regardless of initiation method.</p>"
+      "documentation":"<p>Ends the specified contact. Use this API to stop queued callbacks. It does not work for voice contacts that use the following initiation methods:</p> <ul> <li> <p>DISCONNECT</p> </li> <li> <p>TRANSFER</p> </li> <li> <p>QUEUE_TRANSFER</p> </li> <li> <p>EXTERNAL_OUTBOUND</p> </li> <li> <p>MONITOR</p> </li> </ul> <p>For voice contacts that use these initiation methods, <code>StopContact</code> returns <code>InvalidRequestException</code>. If the contact has already disconnected, <code>StopContact</code> may result in receiving its contact record more than once. For more information, see <i>Important things to know</i> in <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/ctr-data-model.html\">Data model for contact records</a>.</p> <p>You can end chat and task contacts in any state, regardless of initiation method.</p>"
     },
     "StopContactMediaProcessing":{
       "name":"StopContactMediaProcessing",
@@ -5925,6 +6108,84 @@
         {"shape":"InternalServiceException"}
       ],
       "documentation":"<p>Updates agent status.</p>"
+    },
+    "UpdateAnalyticsDashboardContent":{
+      "name":"UpdateAnalyticsDashboardContent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/analytics-dashboards/{InstanceId}/{DashboardId}/content"
+      },
+      "input":{"shape":"UpdateAnalyticsDashboardContentRequest"},
+      "output":{"shape":"UpdateAnalyticsDashboardContentResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ResourceConflictException"}
+      ],
+      "documentation":"<p>Updates the content of an analytics dashboard in the specified Connect Customer instance: its data segments, filters, filter options, template, and widgets. To update the name, description, status, or owner, use <code>UpdateAnalyticsDashboardMetadata</code>.</p>",
+      "idempotent":true
+    },
+    "UpdateAnalyticsDashboardMetadata":{
+      "name":"UpdateAnalyticsDashboardMetadata",
+      "http":{
+        "method":"POST",
+        "requestUri":"/analytics-dashboards/{InstanceId}/{DashboardId}/metadata"
+      },
+      "input":{"shape":"UpdateAnalyticsDashboardMetadataRequest"},
+      "output":{"shape":"UpdateAnalyticsDashboardMetadataResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"DuplicateResourceException"}
+      ],
+      "documentation":"<p>Updates the name, description, status, and owner of an analytics dashboard in the specified Connect Customer instance. To update the widgets, filters, or data segments, use <code>UpdateAnalyticsDashboardContent</code>.</p>",
+      "idempotent":true
+    },
+    "UpdateAnalyticsWidgetContent":{
+      "name":"UpdateAnalyticsWidgetContent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/analytics-widgets/{InstanceId}/{WidgetId}/content"
+      },
+      "input":{"shape":"UpdateAnalyticsWidgetContentRequest"},
+      "output":{"shape":"UpdateAnalyticsWidgetContentResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ResourceConflictException"}
+      ],
+      "documentation":"<p>Updates the presentation and metric configuration of an analytics widget in the specified Connect Customer instance. To update the name, description, or status, use <code>UpdateAnalyticsWidgetMetadata</code>.</p>",
+      "idempotent":true
+    },
+    "UpdateAnalyticsWidgetMetadata":{
+      "name":"UpdateAnalyticsWidgetMetadata",
+      "http":{
+        "method":"POST",
+        "requestUri":"/analytics-widgets/{InstanceId}/{WidgetId}/metadata"
+      },
+      "input":{"shape":"UpdateAnalyticsWidgetMetadataRequest"},
+      "output":{"shape":"UpdateAnalyticsWidgetMetadataResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"DuplicateResourceException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Updates the name, description, and status of an analytics widget in the specified Connect Customer instance. To update the presentation or the metrics, use <code>UpdateAnalyticsWidgetContent</code>.</p>",
+      "idempotent":true
     },
     "UpdateAttachedFilesConfiguration":{
       "name":"UpdateAttachedFilesConfiguration",
@@ -7959,6 +8220,32 @@
       "type":"list",
       "member":{"shape":"AllowedUserAction"}
     },
+    "AnalyticsBooleanConditionComparison":{
+      "type":"string",
+      "documentation":"<p>The comparison operator of a boolean condition. Valid values: <code>IS_TRUE</code> | <code>IS_FALSE</code>.</p>",
+      "enum":[
+        "IS_TRUE",
+        "IS_FALSE"
+      ]
+    },
+    "AnalyticsBooleanFilterCondition":{
+      "type":"structure",
+      "required":[
+        "Key",
+        "Comparison"
+      ],
+      "members":{
+        "Key":{
+          "shape":"String",
+          "documentation":"<p>The filter key.</p>"
+        },
+        "Comparison":{
+          "shape":"AnalyticsBooleanConditionComparison",
+          "documentation":"<p>The comparison operator. Valid values: <code>IS_TRUE</code> | <code>IS_FALSE</code>.</p>"
+        }
+      },
+      "documentation":"<p>A condition on a boolean value.</p>"
+    },
     "AnalyticsConfiguration":{
       "type":"structure",
       "required":[
@@ -7992,6 +8279,316 @@
       },
       "documentation":"<p>The configuration for conversational analytics.</p>"
     },
+    "AnalyticsDashboardDefinition":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Id",
+        "Name",
+        "Status",
+        "Type",
+        "DataSegments",
+        "Widgets"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the dashboard.</p>"
+        },
+        "Id":{
+          "shape":"AnalyticsDashboardId",
+          "documentation":"<p>The identifier of the dashboard.</p>"
+        },
+        "Name":{
+          "shape":"AnalyticsDashboardName",
+          "documentation":"<p>The name of the dashboard.</p>"
+        },
+        "Description":{
+          "shape":"AnalyticsDashboardDescription",
+          "documentation":"<p>The description of the dashboard.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsDashboardStatus",
+          "documentation":"<p>The status of the dashboard. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>.</p>"
+        },
+        "OwnerId":{
+          "shape":"AnalyticsDashboardOwnerId",
+          "documentation":"<p>The identifier of the owner of the dashboard.</p>"
+        },
+        "Type":{
+          "shape":"AnalyticsDashboardType",
+          "documentation":"<p>The type of the dashboard. Valid values: <code>CUSTOMER_MANAGED</code> | <code>AWS_MANAGED</code>.</p>"
+        },
+        "TemplateType":{
+          "shape":"AnalyticsDashboardTemplateType",
+          "documentation":"<p>The template type that the dashboard was created from.</p>"
+        },
+        "TemplateVersion":{
+          "shape":"AnalyticsDashboardTemplateVersion",
+          "documentation":"<p>The template version that the dashboard was created from.</p>"
+        },
+        "DataSegments":{
+          "shape":"AnalyticsDataSegmentList",
+          "documentation":"<p>The data segments of the dashboard.</p>"
+        },
+        "FilterOptions":{
+          "shape":"AnalyticsFilterOptionList",
+          "documentation":"<p>The filters that users viewing the dashboard can change.</p>"
+        },
+        "Filters":{
+          "shape":"AnalyticsFilterSearchCriteria",
+          "documentation":"<p>The filters applied to all widgets on the dashboard.</p>"
+        },
+        "Widgets":{
+          "shape":"AnalyticsDashboardWidgetList",
+          "documentation":"<p>The widgets on the dashboard.</p>"
+        },
+        "CreatedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp of when the dashboard was created.</p>"
+        },
+        "CreatedUser":{
+          "shape":"CreatedByInfo",
+          "documentation":"<p>The user or identity that created the dashboard.</p>"
+        },
+        "LastModifiedRegion":{
+          "shape":"RegionName",
+          "documentation":"<p>The Region where the dashboard was last modified.</p>"
+        },
+        "LastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp of when the dashboard was last modified.</p>"
+        },
+        "LastModifiedUser":{
+          "shape":"CreatedByInfo",
+          "documentation":"<p>The user or identity that last modified the dashboard.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource. For example, { \"Tags\": {\"key1\":\"value1\", \"key2\":\"value2\"} }.</p>"
+        }
+      },
+      "documentation":"<p>The full definition of an analytics dashboard.</p>"
+    },
+    "AnalyticsDashboardDefinitionList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsDashboardDefinition"}
+    },
+    "AnalyticsDashboardDescription":{
+      "type":"string",
+      "max":500,
+      "min":0
+    },
+    "AnalyticsDashboardId":{
+      "type":"string",
+      "max":150,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9\\_\\-]+$"
+    },
+    "AnalyticsDashboardMetricConfiguration":{
+      "type":"structure",
+      "members":{
+        "DataSegments":{
+          "shape":"AnalyticsDataSegmentList",
+          "documentation":"<p>The data segments of the widget.</p>"
+        },
+        "Groupings":{
+          "shape":"AnalyticsWidgetGroupingList",
+          "documentation":"<p>The groupings of the widget data.</p>"
+        },
+        "Metrics":{
+          "shape":"AnalyticsWidgetMetricList",
+          "documentation":"<p>The metrics shown in the widget.</p>"
+        },
+        "SortOrder":{
+          "shape":"AnalyticsWidgetSortOrder",
+          "documentation":"<p>The sort order of the widget data.</p>"
+        },
+        "Filters":{
+          "shape":"AnalyticsFilterSearchCriteria",
+          "documentation":"<p>The filters applied to the widget data.</p>"
+        },
+        "DefaultResourceType":{
+          "shape":"AnalyticsWidgetDefaultResourceType",
+          "documentation":"<p>The default resource type of the widget.</p>"
+        },
+        "Overrides":{
+          "shape":"AnalyticsMetricConfigurationOverrides",
+          "documentation":"<p>Overrides for the metric configuration of a linked saved widget.</p>"
+        }
+      },
+      "documentation":"<p>The metric configuration of a dashboard widget. An inline widget sets <code>Metrics</code> and the other fields. A linked saved widget sets only <code>Overrides</code>.</p>"
+    },
+    "AnalyticsDashboardName":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "AnalyticsDashboardOwnerId":{
+      "type":"string",
+      "max":150,
+      "pattern":"^[a-zA-Z0-9\\_\\-]*$"
+    },
+    "AnalyticsDashboardSearchCriteria":{
+      "type":"structure",
+      "members":{
+        "OrConditions":{
+          "shape":"AnalyticsDashboardSearchCriteriaList",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>OR</code> condition.</p>"
+        },
+        "AndConditions":{
+          "shape":"AnalyticsDashboardSearchCriteriaList",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>AND</code> condition.</p>"
+        },
+        "StringCondition":{
+          "shape":"StringCondition",
+          "documentation":"<p>A leaf node condition which can be used to specify a string condition.</p> <note> <p>The currently supported values for <code>FieldName</code> are <code>name</code>, <code>description</code>, <code>status</code>, <code>type</code>, <code>createdUser</code>, <code>lastModifiedUser</code>, and <code>ownerId</code>.</p> </note>"
+        },
+        "DateTimeCondition":{
+          "shape":"DateTimeCondition",
+          "documentation":"<p>A leaf node condition which can be used to specify a date and time condition.</p>"
+        }
+      },
+      "documentation":"<p>The search criteria to be used to return analytics dashboards.</p>"
+    },
+    "AnalyticsDashboardSearchCriteriaList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsDashboardSearchCriteria"}
+    },
+    "AnalyticsDashboardSearchFilter":{
+      "type":"structure",
+      "members":{
+        "TagFilter":{
+          "shape":"ControlPlaneTagFilter",
+          "documentation":"<p>An object that can be used to specify tag conditions inside the <code>SearchFilter</code>. This accepts an OR of AND (List of List) input where:</p> <ul> <li> <p>The top level list specifies conditions that need to be applied with OR operator.</p> </li> <li> <p>The inner list specifies conditions that need to be applied with AND operator.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Filters to apply when searching for analytics dashboards.</p>"
+    },
+    "AnalyticsDashboardStatus":{
+      "type":"string",
+      "documentation":"<p>The status of an analytics dashboard. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>.</p>",
+      "enum":[
+        "PUBLISHED",
+        "SAVED"
+      ]
+    },
+    "AnalyticsDashboardSummary":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Id",
+        "Name",
+        "Status",
+        "Type"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the dashboard.</p>"
+        },
+        "Id":{
+          "shape":"AnalyticsDashboardId",
+          "documentation":"<p>The identifier of the dashboard.</p>"
+        },
+        "Name":{
+          "shape":"AnalyticsDashboardName",
+          "documentation":"<p>The name of the dashboard.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsDashboardStatus",
+          "documentation":"<p>The status of the dashboard.</p>"
+        },
+        "Type":{
+          "shape":"AnalyticsDashboardType",
+          "documentation":"<p>The type of the dashboard.</p>"
+        },
+        "LastModifiedRegion":{
+          "shape":"RegionName",
+          "documentation":"<p>The Region where the dashboard was last modified.</p>"
+        },
+        "LastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp of when the dashboard was last modified.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about an analytics dashboard.</p>"
+    },
+    "AnalyticsDashboardSummaryList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsDashboardSummary"}
+    },
+    "AnalyticsDashboardTemplateType":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9_]+$"
+    },
+    "AnalyticsDashboardTemplateVersion":{
+      "type":"integer",
+      "min":1
+    },
+    "AnalyticsDashboardType":{
+      "type":"string",
+      "documentation":"<p>The type of an analytics dashboard. Valid values: <code>CUSTOMER_MANAGED</code> | <code>AWS_MANAGED</code>.</p>",
+      "enum":[
+        "CUSTOMER_MANAGED",
+        "AWS_MANAGED"
+      ]
+    },
+    "AnalyticsDashboardWidget":{
+      "type":"structure",
+      "members":{
+        "Id":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the saved widget to link.</p>"
+        },
+        "Name":{
+          "shape":"AnalyticsWidgetName",
+          "documentation":"<p>The name of an inline widget.</p>"
+        },
+        "Description":{
+          "shape":"AnalyticsWidgetDescription",
+          "documentation":"<p>The description of an inline widget.</p>"
+        },
+        "Presentation":{
+          "shape":"AnalyticsWidgetPresentation",
+          "documentation":"<p>The presentation of an inline widget, as a JSON string. Some presentation properties are required as indicated below.</p> <ul> <li> <p> <code>Type</code>: The presentation type for the widget. Valid values are: <code>SUMMARY_ROW</code> | <code>TABLE</code> | <code>CHART</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>ColSpan</code>: The column span of the widget.</p> <p>Valid Range: Minimum value of 1. Maximum value of 6.</p> <p>Required: Yes</p> </li> <li> <p> <code>RowSpan</code>: The row span of the widget.</p> <p>Valid Range: Minimum value of 1. Maximum value of 100.</p> <p>Required: Yes</p> </li> <li> <p> <code>PageSize</code>: The page size of the widget, for a <code>TABLE</code> or <code>CHART</code> type.</p> <p>Valid Range: Minimum value of 1. Maximum value of 200.</p> <p>Required: No</p> </li> <li> <p> <code>Layout</code>: The layout for the widget. It applies to type <code>CHART</code>. Valid values are: <code>VERTICAL</code> | <code>HORIZONTAL</code>. It defaults to <code>VERTICAL</code>.</p> <p>Required: No</p> </li> <li> <p> <code>StackingProperties</code>: The stacking properties for the widget, which enables series stacking. It applies to type <code>CHART</code>. It includes the following:</p> <ul> <li> <p> <code>Id</code>: The identifier of the second grouping set to enable stacking on.</p> </li> </ul> <p>Required: No</p> </li> <li> <p> <code>Mark</code>: The mark applied to all data for the widget. It applies to type <code>CHART</code>. Valid values are: <code>BAR</code> | <code>LINE</code>.</p> <p>Required: No</p> </li> <li> <p> <code>ExpandAll</code>: The display setting for rows to be all expanded, for a <code>TABLE</code> type. Valid values are: <code>true</code> | <code>false</code>. It defaults to <code>false</code>.</p> <p>Required: No</p> </li> <li> <p> <code>Annotations</code>: The annotations for the widget. It applies to type <code>CHART</code>. It includes the following:</p> <ul> <li> <p> <code>Mark</code>: The mark for the annotation. Valid values are: <code>LINE</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>AnnotationType</code>: The type for the annotation. Valid values are: </p> <ul> <li> <p> <code>LAST_UPDATE</code>: The most recent metric update. Useful for intraday timeseries charts.</p> </li> </ul> <p>Required: Yes</p> </li> <li> <p> <code>Points</code>: The points for the annotation. It includes the following:</p> <ul> <li> <p> <code>X</code>: The point on the x-axis. Can be set to <code>{now}</code> for when <code>LAST_UPDATE</code> is set for the type.</p> </li> </ul> <p>Required: Yes</p> </li> </ul> <p>Required: No</p> </li> </ul>"
+        },
+        "FilterOptions":{
+          "shape":"AnalyticsFilterOptionList",
+          "documentation":"<p>The filters that users viewing an inline widget can change.</p>"
+        },
+        "MetricConfiguration":{
+          "shape":"AnalyticsDashboardMetricConfiguration",
+          "documentation":"<p>The metric configuration of the widget. For an inline widget, this defines the metrics. For a linked widget, set only <code>Overrides</code>.</p>"
+        },
+        "TemplateType":{
+          "shape":"AnalyticsWidgetTemplateType",
+          "documentation":"<p>The template type of an inline widget. This is only relevant for Amazon Web Services managed widget templates.</p>"
+        },
+        "TemplateVersion":{
+          "shape":"AnalyticsWidgetTemplateVersion",
+          "documentation":"<p>The template version of an inline widget. This is only relevant for Amazon Web Services managed widget templates.</p>",
+          "box":true
+        },
+        "RefId":{
+          "shape":"AnalyticsWidgetRefId",
+          "documentation":"<p>The reference ID of the widget on this dashboard. If you leave it out, Connect Customer generates a new one on every create and update, so set it when the reference ID must stay stable.</p>"
+        },
+        "Overrides":{
+          "shape":"AnalyticsWidgetOverrides",
+          "documentation":"<p>Overrides for a linked saved widget, as a JSON string.</p> <ul> <li> <p> <code>Name</code>: The name for the widget. </p> </li> <li> <p> <code>ColSpan</code>: The column span of the widget.</p> <p>Valid Range: Minimum value of 1. Maximum value of 6.</p> </li> <li> <p> <code>RowSpan</code>: The row span of the widget.</p> <p>Valid Range: Minimum value of 1. Maximum value of 100.</p> </li> <li> <p> <code>PageSize</code>: The page size of the widget, for a <code>TABLE</code> or <code>CHART</code> type.</p> <p>Valid Range: Minimum value of 1. Maximum value of 200.</p> </li> <li> <p> <code>ExpandAll</code>: The display setting for rows to be all expanded, for a <code>TABLE</code> type. Valid values are: <code>true</code> | <code>false</code>. It defaults to <code>false</code>.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>A widget on a dashboard. A widget is either a link to a saved analytics widget or an inline widget. To link a saved widget, set <code>Id</code>, and optionally <code>RefId</code>, <code>Overrides</code>, and <code>MetricConfiguration.Overrides</code>. To define an inline widget, leave out <code>Id</code> and set <code>Name</code>, <code>Presentation</code>, and <code>MetricConfiguration</code>. The inline widget can also optionally include <code>Description</code>, <code>FilterOptions</code>, <code>RefId</code>, <code>TemplateType</code>, and <code>TemplateVersion</code>.</p>"
+    },
+    "AnalyticsDashboardWidgetList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsDashboardWidget"},
+      "max":11,
+      "min":1
+    },
     "AnalyticsDataAssociationResult":{
       "type":"structure",
       "members":{
@@ -8022,6 +8619,30 @@
       "type":"list",
       "member":{"shape":"AnalyticsDataAssociationResult"}
     },
+    "AnalyticsDataSegment":{
+      "type":"structure",
+      "members":{
+        "Id":{
+          "shape":"AnalyticsSegmentId",
+          "documentation":"<p>The identifier of the data segment. Valid values: <code>Initial</code> | <code>Benchmark</code>.</p>"
+        },
+        "TimeRange":{
+          "shape":"AnalyticsTimeRangeSegment",
+          "documentation":"<p>The time range of the data segment.</p>"
+        },
+        "Filters":{
+          "shape":"AnalyticsFilterSearchCriteria",
+          "documentation":"<p>The filters of the data segment.</p>"
+        }
+      },
+      "documentation":"<p>A data segment. A data segment has a time range or filters, which the metrics in a widget read from.</p>"
+    },
+    "AnalyticsDataSegmentList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsDataSegment"},
+      "max":2,
+      "min":0
+    },
     "AnalyticsDataSetsResult":{
       "type":"structure",
       "members":{
@@ -8040,6 +8661,187 @@
       "type":"list",
       "member":{"shape":"AnalyticsDataSetsResult"}
     },
+    "AnalyticsFilterKeyType":{
+      "type":"string",
+      "max":25,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9\\_\\-]+$"
+    },
+    "AnalyticsFilterOption":{
+      "type":"structure",
+      "members":{
+        "Id":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the filter.</p>"
+        }
+      },
+      "documentation":"<p>A filter that users viewing a dashboard or widget can change.</p>"
+    },
+    "AnalyticsFilterOptionList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsFilterOption"},
+      "max":100,
+      "min":0
+    },
+    "AnalyticsFilterSearchCriteria":{
+      "type":"structure",
+      "members":{
+        "OrConditions":{
+          "shape":"AnalyticsFilterSearchCriteriaList",
+          "documentation":"<p>Criteria of which at least one must match.</p>"
+        },
+        "AndConditions":{
+          "shape":"AnalyticsFilterSearchCriteriaList",
+          "documentation":"<p>Criteria that must all match.</p>"
+        },
+        "NumberCondition":{
+          "shape":"AnalyticsNumberFilterCondition",
+          "documentation":"<p>A condition on a number value.</p>"
+        },
+        "StringCondition":{
+          "shape":"AnalyticsStringFilterCondition",
+          "documentation":"<p>A condition on a string value.</p>"
+        },
+        "BooleanCondition":{
+          "shape":"AnalyticsBooleanFilterCondition",
+          "documentation":"<p>A condition on a boolean value.</p>"
+        },
+        "MetricCondition":{
+          "shape":"AnalyticsMetricFilterCondition",
+          "documentation":"<p>A condition on a metric value.</p>"
+        },
+        "TagCondition":{
+          "shape":"AnalyticsTagFilterCondition",
+          "documentation":"<p>A condition on resource tags.</p>"
+        }
+      },
+      "documentation":"<p>Filter criteria. Combine conditions with <code>AndConditions</code> and <code>OrConditions</code>. Set one condition type, or one combination, per criteria.</p>"
+    },
+    "AnalyticsFilterSearchCriteriaList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsFilterSearchCriteria"},
+      "max":100,
+      "min":0
+    },
+    "AnalyticsMetricConditionComparison":{
+      "type":"string",
+      "documentation":"<p>The comparison operator of a metric condition. Valid values: <code>LESSER</code> | <code>LESSER_OR_EQUAL</code> | <code>GREATER</code> | <code>GREATER_OR_EQUAL</code> | <code>EQUAL</code> | <code>NOT_APPLICABLE</code>.</p>",
+      "enum":[
+        "LESSER",
+        "LESSER_OR_EQUAL",
+        "GREATER",
+        "GREATER_OR_EQUAL",
+        "EQUAL",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "AnalyticsMetricConfigurationOverrides":{
+      "type":"structure",
+      "members":{
+        "SortOrder":{
+          "shape":"AnalyticsWidgetSortOrder",
+          "documentation":"<p>The sort order to use instead of the sort order of the saved widget.</p>"
+        },
+        "Filters":{
+          "shape":"AnalyticsFilterSearchCriteria",
+          "documentation":"<p>The filters to use instead of the filters of the saved widget.</p>"
+        }
+      },
+      "documentation":"<p>Overrides for the metric configuration of a linked saved widget.</p>"
+    },
+    "AnalyticsMetricDefinition":{
+      "type":"structure",
+      "members":{
+        "MetricId":{
+          "shape":"MetricId",
+          "documentation":"<p>The identifier of the metric.</p>"
+        },
+        "MetricExpression":{
+          "shape":"MetricExpression",
+          "documentation":"<p>A metric expression that combines the metrics in <code>MetricExpressionComponents</code>, for example <code>PERCENTAGE(m0, m1)</code>.</p>"
+        },
+        "MetricExpressionComponents":{
+          "shape":"AnalyticsMetricExpressionComponentsList",
+          "documentation":"<p>The metrics that are used in the expression.</p>"
+        },
+        "SegmentId":{
+          "shape":"AnalyticsSegmentId",
+          "documentation":"<p>The data segment that the metric reads.</p>"
+        },
+        "Alias":{
+          "shape":"MetricAlias",
+          "documentation":"<p>The alias of the metric.</p>"
+        },
+        "MetricFilters":{
+          "shape":"MetricFiltersV2List",
+          "documentation":"<p>The filters of the metric.</p>"
+        },
+        "Thresholds":{
+          "shape":"MetricThresholdList",
+          "documentation":"<p>The thresholds of the metric.</p>"
+        }
+      },
+      "documentation":"<p>The metric to show, as a metric ID or a metric expression.</p>"
+    },
+    "AnalyticsMetricExpressionComponent":{
+      "type":"structure",
+      "members":{
+        "MetricId":{
+          "shape":"MetricId",
+          "documentation":"<p>The identifier of the metric.</p>"
+        },
+        "SegmentId":{
+          "shape":"AnalyticsSegmentId",
+          "documentation":"<p>The data segment that the metric reads.</p>"
+        },
+        "Alias":{
+          "shape":"MetricAlias",
+          "documentation":"<p>The alias that is used for the metric in the expression.</p>"
+        },
+        "Thresholds":{
+          "shape":"MetricThresholdList",
+          "documentation":"<p>The thresholds of the metric.</p>"
+        },
+        "MetricFilters":{
+          "shape":"MetricFiltersV2List",
+          "documentation":"<p>The filters of the metric.</p>"
+        },
+        "DropLastGrouping":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to drop the last grouping for this component.</p>",
+          "box":true
+        }
+      },
+      "documentation":"<p>A metric that is used inside a metric expression.</p>"
+    },
+    "AnalyticsMetricExpressionComponentsList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsMetricExpressionComponent"},
+      "max":5,
+      "min":0
+    },
+    "AnalyticsMetricFilterCondition":{
+      "type":"structure",
+      "required":[
+        "MetricAlias",
+        "Comparison"
+      ],
+      "members":{
+        "MetricAlias":{
+          "shape":"MetricAlias",
+          "documentation":"<p>The alias of the metric.</p>"
+        },
+        "Comparison":{
+          "shape":"AnalyticsMetricConditionComparison",
+          "documentation":"<p>The comparison operator. Valid values: <code>LESSER</code> | <code>LESSER_OR_EQUAL</code> | <code>GREATER</code> | <code>GREATER_OR_EQUAL</code> | <code>EQUAL</code> | <code>NOT_APPLICABLE</code>.</p>"
+        },
+        "Values":{
+          "shape":"AnalyticsWidgetDoubleList",
+          "documentation":"<p>The values to compare against.</p>"
+        }
+      },
+      "documentation":"<p>A condition on a metric value.</p>"
+    },
     "AnalyticsMode":{
       "type":"string",
       "enum":[
@@ -8052,6 +8854,543 @@
     "AnalyticsModes":{
       "type":"list",
       "member":{"shape":"AnalyticsMode"}
+    },
+    "AnalyticsNumberConditionComparison":{
+      "type":"string",
+      "documentation":"<p>The comparison operator of a number condition. Valid values: <code>LESSER</code> | <code>LESSER_OR_EQUAL</code> | <code>GREATER</code> | <code>GREATER_OR_EQUAL</code> | <code>BETWEEN</code> | <code>EQUAL</code>.</p>",
+      "enum":[
+        "LESSER",
+        "LESSER_OR_EQUAL",
+        "GREATER",
+        "GREATER_OR_EQUAL",
+        "BETWEEN",
+        "EQUAL"
+      ]
+    },
+    "AnalyticsNumberFilterCondition":{
+      "type":"structure",
+      "required":[
+        "Key",
+        "Comparison",
+        "Values"
+      ],
+      "members":{
+        "Key":{
+          "shape":"String",
+          "documentation":"<p>The filter key.</p>"
+        },
+        "Comparison":{
+          "shape":"AnalyticsNumberConditionComparison",
+          "documentation":"<p>The comparison operator. Valid values: <code>LESSER</code> | <code>LESSER_OR_EQUAL</code> | <code>GREATER</code> | <code>GREATER_OR_EQUAL</code> | <code>BETWEEN</code> | <code>EQUAL</code>.</p>"
+        },
+        "Values":{
+          "shape":"AnalyticsWidgetDoubleList",
+          "documentation":"<p>The values to compare against.</p>"
+        },
+        "FilterKeyType":{
+          "shape":"AnalyticsFilterKeyType",
+          "documentation":"<p>The type of the filter key.</p>"
+        },
+        "Unit":{
+          "shape":"AnalyticsWidgetUnit",
+          "documentation":"<p>The unit of the values. Valid values: <code>SECONDS</code> | <code>MINUTES</code> | <code>HOURS</code> | <code>DAYS</code>.</p>"
+        }
+      },
+      "documentation":"<p>A condition on a number value.</p>"
+    },
+    "AnalyticsSegmentId":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"^[a-zA-Z_][a-zA-Z0-9_]*$"
+    },
+    "AnalyticsStringConditionComparison":{
+      "type":"string",
+      "documentation":"<p>The comparison operator of a string condition. Valid values: <code>MATCHES_ANY</code> | <code>NOT_EXISTS</code>.</p>",
+      "enum":[
+        "MATCHES_ANY",
+        "NOT_EXISTS"
+      ]
+    },
+    "AnalyticsStringFilterCondition":{
+      "type":"structure",
+      "required":[
+        "Key",
+        "Comparison"
+      ],
+      "members":{
+        "Key":{
+          "shape":"String",
+          "documentation":"<p>The filter key.</p>"
+        },
+        "Comparison":{
+          "shape":"AnalyticsStringConditionComparison",
+          "documentation":"<p>The comparison operator. Valid values: <code>MATCHES_ANY</code> | <code>NOT_EXISTS</code>.</p>"
+        },
+        "Values":{
+          "shape":"AnalyticsWidgetStringList",
+          "documentation":"<p>The values to compare against.</p>"
+        },
+        "FilterKeyType":{
+          "shape":"AnalyticsFilterKeyType",
+          "documentation":"<p>The type of the filter key.</p>"
+        }
+      },
+      "documentation":"<p>A condition on a string value.</p>"
+    },
+    "AnalyticsTagFilterCondition":{
+      "type":"structure",
+      "required":["ResourceType"],
+      "members":{
+        "ResourceType":{
+          "shape":"String",
+          "documentation":"<p>The resource type that the tags belong to.</p>"
+        },
+        "Values":{
+          "shape":"AnalyticsTagFilterValueList",
+          "documentation":"<p>The tags to match.</p>"
+        }
+      },
+      "documentation":"<p>A condition on resource tags.</p>"
+    },
+    "AnalyticsTagFilterValue":{
+      "type":"structure",
+      "required":[
+        "Key",
+        "Value"
+      ],
+      "members":{
+        "Key":{
+          "shape":"String",
+          "documentation":"<p>The tag key.</p>"
+        },
+        "Value":{
+          "shape":"String",
+          "documentation":"<p>The tag value.</p>"
+        }
+      },
+      "documentation":"<p>A tag key and value.</p>"
+    },
+    "AnalyticsTagFilterValueList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsTagFilterValue"}
+    },
+    "AnalyticsTimeRangeSegment":{
+      "type":"structure",
+      "required":["Start"],
+      "members":{
+        "Start":{
+          "shape":"AnalyticsWidgetTimeRangeValue",
+          "documentation":"<p>The start of the time range, for example <code>now-15m</code>.</p>"
+        },
+        "End":{
+          "shape":"AnalyticsWidgetTimeRangeValue",
+          "documentation":"<p>The end of the time range, for example <code>now</code>.</p>"
+        },
+        "Timezone":{
+          "shape":"AnalyticsWidgetTimezone",
+          "documentation":"<p>The time zone of the time range, for example <code>America/Los_Angeles</code>.</p>"
+        }
+      },
+      "documentation":"<p>The time range of a data segment.</p>"
+    },
+    "AnalyticsWidgetCategory":{
+      "type":"string",
+      "max":25,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9\\_\\-]+$"
+    },
+    "AnalyticsWidgetDefaultResourceType":{
+      "type":"string",
+      "max":25,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9\\_\\-]+$"
+    },
+    "AnalyticsWidgetDefinition":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Id",
+        "Name",
+        "Status",
+        "Type",
+        "Presentation",
+        "MetricConfiguration"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the widget.</p>"
+        },
+        "Id":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the widget.</p>"
+        },
+        "Name":{
+          "shape":"AnalyticsWidgetName",
+          "documentation":"<p>The name of the widget.</p>"
+        },
+        "Description":{
+          "shape":"AnalyticsWidgetDescription",
+          "documentation":"<p>The description of the widget.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsWidgetStatus",
+          "documentation":"<p>The status of the widget. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>.</p>"
+        },
+        "Type":{
+          "shape":"AnalyticsWidgetType",
+          "documentation":"<p>The type of the widget. Valid values: <code>CUSTOMER_MANAGED</code> | <code>AWS_MANAGED</code>.</p>"
+        },
+        "Category":{
+          "shape":"AnalyticsWidgetCategory",
+          "documentation":"<p>The category of the widget.</p>"
+        },
+        "Presentation":{
+          "shape":"AnalyticsWidgetPresentation",
+          "documentation":"<p>The presentation of the widget, as a JSON string.</p> <ul> <li> <p> <code>Type</code>: The presentation type for the widget. Valid values are: <code>SUMMARY_ROW</code> | <code>TABLE</code> | <code>CHART</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>ColSpan</code>: The column span of the widget.</p> <p>Valid Range: Minimum value of 1. Maximum value of 6.</p> <p>Required: Yes</p> </li> <li> <p> <code>RowSpan</code>: The row span of the widget.</p> <p>Valid Range: Minimum value of 1. Maximum value of 100.</p> <p>Required: Yes</p> </li> <li> <p> <code>PageSize</code>: The page size of the widget, for a <code>TABLE</code> or <code>CHART</code> type.</p> <p>Valid Range: Minimum value of 1. Maximum value of 200.</p> <p>Required: No</p> </li> <li> <p> <code>Layout</code>: The layout for the widget. It applies to type <code>CHART</code>. Valid values are: <code>VERTICAL</code> | <code>HORIZONTAL</code>. It defaults to <code>VERTICAL</code>.</p> <p>Required: No</p> </li> <li> <p> <code>StackingProperties</code>: The stacking properties for the widget, which enables series stacking. It applies to type <code>CHART</code>. It includes the following:</p> <ul> <li> <p> <code>Id</code>: The identifier of the second grouping set to enable stacking on.</p> </li> </ul> <p>Required: No</p> </li> <li> <p> <code>Mark</code>: The mark applied to all data for the widget. It applies to type <code>CHART</code>. Valid values are: <code>BAR</code> | <code>LINE</code>.</p> <p>Required: No</p> </li> <li> <p> <code>ExpandAll</code>: The display setting for rows to be all expanded, for a <code>TABLE</code> type. Valid values are: <code>true</code> | <code>false</code>. It defaults to <code>false</code>.</p> <p>Required: No</p> </li> <li> <p> <code>Annotations</code>: The annotations for the widget. It applies to type <code>CHART</code>. It includes the following:</p> <ul> <li> <p> <code>Mark</code>: The mark for the annotation. Valid values are: <code>LINE</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>AnnotationType</code>: The type for the annotation. Valid values are:</p> <ul> <li> <p> <code>LAST_UPDATE</code>: The most recent metric update. Useful for intraday timeseries charts.</p> </li> </ul> <p>Required: Yes</p> </li> <li> <p> <code>Points</code>: The points for the annotation. It includes the following:</p> <ul> <li> <p> <code>X</code>: The point on the x-axis. Can be set to <code>{now}</code> for when <code>LAST_UPDATE</code> is set for the type.</p> </li> </ul> <p>Required: Yes</p> </li> </ul> <p>Required: No</p> </li> </ul>"
+        },
+        "MetricConfiguration":{
+          "shape":"AnalyticsWidgetMetricConfiguration",
+          "documentation":"<p>The metric configuration of the widget.</p>"
+        },
+        "CreatedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp of when the widget was created.</p>"
+        },
+        "CreatedUser":{
+          "shape":"CreatedByInfo",
+          "documentation":"<p>The user or identity that created the widget.</p>"
+        },
+        "LastModifiedRegion":{
+          "shape":"RegionName",
+          "documentation":"<p>The Region where the widget was last modified.</p>"
+        },
+        "LastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp of when the widget was last modified.</p>"
+        },
+        "LastModifiedUser":{
+          "shape":"CreatedByInfo",
+          "documentation":"<p>The user or identity that last modified the widget.</p>"
+        },
+        "TemplateType":{
+          "shape":"AnalyticsWidgetTemplateType",
+          "documentation":"<p>The template type that the widget was created from. This is mostly relevant for Amazon Web Services managed widget templates.</p>"
+        },
+        "TemplateVersion":{
+          "shape":"AnalyticsWidgetTemplateVersion",
+          "documentation":"<p>The template version that the widget was created from. This is mostly relevant for Amazon Web Services managed widget templates.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource. For example, { \"Tags\": {\"key1\":\"value1\", \"key2\":\"value2\"} }.</p>"
+        }
+      },
+      "documentation":"<p>Contains the full definition of an analytics widget.</p>"
+    },
+    "AnalyticsWidgetDefinitionList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsWidgetDefinition"}
+    },
+    "AnalyticsWidgetDescription":{
+      "type":"string",
+      "max":500,
+      "min":0
+    },
+    "AnalyticsWidgetDoubleList":{
+      "type":"list",
+      "member":{"shape":"Double"},
+      "max":100,
+      "min":1
+    },
+    "AnalyticsWidgetGrouping":{
+      "type":"structure",
+      "members":{
+        "Id":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the grouping.</p>"
+        },
+        "DisplayProperties":{
+          "shape":"AnalyticsWidgetGroupingDisplayProperties",
+          "documentation":"<p>The display properties of the grouping, as a JSON string.</p> <ul> <li> <p> <code>RenderForm</code>: The way the grouping will be rendered. Valid values are: <code>TEXT</code> | <code>LINK</code>.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>A grouping of the widget data.</p>"
+    },
+    "AnalyticsWidgetGroupingDisplayProperties":{
+      "type":"string",
+      "max":10000,
+      "min":1
+    },
+    "AnalyticsWidgetGroupingList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsWidgetGrouping"},
+      "max":5,
+      "min":0
+    },
+    "AnalyticsWidgetId":{
+      "type":"string",
+      "max":150,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9\\_\\-]+$"
+    },
+    "AnalyticsWidgetMetric":{
+      "type":"structure",
+      "required":["MetricDefinition"],
+      "members":{
+        "MetricDefinition":{
+          "shape":"AnalyticsMetricDefinition",
+          "documentation":"<p>The metric to show, as a metric ID or a metric expression.</p>"
+        },
+        "DisplayProperties":{
+          "shape":"AnalyticsWidgetMetricDisplayProperties",
+          "documentation":"<p>The display properties of the metric, as a JSON string.</p> <ul> <li> <p> <code>Mark</code>: The mark applied to this metric. It applies to widget presentation type <code>CHART</code>. Valid values are: <code>BAR</code> | <code>LINE</code>.</p> </li> <li> <p> <code>CellType</code>: The cell format for the specified metric, for a <code>TABLE</code> presentation type. Valid values are: <code>MINI_BAR_CHART</code> | <code>MINI_PROGRESS_BAR</code>.</p> </li> <li> <p> <code>Width</code>: The width for the specified metric, for a <code>TABLE</code> presentation type.</p> </li> <li> <p> <code>ConditionalFormats</code>: The conditional formats for the widget, defined as a list. Each list item includes the following:</p> <ul> <li> <p> <code>Color</code>: The color for the conditional format. Valid values are: <code>RED</code> | <code>YELLOW</code> | <code>GREEN</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>AndConditions</code>: The list of conditions (defined by Condition below) to match in order to display the above color.</p> <p>Required: Yes if Condition is not defined</p> </li> <li> <p> <code>Condition</code>: The condition to meet to display the above color. It includes the following:</p> <ul> <li> <p> <code>MetricAlias</code>: The point on the x-axis. Can be set to <code>{now}</code> for when <code>LAST_UPDATE</code> is set for the type.</p> </li> <li> <p> <code>MetricAlias</code>: The alias for the metric set in <code>Metrics</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>Comparison</code>: The comparison to use for the metric. Valid values are: <code>MATCHES_ANY</code> | <code>LESSER</code> | <code>LESSER_OR_EQUAL</code> | <code>GREATER</code> | <code>GREATER_OR_EQUAL</code> | <code>BETWEEN</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>Values</code>: The value(s) set for comparison. It should include two values when using a comparison of <code>BETWEEN</code>.</p> <p>Required: Yes</p> </li> <li> <p> <code>Unit</code>: The unit to use for comparison. Can be set to <code>{now}</code> for when <code>LAST_UPDATE</code> is set for the type.</p> <p>Required: No</p> </li> </ul> <p>Required: Yes if AndConditions is not defined</p> </li> </ul> </li> <li> <p> <code>Tooltip</code>: The tooltip displayed next to the metric header. It includes the following:</p> <ul> <li> <p> <code>Content</code>: The content to be displayed in the tooltip.</p> </li> </ul> </li> </ul>"
+        },
+        "Overrides":{
+          "shape":"AnalyticsWidgetMetricOverrides",
+          "documentation":"<p>Overrides for the metric.</p>"
+        },
+        "Visibility":{
+          "shape":"AnalyticsWidgetMetricVisibility",
+          "documentation":"<p>The visibility of the metric.</p>"
+        }
+      },
+      "documentation":"<p>A metric shown in a widget.</p>"
+    },
+    "AnalyticsWidgetMetricConfiguration":{
+      "type":"structure",
+      "required":["Metrics"],
+      "members":{
+        "Metrics":{
+          "shape":"AnalyticsWidgetMetricList",
+          "documentation":"<p>The metrics shown in the widget.</p>"
+        },
+        "DataSegments":{
+          "shape":"AnalyticsDataSegmentList",
+          "documentation":"<p>The data segments of the widget.</p>"
+        },
+        "Groupings":{
+          "shape":"AnalyticsWidgetGroupingList",
+          "documentation":"<p>The groupings of the widget data.</p>"
+        },
+        "SortOrder":{
+          "shape":"AnalyticsWidgetSortOrder",
+          "documentation":"<p>The sort order of the widget data.</p>"
+        },
+        "Filters":{
+          "shape":"AnalyticsFilterSearchCriteria",
+          "documentation":"<p>The filters applied to the widget data.</p>"
+        },
+        "DefaultResourceType":{
+          "shape":"AnalyticsWidgetDefaultResourceType",
+          "documentation":"<p>The default resource type of the widget.</p>"
+        }
+      },
+      "documentation":"<p>The metric configuration of a widget.</p>"
+    },
+    "AnalyticsWidgetMetricDisplayProperties":{
+      "type":"string",
+      "max":10000,
+      "min":1
+    },
+    "AnalyticsWidgetMetricList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsWidgetMetric"},
+      "max":40,
+      "min":1
+    },
+    "AnalyticsWidgetMetricOverrides":{
+      "type":"structure",
+      "members":{
+        "Name":{
+          "shape":"AnalyticsWidgetName",
+          "documentation":"<p>The display name of the metric.</p>"
+        }
+      },
+      "documentation":"<p>Overrides for a widget metric.</p>"
+    },
+    "AnalyticsWidgetMetricVisibility":{
+      "type":"string",
+      "max":25,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9\\_\\-]+$"
+    },
+    "AnalyticsWidgetName":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "AnalyticsWidgetOverrides":{
+      "type":"string",
+      "max":10000,
+      "min":1
+    },
+    "AnalyticsWidgetPresentation":{
+      "type":"string",
+      "max":10000,
+      "min":1
+    },
+    "AnalyticsWidgetRefId":{
+      "type":"string",
+      "max":150,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9\\_\\-:/$]+$"
+    },
+    "AnalyticsWidgetSearchCriteria":{
+      "type":"structure",
+      "members":{
+        "OrConditions":{
+          "shape":"AnalyticsWidgetSearchCriteriaList",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>OR</code> condition.</p>"
+        },
+        "AndConditions":{
+          "shape":"AnalyticsWidgetSearchCriteriaList",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>AND</code> condition.</p>"
+        },
+        "StringCondition":{
+          "shape":"StringCondition",
+          "documentation":"<p>A leaf node condition which can be used to specify a string condition.</p> <note> <p>The currently supported values for <code>FieldName</code> are <code>name</code>, <code>description</code>, <code>status</code>, <code>type</code>, <code>createdUser</code>, and <code>lastModifiedUser</code>.</p> </note>"
+        },
+        "DateTimeCondition":{
+          "shape":"DateTimeCondition",
+          "documentation":"<p>A leaf node condition which can be used to specify a date and time condition.</p>"
+        }
+      },
+      "documentation":"<p>The search criteria to be used to return analytics widgets.</p>"
+    },
+    "AnalyticsWidgetSearchCriteriaList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsWidgetSearchCriteria"}
+    },
+    "AnalyticsWidgetSearchFilter":{
+      "type":"structure",
+      "members":{
+        "TagFilter":{
+          "shape":"ControlPlaneTagFilter",
+          "documentation":"<p>An object that can be used to specify tag conditions inside the <code>SearchFilter</code>. This accepts an OR of AND (List of List) input where:</p> <ul> <li> <p>The top level list specifies conditions that need to be applied with OR operator.</p> </li> <li> <p>The inner list specifies conditions that need to be applied with AND operator.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Filters to apply when searching for analytics widgets.</p>"
+    },
+    "AnalyticsWidgetSortDirection":{
+      "type":"string",
+      "documentation":"<p>The sort direction of widget data. Valid values: <code>ASC</code> | <code>DESC</code>.</p>",
+      "enum":[
+        "ASC",
+        "DESC"
+      ]
+    },
+    "AnalyticsWidgetSortOrder":{
+      "type":"structure",
+      "members":{
+        "MetricAlias":{
+          "shape":"MetricAlias",
+          "documentation":"<p>The alias of the metric to sort by.</p>"
+        },
+        "Direction":{
+          "shape":"AnalyticsWidgetSortDirection",
+          "documentation":"<p>The sort direction. Valid values: <code>ASC</code> | <code>DESC</code>.</p>"
+        }
+      },
+      "documentation":"<p>The sort order of the widget data.</p>"
+    },
+    "AnalyticsWidgetStatus":{
+      "type":"string",
+      "documentation":"<p>The status of an analytics widget. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>.</p>",
+      "enum":[
+        "PUBLISHED",
+        "SAVED"
+      ]
+    },
+    "AnalyticsWidgetStringList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "max":100,
+      "min":1
+    },
+    "AnalyticsWidgetSummary":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Id",
+        "Name",
+        "Status",
+        "Type"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the widget.</p>"
+        },
+        "Id":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the widget.</p>"
+        },
+        "Name":{
+          "shape":"AnalyticsWidgetName",
+          "documentation":"<p>The name of the widget.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsWidgetStatus",
+          "documentation":"<p>The status of the widget.</p>"
+        },
+        "Type":{
+          "shape":"AnalyticsWidgetType",
+          "documentation":"<p>The type of the widget.</p>"
+        },
+        "LastModifiedRegion":{
+          "shape":"RegionName",
+          "documentation":"<p>The Region where the widget was last modified.</p>"
+        },
+        "LastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp of when the widget was last modified.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about an analytics widget.</p>"
+    },
+    "AnalyticsWidgetSummaryList":{
+      "type":"list",
+      "member":{"shape":"AnalyticsWidgetSummary"}
+    },
+    "AnalyticsWidgetTemplateType":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9_]+$"
+    },
+    "AnalyticsWidgetTemplateVersion":{
+      "type":"integer",
+      "min":1
+    },
+    "AnalyticsWidgetTimeRangeValue":{
+      "type":"string",
+      "max":25,
+      "min":1
+    },
+    "AnalyticsWidgetTimezone":{
+      "type":"string",
+      "max":50,
+      "min":1
+    },
+    "AnalyticsWidgetType":{
+      "type":"string",
+      "documentation":"<p>The type of an analytics widget. Valid values: <code>CUSTOMER_MANAGED</code> | <code>AWS_MANAGED</code>.</p>",
+      "enum":[
+        "CUSTOMER_MANAGED",
+        "AWS_MANAGED"
+      ]
+    },
+    "AnalyticsWidgetUnit":{
+      "type":"string",
+      "documentation":"<p>The unit of a value in a widget. Valid values: <code>SECONDS</code> | <code>MINUTES</code> | <code>HOURS</code> | <code>DAYS</code>.</p>",
+      "enum":[
+        "SECONDS",
+        "MINUTES",
+        "HOURS",
+        "DAYS"
+      ]
     },
     "AnswerMachineDetectionConfig":{
       "type":"structure",
@@ -9230,7 +10569,7 @@
         },
         "IsDefault":{
           "shape":"Boolean",
-          "documentation":"<p>Shows whether the authentication profile is the default authentication profile for the Connect Customer instance. The default authentication profile applies to all agents in an Connect Customer instance, unless overridden by another authentication profile.</p>"
+          "documentation":"<p>Shows whether the authentication profile is the default authentication profile for the Connect Customer instance. The default authentication profile applies to all agents in a Connect Customer instance, unless overridden by another authentication profile.</p>"
         },
         "CreatedTime":{
           "shape":"Timestamp",
@@ -9300,7 +10639,7 @@
         },
         "IsDefault":{
           "shape":"Boolean",
-          "documentation":"<p>Shows whether the authentication profile is the default authentication profile for the Connect Customer instance. The default authentication profile applies to all agents in an Connect Customer instance, unless overridden by another authentication profile.</p>"
+          "documentation":"<p>Shows whether the authentication profile is the default authentication profile for the Connect Customer instance. The default authentication profile applies to all agents in a Connect Customer instance, unless overridden by another authentication profile.</p>"
         },
         "LastModifiedTime":{
           "shape":"Timestamp",
@@ -10824,7 +12163,7 @@
         },
         "AgentInfo":{
           "shape":"AgentInfo",
-          "documentation":"<p>Information about the agent who accepted the contact.</p>"
+          "documentation":"<p>This field contains information about the agent who connected to the contact or, for outbound campaign contacts in preview dialing mode, the agent who accepted the contact.</p>"
         },
         "InitiationTimestamp":{
           "shape":"timestamp",
@@ -12443,6 +13782,163 @@
         "AgentStatusId":{
           "shape":"AgentStatusId",
           "documentation":"<p>The identifier of the agent status.</p>"
+        }
+      }
+    },
+    "CreateAnalyticsDashboardRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "Name",
+        "Status"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "Name":{
+          "shape":"AnalyticsDashboardName",
+          "documentation":"<p>The name of the dashboard.</p>"
+        },
+        "Description":{
+          "shape":"AnalyticsDashboardDescription",
+          "documentation":"<p>The description of the dashboard.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsDashboardStatus",
+          "documentation":"<p>The status of the dashboard. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>. Set to <code>PUBLISHED</code> to make the dashboard available to users, or <code>SAVED</code> to keep it in draft state.</p>"
+        },
+        "OwnerId":{
+          "shape":"AnalyticsDashboardOwnerId",
+          "documentation":"<p>The identifier of the owner of the dashboard. This would correspond to a Connect Customer user id.</p>",
+          "box":true
+        },
+        "DataSegments":{
+          "shape":"AnalyticsDataSegmentList",
+          "documentation":"<p>The data segments of the dashboard, which narrows the set of data to retrieve to a specified time range or filters. A dashboard has one or two data segments, and one of them must have the <code>Id</code> <code>Initial</code> with a time range set.</p>"
+        },
+        "Filters":{
+          "shape":"AnalyticsFilterSearchCriteria",
+          "documentation":"<p>The filters applied to all widgets on the dashboard.</p>"
+        },
+        "FilterOptions":{
+          "shape":"AnalyticsFilterOptionList",
+          "documentation":"<p>The filters that users viewing the dashboard can change.</p>"
+        },
+        "TemplateType":{
+          "shape":"AnalyticsDashboardTemplateType",
+          "documentation":"<p>The template type that the dashboard is created from.</p>"
+        },
+        "TemplateVersion":{
+          "shape":"AnalyticsDashboardTemplateVersion",
+          "documentation":"<p>The template version that the dashboard is created from.</p>",
+          "box":true
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource. For example, { \"Tags\": {\"key1\":\"value1\", \"key2\":\"value2\"} }.</p>"
+        },
+        "Widgets":{
+          "shape":"AnalyticsDashboardWidgetList",
+          "documentation":"<p>The widgets on the dashboard. A dashboard can have 1 to 11 widgets.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If not provided, the Amazon Web Services SDK populates this field. For more information about idempotency, see <a href=\"https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/\">Making retries safe with idempotent APIs</a>.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateAnalyticsDashboardResponse":{
+      "type":"structure",
+      "required":[
+        "DashboardArn",
+        "DashboardId"
+      ],
+      "members":{
+        "DashboardArn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the dashboard.</p>"
+        },
+        "DashboardId":{
+          "shape":"AnalyticsDashboardId",
+          "documentation":"<p>The identifier of the dashboard.</p>"
+        }
+      }
+    },
+    "CreateAnalyticsWidgetRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "Name",
+        "Status",
+        "Presentation",
+        "MetricConfiguration"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "Name":{
+          "shape":"AnalyticsWidgetName",
+          "documentation":"<p>The name of the widget.</p>"
+        },
+        "Description":{
+          "shape":"AnalyticsWidgetDescription",
+          "documentation":"<p>The description of the widget.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsWidgetStatus",
+          "documentation":"<p>The status of the widget. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>. Set to <code>PUBLISHED</code> to make the widget available for use in dashboards, or <code>SAVED</code> to keep it in draft state.</p>"
+        },
+        "Presentation":{
+          "shape":"AnalyticsWidgetPresentation",
+          "documentation":"<p>The presentation of the widget, as a JSON string.</p>"
+        },
+        "MetricConfiguration":{
+          "shape":"AnalyticsWidgetMetricConfiguration",
+          "documentation":"<p>The metric configuration of the widget, including its metrics, groupings, data segments, sort order, and filters.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource. For example, { \"Tags\": {\"key1\":\"value1\", \"key2\":\"value2\"} }.</p>"
+        },
+        "TemplateType":{
+          "shape":"AnalyticsWidgetTemplateType",
+          "documentation":"<p>The template type that the widget is created from. This is mostly relevant for Amazon Web Services managed widget templates.</p>"
+        },
+        "TemplateVersion":{
+          "shape":"AnalyticsWidgetTemplateVersion",
+          "documentation":"<p>The template version that the widget is created from. This is mostly relevant for Amazon Web Services managed widget templates.</p>",
+          "box":true
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If not provided, the Amazon Web Services SDK populates this field. For more information about idempotency, see <a href=\"https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/\">Making retries safe with idempotent APIs</a>.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateAnalyticsWidgetResponse":{
+      "type":"structure",
+      "required":[
+        "WidgetArn",
+        "WidgetId"
+      ],
+      "members":{
+        "WidgetArn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the widget.</p>"
+        },
+        "WidgetId":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the widget. Use it as the <code>Id</code> of a dashboard widget to link this widget from a dashboard.</p>"
         }
       }
     },
@@ -15696,6 +17192,56 @@
       "type":"structure",
       "members":{}
     },
+    "DeleteAnalyticsDashboardRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "DashboardId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "DashboardId":{
+          "shape":"AnalyticsDashboardId",
+          "documentation":"<p>The identifier of the dashboard to delete.</p>",
+          "location":"uri",
+          "locationName":"DashboardId"
+        }
+      }
+    },
+    "DeleteAnalyticsDashboardResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeleteAnalyticsWidgetRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "WidgetId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "WidgetId":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the widget to delete.</p>",
+          "location":"uri",
+          "locationName":"WidgetId"
+        }
+      }
+    },
+    "DeleteAnalyticsWidgetResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "DeleteAttachedFileRequest":{
       "type":"structure",
       "required":[
@@ -16800,6 +18346,68 @@
         }
       }
     },
+    "DescribeAnalyticsDashboardRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "DashboardId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "DashboardId":{
+          "shape":"AnalyticsDashboardId",
+          "documentation":"<p>The identifier of the dashboard.</p>",
+          "location":"uri",
+          "locationName":"DashboardId"
+        }
+      }
+    },
+    "DescribeAnalyticsDashboardResponse":{
+      "type":"structure",
+      "required":["Dashboard"],
+      "members":{
+        "Dashboard":{
+          "shape":"AnalyticsDashboardDefinition",
+          "documentation":"<p>The definition of the dashboard.</p>"
+        }
+      }
+    },
+    "DescribeAnalyticsWidgetRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "WidgetId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "WidgetId":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the widget.</p>",
+          "location":"uri",
+          "locationName":"WidgetId"
+        }
+      }
+    },
+    "DescribeAnalyticsWidgetResponse":{
+      "type":"structure",
+      "required":["Widget"],
+      "members":{
+        "Widget":{
+          "shape":"AnalyticsWidgetDefinition",
+          "documentation":"<p>The definition of the widget.</p>"
+        }
+      }
+    },
     "DescribeAttachedFilesConfigurationRequest":{
       "type":"structure",
       "required":[
@@ -17381,7 +18989,7 @@
         },
         "ReplicationConfiguration":{
           "shape":"ReplicationConfiguration",
-          "documentation":"<p>Status information about the replication process. This field is included only when you are using the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_ReplicateInstance.html\">ReplicateInstance</a> API to replicate an Connect Customer instance across Amazon Web Services Regions. For information about replicating Connect Customer instances, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/create-replica-connect-instance.html\">Create a replica of your existing Connect Customer instance</a> in the <i>Connect Customer Administrator Guide</i>.</p>"
+          "documentation":"<p>Status information about the replication process. This field is included only when you are using the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_ReplicateInstance.html\">ReplicateInstance</a> API to replicate a Connect Customer instance across Amazon Web Services Regions. For information about replicating Connect Customer instances, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/create-replica-connect-instance.html\">Create a replica of your existing Connect Customer instance</a> in the <i>Connect Customer Administrator Guide</i>.</p>"
         }
       }
     },
@@ -22939,7 +24547,7 @@
       "members":{
         "ResourceArn":{
           "shape":"ARN",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the resource. This includes the <code>instanceId</code> an Connect Customer instance.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource. This includes the <code>instanceId</code> a Connect Customer instance.</p>"
         },
         "StartTime":{
           "shape":"Timestamp",
@@ -24831,6 +26439,51 @@
         }
       }
     },
+    "ListAnalyticsDashboardsRequest":{
+      "type":"structure",
+      "required":["InstanceId"],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "Type":{
+          "shape":"AnalyticsDashboardType",
+          "documentation":"<p>The type of dashboards to list. Valid values: <code>CUSTOMER_MANAGED</code> | <code>AWS_MANAGED</code>.</p>",
+          "location":"querystring",
+          "locationName":"type"
+        },
+        "MaxResults":{
+          "shape":"MaxResult100",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "box":true,
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListAnalyticsDashboardsResponse":{
+      "type":"structure",
+      "required":["DashboardSummaryList"],
+      "members":{
+        "DashboardSummaryList":{
+          "shape":"AnalyticsDashboardSummaryList",
+          "documentation":"<p>The list of dashboard summaries.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
+        }
+      }
+    },
     "ListAnalyticsDataAssociationsRequest":{
       "type":"structure",
       "required":["InstanceId"],
@@ -24904,6 +26557,51 @@
         "Results":{
           "shape":"AnalyticsDataSetsResults",
           "documentation":"<p>An array of successful results: <code>DataSetId</code>, <code>DataSetName</code>. This is a paginated API, so <code>nextToken</code> is given if there are more results to be returned.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
+        }
+      }
+    },
+    "ListAnalyticsWidgetsRequest":{
+      "type":"structure",
+      "required":["InstanceId"],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "Type":{
+          "shape":"AnalyticsWidgetType",
+          "documentation":"<p>The type of widgets to list. Valid values: <code>CUSTOMER_MANAGED</code> | <code>AWS_MANAGED</code>.</p>",
+          "location":"querystring",
+          "locationName":"type"
+        },
+        "MaxResults":{
+          "shape":"MaxResult100",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "box":true,
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListAnalyticsWidgetsResponse":{
+      "type":"structure",
+      "required":["WidgetSummaryList"],
+      "members":{
+        "WidgetSummaryList":{
+          "shape":"AnalyticsWidgetSummaryList",
+          "documentation":"<p>The list of widget summaries.</p>"
         },
         "NextToken":{
           "shape":"NextToken",
@@ -28521,6 +30219,12 @@
       "max":2000,
       "min":1
     },
+    "MetricAlias":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"^[a-zA-Z_][a-zA-Z0-9_]*$"
+    },
     "MetricCalculation":{
       "type":"structure",
       "required":[
@@ -28701,6 +30405,11 @@
       "type":"string",
       "max":500,
       "min":0
+    },
+    "MetricExpression":{
+      "type":"string",
+      "max":1024,
+      "min":1
     },
     "MetricFilter":{
       "type":"structure",
@@ -28983,6 +30692,43 @@
     "MetricSummaryList":{
       "type":"list",
       "member":{"shape":"MetricSummary"}
+    },
+    "MetricThreshold":{
+      "type":"structure",
+      "required":[
+        "Comparison",
+        "ThresholdValue"
+      ],
+      "members":{
+        "Comparison":{
+          "shape":"MetricThresholdComparison",
+          "documentation":"<p>The comparison operator. Valid values: <code>LESSER</code> | <code>LESSER_OR_EQUAL</code> | <code>GREATER</code>.</p>"
+        },
+        "ThresholdValue":{
+          "shape":"ThresholdValue",
+          "documentation":"<p>The threshold value.</p>"
+        },
+        "Unit":{
+          "shape":"AnalyticsWidgetUnit",
+          "documentation":"<p>The unit of the threshold value. Valid values: <code>SECONDS</code> | <code>MINUTES</code> | <code>HOURS</code> | <code>DAYS</code>.</p>"
+        }
+      },
+      "documentation":"<p>A threshold on a metric.</p>"
+    },
+    "MetricThresholdComparison":{
+      "type":"string",
+      "documentation":"<p>The comparison operator of a metric threshold. Valid values: <code>LESSER</code> | <code>LESSER_OR_EQUAL</code> | <code>GREATER</code>.</p>",
+      "enum":[
+        "LESSER",
+        "LESSER_OR_EQUAL",
+        "GREATER"
+      ]
+    },
+    "MetricThresholdList":{
+      "type":"list",
+      "member":{"shape":"MetricThreshold"},
+      "max":1,
+      "min":0
     },
     "MetricType":{
       "type":"string",
@@ -34105,6 +35851,96 @@
         }
       }
     },
+    "SearchAnalyticsDashboardsRequest":{
+      "type":"structure",
+      "required":["InstanceId"],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResult100",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "box":true
+        },
+        "SearchFilter":{
+          "shape":"AnalyticsDashboardSearchFilter",
+          "documentation":"<p>Filters to be applied to search results.</p>"
+        },
+        "SearchCriteria":{
+          "shape":"AnalyticsDashboardSearchCriteria",
+          "documentation":"<p>The search criteria to be used to return dashboards.</p>"
+        }
+      }
+    },
+    "SearchAnalyticsDashboardsResponse":{
+      "type":"structure",
+      "required":["Dashboards"],
+      "members":{
+        "Dashboards":{
+          "shape":"AnalyticsDashboardDefinitionList",
+          "documentation":"<p>The dashboards that matched the search criteria.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
+        },
+        "ApproximateTotalCount":{
+          "shape":"ApproximateTotalCount",
+          "documentation":"<p>The approximate total number of dashboards that matched your search criteria.</p>"
+        }
+      }
+    },
+    "SearchAnalyticsWidgetsRequest":{
+      "type":"structure",
+      "required":["InstanceId"],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResult100",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "box":true
+        },
+        "SearchFilter":{
+          "shape":"AnalyticsWidgetSearchFilter",
+          "documentation":"<p>Filters to be applied to search results.</p>"
+        },
+        "SearchCriteria":{
+          "shape":"AnalyticsWidgetSearchCriteria",
+          "documentation":"<p>The search criteria to be used to return widgets.</p>"
+        }
+      }
+    },
+    "SearchAnalyticsWidgetsResponse":{
+      "type":"structure",
+      "required":["Widgets"],
+      "members":{
+        "Widgets":{
+          "shape":"AnalyticsWidgetDefinitionList",
+          "documentation":"<p>The widgets that matched the search criteria.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
+        },
+        "ApproximateTotalCount":{
+          "shape":"ApproximateTotalCount",
+          "documentation":"<p>The approximate total number of widgets that matched your search criteria.</p>"
+        }
+      }
+    },
     "SearchAvailablePhoneNumbersRequest":{
       "type":"structure",
       "required":[
@@ -36263,7 +38099,7 @@
     "SlaFieldValueUnionList":{
       "type":"list",
       "member":{"shape":"FieldValueUnion"},
-      "max":1
+      "max":50
     },
     "SlaName":{
       "type":"string",
@@ -36391,7 +38227,7 @@
         },
         "RelatedContactId":{
           "shape":"ContactId",
-          "documentation":"<p>The identifier of an Connect Customer contact related to the new assistant contact.</p> <note> <p>You cannot provide both <code>RelatedContactId</code> and <code>PersistentChat</code>.</p> </note>"
+          "documentation":"<p>The identifier of a Connect Customer contact related to the new assistant contact.</p> <note> <p>You cannot provide both <code>RelatedContactId</code> and <code>PersistentChat</code>.</p> </note>"
         }
       }
     },
@@ -36551,7 +38387,7 @@
         },
         "RelatedContactId":{
           "shape":"ContactId",
-          "documentation":"<p>The unique identifier for an Connect Customer contact. This identifier is related to the chat starting.</p> <note> <p>You cannot provide data for both RelatedContactId and PersistentChat. </p> </note>"
+          "documentation":"<p>The unique identifier for a Connect Customer contact. This identifier is related to the chat starting.</p> <note> <p>You cannot provide data for both RelatedContactId and PersistentChat. </p> </note>"
         },
         "SegmentAttributes":{
           "shape":"SegmentAttributes",
@@ -36970,7 +38806,7 @@
         "InitialTemplatedSystemMessage":{"shape":"TemplatedMessageConfig"},
         "RelatedContactId":{
           "shape":"ContactId",
-          "documentation":"<p>The unique identifier for an Connect Customer contact. This identifier is related to the contact starting.</p>"
+          "documentation":"<p>The unique identifier for a Connect Customer contact. This identifier is related to the contact starting.</p>"
         },
         "SupportedMessagingContentTypes":{
           "shape":"SupportedMessagingContentTypes",
@@ -37298,7 +39134,7 @@
         "ParticipantDetails":{"shape":"ParticipantDetails"},
         "RelatedContactId":{
           "shape":"ContactId",
-          "documentation":"<p>The unique identifier for an Connect Customer contact. This identifier is related to the contact starting.</p>"
+          "documentation":"<p>The unique identifier for a Connect Customer contact. This identifier is related to the contact starting.</p>"
         },
         "References":{
           "shape":"ContactReferences",
@@ -39013,6 +40849,177 @@
           "documentation":"<p>A number indicating the reset order of the agent status.</p>"
         }
       }
+    },
+    "UpdateAnalyticsDashboardContentRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "DashboardId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "DashboardId":{
+          "shape":"AnalyticsDashboardId",
+          "documentation":"<p>The identifier of the dashboard to update.</p>",
+          "location":"uri",
+          "locationName":"DashboardId"
+        },
+        "DataSegments":{
+          "shape":"AnalyticsDataSegmentList",
+          "documentation":"<p>The updated data segments of the dashboard. One of them must have the <code>Id</code> <code>Initial</code>.</p>"
+        },
+        "Filters":{
+          "shape":"AnalyticsFilterSearchCriteria",
+          "documentation":"<p>The updated filters applied to all widgets on the dashboard.</p>"
+        },
+        "FilterOptions":{
+          "shape":"AnalyticsFilterOptionList",
+          "documentation":"<p>The updated filters that users viewing the dashboard can change.</p>"
+        },
+        "TemplateType":{
+          "shape":"AnalyticsDashboardTemplateType",
+          "documentation":"<p>The updated template type of the dashboard.</p>"
+        },
+        "TemplateVersion":{
+          "shape":"AnalyticsDashboardTemplateVersion",
+          "documentation":"<p>The updated template version of the dashboard.</p>",
+          "box":true
+        },
+        "Widgets":{
+          "shape":"AnalyticsDashboardWidgetList",
+          "documentation":"<p>The updated widgets on the dashboard. A dashboard can have 1 to 11 widgets.</p>"
+        }
+      }
+    },
+    "UpdateAnalyticsDashboardContentResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateAnalyticsDashboardMetadataRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "DashboardId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "DashboardId":{
+          "shape":"AnalyticsDashboardId",
+          "documentation":"<p>The identifier of the dashboard to update.</p>",
+          "location":"uri",
+          "locationName":"DashboardId"
+        },
+        "Name":{
+          "shape":"AnalyticsDashboardName",
+          "documentation":"<p>The updated name of the dashboard.</p>"
+        },
+        "Description":{
+          "shape":"AnalyticsDashboardDescription",
+          "documentation":"<p>The updated description of the dashboard.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsDashboardStatus",
+          "documentation":"<p>The updated status of the dashboard. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>.</p>"
+        },
+        "OwnerId":{
+          "shape":"AnalyticsDashboardOwnerId",
+          "documentation":"<p>The updated identifier of the owner of the dashboard.</p>",
+          "box":true
+        }
+      }
+    },
+    "UpdateAnalyticsDashboardMetadataResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateAnalyticsWidgetContentRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "WidgetId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "WidgetId":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the widget to update.</p>",
+          "location":"uri",
+          "locationName":"WidgetId"
+        },
+        "Presentation":{
+          "shape":"AnalyticsWidgetPresentation",
+          "documentation":"<p>The updated presentation of the widget, as a JSON string.</p>"
+        },
+        "MetricConfiguration":{
+          "shape":"AnalyticsWidgetMetricConfiguration",
+          "documentation":"<p>The updated metric configuration of the widget.</p>"
+        },
+        "TemplateType":{
+          "shape":"AnalyticsWidgetTemplateType",
+          "documentation":"<p>The updated template type of the widget. This is mostly relevant for Amazon Web Services managed widget templates.</p>"
+        },
+        "TemplateVersion":{
+          "shape":"AnalyticsWidgetTemplateVersion",
+          "documentation":"<p>The updated template version of the widget. This is mostly relevant for Amazon Web Services managed widget templates.</p>",
+          "box":true
+        }
+      }
+    },
+    "UpdateAnalyticsWidgetContentResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateAnalyticsWidgetMetadataRequest":{
+      "type":"structure",
+      "required":[
+        "InstanceId",
+        "WidgetId"
+      ],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>",
+          "location":"uri",
+          "locationName":"InstanceId"
+        },
+        "WidgetId":{
+          "shape":"AnalyticsWidgetId",
+          "documentation":"<p>The identifier of the widget to update.</p>",
+          "location":"uri",
+          "locationName":"WidgetId"
+        },
+        "Name":{
+          "shape":"AnalyticsWidgetName",
+          "documentation":"<p>The updated name of the widget.</p>"
+        },
+        "Description":{
+          "shape":"AnalyticsWidgetDescription",
+          "documentation":"<p>The updated description of the widget.</p>"
+        },
+        "Status":{
+          "shape":"AnalyticsWidgetStatus",
+          "documentation":"<p>The updated status of the widget. Valid values: <code>PUBLISHED</code> | <code>SAVED</code>.</p>"
+        }
+      }
+    },
+    "UpdateAnalyticsWidgetMetadataResponse":{
+      "type":"structure",
+      "members":{}
     },
     "UpdateAttachedFilesConfigurationRequest":{
       "type":"structure",
@@ -41886,7 +43893,7 @@
           "documentation":"<p>The Amazon Web Services Region where this resource was last modified.</p>"
         }
       },
-      "documentation":"<p>Contains information about a user account for an Connect Customer instance.</p>"
+      "documentation":"<p>Contains information about a user account for a Connect Customer instance.</p>"
     },
     "UserData":{
       "type":"structure",

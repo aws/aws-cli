@@ -49,6 +49,7 @@ from tests.utils.credential_daemon import (
     DEFAULT_IAM_USER_PRINCIPAL,
     KIND_IAM_USER,
     KIND_LOGIN,
+    SEED_REGION,
     FakeCredentialDaemon,
 )
 from tests.utils.credential_daemon.skips import skip_if_root
@@ -102,6 +103,8 @@ REMOVED = (
     "Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].\n"
 )
 POINTER = 'credential_daemon = keys.ci\n'
+# A seeded pair has the settings credsd's own seed stores.
+SEED_REGION_LINE = f'region = {SEED_REGION}\n'
 DELETION_APPLY = 'awscli.customizations.credential_daemon.keys.deletion.apply'
 NAME_THEM = 'Name the profiles to move: add --profile NAME or --all.'
 # After a failed check or pointer write, the stored keys stay, as with
@@ -345,13 +348,6 @@ def assert_stored(fake, pair, name='keys.ci'):
     # any(), so a failure doesn't print the material.
     assert not any(value == pair[1] for value in material.values())
     assert credential.principal == DEFAULT_IAM_USER_PRINCIPAL
-
-
-def same_user_replace_waits(fake):
-    """Whether a replace with other keys of the same IAM user waits for
-    approval. The fake skips the approval then, as the credential daemon is
-    asked to; a real one asks today."""
-    return not on_the_fake(fake)
 
 
 def assert_replace_waited(run, home, before):
@@ -1544,21 +1540,21 @@ class TestDaemon:
 
     def test_same_users_leftover(self, fake, home, capsys):
         self.leftover(fake)
-        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
-        before = snapshot(home)
+        # The region the seeded keys have, so only the user decides.
+        write(home, f'[profile ci]\n{SEED_REGION_LINE}', f'[ci]\n{PAIR}')
         run = secure_credentials(capsys, '--yes')
         assert (
             '  keys.ci is already in the credential daemon, and no profile '
             'names it; it will be replaced'
         ) in run.out
-        if same_user_replace_waits(fake):
-            assert_replace_waited(run, home, before)
-            return
+        # Same settings and user: neither credential daemon asks.
         assert run.rc == 0
         assert run.out.endswith(MOVED + REMOVED)
         assert_no_approval_asked(fake)
         assert_stored(fake, (CI_ID, CI_SECRET))
-        assert read(home, 'config') == '[profile ci]\n' + POINTER
+        assert read(home, 'config') == (
+            f'[profile ci]\n{SEED_REGION_LINE}{POINTER}'
+        )
         assert read(home, 'credentials') == ''
 
     # Fake-only: it makes the fake fail the read-back.
@@ -2411,24 +2407,10 @@ class TestAll:
             principal=DEFAULT_IAM_USER_PRINCIPAL,
             tags=CLI_TAGS,
         )
-        two_profiles(home)
+        # ci2 has the region the seeded keys have, so only the user decides.
+        two_profiles(home, SEED_REGION_LINE)
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
-        if same_user_replace_waits(fake):
-            # ci2's replace waits for the approval, so the run stops there
-            # and ci isn't tried.
-            assert run.rc == 253
-            assert run.out.endswith('Nothing was moved.\n')
-            assert "Not moved: Profile 'ci2': " in run.err
-            assert run.err.endswith(
-                "Not moved: Profile 'ci': Not tried while the replace above "
-                'waits for approval. After you approve, run this command '
-                'again.\n'
-            )
-            assert moved(home, 'ci', 'ci2') == []
-            assert (
-                read(home, 'credentials') == f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}'
-            )
-            return
+        # Same settings and user: neither credential daemon asks.
         assert run.rc == 0
         assert run.out.endswith('Moved 2 profiles.\n')
         assert_no_approval_asked(fake)

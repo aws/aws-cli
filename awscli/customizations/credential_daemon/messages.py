@@ -761,6 +761,22 @@ def keys_not_removed_error(where, why, path=None):
     )
 
 
+# After a write that failed once the writer may have emptied the file.
+_PARTLY_WRITTEN = (
+    'It may now be empty or partly written: check its other settings.'
+)
+
+
+def secure_removal_partly_written(where, path, error):
+    """The old keys in ``where`` couldn't be removed, and the write to
+    ``path`` failed after the writer may have emptied it."""
+    return (
+        f"The old keys in {where} couldn't be removed: "
+        f'{file_error_text(path, error, "written")} {_PARTLY_WRITTEN} If '
+        'the keys are still in that section, remove them yourself.'
+    )
+
+
 def keys_kept_error(where, why):
     """The keys are in the daemon, but the ones in ``where`` were kept: ``why``."""
     return f'Kept the keys in {where}: {end_sentence(why)}'
@@ -1421,9 +1437,8 @@ def _secure_pointer_partly_written(
     # be gone too.
     shown = strip_control_characters(config_file)
     return (
-        f'{file_error_text(config_file, error, "written")} It may now be '
-        'empty or partly written: check its other settings. '
-        f'{strip_control_characters(name)} keeps the keys of profile '
+        f'{file_error_text(config_file, error, "written")} '
+        f'{_PARTLY_WRITTEN} {strip_control_characters(name)} keeps the keys of profile '
         f"'{strip_control_characters(profile_name)}'. To use them, make sure "
         f'{shown} has {CREDENTIAL_DAEMON_KEY} = '
         f'{strip_control_characters(name)} under '

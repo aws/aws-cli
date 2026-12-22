@@ -43,6 +43,7 @@ from awscli.customizations.credential_daemon.messages import (
     secure_keys_error,
     secure_nothing_moved,
     secure_pair_changed_reason,
+    secure_removal_partly_written,
     sso_without_role_reason,
 )
 from awscli.customizations.credential_daemon.secure_credentials import (
@@ -512,9 +513,22 @@ class KeysSecureCredentials(TypedKeys):
         )
 
     def removal_failed(self, facts, delete, error):
-        if isinstance(error, OSError):
-            self._unwritable.add(facts.files[delete.file])
-        return super().removal_failed(facts, delete, error)
+        if not isinstance(error, OSError):
+            return super().removal_failed(facts, delete, error)
+        path = facts.files[delete.file]
+        self._unwritable.add(path)
+        if error.errno in _NOT_OPENED:
+            return super().removal_failed(facts, delete, error)
+        # The writer may have emptied the file, as for the pointer write,
+        # so other profiles' keys may be gone.
+        uni_print(
+            secure_removal_partly_written(
+                lines.keys_where(path, delete.section), path, error
+            )
+            + '\n',
+            sys.stderr,
+        )
+        return 1
 
     def keys_changed_reason(self, facts, now):
         # Only other values in the same section are keys the profile could

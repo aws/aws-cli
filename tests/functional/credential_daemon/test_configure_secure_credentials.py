@@ -1744,6 +1744,46 @@ class TestFilesAndInterrupts:
         assert_stored(fake, (CI_ID, CI_SECRET))
         assert_no_approval_asked(fake)
 
+    def test_a_removal_cut_short_says_the_file_may_be_partly_written(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}[other]\n{OTHER_PAIR}')
+
+        def fail(writer, facts, step):
+            # As a full disk does: after the writer empties the file.
+            open(home / 'credentials', 'w').close()
+            raise OSError(errno.ENOSPC, 'No space left on device')
+
+        with mock.patch(DELETION_APPLY, side_effect=fail):
+            run = secure_credentials(capsys, '--yes')
+        assert run.rc == 1
+        assert run.err.endswith(
+            "The old keys in ~/.aws/credentials [ci] couldn't be removed: "
+            "~/.aws/credentials couldn't be written (No space left on "
+            'device). It may now be empty or partly written: check its '
+            'other settings. If the keys are still in that section, remove '
+            'them yourself.\n'
+        )
+        assert_stored(fake, (CI_ID, CI_SECRET))
+
+    def test_a_removal_that_cant_open_the_file_says_nothing_was_written(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+
+        def fail(writer, facts, step):
+            raise OSError(errno.EACCES, 'Permission denied')
+
+        with mock.patch(DELETION_APPLY, side_effect=fail):
+            run = secure_credentials(capsys, '--yes')
+        assert run.rc == 1
+        assert 'may now be empty' not in run.err
+        assert run.err.endswith(
+            "The old keys in ~/.aws/credentials [ci] couldn't be removed: "
+            "~/.aws/credentials couldn't be written (Permission denied). "
+            'Remove them from that section yourself.\n'
+        )
+
     def test_config_not_utf8_after_the_pointer_write_keeps_the_keys(
         self, fake, home, capsys
     ):

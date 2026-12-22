@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Decides where a profile's credentials go, without asking."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
+    UNSET,
     ConfigSection,
     CredentialLocation,
     StorageContext,
@@ -14,7 +15,8 @@ from awscli.customizations.credential_daemon.storage.values import (
     StorageQuestionKind,
     StorageRefusal,
     StorageRefusalCode,
-    parse_storage,
+    StorageSetting,
+    parse_setting,
 )
 
 
@@ -41,7 +43,7 @@ class StorageTarget:
     group: object = None
     # The profiles in that group (values.SSOSessionProfiles).
     session_profiles: object = None
-    # (profile, profiles.BrokenCredentialDaemonSetting) when tools refuse
+    # (profile, view.BrokenCredentialDaemonSetting) when tools refuse
     # the signing profile's credential_daemon; else None.
     broken_signer: object = None
     # credential_storage in the signing profile, which an SSO sign-in
@@ -58,29 +60,45 @@ class StorageTarget:
 
 @dataclass(frozen=True)
 class StorageDecision:
-    """Where ``target``'s credentials go, or why the command is refused."""
+    """Where ``target``'s credentials go, or why the command is refused,
+    with both storage settings as ``decide`` parsed them."""
 
     target: StorageTarget
     context: StorageContext
     storage: object = None
     source: object = None
     refusal: object = None
+    # Parsed from target, so equal targets give equal values.
+    env: StorageSetting = field(default=UNSET, compare=False)
+    saved: StorageSetting = field(default=UNSET, compare=False)
 
 
 def decide(target, context=StorageContext()):
     """The ``StorageDecision`` for ``target``; the first match wins."""
+    env_setting, saved_setting = _settings(target)
+    decision = _decide(target, context, env_setting, saved_setting)
+    return replace(decision, env=env_setting, saved=saved_setting)
+
+
+def _settings(target):
+    return (
+        parse_setting(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR),
+        parse_setting(
+            target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
+        ),
+    )
+
+
+def _decide(target, context, env_setting, saved_setting):
     # The variable is checked first for every profile, so a typo is
     # reported even where it couldn't apply.
-    env = saved = None
-    if target.env_raw is not None:
-        env = parse_storage(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR)
-        if isinstance(env, StorageRefusal):
-            return _refused(target, context, env)
-    elif target.saved_raw is not None:
-        # A set variable wins, so the setting is read only without one.
-        saved = parse_storage(
-            target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
-        )
+    if env_setting.refusal is not None:
+        return _refused(target, context, env_setting.refusal)
+    env = env_setting.storage
+    saved = None
+    if target.env_raw is None:
+        # A set variable wins, so the setting is used only without one.
+        saved = saved_setting.refusal or saved_setting.storage
     if context.kind is StorageQuestionKind.SSO and target.extra_scopes:
         # Other tools read the token of such a session from the files.
         return StorageDecision(
@@ -186,11 +204,14 @@ def decide(target, context=StorageContext()):
 
 def files_without_setting(target):
     """Files for ``target``, for a command that ignores the setting."""
+    env_setting, saved_setting = _settings(target)
     return StorageDecision(
         target,
         StorageContext(),
         CredentialLocation.FILE,
         StorageDecisionSource.DEFAULT,
+        env=env_setting,
+        saved=saved_setting,
     )
 
 

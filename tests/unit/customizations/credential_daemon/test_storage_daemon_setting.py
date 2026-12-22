@@ -3,10 +3,10 @@
 
 import pytest
 
-from awscli.customizations.credential_daemon.storage.profiles import (
+from awscli.customizations.credential_daemon.storage.view import (
     BrokenCredentialDaemonSetting,
     CredentialDaemonSetting,
-    credential_daemon_name,
+    ProfileView,
 )
 
 ON_ACME = {
@@ -123,7 +123,7 @@ DAEMON_SETTINGS = [
 
 @pytest.mark.parametrize('config, daemon_setting, message', DAEMON_SETTINGS)
 def test_credential_daemon_name(config, daemon_setting, message):
-    read = credential_daemon_name('dev', _loaded(config))
+    read = ProfileView(_loaded(config)).daemon_setting('dev')
     if message is None:
         assert read == daemon_setting
         return
@@ -146,3 +146,17 @@ def _loaded(profile):
             }
         },
     }
+
+
+def test_naming_lists_the_other_profiles_tools_read_the_name_from():
+    loaded = {
+        'profiles': {
+            'b': {'credential_daemon': 'keys.a'},
+            'a': {'credential_daemon': 'keys.a'},
+            'c': {'credential_daemon': 'keys.a'},
+            # The provider skips it, so it names nothing.
+            'ci': {'sso_session': 'acme', 'credential_daemon': 'keys.a'},
+            'other': {'credential_daemon': 'keys.other'},
+        },
+    }
+    assert ProfileView(loaded).naming('keys.a', exclude={'c'}) == ['a', 'b']

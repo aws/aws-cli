@@ -14,7 +14,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     KeysAt,
     KeySection,
 )
-from awscli.customizations.credential_daemon.storage.profiles import (
+from awscli.customizations.credential_daemon.storage.view import (
     BrokenCredentialDaemonSetting,
     CredentialDaemonSetting,
 )

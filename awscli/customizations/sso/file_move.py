@@ -34,9 +34,7 @@ from awscli.customizations.credential_daemon.names import (
 )
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.storage import sso_cache
-from awscli.customizations.credential_daemon.storage.profiles import (
-    profiles_naming_in_use,
-)
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 
 _SSO_CACHE_SHOWN = os.path.join('~', '.aws', 'sso', 'cache')
 
@@ -156,7 +154,7 @@ class MoveToDaemon:
         # (what, path) pairs for each named profile's role credentials,
         # and whether one shared with a profile left on files was kept.
         target = self._target
-        profiles = self._session.full_config.get('profiles', {})
+        profiles = ProfileView.of(self._session).profiles
         kept = {
             self._role_key(profiles.get(name, {}))
             for name in target.session_profiles.kept_on_files
@@ -283,8 +281,7 @@ class MoveToFiles(CredentialDaemonCommandSupport):
 
     def _others_using(self, name):
         profiles = self._target.session_profiles
-        return profiles_naming_in_use(
-            self._session.full_config,
+        return ProfileView.of(self._session).naming(
             name,
             exclude=set(profiles.in_daemon + profiles.refused_named),
         )

@@ -56,6 +56,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     StorageDecisionSource,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
@@ -116,9 +117,7 @@ class CredentialDaemonCommandSupport:
 
     def profile_config(self, profile_name):
         """The profile's config, from both the config and credentials files."""
-        return self._session.full_config.get('profiles', {}).get(
-            profile_name, {}
-        )
+        return ProfileView.of(self._session).profile(profile_name)
 
     def check_ready(self, decision):
         """Fail now if ``decision`` sends the credentials to the daemon and it isn't there."""

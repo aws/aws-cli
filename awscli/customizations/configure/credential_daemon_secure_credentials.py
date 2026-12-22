@@ -62,14 +62,14 @@ from awscli.customizations.credential_daemon.storage.ask import (
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
 )
-from awscli.customizations.credential_daemon.storage.setting import env_raw
+from awscli.customizations.credential_daemon.storage.setting import (
+    env_setting,
+)
 from awscli.customizations.credential_daemon.storage.values import (
-    CREDENTIAL_STORAGE_ENV_VAR,
     CredentialLocation,
     StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
-    parse_storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.prompts import yes_no_choice
@@ -204,13 +204,10 @@ class KeysSecureCredentials(TypedKeys):
     def _refuse_storage_env(self):
         # Once, before any profile is read: the variable decides for every
         # profile.
-        raw = env_raw(self._environ)
-        if raw is None:
-            return
-        storage = parse_storage(raw, CREDENTIAL_STORAGE_ENV_VAR)
-        if not isinstance(storage, CredentialLocation):
-            raise refusal_error(storage)
-        if storage is CredentialLocation.FILE:
+        setting = env_setting(self._environ)
+        if setting.refusal is not None:
+            raise refusal_error(setting.refusal)
+        if setting.says(CredentialLocation.FILE):
             raise ConfigurationError(
                 secure_error(SecureErrorCode.STORAGE_ENV_FILE)
             )

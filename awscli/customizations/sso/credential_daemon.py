@@ -39,12 +39,12 @@ from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.profiles import (
     is_role_pair,
     profile_config,
-    profiles_naming_in_use,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     ConfigSection,
     ConfigSectionKind,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.utils import (
     OpenBrowserHandler,
@@ -444,8 +444,8 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
         return note
 
     def _others_using(self):
-        return profiles_naming_in_use(
-            self._session.full_config, self._old_name, exclude={self._profile}
+        return ProfileView.of(self._session).naming(
+            self._old_name, exclude={self._profile}
         )
 
     def _shown(self):

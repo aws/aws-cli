@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 import contextlib
 
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 DEFAULT_TIMEOUT = 10
 _RETRY_INTERVAL = 0.05

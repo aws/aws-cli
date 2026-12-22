@@ -26,7 +26,7 @@ from awscli.customizations.agenttoolkit.utils import (
 )
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 
 class RemoveCommand(BasicCommand):

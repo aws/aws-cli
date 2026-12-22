@@ -19,6 +19,7 @@ from dateutil.parser import parse
 from dateutil.tz import tzlocal
 
 from awscli.compat import queue
+from awscli.customizations.s3.fsadapter import localfs_with_follow
 from awscli.customizations.s3.utils import (
     EPOCH_TIME,
     BucketLister,
@@ -27,8 +28,7 @@ from awscli.customizations.s3.utils import (
     find_dest_path_comp_key,
     get_file_stat,
 )
-from awscli.customizations.s3.fsadapter import localfs_with_follow
-from awscli.localfs import LocalFS, get_localfs
+from awscli.localfs import get_localfs
 
 
 def _open(path, mode, localfs=None):
@@ -44,7 +44,7 @@ def is_special_file(path):
     file is a character special device, block special device, FIFO, or
     socket.
     """
-    mode = LocalFS.stat(path).st_mode
+    mode = os.stat(path).st_mode
     # Character special device.
     if stat.S_ISCHR(mode):
         return True
@@ -67,14 +67,16 @@ def is_readable(path, localfs=None):
     on the file or the directory.
     """
     localfs = localfs or get_localfs(None)
-    if localfs.is_dir(path):
+    if os.path.isdir(path):
         try:
-            localfs.list_dir(path)
+            os.listdir(path)
         except OSError:
             return False
     else:
         try:
-            with _open(path, 'r', localfs) as fd:
+            # A binary open is enough to prove the file can be read, and
+            # skips building a text wrapper for every listed file.
+            with _open(path, 'rb', localfs) as fd:
                 pass
         except OSError:
             return False
@@ -218,9 +220,10 @@ class FileGenerator:
         # the layer for each decision. Link decisions are relative to the
         # path the command was given.
         root = path if _root is None else _root
-        localfs = self._localfs
-        join, isdir = os.path.join, localfs.is_dir
-        listdir = localfs.list_dir
+        # Plain os.path queries: LocalFS.is_dir/list_dir are the same
+        # calls behind a wrapper, and this loop runs per listed file.
+        join, isdir = os.path.join, os.path.isdir
+        listdir = os.listdir
         if not self.should_ignore_file(path, root):
             if not dir_op:
                 stats = self._safely_get_file_stats(path)
@@ -327,7 +330,7 @@ class FileGenerator:
         localfs = self._localfs
         if not localfs.policy.follows_links:
             link_path = path
-            if localfs.is_dir(path) and path.endswith(os.sep):
+            if os.path.isdir(path) and path.endswith(os.sep):
                 # Trailing slash must be removed to check if it is a symlink.
                 link_path = path[:-1]
             reason = localfs.link_decision(
@@ -352,7 +355,7 @@ class FileGenerator:
         checks for files that do not exist and files that the user does
         not have read access.
         """
-        if not self._localfs.exists(path):
+        if not os.path.exists(path):
             warning = create_warning(path, "File does not exist.")
             self.result_queue.put(warning)
             return True

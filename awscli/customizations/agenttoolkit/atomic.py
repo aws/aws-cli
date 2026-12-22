@@ -23,7 +23,7 @@ import tempfile
 import time
 
 from awscli.compat import is_macos, is_windows
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 LOG = logging.getLogger(__name__)
 

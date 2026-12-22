@@ -20,7 +20,6 @@ from botocore.endpoint import DEFAULT_TIMEOUT
 
 from awscli.compat import urlparse
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.localfs import get_localfs
 
 
 def register_parse_global_args(cli):
@@ -99,6 +98,10 @@ def resolve_verify_ssl(parsed_args, session, **kwargs):
                 # (load_verify_locations), which follows links. The
                 # ca_bundle config value and AWS_CA_BUNDLE are resolved
                 # by botocore and are not checked here.
+                # Imported here: this module loads on every command, and
+                # most commands never pass --ca-bundle.
+                from awscli.localfs import get_localfs
+
                 verify = get_localfs(session).for_native(
                     verify, consumer='the TLS CA bundle loader'
                 )

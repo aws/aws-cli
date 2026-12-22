@@ -16,10 +16,13 @@ from awscli.compat import is_windows, shlex
 from awscli.customizations.utils import uni_print
 
 # The invocation's LocalFS for a session. get_localfs falls back to the
-# bootstrap policy for test fakes and mock sessions.
-from awscli.localfs import get_localfs as get_session_localfs
+# bootstrap policy for test fakes and mock sessions. The lazy accessor:
+# this package loads on every command.
+from awscli.localfs.lazy import get_localfs as get_session_localfs
 
 NOT_SET = '<not set>'
+
+
 PREDEFINED_SECTION_NAMES = 'plugins'
 # A map between the command line parameter name and the name used
 # in the full config object.

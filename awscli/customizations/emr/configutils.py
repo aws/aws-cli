@@ -13,7 +13,6 @@
 import logging
 import os
 
-from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.emr.constants import EC2_ROLE_NAME, EMR_ROLE_NAME
 
@@ -71,9 +70,7 @@ class ConfigWriter:
     def __init__(self, session):
         self.session = session
         self.section = _get_profile_str(session, ' ')
-        self.config_file_writer = ConfigFileWriter(
-            localfs=get_session_localfs(session)
-        )
+        self.config_file_writer = ConfigFileWriter(session=session)
 
     def update_config(self, key, value):
         config_filename = os.path.expanduser(

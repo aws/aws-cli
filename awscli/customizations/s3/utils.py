@@ -25,7 +25,6 @@ from dateutil.tz import tzlocal, tzutc
 
 from awscli.compat import bytes_print, queue
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.localfs import LocalFS
 
 LOGGER = logging.getLogger(__name__)
 HUMANIZE_SUFFIXES = ('KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB')
@@ -258,7 +257,7 @@ def get_file_stat(path):
     the file in bytes and time of last modification.
     """
     try:
-        stats = LocalFS.stat(path)
+        stats = os.stat(path)
     except OSError as e:
         raise ValueError(
             'Could not retrieve file stat of "%s": %s' % (path, e)

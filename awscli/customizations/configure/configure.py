@@ -42,7 +42,7 @@ from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.utils import load_all_regions
 from awscli.utils import is_a_tty, is_stdin_a_tty
 
-from . import get_session_localfs, mask_value, profile_to_section
+from . import mask_value, profile_to_section
 
 logger = logging.getLogger(__name__)
 
@@ -149,9 +149,7 @@ class ConfigureCommand(BasicCommand):
             prompter = InteractivePrompter()
         self._prompter = prompter
         if config_writer is None:
-            config_writer = ConfigFileWriter(
-                localfs=get_session_localfs(session)
-            )
+            config_writer = ConfigFileWriter(session=session)
         self._config_writer = config_writer
 
     def _needs_session_token(self, new_values):

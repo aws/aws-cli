@@ -54,22 +54,34 @@ class WizardNotExistError(Exception):
 
 
 class WizardLoader:
-    def __init__(self, spec_dir=None, fs=None):
+    def __init__(self, spec_dir=None, fs=None, session=None):
         if spec_dir is None:
             spec_dir = WIZARD_SPEC_DIR
         self._spec_dir = spec_dir
-        if fs is None:
-            from awscli.localfs import get_localfs
-
-            # Wizard registration runs before any session exists.
-            fs = get_localfs(None)
-        self._fs = fs
+        # The LocalFS is looked up on first use: loaders are built while
+        # the command table is (on every command of a service that has
+        # wizards), and most of those commands never read a wizard.
+        self._localfs = fs
+        self._session = session
 
         self._yaml = YAML(typ='rt')
 
+    @property
+    def _fs(self):
+        if self._localfs is None:
+            from awscli.localfs import get_localfs
+
+            # Without a session (wizard registration runs before one
+            # exists), the default policy applies.
+            self._localfs = get_localfs(self._session)
+        return self._localfs
+
     def list_commands_with_wizards(self):
         """Returns a list of commands with at least one wizard."""
-        return self._fs.list_dir(self._spec_dir)
+        # The spec folder ships with the CLI. LocalFS.list_dir is
+        # os.listdir; calling it directly keeps building the command
+        # table of a service with wizards from loading the layer.
+        return os.listdir(self._spec_dir)
 
     def list_available_wizards(self, command_name):
         """List the names of wizards available for a service.

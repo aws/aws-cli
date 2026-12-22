@@ -16,7 +16,7 @@ import contextlib
 import errno
 import os
 
-from awscli.localfs import LinkAtWriteTarget, PolicyViolation, get_localfs
+from awscli.localfs.lazy import get_localfs
 
 
 def open_read(path, **kwargs):
@@ -47,6 +47,8 @@ def open_exclusive(path, **kwargs):
     implies not resolving the link (and ``O_NOFOLLOW``), this refuses links
     at the target, and raises ``FileExistsError`` as ``O_EXCL`` does.
     """
+    from awscli.localfs import LinkAtWriteTarget, PolicyViolation
+
     fs = get_localfs().with_policy(
         link_at_write_target=LinkAtWriteTarget.REFUSE
     )

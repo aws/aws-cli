@@ -528,3 +528,36 @@ class TestCommandArgs:
         report.add('/a', 'symbolic link')
         fs.emit(report)
         assert '/a: symbolic link' in out.getvalue()
+
+
+class TestHotPathEquivalence:
+    """The walk and bootstrap fast paths give the same answers as the
+    calls they replaced."""
+
+    @needs_symlinks
+    def test_walk_relative_path_matches_relpath(self, tmp_path):
+        (tmp_path / 'a' / 'b').mkdir(parents=True)
+        (tmp_path / 'a' / 'b' / 'f.txt').write_text('x')
+        (tmp_path / 'g.txt').write_text('y')
+        os.symlink(tmp_path / 'g.txt', tmp_path / 'a' / 'link.txt')
+        fs = LocalFS()
+        for root in (
+            str(tmp_path),
+            str(tmp_path) + os.sep,
+            os.path.join(str(tmp_path), 'a', '..'),
+        ):
+            entries = list(fs.walk(root))
+            assert entries
+            for e in entries:
+                assert e.relative_path == os.path.relpath(e.path, root)
+                assert e.is_link == os.path.islink(e.path)
+
+    def test_environment_policy_follows_env_changes(self, monkeypatch):
+        from awscli.localfs import SymlinkMode, policy_from_environment
+
+        monkeypatch.delenv('AWS_CLI_FILE_SYMLINKS', raising=False)
+        assert policy_from_environment().symlinks is SymlinkMode.FOLLOW
+        monkeypatch.setenv('AWS_CLI_FILE_SYMLINKS', 'skip')
+        assert policy_from_environment().symlinks is SymlinkMode.SKIP
+        monkeypatch.delenv('AWS_CLI_FILE_SYMLINKS')
+        assert policy_from_environment().symlinks is SymlinkMode.FOLLOW

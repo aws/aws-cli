@@ -18,33 +18,55 @@ Commands use :func:`get_localfs` and the operations on
 ``--no-follow-symlinks`` mean the same thing on every command.
 """
 
-from awscli.localfs.arguments import (
-    PathArgument,
-    default_internal_roots,
-    get_localfs,
-    path_arg,
-    policy_from_environment,
-    symlink_args,
-)
-from awscli.localfs.core import (
-    Entry,
-    LocalFS,
-    LocalPath,
-    SkipKind,
-    SkipReport,
-    Traversal,
-)
-from awscli.localfs.policy import (
-    ArchiveLimitExceeded,
-    FileSystemPolicy,
-    LinkAtWriteTarget,
-    PathKind,
-    PathOutsideRoot,
-    PolicyNotEnforceable,
-    PolicyViolation,
-    SkipReporting,
-    SymlinkMode,
-)
+# Names are imported on first use (PEP 562), so code that only needs
+# awscli.localfs.roots (the model loader) does not pay for the rest.
+_EXPORTS = {
+    'ArchiveLimitExceeded': 'policy',
+    'Entry': 'core',
+    'FileSystemPolicy': 'policy',
+    'LinkAtWriteTarget': 'policy',
+    'LocalFS': 'core',
+    'LocalPath': 'core',
+    'PathArgument': 'arguments',
+    'PathKind': 'policy',
+    'PathOutsideRoot': 'policy',
+    'PolicyNotEnforceable': 'policy',
+    'PolicyViolation': 'policy',
+    'SkipKind': 'core',
+    'SkipReport': 'core',
+    'SkipReporting': 'policy',
+    'SymlinkMode': 'policy',
+    'Traversal': 'core',
+    'default_internal_roots': 'roots',
+    'get_localfs': 'arguments',
+    'path_arg': 'arguments',
+    'policy_from_environment': 'arguments',
+    'symlink_args': 'arguments',
+}
+
+
+def __getattr__(name):
+    module = _EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+    # Plain import statements (not importlib) so freezers such as
+    # PyInstaller see the submodules.
+    if module == 'arguments':
+        from awscli.localfs import arguments as mod
+    elif module == 'core':
+        from awscli.localfs import core as mod
+    elif module == 'policy':
+        from awscli.localfs import policy as mod
+    else:
+        from awscli.localfs import roots as mod
+    value = getattr(mod, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(_EXPORTS))
+
 
 __all__ = [
     'ArchiveLimitExceeded',

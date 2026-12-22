@@ -20,7 +20,7 @@ import subprocess
 from typing import Callable, Optional
 
 from awscli.customizations.agenttoolkit.fsutils import open_read
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 SKILL_FILENAME = 'SKILL.md'
 SKILL_METADATA_FILENAME = '.aws-skill-metadata'

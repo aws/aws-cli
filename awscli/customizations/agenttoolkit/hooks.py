@@ -23,7 +23,7 @@ from typing import Callable, Optional
 from awscli.compat import is_windows
 from awscli.customizations.agenttoolkit.atomic import write_file_atomic
 from awscli.customizations.agenttoolkit.fsutils import open_read
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 HOOK_NAME = 'aws-agent-toolkit'
 _COMMAND_MARKERS = ('agent-toolkit update-skill', '--hook')

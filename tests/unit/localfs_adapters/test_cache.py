@@ -175,7 +175,7 @@ class TestLocalFSSpecific:
 
     def test_default_localfs_is_lazy(self, tmp_path):
         with mock.patch(
-            'awscli.localfs_adapters._io.get_localfs',
+            'awscli.localfs.get_localfs',
             return_value=LocalFS(),
         ) as get_localfs:
             c = LocalFSJSONFileCache(str(tmp_path))

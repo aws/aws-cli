@@ -23,7 +23,6 @@ from awscli.customizations.history.db import (
     DatabaseRecordReader,
 )
 from awscli.utils import OutputStreamFactory, is_a_tty
-from awscli.localfs import get_localfs
 
 
 class HistorySubcommand(BasicCommand):
@@ -42,6 +41,10 @@ class HistorySubcommand(BasicCommand):
     def _connect_to_history_db(self):
 
         if self._db_reader is None:
+            # Imported here: this module loads on every command (the
+            # history commands are registered up front).
+            from awscli.localfs import get_localfs
+
             connection = DatabaseConnection(
                 self._get_history_db_filename(),
                 fs=get_localfs(self._session),

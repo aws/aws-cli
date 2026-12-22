@@ -13,7 +13,7 @@
 from botocore.model import Shape
 
 from awscli.arguments import BaseCLIArgument
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 
 def register_streaming_output_arg(event_emitter):

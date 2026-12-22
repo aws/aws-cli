@@ -187,10 +187,12 @@ class Push(BasicCommand):
                 default_mode=SymlinkMode.FOLLOW_FILES,
             )
             for entry in walk:
-                name = os.path.basename(entry.path)
-                if ignore_hidden_files and name.startswith('.'):
+                if ignore_hidden_files and entry.name.startswith('.'):
                     continue
-                filename = os.path.abspath(entry.path)
+                # source_path is absolute and normalized, and the walk
+                # joins plain names onto it, so entry.path is already
+                # what os.path.abspath would return.
+                filename = entry.path
                 arcname = filename[len(source_path) + 1 :]
                 if filename == appspec_path:
                     contains_appspec.append(filename)

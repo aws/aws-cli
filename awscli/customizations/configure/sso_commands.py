@@ -40,7 +40,6 @@ from awscli.customizations.agenttoolkit.hint import (
 )
 from awscli.customizations.configure import (
     get_section_header,
-    get_session_localfs,
     profile_to_section,
 )
 from awscli.customizations.configure.writer import ConfigFileWriter
@@ -110,9 +109,7 @@ class BaseSSOConfigurationCommand(BaseSSOCommand):
         super().__init__(session)
         self._prompter = prompter
         if config_writer is None:
-            config_writer = ConfigFileWriter(
-                localfs=get_session_localfs(session)
-            )
+            config_writer = ConfigFileWriter(session=session)
         self._config_writer = config_writer
         self._sso_sessions = self._session.full_config.get('sso_sessions', {})
         # Initialize self._sso_session_prompter to None. It will be

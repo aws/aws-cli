@@ -24,6 +24,7 @@ import logging
 from botocore.compat import OrderedDict, json
 from botocore.loaders import JSONFileLoader, create_loader
 
+from awscli.localfs.roots import default_internal_roots, in_roots
 from awscli.localfs_adapters._io import LazyLocalFS
 
 LOG = logging.getLogger('botocore.loaders')
@@ -44,8 +45,18 @@ class LocalFSJSONFileLoader(JSONFileLoader):
     def is_internal(self, full_path):
         """Shipped model files (the policy's ``internal_roots``) are read
         directly: they are always readable and this keeps model loading
-        as fast as before."""
-        return self._localfs.get().is_internal(full_path)
+        as fast as before.
+
+        Until a customer file needs the ``LocalFS``, the check uses the
+        default internal roots, which are the roots of the policy the
+        lookup would return (``get_localfs`` registers the environment
+        policy, whose ``internal_roots`` are these), so most commands
+        never import ``awscli.localfs`` for model loading.
+        """
+        fs = self._localfs.peek()
+        if fs is not None:
+            return fs.is_internal(full_path)
+        return in_roots(full_path, default_internal_roots())
 
     def _load_file(self, full_path, open_method):
         if self.is_internal(full_path):

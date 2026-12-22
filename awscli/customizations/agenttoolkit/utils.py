@@ -30,7 +30,7 @@ from awscli.customizations.agenttoolkit.filelock import file_lock
 from awscli.customizations.agenttoolkit.fsutils import open_read
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import create_client_from_parsed_globals
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 LOG = logging.getLogger(__name__)
 MAX_UNCOMPRESSED_SIZE = 10 * 1024 * 1024  # 10 MB

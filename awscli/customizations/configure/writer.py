@@ -13,8 +13,6 @@
 import os
 import re
 
-from awscli.localfs import PathKind, get_localfs
-
 from . import SectionNotFoundError, warn_if_permissive
 
 
@@ -26,17 +24,24 @@ class ConfigFileWriter:
         r'(?P<value>.*)$'
     )  # fmt: skip
 
-    def __init__(self, localfs=None):
-        # Callers with a session pass get_localfs(session); others get
-        # the default policy on first use.
+    def __init__(self, localfs=None, session=None):
+        # Callers pass a LocalFS or the session to look one up from; with
+        # neither, the default policy applies. The lookup waits for the
+        # first file access, because commands build a writer up front
+        # whether or not they write.
         self._localfs = localfs
+        self._session = session
 
     @property
     def _fs(self):
         # getattr: subclasses written before __init__ existed may not
         # call it.
         if getattr(self, '_localfs', None) is None:
-            self._localfs = get_localfs(None)
+            # Imported here: sso and login import this module on every
+            # command.
+            from awscli.localfs import get_localfs
+
+            self._localfs = get_localfs(getattr(self, '_session', None))
         return self._localfs
 
     def _validate_no_newlines_or_carriage_returns(
@@ -119,6 +124,8 @@ class ConfigFileWriter:
         fs = self._fs
         # Opened as given (not normalized to an absolute path), so the
         # file and the error messages are the same as with open().
+        from awscli.localfs import PathKind
+
         config_path = fs.resolve(config_filename, kind=PathKind.OUTPUT_FILE)
         if not fs.is_file(config_path):
             self._create_file(config_path)

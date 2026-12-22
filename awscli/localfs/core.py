@@ -45,12 +45,15 @@ from awscli.localfs.policy import (
     SkipReporting,
     SymlinkMode,
 )
+from awscli.localfs.roots import in_roots, real_roots
+from awscli.localfs.roots import is_within as _is_within
 
 LOG = logging.getLogger(__name__)
 
 _IS_WINDOWS = sys.platform == 'win32'
 _O_NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
 _O_BINARY = getattr(os, 'O_BINARY', 0)
+_SEP_IS_SLASH = os.sep == '/'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -174,12 +177,6 @@ class SkipReport:
         lines = [f'Skipped {count} {noun}:']
         lines.extend(f'  {path}: {reason}' for path, reason in self.items)
         return '\n'.join(lines) + '\n'
-
-
-def _is_within(path, root):
-    path = os.path.normcase(path)
-    root = os.path.normcase(root)
-    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
 def _realpath(path):
@@ -311,8 +308,8 @@ class LocalFS:
         if not roots:
             return
         real = _realpath(path)
-        for root in roots:
-            if _is_within(real, _realpath(root)):
+        for root in real_roots(roots):
+            if _is_within(real, root):
                 return
         if self.is_internal(path):
             return
@@ -325,12 +322,7 @@ class LocalFS:
         ``internal_roots`` (files the CLI ships itself, such as service
         models). Internal files are readable under any containment
         policy and never writable."""
-        if not self.policy.internal_roots:
-            return False
-        real = _realpath(path)
-        return any(
-            _is_within(real, _realpath(r)) for r in self.policy.internal_roots
-        )
+        return in_roots(_fspath(path), self.policy.internal_roots)
 
     def _check_writable(self, path, verb='write to'):
         p = _fspath(path)
@@ -480,16 +472,27 @@ class LocalFS:
         Raises:
             PolicyViolation: the file is a refused link or special file.
         """
-        lp = self._as_path(path, PathKind.INPUT_FILE)
+        if isinstance(path, LocalPath):
+            p = path.path
+        else:
+            # What resolve(kind=INPUT_FILE) checks for a plain path,
+            # without building a LocalPath on this per-file path.
+            p = os.fspath(path)
+            self.check_contained(p)
         if follow is None:
-            if root is not None and os.path.islink(lp.path):
-                follow = self.link_decision(lp.path, root) is None
+            if root is not None and os.path.islink(p):
+                follow = self.link_decision(p, root) is None
             else:
                 follow = self.policy.follows_links
-        with self._errors_name(lp.path):
+        try:
             return self._open_read(
-                lp.path, binary, encoding, errors, newline, follow
+                p, binary, encoding, errors, newline, follow
             )
+        except OSError as e:
+            # As _errors_name: name the path as given, like open().
+            if e.filename is not None:
+                e.filename = p
+            raise
 
     def _open_read(self, path, binary, encoding, errors, newline, follow):
         flags = os.O_RDONLY | _O_BINARY
@@ -1457,6 +1460,7 @@ class Traversal:
                 self._onerror(e)
             return []
         fs = self.fs
+        follow_all = self.mode is SymlinkMode.FOLLOW
         result = []
         for de in listing:
             name = de.name
@@ -1476,12 +1480,23 @@ class Traversal:
                     continue
                 if include and not _matches(rel, include):
                     continue
-            reason, kind = fs._link_decision(full, self.root, mode=self.mode)
+            # DirEntry.is_symlink() answers from the listing (d_type)
+            # without another lstat; it matches os.path.islink.
+            try:
+                is_symlink = de.is_symlink()
+            except OSError:
+                is_symlink = False
+            is_link = is_symlink or (_IS_WINDOWS and _is_junction(full))
+            reason = kind = None
+            if is_link and not follow_all:
+                # Non-links are always kept, and follow mode keeps every
+                # link, so only links outside follow mode need a decision.
+                reason, kind = fs._mode_decision(full, self.root, self.mode)
             if (
                 reason is None
                 and is_dir
+                and is_link
                 and self.detect_loops
-                and fs.is_link(full, junctions=True)
                 and _is_within(_realpath(dirpath), _realpath(full))
             ):
                 reason, kind = 'symbolic link loop', SkipKind.LOOP
@@ -1497,11 +1512,7 @@ class Traversal:
                 self._skip(full, reason, kind)
                 if not include_skipped:
                     continue
-            elif (
-                is_dir
-                and not self.enter_dir_links
-                and fs.is_link(full, junctions=True)
-            ):
+            elif is_dir and not self.enter_dir_links and is_link:
                 # The command's own rule (os.walk's default), not a
                 # policy skip: left out without a report entry.
                 if not include_skipped:
@@ -1511,9 +1522,13 @@ class Traversal:
                 self._rel[full] = rel
             result.append(
                 Entry(
-                    relative_path=os.path.relpath(full, self.root),
+                    # rel is the lexical path from the root, which is
+                    # what os.path.relpath(full, root) returns here.
+                    relative_path=rel
+                    if _SEP_IS_SLASH
+                    else rel.replace('/', os.sep),
                     path=full,
-                    is_link=os.path.islink(full),
+                    is_link=is_symlink,
                     is_dir=is_dir,
                     name=name,
                     skip_reason=reason,

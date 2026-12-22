@@ -79,7 +79,7 @@ class ConfigureImportCommand(BasicCommand):
         self._csv_parser = csv_parser
 
         if importer is None:
-            writer = ConfigFileWriter(localfs=get_session_localfs(session))
+            writer = ConfigFileWriter(session=session)
             importer = CredentialImporter(writer)
         self._importer = importer
 

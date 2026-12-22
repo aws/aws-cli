@@ -19,7 +19,7 @@ import os
 from awscli.customizations.agenttoolkit.atomic import write_file_atomic
 from awscli.customizations.agenttoolkit.filelock import file_lock
 from awscli.customizations.agenttoolkit.fsutils import open_read
-from awscli.localfs import PathKind, get_localfs
+from awscli.localfs.lazy import get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -36,6 +36,8 @@ class StateFileError(Exception):
 
 
 def _state_file():
+    from awscli.localfs import PathKind
+
     # Read and written, so INPUT_ANY: a read-only policy still lets it be
     # read. STATE_PATH is already normalized, so resolving it gives the same
     # string os.path.expanduser did.
@@ -133,6 +135,8 @@ def set_auto_update(enabled):
 
 
 def _hook_key(path):
+    from awscli.localfs import PathKind
+
     return (
         get_localfs()
         .resolve(

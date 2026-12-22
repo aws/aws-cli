@@ -145,12 +145,18 @@ def _register_localfs_data_loader(session):
     # files (~/.aws/models, AWS_DATA_PATH) are read through the shared
     # file-system layer. Built-in models are read directly.
     def _create():
-        from awscli.localfs import get_localfs
         from awscli.localfs_adapters.loaders import create_localfs_loader
+
+        def localfs():
+            # Looked up on the first customer model file, so commands
+            # that only read built-in models don't import awscli.localfs.
+            from awscli.localfs import get_localfs
+
+            return get_localfs(session)
 
         return create_localfs_loader(
             session.get_config_variable('data_path'),
-            localfs=get_localfs(session),
+            localfs=localfs,
         )
 
     session.lazy_register_component('data_loader', _create)
@@ -187,18 +193,17 @@ def resolve_auto_prompt_mode(args, session):
 
 
 def get_distribution_source():
-    from awscli.localfs import get_localfs
-
-    # Bootstrap: this runs while the session is being set up (user
-    # agent), before any command options are parsed. Packaged files, read
-    # with the default (environment) policy.
-    fs = get_localfs(None)
+    # Bootstrap: this runs on every command while the session is being
+    # set up (user agent). These are files the CLI ships (the layer's
+    # internal roots), which every policy may read, so they are opened
+    # directly, as the built-in models are, and every command doesn't
+    # have to import awscli.localfs.
     data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
     for name in (INSTALL_FILENAME, METADATA_FILENAME):
         path = os.path.join(data_dir, name)
-        if not fs.is_file(path):
+        if not os.path.isfile(path):
             continue
-        with fs.open_read(path, binary=False) as f:
+        with open(path) as f:
             data = json.load(f)
         if 'distribution_source' in data:
             return data['distribution_source']

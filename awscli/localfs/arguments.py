@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 """Shared argument definitions and session wiring for the localfs layer."""
 
+import functools
 import os
 import sys
 
@@ -22,6 +23,7 @@ from awscli.localfs.policy import (
     PathKind,
     SymlinkMode,
 )
+from awscli.localfs.roots import default_internal_roots  # noqa: F401
 
 COMPONENT_NAME = 'localfs'
 # Experiment only: an invocation-wide default, standing in for a global
@@ -29,19 +31,6 @@ COMPONENT_NAME = 'localfs'
 SYMLINKS_ENV_VAR = 'AWS_CLI_FILE_SYMLINKS'
 
 _FILE_PREFIXES = ('file://', 'fileb://')
-
-
-def default_internal_roots():
-    """The folders of files the CLI ships: botocore's and the CLI's data."""
-    import awscli
-    from botocore.loaders import Loader
-
-    return (
-        os.path.abspath(Loader.BUILTIN_DATA_PATH),
-        os.path.join(
-            os.path.dirname(os.path.abspath(awscli.__file__)), 'data'
-        ),
-    )
 
 
 def policy_from_environment(environ=None):
@@ -55,8 +44,15 @@ def policy_from_environment(environ=None):
     folders are internal roots.
     """
     environ = os.environ if environ is None else environ
+    return _environment_policy(environ.get(SYMLINKS_ENV_VAR) or None)
+
+
+@functools.lru_cache(maxsize=8)
+def _environment_policy(mode):
+    # Keyed on the only environment value the policy reads, so a changed
+    # AWS_CLI_FILE_SYMLINKS gives a new policy. Sharing one is safe:
+    # FileSystemPolicy is frozen and narrow() returns a copy.
     overrides = {'internal_roots': default_internal_roots()}
-    mode = environ.get(SYMLINKS_ENV_VAR)
     if mode:
         overrides['symlinks'] = SymlinkMode(mode)
     return FileSystemPolicy(**overrides)

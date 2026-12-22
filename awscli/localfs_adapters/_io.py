@@ -12,21 +12,35 @@
 # language governing permissions and limitations under the License.
 """Small helpers shared by the botocore adapters."""
 
-from awscli.localfs import get_localfs
-
 
 class LazyLocalFS:
     """Holds a ``LocalFS``, or looks one up on first use.
 
     Adapters are often built before (or without) a session, so they
     accept ``localfs=None`` and fall back to ``get_localfs(None)``,
-    which applies the environment's default policy.
+    which applies the environment's default policy. ``localfs`` may also
+    be a zero-argument callable that returns the ``LocalFS``, so that
+    building an adapter does not import ``awscli.localfs``.
     """
 
     def __init__(self, localfs=None):
-        self._localfs = localfs
+        self._localfs = None
+        self._factory = None
+        if callable(localfs) and not hasattr(localfs, 'policy'):
+            self._factory = localfs
+        else:
+            self._localfs = localfs
+
+    def peek(self):
+        """The ``LocalFS`` if it has been looked up already, else ``None``."""
+        return self._localfs
 
     def get(self):
         if self._localfs is None:
-            self._localfs = get_localfs(None)
+            if self._factory is not None:
+                self._localfs = self._factory()
+            else:
+                from awscli.localfs import get_localfs
+
+                self._localfs = get_localfs(None)
         return self._localfs

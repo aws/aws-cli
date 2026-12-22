@@ -19,7 +19,7 @@ import urllib.request
 
 from awscli.botocore.httpsession import get_cert_path
 from awscli.customizations.exceptions import ConfigurationError
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 LOG = logging.getLogger(__name__)
 

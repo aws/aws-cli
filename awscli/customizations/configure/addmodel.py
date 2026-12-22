@@ -17,7 +17,6 @@ from botocore.model import ServiceModel
 
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure import get_session_localfs
-from awscli.localfs import PathKind
 
 
 def _get_endpoint_prefix_to_name_mappings(session):
@@ -129,6 +128,8 @@ class AddModelCommand(BasicCommand):
 
         # Write the model to the specified location (in place, through a
         # symlink), opening the path as given.
+        from awscli.localfs import PathKind
+
         model_path = fs.resolve(model_location, kind=PathKind.OUTPUT_FILE)
         with fs.open_write(model_path) as f:
             f.write(parsed_args.service_model.encode('utf-8'))

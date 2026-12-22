@@ -31,7 +31,6 @@ from awscli.customizations.history.db import (
 )
 from awscli.customizations.history.list import ListCommand
 from awscli.customizations.history.show import ShowCommand
-from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 HISTORY_RECORDER = get_global_history_recorder()
@@ -50,6 +49,10 @@ def register_history_commands(event_handlers):
 def attach_history_handler(session, parsed_args, **kwargs):
     if _should_enable_cli_history(session, parsed_args):
         LOG.debug('Enabling CLI history')
+
+        # Imported here: this module loads on every command, and history
+        # is off by default.
+        from awscli.localfs import get_localfs
 
         fs = get_localfs(session)
         history_filename = os.environ.get(

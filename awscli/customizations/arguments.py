@@ -18,7 +18,7 @@ import jmespath
 from awscli.arguments import CustomArgument
 from awscli.compat import getpreferredencoding
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.localfs import get_localfs
+from awscli.localfs.lazy import get_localfs
 
 
 def resolve_given_outfile_path(path, session=None):

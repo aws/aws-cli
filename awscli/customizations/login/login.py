@@ -95,9 +95,7 @@ class LoginCommand(BasicCommand):
         self._token_loader = token_loader
 
         if config_file_writer is None:
-            config_file_writer = ConfigFileWriter(
-                localfs=get_session_localfs(session)
-            )
+            config_file_writer = ConfigFileWriter(session=session)
         self._config_file_writer = config_file_writer
 
     def _run_main(self, parsed_args, parsed_globals):

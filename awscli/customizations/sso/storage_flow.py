@@ -376,6 +376,7 @@ class SSOStorageFlow:
         redirect_port=None,
         use_device_code=False,
         written_profile=None,
+        configure_sso=False,
         **session_facts,
     ):
         """The ``Choice`` for the sign-in, or None to sign in with files;
@@ -414,7 +415,7 @@ class SSOStorageFlow:
         )
         target = decision.target
         self._refuse_credentials_file_setting(
-            target, profile_name, written_profile, session_facts
+            target, profile_name, written_profile, configure_sso
         )
         self.sign_in_backend.refuse_redirect_port(decision, port_refused)
         self.storage.print_port_note(decision, port_refused, redirect_port)
@@ -437,28 +438,35 @@ class SSOStorageFlow:
         return choice
 
     def _refuse_credentials_file_setting(
-        self, target, profile_name, written_profile, session_facts
+        self, target, profile_name, written_profile, configure_sso
     ):
-        if not session_facts.get('adds_profile'):
-            return
         if written_profile is not None:
             profile_name = written_profile[0]
             target = with_new_profile(
                 target, self.session.full_config, *written_profile
             )
+        elif configure_sso:
+            # Named after the browser, and checked then.
+            return
         self.refuse_credentials_file_setting(
-            profile_name, target.session_profiles.signer_replaces
+            profile_or_default(profile_name),
+            target.session_profiles.signer_replaces,
+            configure_sso=configure_sso,
         )
 
-    def refuse_credentials_file_setting(self, profile, replaces):
+    def refuse_credentials_file_setting(
+        self, profile, replaces, configure_sso
+    ):
         """Refuse when the credentials file sets the ``replaces`` setting
-        of ``profile``: neither answer to the removal question can work."""
+        of ``profile``, which a sign-in can't remove from there."""
         if replaces is not None and credentials_file_note(
             self.session, profile
         ):
-            raise self.daemon_setting_error(profile, replaces, asked=False)
+            raise self.daemon_setting_error(
+                profile, replaces, asked=False, configure_sso=configure_sso
+            )
 
-    def daemon_setting_error(self, profile, credential, asked):
+    def daemon_setting_error(self, profile, credential, asked, configure_sso):
         """The error for keeping ``profile``'s ``credential``; ``asked``:
         after a no."""
         return ConfigurationError(
@@ -471,6 +479,7 @@ class SSOStorageFlow:
                     profile_config(self.session, profile)
                 ),
                 fails=self.sign_in_backend.lists_other_kind(credential),
+                configure_sso=configure_sso,
             )
         )
 

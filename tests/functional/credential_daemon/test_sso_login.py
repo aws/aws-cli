@@ -186,6 +186,7 @@ def sso_login(
     answer=None,
     environ=None,
     client=None,
+    ask=None,
 ):
     """Run aws sso login; return the question mock and exit code."""
     args = list(args)
@@ -199,7 +200,8 @@ def sso_login(
         client = CredentialDaemonClient(
             socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
         )
-    ask = mock.Mock(return_value=answer)
+    if ask is None:
+        ask = mock.Mock(return_value=answer)
     # tty=None: the CLI's own terminal check.
     terminal = {} if tty is None else {'is_tty': lambda: tty}
     storage = CredentialStorage(
@@ -3226,24 +3228,90 @@ class TestReplaceAnotherCredential:
         assert 'credential_daemon' not in read_config(aws_dir)
         assert REMOVED_DAEMON_SETTING in capsys.readouterr().out
 
-    def test_a_daemon_setting_in_the_credentials_file_is_refused_on_a_no(
-        self, fake, aws_dir, browser, file_login
+    @pytest.mark.parametrize(
+        'how',
+        [
+            'answer yes',
+            'answer no',
+            'saved daemon',
+            'variable',
+            'stopped',
+            'no terminal',
+            'default profile',
+            'listed',
+        ],
+    )
+    def test_a_daemon_setting_in_the_credentials_file_is_refused_first(
+        self, fake, aws_dir, browser, file_login, how
     ):
-        from awscli.customizations.credential_daemon.storage.profiles import (
-            ShadowedWriteError,
+        # "stopped" is the run that asks "Remove credential_daemon?" for a
+        # setting in the config file.
+        profile = 'default' if how == 'default profile' else 'dev'
+        if how == 'listed':
+            self.seed_login_dev(fake)
+        saved = (
+            'credential_storage = daemon\n' if how == 'saved daemon' else ''
         )
-
-        self.seed_login_dev(fake)
-        write_config(aws_dir, DEV, ACME)
+        header = '[default]' if profile == 'default' else '[profile dev]'
+        write_config(
+            aws_dir, DEV.replace('[profile dev]', header), ACME, saved
+        )
         (aws_dir / 'credentials').write_text(
-            '[dev]\ncredential_daemon = login.dev\n'
+            f'[{profile}]\ncredential_daemon = login.dev\n'
         )
         before = read_config(aws_dir)
-        with pytest.raises(ShadowedWriteError):
-            sso_login(fake, answer=False)
+        stopped = how in ('stopped', 'no terminal')
+        ask = mock.Mock(return_value=how != 'answer no')
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(
+                fake,
+                args=() if profile == 'default' else ('--profile', 'dev'),
+                ask=ask,
+                tty=how != 'no terminal',
+                environ=(
+                    {'AWS_CREDENTIAL_STORAGE': 'file'}
+                    if how == 'variable'
+                    else None
+                ),
+                client=self.stopped_client() if stopped else None,
+            )
+        path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
+        used = (
+            f'credential daemon (login.dev, set by credential_daemon in '
+            f'{path} [{profile}])'
+        )
+        if how == 'listed':
+            head = (
+                "Profile 'dev' would fail with this SSO sign-in, because its "
+                f"credential in the {used} isn't an SSO session"
+            )
+        else:
+            head = f"Profile '{profile}' gets its credentials from the {used}"
+        assert str(e.value) == (
+            f"{head}, so aws sso login didn't sign in. Nothing was changed. "
+            'To use the SSO sign-in, remove credential_daemon from profile '
+            f"'{profile}' and run this command again, or sign in with another "
+            'profile.'
+        )
+        ask.assert_not_called()
         file_login.assert_not_called()
+        browser.assert_not_called()
+        assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == before
-        assert fake.credential('login.dev').status == ACTIVE
+        if how == 'listed':
+            assert fake.credential('login.dev').status == ACTIVE
+
+    def test_the_sessions_own_name_in_the_credentials_file_signs_in(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # Nothing to remove: the sign-in keeps the name.
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        (aws_dir / 'credentials').write_text(
+            '[dev]\ncredential_daemon = sso.acme\n'
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert fake.credential('sso.acme') is not None
 
     def test_a_no_keeps_another_profiles_daemon_setting(
         self, fake, aws_dir, browser, file_login, capsys
@@ -3401,27 +3469,6 @@ class TestReplaceAnotherCredential:
         _, rc = sso_login(fake)
         assert rc == 0
         assert fake.credential('login.dev').status == NO_SESSION
-
-    @pytest.mark.fake_only
-    def test_a_daemon_setting_in_the_credentials_file_is_refused_first(
-        self, fake, aws_dir, browser, file_login
-    ):
-        from awscli.customizations.credential_daemon.storage.profiles import (
-            ShadowedWriteError,
-        )
-
-        self.seed_login_dev(fake)
-        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
-        (aws_dir / 'credentials').write_text(
-            '[dev]\ncredential_daemon = login.dev\n'
-        )
-        before = read_config(aws_dir)
-        with pytest.raises(ShadowedWriteError):
-            sso_login(fake)
-        assert bootstraps(fake) == []
-        browser.assert_not_called()
-        assert read_config(aws_dir) == before
-        assert fake.credential('login.dev').status == ACTIVE
 
     @pytest.mark.fake_only
     def test_an_untagged_credential_left_signed_in_names_no_command(

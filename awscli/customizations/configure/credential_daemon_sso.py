@@ -100,6 +100,7 @@ class CredentialDaemonConfigureSSO:
             redirect_port=parsed_args.redirect_port,
             use_device_code=parsed_args.use_device_code,
             written_profile=written_profile,
+            configure_sso=True,
             adds_profile=True,
             configured_profile=profile_name,
             **group,
@@ -125,15 +126,16 @@ class CredentialDaemonConfigureSSO:
         self, choice, profile, before_sign_in=True
     ):
         replaces = choice.target.session_profiles.signer_replaces
-        # A profile named only now: after the browser.
-        self._flow.refuse_credentials_file_setting(profile, replaces)
+        self._flow.refuse_credentials_file_setting(
+            profile, replaces, configure_sso=True
+        )
         self._flow.confirm_daemon_setting_removal(
             choice, profile, replaces, before_sign_in=before_sign_in
         )
         # A no keeps the setting, and the SSO pair can't go next to it.
         if self._flow.keeps_daemon_setting(profile):
             raise self._flow.daemon_setting_error(
-                profile, replaces, asked=True
+                profile, replaces, asked=True, configure_sso=True
             )
 
     def refuse_daemon_setting(self, choice, profile_name):
@@ -147,7 +149,7 @@ class CredentialDaemonConfigureSSO:
             raise ConfigurationError(str(e)) from e
         if name is not None:
             raise self._flow.daemon_setting_error(
-                profile_name, name, asked=False
+                profile_name, name, asked=False, configure_sso=True
             )
 
     def uses_daemon(self, choice):

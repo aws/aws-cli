@@ -766,6 +766,12 @@ def keys_kept_error(where, why):
     return f'Kept the keys in {where}: {end_sentence(why)}'
 
 
+def keys_left_error(where, why):
+    """The keys are in the daemon, and nothing was removed from ``where``,
+    which the pair left meanwhile: ``why``."""
+    return f'Left {where} as it is: {end_sentence(why)}'
+
+
 def daemon_setting_not_read_reason(config_file, name, profile_name):
     """Why the keys were kept when the config file the CLI reads
     doesn't name the stored credential."""
@@ -778,6 +784,9 @@ def daemon_setting_not_read_reason(config_file, name, profile_name):
 
 
 KEYS_CHANGED_REASON = 'they changed while aws configure ran'
+KEYS_GONE_REASON = (
+    'the keys there were deleted or moved while aws configure ran'
+)
 UNEDITABLE_SECTION_REASON = (
     "the AWS CLI can't edit that section as it's written"
 )

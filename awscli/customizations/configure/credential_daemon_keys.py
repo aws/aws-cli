@@ -54,6 +54,7 @@ from awscli.customizations.credential_daemon.keys.typed import (
 )
 from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
+    KEYS_GONE_REASON,
     UNEDITABLE_SECTION_REASON,
     KeysErrorCode,
     daemon_setting_not_read_reason,
@@ -67,6 +68,7 @@ from awscli.customizations.credential_daemon.messages import (
     keys_import_stopped,
     keys_import_temporary_move,
     keys_kept_error,
+    keys_left_error,
     keys_move_kept,
     keys_not_removed_error,
     keys_not_removed_from_daemon,
@@ -370,6 +372,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def _remove(self, facts, action, delete):
         where = keys_where(facts.files[delete.file], delete.section)
         kept = self.why_keep(facts, action, delete)
+        if isinstance(kept, PairGone):
+            _print_error(keys_left_error(where, kept.why))
+            return 1
         if kept is not None:
             _print_error(keys_kept_error(where, kept))
             return 1
@@ -417,13 +422,32 @@ class TypedKeys(CredentialDaemonCommandSupport):
             facts.used_pair,
             facts.source_users,
         ):
-            return self.keys_changed_reason(facts, now)
+            why = self.keys_changed_reason(facts, now)
+            if not _pair_left(facts, now):
+                return PairGone(why)
+            return why
         return None
 
     def keys_changed_reason(self, facts, now):
         """Hook: why the keys stay when the files read ``now`` changed since
         ``facts``; subclasses may reword it."""
+        if not _pair_left(facts, now):
+            return KEYS_GONE_REASON
         return KEYS_CHANGED_REASON
+
+
+@dataclasses.dataclass(frozen=True)
+class PairGone:
+    """A reason to remove nothing: the pair left the file it was in."""
+
+    why: str
+
+
+def _pair_left(facts, now):
+    # Whether the profile still has a pair in the file the plan found it
+    # in: a pair deleted or moved to the other file leaves nothing to keep.
+    pair = now.used_pair
+    return pair is not None and pair.file == facts.used_pair.file
 
 
 def _config_section(facts):

@@ -2030,12 +2030,36 @@ class TestFilesAndInterrupts:
         ):
             run = secure_credentials(capsys, '--yes')
         assert run.rc == 1
-        assert (
-            'Kept the keys in ~/.aws/credentials [ci]: the files changed '
-            'while this command ran, and the profile uses the keys this '
-            'command stored.'
-        ) in run.err
+        assert run.err.endswith(
+            'Left ~/.aws/credentials [ci] as it is: the files changed while '
+            'this command ran, and the profile uses the keys this command '
+            'stored.\n'
+        )
         assert 'remove credential_daemon' not in run.err
+
+    def test_a_pair_moved_during_the_read_back_isnt_said_kept_there(
+        self, fake, home, capsys
+    ):
+        # The section the plan named is empty now; the pair is in config.
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+
+        def edit(*args, **kwargs):
+            write(home, f'[profile ci]\n{PAIR}{POINTER}', '[ci]\n')
+
+        with mock.patch(
+            'botocore.credential_daemon.client.CredentialDaemonClient.'
+            'get_credentials',
+            side_effect=edit,
+        ):
+            run = secure_credentials(capsys, '--yes')
+        assert run.rc == 1
+        assert 'Kept the keys in' not in run.err
+        assert run.err.endswith(
+            'Left ~/.aws/credentials [ci] as it is: the files changed while '
+            'this command ran, and the profile uses the keys this command '
+            'stored.\n'
+        )
+        assert read(home, 'config') == f'[profile ci]\n{PAIR}{POINTER}'
 
     def test_a_source_profile_added_during_the_read_back_keeps_the_pair(
         self, fake, home, capsys

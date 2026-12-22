@@ -1783,6 +1783,24 @@ class TestRemovalChecks:
         )
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
+    def test_a_pair_deleted_during_the_question_isnt_said_kept(
+        self, fake, home, capsys
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+
+        def answer(question, default):
+            # The pair is deleted while the question waits.
+            (home / 'credentials').write_text('[dev]\n')
+            return True
+
+        run = configure(fake, capsys, answer=answer, **new_pair())
+        assert run.rc == 1
+        assert run.err == PREVIEW_LINE + (
+            'Left ~/.aws/credentials [dev] as it is: the keys there were '
+            'deleted or moved while aws configure ran.\n'
+        )
+        assert read(home, 'credentials') == '[dev]\n'
+
     def test_a_failed_removal_still_prints_the_notes_after_it(
         self, fake, home, capsys
     ):

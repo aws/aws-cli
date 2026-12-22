@@ -2042,10 +2042,11 @@ class TestRunHelpText(unittest.TestCase):
     def test_help_names_the_files_run_uses(self):
         text = run_mod.LocalRunCommand.DESCRIPTION
         for path in (run_mod._image.VERIFIED_TAGS_FILE,):
+            # The path was resolved against the home directory at import
+            # time, which need not be the home directory the test runs with.
+            home_relative = Path(*path.parts[path.parts.index(".aws") :])
             # The help always shows forward slashes; as_posix() keeps this true on Windows.
-            self.assertIn(
-                "~/" + path.relative_to(Path.home()).as_posix(), text
-            )
+            self.assertIn("~/" + home_relative.as_posix(), text)
         for name in (
             "amplify.jsonc",
             "amplify.local.json",

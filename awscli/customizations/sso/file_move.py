@@ -154,7 +154,7 @@ class MoveToDaemon:
         # (what, path) pairs for each named profile's role credentials,
         # and whether one shared with a profile left on files was kept.
         target = self._target
-        profiles = self._session.full_config.get('profiles', {})
+        profiles = ProfileView.of(self._session).profiles
         kept = {
             self._role_key(profiles.get(name, {}))
             for name in target.session_profiles.kept_on_files

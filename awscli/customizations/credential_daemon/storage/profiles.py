@@ -91,8 +91,8 @@ def sso_session_profiles(
     token_readers = []
     kept_on_files = []
     member_storage = []
-    profiles = loaded_config.get('profiles', {})
-    for name, config in profiles.items():
+    view = ProfileView(loaded_config)
+    for name, config in view.profiles.items():
         if sso_group(config) != group:
             continue
         if ']' not in name:
@@ -109,7 +109,7 @@ def sso_session_profiles(
             ):
                 kept_on_files.append(name)
             continue
-        daemon_setting = ProfileView(loaded_config).daemon_setting(name)
+        daemon_setting = view.daemon_setting(name)
         if daemon_setting.error is not None:
             # Left out: tools refuse the profile.
             continue
@@ -148,11 +148,12 @@ def sso_session_profiles(
 
 def _broken_signer(profile_name, loaded_config, written=None):
     # The signing profile's broken credential_daemon, for a note.
-    config = loaded_config.get('profiles', {}).get(profile_name, {})
+    view = ProfileView(loaded_config)
+    config = view.profile(profile_name)
     left_out = ']' in profile_name and profile_name != written
     if left_out and not _reads_token(config):
         return None
-    error = ProfileView(loaded_config).daemon_setting(profile_name).error
+    error = view.daemon_setting(profile_name).error
     return None if error is None else (profile_name, error)
 
 
@@ -347,8 +348,8 @@ def _session_config(session, group, profile=None, overlay=None):
         if region is not None:
             config['sso_region'] = region
     else:
-        config = session.full_config.get('sso_sessions', {}).get(
-            group.name, {}
+        config = ProfileView.of(session).section_values(
+            ConfigSection(ConfigSectionKind.SSO_SESSION, group.name)
         )
     return {**config, **(overlay or {})}
 
@@ -417,7 +418,7 @@ def profile_or_default(profile_name):
 
 
 def profile_config(session, profile_name):
-    return session.full_config.get('profiles', {}).get(profile_name, {})
+    return ProfileView.of(session).profile(profile_name)
 
 
 def read_config_sections(path):

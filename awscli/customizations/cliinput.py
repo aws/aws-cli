@@ -87,7 +87,9 @@ class CliInputArgument(OverrideRequiredArgsArgument):
 
         # If the value starts with file:// or fileb://, return the contents
         # from the file.
-        paramfile_data = get_paramfile(arg_value, LOCAL_PREFIX_MAP)
+        paramfile_data = get_paramfile(
+            arg_value, LOCAL_PREFIX_MAP, session=self._session
+        )
         if paramfile_data is not None:
             return paramfile_data
 

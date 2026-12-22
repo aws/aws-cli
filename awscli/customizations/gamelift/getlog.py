@@ -10,11 +10,13 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import os
 import sys
 from functools import partial
 
 from awscli.compat import urlopen
 from awscli.customizations.commands import BasicCommand
+from awscli.localfs import get_localfs
 
 
 class GetGameSessionLogCommand(BasicCommand):
@@ -55,9 +57,18 @@ class GetGameSessionLogCommand(BasicCommand):
             % args.game_session_id
         )
 
-        with open(args.save_as, 'wb') as f:
-            for chunk in iter(partial(contents.read, 1024), b''):
-                f.write(chunk)
+        # Plain open(..., 'wb') semantics: truncated in place.
+        fs = get_localfs(self._session)
+        try:
+            with fs.open_write(args.save_as, binary=True, atomic=False) as f:
+                for chunk in iter(partial(contents.read, 1024), b''):
+                    f.write(chunk)
+        except OSError as e:
+            # LOCALFS-GAP: OSError names the absolute path; keep the
+            # name as given, like open() did.
+            if e.filename == os.path.abspath(args.save_as):
+                e.filename = args.save_as
+            raise
 
         sys.stdout.write(
             'Successfully downloaded log archive for game '

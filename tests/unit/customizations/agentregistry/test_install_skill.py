@@ -53,6 +53,7 @@ from awscli.customizations.agenttoolkit.agents import (
 )
 from awscli.customizations.agenttoolkit.utils import AGENT_ARG
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import core as localfs_core
 from tests.unit.customizations.agentregistry.utils import (
     make_agents,
     make_skill_md,
@@ -1356,14 +1357,14 @@ def test_failed_restore_keeps_the_error_and_says_where_the_backup_is(
 
 
 def _rmtree_failing_for(prefix):
-    real_rmtree = install_skill.shutil.rmtree
+    real_rmtree = localfs_core.shutil.rmtree
 
     def rmtree(path, *args, **kwargs):
         if os.path.basename(path).startswith(prefix):
             raise PermissionError('denied')
         return real_rmtree(path, *args, **kwargs)
 
-    return patch.object(install_skill.shutil, 'rmtree', side_effect=rmtree)
+    return patch.object(localfs_core.shutil, 'rmtree', side_effect=rmtree)
 
 
 def test_backup_that_cannot_be_removed_is_reported(tmp_path, capsys):

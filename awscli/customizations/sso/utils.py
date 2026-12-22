@@ -23,7 +23,6 @@ from functools import partial
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from botocore.compat import parse_qs, urlparse
-from botocore.credentials import JSONFileCache
 from botocore.exceptions import (
     AuthCodeFetcherError,
     PendingAuthorizationExpiredError,
@@ -37,11 +36,13 @@ from botocore.utils import (
 from awscli import __version__ as awscli_version
 from awscli.customizations.assumerole import CACHE_DIR as AWS_CREDS_CACHE_DIR
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
 )
 from awscli.customizations.utils import uni_print
+from awscli.localfs_adapters.cache import JSONFileCache
 
 LOG = logging.getLogger(__name__)
 
@@ -117,7 +118,11 @@ def do_sso_login(
     redirect_port=None,
 ):
     if token_cache is None:
-        token_cache = JSONFileCache(SSO_TOKEN_DIR, dumps_func=_sso_json_dumps)
+        token_cache = JSONFileCache(
+            SSO_TOKEN_DIR,
+            dumps_func=_sso_json_dumps,
+            localfs=get_session_localfs(session),
+        )
     if on_pending_authorization is None:
         on_pending_authorization = OpenBrowserHandler(
             open_browser=open_browser_with_original_ld_path

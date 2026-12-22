@@ -13,7 +13,6 @@
 import datetime
 import json
 import logging
-import os
 import threading
 import time
 import uuid
@@ -38,8 +37,19 @@ class DatabaseConnection:
         )"""
     _ENABLE_WAL = 'PRAGMA journal_mode=WAL'
 
-    def __init__(self, db_filename):
+    def __init__(self, db_filename, fs=None, write=True):
+        if fs is None:
+            from awscli.localfs import get_localfs
+
+            fs = get_localfs(None)
+        self._fs = fs
         self._db_filename = db_filename
+        if db_filename != ':memory:':
+            # sqlite3 opens the file itself (read-write even for
+            # readers, plus -wal/-shm files) and follows links.
+            db_filename = fs.for_native(
+                db_filename, write=write, consumer='sqlite3'
+            )
         self._connection = sqlite3.connect(
             db_filename, check_same_thread=False, isolation_level=None
         )
@@ -52,10 +62,10 @@ class DatabaseConnection:
     def _set_file_permissions(self):
         for suffix in ('', '-wal', '-shm'):
             path = self._db_filename + suffix
-            if not os.path.exists(path):
+            if not self._fs.exists(path):
                 continue
             try:
-                os.chmod(path, 0o600)
+                self._fs.chmod(path, 0o600)
             except OSError as e:
                 LOG.debug('Unable to set file permissions for %s: %s', path, e)
 

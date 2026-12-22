@@ -19,6 +19,9 @@ import shutil
 import subprocess
 from typing import Callable, Optional
 
+from awscli.customizations.agenttoolkit.fsutils import open_read
+from awscli.localfs import get_localfs
+
 SKILL_FILENAME = 'SKILL.md'
 SKILL_METADATA_FILENAME = '.aws-skill-metadata'
 AWS_MCP_SERVER_KEY = 'aws-mcp'
@@ -26,12 +29,24 @@ UNIVERSAL_ROW_ID = 'universal'
 
 
 def collapse_home(path):
-    home = os.path.expanduser('~').rstrip(os.sep)
+    home = _expand_user('~').rstrip(os.sep)
     if path == home:
         return '~'
     if path.startswith(home + os.sep):
         return '~' + path[len(home) :]
     return path
+
+
+def _expand_user(path):
+    """Expand a leading ``~``, keeping the path exactly as written otherwise.
+
+    LOCALFS-GAP: ``LocalFS.resolve`` always makes the path absolute and
+    normalized, which drops a trailing separator (``~/.agents/skills/`` is
+    displayed with it) and turns a relative ``CLAUDE_CONFIG_DIR`` into an
+    absolute one. The layer should offer expansion without normalization,
+    such as ``resolve(..., normalize=False)``.
+    """
+    return os.path.expanduser(path)
 
 
 class McpConfigureAction(enum.Enum):
@@ -176,8 +191,8 @@ class AgentConfig:
         env_value = os.environ.get(self.detection_path_env_override)
         if not env_value:
             return None
-        expanded = os.path.expanduser(env_value).rstrip(os.sep)
-        if not os.path.isdir(expanded):
+        expanded = _expand_user(env_value).rstrip(os.sep)
+        if not get_localfs().is_dir(expanded):
             return None
         return expanded
 
@@ -186,16 +201,16 @@ class AgentConfig:
         home = os.environ.get(self.home_env_override or '')
         if home and (path == '~' or path.startswith('~/')):
             return os.path.join(
-                os.path.expanduser(home), path[2:].replace('/', os.sep)
+                _expand_user(home), path[2:].replace('/', os.sep)
             )
-        return os.path.expanduser(path)
+        return _expand_user(path)
 
     def resolve_base_dir(self):
         override = self.resolved_override_dir()
         if override is not None:
             return override
         expanded = self.expand_path(self.detection_path).rstrip(os.sep)
-        if os.path.isdir(expanded):
+        if get_localfs().is_dir(expanded):
             return expanded
         return None
 
@@ -246,9 +261,11 @@ class DetectedAgent:
             SKILL_FILENAME,
         )
         results = []
+        fs = get_localfs()
+        # LOCALFS-GAP: LocalFS has no glob; the pattern match stays on glob.
         for skill_path in sorted(glob.glob(pattern)):
             skill_dir_path = os.path.dirname(skill_path)
-            if not os.path.exists(
+            if not fs.exists(
                 os.path.join(skill_dir_path, SKILL_METADATA_FILENAME)
             ):
                 continue
@@ -314,22 +331,25 @@ class DetectedAgent:
 
     @staticmethod
     def _read_mcp_config(path):
-        if not os.path.exists(path):
+        fs = get_localfs()
+        if not fs.exists(path):
             return {}
-        with open(path, encoding='utf-8') as f:
+        with open_read(path, binary=False, encoding='utf-8') as f:
             return json.load(f)
 
     @staticmethod
     def _write_mcp_config(path, config):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        is_new = not os.path.exists(path)
-        with open(path, 'w', encoding='utf-8') as f:
+        fs = get_localfs()
+        fs.makedirs(os.path.dirname(path))
+        is_new = not fs.exists(path)
+        # In place, as before, unless the policy asks for atomic writes.
+        with fs.open_write(path, binary=False, encoding='utf-8') as f:
             json.dump(config, f, indent=2)
             f.write('\n')
         # If we created the MCP config file, set permissions to 600, otherwise
         # the open call above preserves permissions for existing files
         if is_new:
-            os.chmod(path, 0o600)
+            fs.chmod(path, 0o600)
 
 
 class InstalledSkill:
@@ -466,12 +486,12 @@ AGENT_CONFIGS = [
 
 
 def _build_universal_row(configs):
-    universal_path = os.path.expanduser('~/.agents/skills/').rstrip(os.sep)
+    universal_path = _expand_user('~/.agents/skills/').rstrip(os.sep)
     consumers = [
         c.display_name
         for c in configs
         if c.skills_path_override
-        and os.path.expanduser(c.skills_path_override).rstrip(os.sep)
+        and _expand_user(c.skills_path_override).rstrip(os.sep)
         == universal_path
     ]
     return AgentConfig(

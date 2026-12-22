@@ -1,5 +1,7 @@
+import contextlib
 import os
 import random
+import shutil
 import string
 import tempfile
 import zipfile
@@ -35,19 +37,34 @@ from awscli.customizations.cloudformation.artifact_exporter import (
     ServerlessStateMachineDefinitionResource,
     StepFunctionsStateMachineDefinitionResource,
     Template,
-    copy_to_temp_dir,
     include_transform_export_handler,
     is_local_file,
     is_local_folder,
     is_s3_url,
     make_abs_path,
-    make_zip,
     parse_s3_url,
     upload_local_artifacts,
-    zip_folder,
+    zip_and_upload,
 )
-from awscli.testutils import FileCreator, mock
+from awscli.localfs import FileSystemPolicy, LocalFS, SkipReport, SymlinkMode
+from awscli.testutils import FileCreator, mock, skip_if_windows
 from tests.unit.customizations.cloudformation import BaseYAMLTest
+
+
+def _legacy_make_zip(filename, source_root):
+    """Copy of cloudformation package's make_zip at 8d5c629108."""
+    zipfile_name = f"{filename}.zip"
+    source_root = os.path.abspath(source_root)
+    with open(zipfile_name, 'wb') as f:
+        zip_file = zipfile.ZipFile(f, 'w', zipfile.ZIP_DEFLATED)
+        with contextlib.closing(zip_file) as zf:
+            for root, dirs, files in os.walk(source_root, followlinks=True):
+                for filename in files:
+                    full_path = os.path.join(root, filename)
+                    relative_path = os.path.relpath(full_path, source_root)
+                    zf.write(full_path, relative_path)
+    return zipfile_name
+
 
 VALID_CASES = [
     "s3://foo/bar",
@@ -194,6 +211,9 @@ def _helper_verify_export_resources(
         test_class.PROPERTY_NAME,
         parent_dir,
         s3_uploader_mock,
+        fs=mock.ANY,
+        report=None,
+        force_zip=test_class.FORCE_ZIP,
     )
     if '.' in test_class.PROPERTY_NAME:
         top_level_property_name = test_class.PROPERTY_NAME.split('.')[0]
@@ -365,7 +385,7 @@ class TestArtifactExporter(BaseYAMLTest):
             absolute_artifact_path = make_abs_path(parent_dir, artifact_path)
 
             zip_and_upload_mock.assert_called_once_with(
-                absolute_artifact_path, mock.ANY
+                absolute_artifact_path, mock.ANY, fs=mock.ANY, report=None
             )
 
     @mock.patch(
@@ -391,7 +411,9 @@ class TestArtifactExporter(BaseYAMLTest):
         )
         self.assertEqual(result, expected_s3_url)
 
-        zip_and_upload_mock.assert_called_once_with(parent_dir, mock.ANY)
+        zip_and_upload_mock.assert_called_once_with(
+            parent_dir, mock.ANY, fs=mock.ANY, report=None
+        )
         self.s3_uploader_mock.upload_with_dedup.assert_not_called()
 
     @mock.patch(
@@ -451,18 +473,28 @@ class TestArtifactExporter(BaseYAMLTest):
         zip_and_upload_mock.assert_not_called()
         self.s3_uploader_mock.upload_with_dedup.assert_not_called()
 
-    @mock.patch(
-        "awscli.customizations.cloudformation.artifact_exporter.make_zip"
-    )
-    def test_zip_folder(self, make_zip_mock):
-        zip_file_name = "name.zip"
-        make_zip_mock.return_value = zip_file_name
+    def test_zip_and_upload_uploads_zip_of_folder(self):
+        seen = {}
 
+        def upload(path):
+            seen['path'] = path
+            with zipfile.ZipFile(path) as zf:
+                seen['names'] = zf.namelist()
+            return "s3://foo/bar"
+
+        self.s3_uploader_mock.upload_with_dedup.side_effect = upload
         with self.make_temp_dir() as dirname:
-            with zip_folder(dirname) as actual_zip_file_name:
-                self.assertEqual(actual_zip_file_name, zip_file_name)
-
-        make_zip_mock.assert_called_once_with(mock.ANY, dirname)
+            filename = os.path.join(dirname, "index.js")
+            with open(filename, "w") as f:
+                f.write("x")
+            try:
+                url = zip_and_upload(dirname, self.s3_uploader_mock)
+            finally:
+                os.remove(filename)
+        self.assertEqual(url, "s3://foo/bar")
+        self.assertEqual(seen['names'], ["index.js"])
+        # The temp archive is removed once uploaded.
+        self.assertFalse(os.path.exists(seen['path']))
 
     @mock.patch(
         "awscli.customizations.cloudformation.artifact_exporter.upload_local_artifacts"
@@ -491,28 +523,18 @@ class TestArtifactExporter(BaseYAMLTest):
             resource.PROPERTY_NAME,
             parent_dir,
             self.s3_uploader_mock,
+            fs=resource.fs,
+            report=None,
+            force_zip=False,
         )
 
         self.assertEqual(resource_dict[resource.PROPERTY_NAME], s3_url)
 
-    @mock.patch("shutil.rmtree")
-    @mock.patch("zipfile.is_zipfile")
-    @mock.patch(
-        "awscli.customizations.cloudformation.artifact_exporter.copy_to_temp_dir"
-    )
     @mock.patch(
         "awscli.customizations.cloudformation.artifact_exporter.zip_and_upload"
     )
-    @mock.patch(
-        "awscli.customizations.cloudformation.artifact_exporter.is_local_file"
-    )
     def test_resource_with_force_zip_on_regular_file(
-        self,
-        is_local_file_mock,
-        zip_and_upload_mock,
-        copy_to_temp_dir_mock,
-        is_zipfile_mock,
-        rmtree_mock,
+        self, zip_and_upload_mock
     ):
         # Property value is a path to file and FORCE_ZIP is True
 
@@ -521,49 +543,29 @@ class TestArtifactExporter(BaseYAMLTest):
             FORCE_ZIP = True
 
         resource = MockResource(self.s3_uploader_mock)
-
-        resource_id = "id"
-        resource_dict = {}
-        original_path = "/path/to/file"
-        resource_dict[resource.PROPERTY_NAME] = original_path
-        parent_dir = "dir"
         s3_url = "s3://foo/bar"
-
         zip_and_upload_mock.return_value = s3_url
-        is_local_file_mock.return_value = True
 
-        with self.make_temp_dir() as tmp_dir:
-            copy_to_temp_dir_mock.return_value = tmp_dir
+        with self.make_temp_dir() as parent_dir:
+            path = os.path.join(parent_dir, "file.js")
+            with open(path, "w") as f:
+                f.write("not a zip")
+            try:
+                resource_dict = {resource.PROPERTY_NAME: path}
+                resource.export("id", resource_dict, parent_dir)
+            finally:
+                os.remove(path)
 
-            # This is not a zip file
-            is_zipfile_mock.return_value = False
+        zip_and_upload_mock.assert_called_once_with(
+            path, self.s3_uploader_mock, fs=resource.fs, report=None
+        )
+        self.s3_uploader_mock.upload_with_dedup.assert_not_called()
+        assert resource_dict[resource.PROPERTY_NAME] == s3_url
 
-            resource.export(resource_id, resource_dict, parent_dir)
-
-            zip_and_upload_mock.assert_called_once_with(tmp_dir, mock.ANY)
-            rmtree_mock.assert_called_once_with(tmp_dir)
-            is_zipfile_mock.assert_called_once_with(original_path)
-            assert resource_dict[resource.PROPERTY_NAME] == s3_url
-
-    @mock.patch("shutil.rmtree")
-    @mock.patch("zipfile.is_zipfile")
-    @mock.patch(
-        "awscli.customizations.cloudformation.artifact_exporter.copy_to_temp_dir"
-    )
     @mock.patch(
         "awscli.customizations.cloudformation.artifact_exporter.zip_and_upload"
     )
-    @mock.patch(
-        "awscli.customizations.cloudformation.artifact_exporter.is_local_file"
-    )
-    def test_resource_with_force_zip_on_zip_file(
-        self,
-        is_local_file_mock,
-        zip_and_upload_mock,
-        copy_to_temp_dir_mock,
-        is_zipfile_mock,
-        rmtree_mock,
-    ):
+    def test_resource_with_force_zip_on_zip_file(self, zip_and_upload_mock):
         # Property value is a path to zip file and FORCE_ZIP is True
         # We should *not* re-zip an existing zip
 
@@ -572,72 +574,90 @@ class TestArtifactExporter(BaseYAMLTest):
             FORCE_ZIP = True
 
         resource = MockResource(self.s3_uploader_mock)
-
-        resource_id = "id"
-        resource_dict = {}
-        original_path = "/path/to/zip_file"
-        resource_dict[resource.PROPERTY_NAME] = original_path
-        parent_dir = "dir"
         s3_url = "s3://foo/bar"
-
-        # When the file is actually a zip-file, no additional zipping has to happen
-        is_zipfile_mock.return_value = True
-        is_local_file_mock.return_value = True
-        zip_and_upload_mock.return_value = s3_url
         self.s3_uploader_mock.upload_with_dedup.return_value = s3_url
 
-        resource.export(resource_id, resource_dict, parent_dir)
+        with self.make_temp_dir() as parent_dir:
+            path = os.path.join(parent_dir, "code.zip")
+            with zipfile.ZipFile(path, "w") as zf:
+                zf.writestr("index.js", "x")
+            try:
+                resource_dict = {resource.PROPERTY_NAME: path}
+                resource.export("id", resource_dict, parent_dir)
+            finally:
+                os.remove(path)
 
-        copy_to_temp_dir_mock.assert_not_called()
         zip_and_upload_mock.assert_not_called()
-        rmtree_mock.assert_not_called()
-        is_zipfile_mock.assert_called_once_with(original_path)
+        self.s3_uploader_mock.upload_with_dedup.assert_called_once_with(path)
         assert resource_dict[resource.PROPERTY_NAME] == s3_url
 
-    @mock.patch("shutil.rmtree")
-    @mock.patch("zipfile.is_zipfile")
-    @mock.patch(
-        "awscli.customizations.cloudformation.artifact_exporter.copy_to_temp_dir"
-    )
     @mock.patch(
         "awscli.customizations.cloudformation.artifact_exporter.zip_and_upload"
     )
-    @mock.patch(
-        "awscli.customizations.cloudformation.artifact_exporter.is_local_file"
-    )
-    def test_resource_without_force_zip(
-        self,
-        is_local_file_mock,
-        zip_and_upload_mock,
-        copy_to_temp_dir_mock,
-        is_zipfile_mock,
-        rmtree_mock,
-    ):
+    def test_resource_without_force_zip(self, zip_and_upload_mock):
         class MockResourceNoForceZip(Resource):
             PROPERTY_NAME = "foo"
 
         resource = MockResourceNoForceZip(self.s3_uploader_mock)
-
-        resource_id = "id"
-        resource_dict = {}
-        original_path = "/path/to/file"
-        resource_dict[resource.PROPERTY_NAME] = original_path
-        parent_dir = "dir"
         s3_url = "s3://foo/bar"
-
-        # This is not a zip file, but a valid local file. Since FORCE_ZIP is NOT set, this will not be zipped
-        is_zipfile_mock.return_value = False
-        is_local_file_mock.return_value = True
-        zip_and_upload_mock.return_value = s3_url
         self.s3_uploader_mock.upload_with_dedup.return_value = s3_url
 
-        resource.export(resource_id, resource_dict, parent_dir)
+        # This is not a zip file, but a valid local file. Since FORCE_ZIP is
+        # NOT set, this will not be zipped
+        with self.make_temp_dir() as parent_dir:
+            path = os.path.join(parent_dir, "file.js")
+            with open(path, "w") as f:
+                f.write("not a zip")
+            try:
+                resource_dict = {resource.PROPERTY_NAME: path}
+                resource.export("id", resource_dict, parent_dir)
+            finally:
+                os.remove(path)
 
-        copy_to_temp_dir_mock.assert_not_called()
         zip_and_upload_mock.assert_not_called()
-        rmtree_mock.assert_not_called()
-        is_zipfile_mock.assert_called_once_with(original_path)
+        self.s3_uploader_mock.upload_with_dedup.assert_called_once_with(path)
         assert resource_dict[resource.PROPERTY_NAME] == s3_url
+
+    def test_force_zip_single_file_resolved_against_template_dir(self):
+        # Behavior change (finding J6): a relative single-file artifact is
+        # force-zipped relative to the template folder, not the current
+        # folder. Before, a same-named file in the current folder was the
+        # one zipped, and a file only in the template folder was uploaded
+        # unzipped.
+        class MockResource(Resource):
+            PROPERTY_NAME = "foo"
+            FORCE_ZIP = True
+
+        uploaded = {}
+
+        def upload(path):
+            with zipfile.ZipFile(path) as zf:
+                uploaded.update(
+                    {name: zf.read(name) for name in zf.namelist()}
+                )
+            return "s3://foo/bar"
+
+        self.s3_uploader_mock.upload_with_dedup.side_effect = upload
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        template_dir = os.path.join(root, "template")
+        cwd_dir = os.path.join(root, "cwd")
+        os.mkdir(template_dir)
+        os.mkdir(cwd_dir)
+        with open(os.path.join(template_dir, "app.py"), "w") as f:
+            f.write("template copy")
+        with open(os.path.join(cwd_dir, "app.py"), "w") as f:
+            f.write("cwd copy")
+
+        resource = MockResource(self.s3_uploader_mock)
+        resource_dict = {resource.PROPERTY_NAME: "app.py"}
+        old_cwd = os.getcwd()
+        os.chdir(cwd_dir)
+        try:
+            resource.export("id", resource_dict, template_dir)
+        finally:
+            os.chdir(old_cwd)
+        self.assertEqual(uploaded, {"app.py": b"template copy"})
 
     @mock.patch(
         "awscli.customizations.cloudformation.artifact_exporter.upload_local_artifacts"
@@ -665,6 +685,9 @@ class TestArtifactExporter(BaseYAMLTest):
             resource.PROPERTY_NAME,
             parent_dir,
             self.s3_uploader_mock,
+            fs=mock.ANY,
+            report=None,
+            force_zip=resource.FORCE_ZIP,
         )
         self.assertEqual(resource_dict[resource.PROPERTY_NAME], s3_url)
 
@@ -772,6 +795,9 @@ class TestArtifactExporter(BaseYAMLTest):
             resource.PROPERTY_NAME,
             parent_dir,
             self.s3_uploader_mock,
+            fs=mock.ANY,
+            report=None,
+            force_zip=resource.FORCE_ZIP,
         )
 
         self.assertEqual(
@@ -812,7 +838,11 @@ class TestArtifactExporter(BaseYAMLTest):
             )
 
             TemplateMock.assert_called_once_with(
-                template_path, parent_dir, self.s3_uploader_mock
+                template_path,
+                parent_dir,
+                self.s3_uploader_mock,
+                fs=stack_resource.fs,
+                report=None,
             )
             template_instance_mock.export.assert_called_once_with()
             self.s3_uploader_mock.upload_with_dedup.assert_called_once_with(
@@ -916,7 +946,11 @@ class TestArtifactExporter(BaseYAMLTest):
             )
 
             TemplateMock.assert_called_once_with(
-                template_path, parent_dir, self.s3_uploader_mock
+                template_path,
+                parent_dir,
+                self.s3_uploader_mock,
+                fs=stack_resource.fs,
+                report=None,
             )
             template_instance_mock.export.assert_called_once_with()
             self.s3_uploader_mock.upload_with_dedup.assert_called_once_with(
@@ -1019,9 +1053,8 @@ class TestArtifactExporter(BaseYAMLTest):
 
         # Patch the file open method to return template string
         with mock.patch(
-            "awscli.customizations.cloudformation."
-            "artifact_exporter.compat_open",
-            open_mock(read_data=template_str),
+            "awscli.localfs.core.LocalFS.read_text",
+            return_value=template_str,
         ) as open_mock:
             template_exporter = Template(
                 template_path,
@@ -1032,17 +1065,23 @@ class TestArtifactExporter(BaseYAMLTest):
             exported_template = template_exporter.export()
             self.assertEqual(exported_template, template_dict)
 
-            open_mock.assert_called_once_with(
-                make_abs_path(parent_dir, template_path), "r"
+            open_mock.assert_called_once_with(mock.ANY, encoding=mock.ANY)
+            self.assertEqual(
+                os.fspath(open_mock.call_args[0][0]),
+                make_abs_path(parent_dir, template_path),
             )
 
             self.assertEqual(1, yaml_parse_mock.call_count)
 
-            metadata_type1_class.assert_called_once_with(self.s3_uploader_mock)
+            metadata_type1_class.assert_called_once_with(
+                self.s3_uploader_mock, fs=template_exporter.fs, report=None
+            )
             metadata_type1_instance.export.assert_called_once_with(
                 "metadata_type1", mock.ANY, template_dir
             )
-            metadata_type2_class.assert_called_once_with(self.s3_uploader_mock)
+            metadata_type2_class.assert_called_once_with(
+                self.s3_uploader_mock, fs=template_exporter.fs, report=None
+            )
             metadata_type2_instance.export.assert_called_once_with(
                 "metadata_type2", mock.ANY, template_dir
             )
@@ -1090,9 +1129,8 @@ class TestArtifactExporter(BaseYAMLTest):
 
         # Patch the file open method to return template string
         with mock.patch(
-            "awscli.customizations.cloudformation."
-            "artifact_exporter.compat_open",
-            open_mock(read_data=template_str),
+            "awscli.localfs.core.LocalFS.read_text",
+            return_value=template_str,
         ) as open_mock:
             template_exporter = Template(
                 template_path,
@@ -1103,17 +1141,23 @@ class TestArtifactExporter(BaseYAMLTest):
             exported_template = template_exporter.export()
             self.assertEqual(exported_template, template_dict)
 
-            open_mock.assert_called_once_with(
-                make_abs_path(parent_dir, template_path), "r"
+            open_mock.assert_called_once_with(mock.ANY, encoding=mock.ANY)
+            self.assertEqual(
+                os.fspath(open_mock.call_args[0][0]),
+                make_abs_path(parent_dir, template_path),
             )
 
             self.assertEqual(1, yaml_parse_mock.call_count)
 
-            resource_type1_class.assert_called_once_with(self.s3_uploader_mock)
+            resource_type1_class.assert_called_once_with(
+                self.s3_uploader_mock, fs=template_exporter.fs, report=None
+            )
             resource_type1_instance.export.assert_called_once_with(
                 "Resource1", mock.ANY, template_dir
             )
-            resource_type2_class.assert_called_once_with(self.s3_uploader_mock)
+            resource_type2_class.assert_called_once_with(
+                self.s3_uploader_mock, fs=template_exporter.fs, report=None
+            )
             resource_type2_instance.export.assert_called_once_with(
                 "Resource2", mock.ANY, template_dir
             )
@@ -1181,9 +1225,8 @@ class TestArtifactExporter(BaseYAMLTest):
 
         # Patch the file open method to return template string
         with mock.patch(
-            "awscli.customizations.cloudformation."
-            "artifact_exporter.compat_open",
-            open_mock(read_data=template_str),
+            "awscli.localfs.core.LocalFS.read_text",
+            return_value=template_str,
         ) as open_mock:
             template_exporter = Template(
                 template_path,
@@ -1194,13 +1237,17 @@ class TestArtifactExporter(BaseYAMLTest):
             exported_template = template_exporter.export()
             self.assertEqual(exported_template, template_dict)
 
-            open_mock.assert_called_once_with(
-                make_abs_path(parent_dir, template_path), "r"
+            open_mock.assert_called_once_with(mock.ANY, encoding=mock.ANY)
+            self.assertEqual(
+                os.fspath(open_mock.call_args[0][0]),
+                make_abs_path(parent_dir, template_path),
             )
 
             self.assertEqual(1, yaml_parse_mock.call_count)
 
-            resource_type1_class.assert_called_with(self.s3_uploader_mock)
+            resource_type1_class.assert_called_with(
+                self.s3_uploader_mock, fs=template_exporter.fs, report=None
+            )
             self.assertEqual(
                 resource_type1_instance.export.call_args_list,
                 [
@@ -1210,7 +1257,9 @@ class TestArtifactExporter(BaseYAMLTest):
                     ),
                 ],
             )
-            resource_type2_class.assert_called_with(self.s3_uploader_mock)
+            resource_type2_class.assert_called_with(
+                self.s3_uploader_mock, fs=template_exporter.fs, report=None
+            )
             self.assertEqual(
                 resource_type2_instance.export.call_args_list,
                 [
@@ -1270,9 +1319,8 @@ class TestArtifactExporter(BaseYAMLTest):
 
         # Patch the file open method to return template string
         with mock.patch(
-            "awscli.customizations.cloudformation."
-            "artifact_exporter.compat_open",
-            open_mock(read_data=template_str),
+            "awscli.localfs.core.LocalFS.read_text",
+            return_value=template_str,
         ) as open_mock:
             template_exporter = Template(
                 template_path,
@@ -1344,9 +1392,8 @@ class TestArtifactExporter(BaseYAMLTest):
         yaml_parse_mock.return_value = template_dict
 
         with mock.patch(
-            "awscli.customizations.cloudformation."
-            "artifact_exporter.compat_open",
-            open_mock(read_data=template_str),
+            "awscli.localfs.core.LocalFS.read_text",
+            return_value=template_str,
         ) as open_mock:
             with mock.patch.dict(
                 GLOBAL_EXPORT_DICT,
@@ -1607,50 +1654,95 @@ class TestArtifactExporter(BaseYAMLTest):
                     self.s3_uploader_mock,
                 )
 
-    def test_make_zip(self):
-        test_file_creator = FileCreator()
-        test_file_creator.append_file(
-            'index.js',
-            'exports handler = (event, context, callback) => {callback(null, event);}',
+    def _make_tree(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        tree = os.path.join(root, "tree")
+        os.makedirs(os.path.join(tree, "sub", "deeper"))
+        for rel, data in [
+            ("index.js", "exports.handler = () => 1;"),
+            ("sub/a.txt", "a" * 1000),
+            ("sub/deeper/b.bin", "b"),
+            (".hidden", "h"),
+        ]:
+            with open(os.path.join(tree, *rel.split("/")), "w") as f:
+                f.write(data)
+        return root, tree
+
+    def test_folder_zip_is_byte_identical_to_legacy_make_zip(self):
+        # The S3 key is the zip's MD5, so the default policy must produce
+        # the same bytes as the historical make_zip.
+        root, tree = self._make_tree()
+        legacy = _legacy_make_zip(os.path.join(root, "legacy"), tree)
+        with LocalFS().build_zip(tree) as new:
+            with open(new, "rb") as f:
+                new_bytes = f.read()
+        with open(legacy, "rb") as f:
+            self.assertEqual(f.read(), new_bytes)
+
+    @skip_if_windows("Symlinks require elevated privileges on Windows")
+    def test_folder_zip_honors_symlink_skip_policy(self):
+        root, tree = self._make_tree()
+        outside = os.path.join(root, "outside.txt")
+        with open(outside, "w") as f:
+            f.write("secret")
+        os.symlink(outside, os.path.join(tree, "link.txt"))
+        os.symlink(os.path.join(tree, "sub"), os.path.join(tree, "linked-dir"))
+        fs = LocalFS(FileSystemPolicy(symlinks=SymlinkMode.SKIP))
+        report = SkipReport()
+        names = {}
+
+        def upload(path):
+            with zipfile.ZipFile(path) as zf:
+                names["names"] = sorted(zf.namelist())
+            return "s3://foo/bar"
+
+        self.s3_uploader_mock.upload_with_dedup.side_effect = upload
+        upload_local_artifacts(
+            "id",
+            {"Code": tree},
+            "Code",
+            root,
+            self.s3_uploader_mock,
+            fs=fs,
+            report=report,
         )
-
-        dirname = test_file_creator.rootdir
-
-        expected_files = set(['index.js'])
-
-        random_name = ''.join(
-            random.choice(string.ascii_letters) for _ in range(10)
+        self.assertNotIn("link.txt", names["names"])
+        self.assertFalse(
+            any(n.startswith("linked-dir") for n in names["names"])
         )
-        outfile = os.path.join(tempfile.gettempdir(), random_name)
+        self.assertIn("index.js", names["names"])
+        self.assertEqual(len(report), 2)
 
-        zipfile_name = None
-        try:
-            zipfile_name = make_zip(outfile, dirname)
+    def test_force_zip_single_file_matches_legacy_layout(self):
+        # Single-file artifacts were copied to a temp folder and zipped;
+        # the entry keeps the file's name and mode.
+        root, tree = self._make_tree()
+        path = os.path.join(tree, "index.js")
+        captured = {}
 
-            test_zip_file = zipfile.ZipFile(zipfile_name, "r")
-            with closing(test_zip_file) as zf:
-                files_in_zip = set()
-                for info in zf.infolist():
-                    files_in_zip.add(info.filename)
+        def upload(zip_path):
+            with zipfile.ZipFile(zip_path) as zf:
+                info = zf.infolist()[0]
+                captured["names"] = zf.namelist()
+                captured["mode"] = info.external_attr >> 16
+                captured["data"] = zf.read(info)
+                captured["compress_type"] = info.compress_type
+            return "s3://foo/bar"
 
-                self.assertEqual(files_in_zip, expected_files)
-
-        finally:
-            if zipfile_name:
-                os.remove(zipfile_name)
-            test_file_creator.remove_all()
-
-    @mock.patch("shutil.copy")
-    @mock.patch("tempfile.mkdtemp")
-    def test_copy_to_temp_dir(self, mkdtemp_mock, copyfile_mock):
-        temp_dir = "/tmp/foo/"
-        filename = "test.js"
-        mkdtemp_mock.return_value = temp_dir
-
-        returned_dir = copy_to_temp_dir(filename)
-
-        self.assertEqual(returned_dir, temp_dir)
-        copyfile_mock.assert_called_once_with(filename, temp_dir + filename)
+        self.s3_uploader_mock.upload_with_dedup.side_effect = upload
+        upload_local_artifacts(
+            "id",
+            {"Code": "index.js"},
+            "Code",
+            tree,
+            self.s3_uploader_mock,
+            force_zip=True,
+        )
+        self.assertEqual(captured["names"], ["index.js"])
+        self.assertEqual(captured["mode"], os.stat(path).st_mode)
+        self.assertEqual(captured["data"], b"exports.handler = () => 1;")
+        self.assertEqual(captured["compress_type"], zipfile.ZIP_DEFLATED)
 
     @contextmanager
     def make_temp_dir(self):

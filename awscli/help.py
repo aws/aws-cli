@@ -15,7 +15,6 @@ import os
 import platform
 import shlex
 import sys
-import tempfile
 import webbrowser
 from subprocess import PIPE, Popen
 
@@ -127,7 +126,12 @@ class PagingHelpRenderer(HelpRenderer):
         # This is a temporary fix to allow the manpages for these commands
         # to be rendered. Long term, we should avoid enumerating over all
         # enums inline for the JSON syntax snippets.
-        'line_length_limit': 50_000
+        'line_length_limit': 50_000,
+        # Don't read docutils config files (./docutils.conf, ~/.docutils,
+        # /etc/docutils.conf, DOCUTILSCONFIG). A docutils.conf in the
+        # current folder could otherwise set file paths docutils writes
+        # to (warning_stream) while rendering help.
+        '_disable_config': True,
     }
 
     def get_pager_cmdline(self):
@@ -168,22 +172,31 @@ class BrowserHelpRenderer(HelpRenderer):
         # This is a temporary fix to allow the manpages for these commands
         # to be rendered. Long term, we should avoid enumerating over all
         # enums inline for the JSON syntax snippets.
-        'line_length_limit': 50_000
+        'line_length_limit': 50_000,
+        # Don't read docutils config files (./docutils.conf, ~/.docutils,
+        # /etc/docutils.conf, DOCUTILSCONFIG). A docutils.conf in the
+        # current folder could otherwise set file paths docutils writes
+        # to (warning_stream) while rendering help.
+        '_disable_config': True,
     }
 
     def _send_output_to_destination(self, output):
         self._send_output_to_browser(output)
 
     def _send_output_to_browser(self, output):
-        html_file = tempfile.NamedTemporaryFile(
-            "wb", suffix=".html", delete=False
-        )
+        from awscli.localfs import get_localfs
+
+        # Renderers have no session, so the default file-system policy
+        # applies.
+        fs = get_localfs(None)
+        html_file = fs.named_temp_file(mode="wb", suffix=".html", delete=False)
         html_file.write(output)
         html_file.close()
+        html_path = fs.for_native(html_file.name, consumer='the web browser')
 
         try:
             print("Opening help file in the default browser.")
-            return webbrowser.open_new_tab(f'file://{html_file.name}')
+            return webbrowser.open_new_tab(f'file://{html_path}')
         except webbrowser.Error:
             print('Failed to open browser:', file=sys.stderr)
 
@@ -224,9 +237,13 @@ class PosixPagingHelpRenderer(PagingHelpRenderer):
     def _exists_on_path(self, name):
         # Since we're only dealing with POSIX systems, we can
         # ignore things like PATHEXT.
+        from awscli.localfs import LocalFS
+
+        # LOCALFS-GAP: no LocalFS executable lookup (``which``); this is
+        # a plain existence query.
         return any(
             [
-                os.path.exists(os.path.join(p, name))
+                LocalFS.exists(os.path.join(p, name))
                 for p in os.environ.get('PATH', '').split(os.pathsep)
             ]
         )
@@ -286,9 +303,13 @@ class PosixBrowserHelpRenderer(BrowserHelpRenderer):
     def _exists_on_path(self, name):
         # Since we're only dealing with POSIX systems, we can
         # ignore things like PATHEXT.
+        from awscli.localfs import LocalFS
+
+        # LOCALFS-GAP: no LocalFS executable lookup (``which``); this is
+        # a plain existence query.
         return any(
             [
-                os.path.exists(os.path.join(p, name))
+                LocalFS.exists(os.path.join(p, name))
                 for p in os.environ.get('PATH', '').split(os.pathsep)
             ]
         )

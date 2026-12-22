@@ -19,13 +19,14 @@ import sys
 
 from botocore.client import Config
 
-from awscli.compat import compat_open, get_stdout_text_writer
+from awscli.compat import get_stdout_text_writer, getpreferredencoding
 from awscli.customizations.cloudformation import exceptions
 from awscli.customizations.cloudformation.deployer import Deployer
 from awscli.customizations.cloudformation.yamlhelper import yaml_parse
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.s3uploader import S3Uploader
+from awscli.localfs import PathKind, get_localfs
 from awscli.utils import write_exception
 
 LOG = logging.getLogger(__name__)
@@ -375,15 +376,20 @@ class DeployCommand(BasicCommand):
         )
 
     def load_template_file(self, template_file):
+        fs = get_localfs(self._session)
+        # deploy expands ~ (package does not); the error keeps the
+        # expanded, non-absolute value.
         template_path = os.path.expanduser(template_file)
-        if not os.path.isfile(template_path):
+        template = fs.resolve(
+            template_file, kind=PathKind.INPUT_FILE, expand_user=True
+        )
+        if not fs.is_file(template):
             raise exceptions.InvalidTemplatePathError(
                 template_path=template_path
             )
-        with compat_open(template_path, "r") as handle:
-            template_str = handle.read()
+        template_str = fs.read_text(template, encoding=getpreferredencoding())
         template_dict = yaml_parse(template_str)
-        template_size = os.path.getsize(template_path)
+        template_size = fs.getsize(template)
         return template_dict, template_str, template_size
 
     def deploy(

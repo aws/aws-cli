@@ -31,6 +31,7 @@ from awscli.customizations.history.db import (
 )
 from awscli.customizations.history.list import ListCommand
 from awscli.customizations.history.show import ShowCommand
+from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 HISTORY_RECORDER = get_global_history_recorder()
@@ -50,14 +51,18 @@ def attach_history_handler(session, parsed_args, **kwargs):
     if _should_enable_cli_history(session, parsed_args):
         LOG.debug('Enabling CLI history')
 
+        fs = get_localfs(session)
         history_filename = os.environ.get(
             HISTORY_FILENAME_ENV_VAR, DEFAULT_HISTORY_FILENAME
         )
-        if not os.path.isdir(os.path.dirname(history_filename)):
-            os.makedirs(os.path.dirname(history_filename))
+        history_dir = os.path.dirname(history_filename)
+        if not fs.is_dir(history_dir):
+            # Raises for a bare file name in AWS_CLI_HISTORY_FILE, as
+            # os.makedirs('') did.
+            fs.makedirs(history_dir, exist_ok=False)
 
         try:
-            connection = DatabaseConnection(history_filename)
+            connection = DatabaseConnection(history_filename, fs=fs)
         except Exception as e:
             LOG.debug('Unable to open history database: %s', e)
             sys.stderr.write(

@@ -56,6 +56,7 @@ from awscli.customizations.lambdaweb.utils import (
     is_tty,
     parse_kv,
 )
+from awscli.localfs import get_localfs
 
 
 class LambdaWebDeploy(BasicCommand):
@@ -106,7 +107,9 @@ class LambdaWebDeploy(BasicCommand):
         # reject the source directory itself, which is the earlier complaint.
         if parsed_args.hello_world:
             validation.validate_hello_world_args(parsed_args)
-        elif not reuse_code and not os.path.isdir(parsed_args.code):
+        elif not reuse_code and not get_localfs(self._session).is_dir(
+            parsed_args.code
+        ):
             raise InvalidSourceError(
                 f"--code '{parsed_args.code}' must be a directory that "
                 'contains the Web Function source code. To deploy a prebuilt '
@@ -248,6 +251,7 @@ class LambdaWebDeploy(BasicCommand):
                 include_hidden=parsed_args.include_hidden_files,
                 force_include=parsed_args.force_include,
                 symlink_hint=runtime.symlink_hint,
+                fs=get_localfs(self._session),
             )
 
         try:

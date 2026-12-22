@@ -37,6 +37,8 @@ engine, so validation is set-membership, not expression parsing.
 from pathlib import Path
 from typing import NamedTuple, Optional
 
+from awscli.customizations.amplifygen3 import _localfs
+
 __all__ = [
     'FLOW_SPECS',
     'TEMPLATES_DIRNAME',
@@ -464,12 +466,13 @@ def load_email_templates(project_dir: Optional[Path] = None) -> dict[str, str]:
     """
     directory = templates_dir(project_dir)
     templates: dict[str, str] = {}
-    if not directory.is_dir():
+    fs = _localfs.localfs()
+    if not fs.is_dir(directory):
         return templates
-    for path in sorted(directory.iterdir()):
-        if template_name(path.name) and path.is_file():
-            templates[path.name[: -len(".html")]] = path.read_text(
-                encoding="utf-8"
+    for path in sorted(directory / name for name in fs.list_dir(directory)):
+        if template_name(path.name) and fs.is_file(path):
+            templates[path.name[: -len(".html")]] = _localfs.read_text(
+                fs, path, encoding="utf-8"
             )
     return templates
 
@@ -488,6 +491,9 @@ def deploy_problems(directory: Path) -> list[str]:
     """
     problems: list[str] = []
     seen: dict[str, str] = {}
+    # Left on pathlib: callers (and tests) pass any object with iterdir(),
+    # and LocalFS lists names (list_dir) or DirEntry objects (scandir),
+    # not Paths.
     for path in sorted(directory.iterdir()):
         # Any case: the upload sends `verification.HTML` too, and the service refuses it.
         if not path.name.lower().endswith(".html") or (

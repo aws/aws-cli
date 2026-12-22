@@ -10,10 +10,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import contextlib
 import os
 import sys
-import tempfile
 import threading
 import zipfile
 
@@ -21,6 +19,7 @@ from s3transfer import S3Transfer
 
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.s3.utils import human_readable_size
+from awscli.localfs import SkipReport, SymlinkMode, get_localfs
 
 
 def parse_tags(raw_tags_list):
@@ -81,8 +80,9 @@ class UploadBuildCommand(BasicCommand):
             endpoint_url=parsed_globals.endpoint_url,
             verify=parsed_globals.verify_ssl,
         )
+        fs = get_localfs(self._session)
         # Validate a build directory
-        if not validate_directory(args.build_root):
+        if not validate_directory(args.build_root, fs=fs):
             sys.stderr.write(
                 'Fail to upload %s. '
                 'The build root directory is empty or does not exist.\n'
@@ -126,11 +126,19 @@ class UploadBuildCommand(BasicCommand):
 
         s3_transfer_mgr = S3Transfer(s3_client)
 
+        # Same name pattern and 0600 mode as tempfile.mkstemp.
+        tmp = fs.named_temp_file(suffix='%s.zip' % build_id, delete=False)
+        tmp.close()
+        temporary_zipfile = tmp.name
         try:
-            fd, temporary_zipfile = tempfile.mkstemp('%s.zip' % build_id)
-            zip_directory(temporary_zipfile, args.build_root)
+            report = SkipReport()
+            zip_directory(
+                temporary_zipfile, args.build_root, fs=fs, report=report
+            )
+            fs.emit(report)
+            # s3transfer opens the archive by name: checked hand-off.
             s3_transfer_mgr.upload_file(
-                temporary_zipfile,
+                fs.for_native(temporary_zipfile, consumer='s3transfer'),
                 bucket,
                 key,
                 callback=ProgressPercentage(
@@ -139,8 +147,7 @@ class UploadBuildCommand(BasicCommand):
                 ),
             )
         finally:
-            os.close(fd)
-            os.remove(temporary_zipfile)
+            fs.remove(temporary_zipfile, missing_ok=True)
 
         sys.stdout.write(
             'Successfully uploaded %s to AWS GameLift\n'
@@ -150,29 +157,39 @@ class UploadBuildCommand(BasicCommand):
         return 0
 
 
-def zip_directory(zipfile_name, source_root):
+def zip_directory(zipfile_name, source_root, fs=None, report=None):
+    fs = fs or get_localfs(None)
     source_root = os.path.abspath(source_root)
-    with open(zipfile_name, 'wb') as f:
-        zip_file = zipfile.ZipFile(f, 'w', zipfile.ZIP_DEFLATED, True)
-        with contextlib.closing(zip_file) as zf:
-            for root, dirs, files in os.walk(source_root):
-                for filename in files:
-                    full_path = os.path.join(root, filename)
-                    relative_path = os.path.relpath(full_path, source_root)
-                    zf.write(full_path, relative_path)
+
+    def entries():
+        for entry in _walk_build_root(fs, source_root, report):
+            yield entry.path, os.path.relpath(entry.path, source_root)
+
+    with fs.build_zip(
+        None,
+        entries=entries(),
+        dest=zipfile_name,
+        compression=zipfile.ZIP_DEFLATED,
+    ):
+        pass
 
 
-def validate_directory(source_root):
+def validate_directory(source_root, fs=None):
     # For Python26 on Windows, passing an empty string equates to the
     # current directory, which is not intended behavior.
     if not source_root:
         return False
+    fs = fs or get_localfs(None)
     # We walk the root because we want to validate there's at least one file
     # that exists recursively from the root directory
-    for path, dirs, files in os.walk(source_root):
-        if files:
-            return True
+    for _ in _walk_build_root(fs, source_root):
+        return True
     return False
+
+
+def _walk_build_root(fs, root, report=None):
+    # os.walk's default: follow linked files, never enter linked folders.
+    return fs.walk(root, report=report, default_mode=SymlinkMode.FOLLOW_FILES)
 
 
 # TODO: Remove this class once available to CLI from s3transfer

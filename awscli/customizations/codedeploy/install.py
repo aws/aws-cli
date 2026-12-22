@@ -16,15 +16,13 @@ import os
 import sys
 
 from awscli.customizations.codedeploy.utils import (
+    keep_given_filename,
     validate_instance,
     validate_region,
     validate_s3_location,
 )
 from awscli.customizations.commands import BasicCommand
-
-# Open the config file in binary mode on Windows so its contents are
-# written byte-for-byte, without newline translation.
-_O_BINARY = getattr(os, 'O_BINARY', 0)
+from awscli.localfs import get_localfs
 
 
 class Install(BasicCommand):
@@ -91,7 +89,7 @@ class Install(BasicCommand):
 
     def _validate_override_config(self, params):
         if (
-            os.path.isfile(params.system.CONFIG_PATH)
+            get_localfs(self._session).is_file(params.system.CONFIG_PATH)
             and not params.override_config
         ):
             raise RuntimeError(
@@ -115,8 +113,9 @@ class Install(BasicCommand):
         sys.stdout.write(
             'Creating the on-premises instance configuration file... '
         )
+        fs = get_localfs(self._session)
         try:
-            os.makedirs(params.system.CONFIG_DIR)
+            fs.makedirs(params.system.CONFIG_DIR, exist_ok=False)
         except OSError as e:
             if e.errno != errno.EEXIST:
                 raise e
@@ -128,22 +127,25 @@ class Install(BasicCommand):
         ):
             # Read the contents first, since the source may be the file that
             # is about to be replaced.
-            with open(params.config_file, 'rb') as f:
-                contents = f.read()
+            with keep_given_filename(params.config_file):
+                contents = fs.read_bytes(params.config_file)
             if params.system.RECREATE_CONFIG_FILE:
-                fd = params.system.create_config_file()
+                # LOCALFS-GAP: Windows creates the file with an explicit
+                # DACL (systems._create_windows_file); open_write(secret=)
+                # has no ACL-aware create, so this stays outside the layer.
+                with os.fdopen(params.system.create_config_file(), 'wb') as f:
+                    f.write(contents)
             else:
-                fd = os.open(
+                # Truncate in place, created 0600, then chmod 0600 so an
+                # existing file with a wider mode is narrowed too.
+                with fs.open_write(
                     params.system.CONFIG_PATH,
-                    os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _O_BINARY,
-                    0o600,
-                )
-            with os.fdopen(fd, 'wb') as f:
-                # create_config_file sets the file's ACL itself, and Windows
-                # ignores the mode, so chmod is only needed for os.open.
-                if not params.system.RECREATE_CONFIG_FILE:
-                    os.chmod(params.system.CONFIG_PATH, 0o600)
-                f.write(contents)
+                    binary=True,
+                    atomic=False,
+                    mode=0o600,
+                ) as f:
+                    fs.chmod(params.system.CONFIG_PATH, 0o600)
+                    f.write(contents)
         sys.stdout.write('DONE\n')
 
     def _install_agent(self, params):

@@ -23,6 +23,7 @@ from s3transfer.manager import TransferManager
 from s3transfer.subscribers import BaseSubscriber
 
 from awscli.compat import collections_abc
+from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -78,8 +79,10 @@ class S3Uploader:
         kms_key_id=None,
         force_upload=False,
         transfer_manager=None,
+        fs=None,
     ):
         self.bucket_name = bucket_name
+        self._fs = fs or get_localfs(None)
         self.prefix = prefix
         self.kms_key_id = kms_key_id or None
         self.force_upload = force_upload
@@ -125,8 +128,9 @@ class S3Uploader:
             print_progress_callback = ProgressPercentage(
                 file_name, remote_path
             )
+            # s3transfer opens the file by name: checked hand-off.
             future = self.transfer_manager.upload(
-                file_name,
+                self._fs.for_native(file_name, consumer='s3transfer'),
                 self.bucket_name,
                 remote_path,
                 additional_args,
@@ -184,7 +188,7 @@ class S3Uploader:
         return f"s3://{self.bucket_name}/{obj_path}"
 
     def file_checksum(self, file_name):
-        with open(file_name, "rb") as file_handle:
+        with self._fs.open_read(file_name, binary=True) as file_handle:
             checksum = _get_checksum()
             # Read file in chunks of 4096 bytes
             block_size = 4096

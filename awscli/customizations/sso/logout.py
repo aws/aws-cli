@@ -17,6 +17,7 @@ import os
 from botocore.exceptions import ClientError
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.sso.utils import AWS_CREDS_CACHE_DIR, SSO_TOKEN_DIR
 
 LOG = logging.getLogger(__name__)
@@ -36,15 +37,25 @@ class LogoutCommand(BasicCommand):
         SSOTokenSweeper(self._session, parsed_globals).delete_credentials(
             SSO_TOKEN_DIR
         )
-        SSOCredentialSweeper().delete_credentials(AWS_CREDS_CACHE_DIR)
+        SSOCredentialSweeper(self._session).delete_credentials(
+            AWS_CREDS_CACHE_DIR
+        )
         return 0
 
 
 class BaseCredentialSweeper:
+    def __init__(self, session=None):
+        self._session = session
+
+    @property
+    def _fs(self):
+        return get_session_localfs(getattr(self, '_session', None))
+
     def delete_credentials(self, creds_dir):
-        if not os.path.isdir(creds_dir):
+        fs = self._fs
+        if not fs.is_dir(creds_dir):
             return
-        filenames = os.listdir(creds_dir)
+        filenames = fs.list_dir(creds_dir)
         for filename in filenames:
             filepath = os.path.join(creds_dir, filename)
             contents = self._get_json_contents(filepath)
@@ -52,14 +63,15 @@ class BaseCredentialSweeper:
                 continue
             if self._should_delete(contents):
                 self._before_deletion(contents)
-                os.remove(filepath)
+                # Removes a symlinked cache file itself, not its target.
+                fs.remove(filepath)
 
     def _should_delete(self, filename):
         raise NotImplementedError('_should_delete')
 
     def _get_json_contents(self, filename):
         try:
-            with open(filename) as f:
+            with self._fs.open_read(filename, binary=False) as f:
                 return json.load(f)
         except Exception:
             # We do not want to include the traceback in the exception

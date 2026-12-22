@@ -313,6 +313,15 @@ class DumpDataStep(BaseStep):
 
 
 class VariableResolver:
+    def __init__(self, fs=None):
+        # VariableResolver is created in many places with no session, so
+        # ``__wizard__:File`` reads use the default file-system policy.
+        if fs is None:
+            from awscli.localfs import get_localfs
+
+            fs = get_localfs(None)
+        self._fs = fs
+
     _VAR_MATCH = re.compile(r'^{(.*?)}$')
 
     def resolve_variables(self, variables, params):
@@ -356,8 +365,13 @@ class VariableResolver:
         # The built in functions will likely move to another module
         # as we start to add more.
         if only_key == '__wizard__:File':
+            from awscli.localfs import PathKind
+
             filename = os.path.expanduser(value[only_key]['path'])
-            with open(filename, 'rb') as f:
+            with self._fs.open_read(
+                self._fs.resolve(filename, kind=PathKind.INPUT_FILE),
+                binary=True,
+            ) as f:
                 return f.read()
         return value
 

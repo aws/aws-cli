@@ -85,11 +85,16 @@ class TestResolveAppName(unittest.TestCase):
 
     def test_name_arg_does_not_read_files(self):
         # Verify no file I/O happens when name_arg is provided
-        with patch('builtins.open') as mock_open:
+        # Files are read through the file-system layer (os.open), so both
+        # entry points are watched.
+        with patch('builtins.open') as mock_open, patch(
+            'awscli.localfs.core.LocalFS.open_read'
+        ) as mock_open_read:
             result = resolve_app_name(
                 name_arg='other-app', config_path=self._config_path
             )
         mock_open.assert_not_called()
+        mock_open_read.assert_not_called()
         self.assertEqual(result, 'other-app')
 
     # ------------------------------------------------------------------
@@ -1611,7 +1616,11 @@ class TestCreateCommandRunMain(unittest.TestCase):
                 splitdrive=ntpath.splitdrive,
             ),
         )
-        with patch.object(utils, 'os', windows_os):
+        # The existence check goes through the file-system layer, which
+        # uses the real os module, so it is stubbed separately.
+        with patch.object(utils, 'os', windows_os), patch(
+            'awscli.localfs.core.LocalFS.is_dir', return_value=True
+        ):
             for bad in ('/etc', '\\etc', 'C:\\other', 'D:apps', '..\\up'):
                 with self.subTest(path=bad):
                     with self.assertRaises(AmplifyError):

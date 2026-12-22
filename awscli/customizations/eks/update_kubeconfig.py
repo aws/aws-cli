@@ -17,6 +17,7 @@ from botocore.compat import OrderedDict
 
 from awscli.compat import is_windows
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.eks.exceptions import EKSClusterError
 from awscli.customizations.eks.kubeconfig import (
     Kubeconfig,
@@ -25,9 +26,11 @@ from awscli.customizations.eks.kubeconfig import (
     KubeconfigLoader,
     KubeconfigValidator,
     KubeconfigWriter,
+    localfs_of,
 )
 from awscli.customizations.eks.ordered_yaml import ordered_yaml_dump
 from awscli.customizations.utils import uni_print
+from awscli.localfs import PathKind
 
 LOG = logging.getLogger(__name__)
 
@@ -162,8 +165,12 @@ class UpdateKubeconfigCommand(BasicCommand):
             user_alias=parsed_args.user_alias
         )
 
+        fs = get_session_localfs(self._session)
         config_selector = KubeconfigSelector(
-            os.environ.get("KUBECONFIG", ""), parsed_args.kubeconfig
+            os.environ.get("KUBECONFIG", ""),
+            parsed_args.kubeconfig,
+            loader=KubeconfigLoader(KubeconfigValidator(), localfs=fs),
+            localfs=fs,
         )
         config = config_selector.choose_kubeconfig(new_cluster_dict["name"])
         updating_existing = config.has_cluster(new_cluster_dict["name"])
@@ -175,7 +182,7 @@ class UpdateKubeconfigCommand(BasicCommand):
         if parsed_args.dry_run:
             uni_print(config.dump_content())
         else:
-            writer = KubeconfigWriter()
+            writer = KubeconfigWriter(localfs=fs)
             writer.write_kubeconfig(config)
 
             if updating_existing:
@@ -195,7 +202,14 @@ class UpdateKubeconfigCommand(BasicCommand):
 
 
 class KubeconfigSelector:
-    def __init__(self, env_variable, path_in, validator=None, loader=None):
+    def __init__(
+        self,
+        env_variable,
+        path_in,
+        validator=None,
+        loader=None,
+        localfs=None,
+    ):
         """
         Parse KUBECONFIG into a list of absolute paths.
         Also replace the empty list with DEFAULT_PATH
@@ -211,8 +225,9 @@ class KubeconfigSelector:
         self._validator = validator
 
         if loader is None:
-            loader = KubeconfigLoader(validator)
+            loader = KubeconfigLoader(validator, localfs=localfs)
         self._loader = loader
+        self._localfs = localfs
 
         if path_in is not None:
             # Override environment variable
@@ -260,7 +275,19 @@ class KubeconfigSelector:
 
     def _expand_path(self, path):
         """A helper to expand a path to a full absolute path."""
-        return os.path.abspath(os.path.expanduser(path))
+        # expanduser then abspath, as before; no $VAR expansion. The
+        # kubeconfig is read and maybe written; the write is checked by
+        # open_write, so --dry-run works under a read-only policy.
+        return (
+            localfs_of(self)
+            .resolve(
+                path,
+                kind=PathKind.INPUT_FILE,
+                expand_user=True,
+                normalize=True,
+            )
+            .path
+        )
 
 
 class EKSClient:

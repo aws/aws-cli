@@ -36,6 +36,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3 import _progress
 from awscli.customizations.amplifygen3.output import NextStep
 from awscli.customizations.amplifygen3.local._auth_config import (
@@ -210,14 +211,16 @@ def ensure_db_password(project_dir=None):
     world-readable.
     """
     base = project_dir or Path.cwd()
+    fs = _localfs.localfs()
     secrets_dir = base / ".secrets"
-    secrets_dir.mkdir(parents=True, exist_ok=True)
+    fs.makedirs(secrets_dir)
     path = secrets_dir / "db_password"
-    if not path.exists():
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as f:
+    if not fs.exists(path):
+        with _localfs.open_write(
+            fs, path, binary=False, exclusive=True, mode=0o600
+        ) as f:
             f.write(secrets.token_hex(16))
-    return path.read_text().strip()
+    return _localfs.read_text(fs, path).strip()
 
 
 def ensure_gitignored_lines(lines, project_dir=None):
@@ -225,8 +228,9 @@ def ensure_gitignored_lines(lines, project_dir=None):
     file if needed. Idempotent: appends only the lines not already present."""
     base = project_dir or Path.cwd()
     gitignore_path = base / ".gitignore"
-    if gitignore_path.exists():
-        content = gitignore_path.read_text()
+    fs = _localfs.localfs()
+    if fs.exists(gitignore_path):
+        content = _localfs.read_text(fs, gitignore_path)
         # Whole-line match, not a substring test: a line that merely CONTAINS
         # ".secrets/" (e.g. "foo/.secrets/bar", "!.secrets/keep", or a comment)
         # must not suppress adding the real ignore rule, or the credentials in
@@ -234,10 +238,17 @@ def ensure_gitignored_lines(lines, project_dir=None):
         present = [line.strip() for line in content.splitlines()]
         missing = [line for line in lines if line not in present]
         if missing:
-            with open(gitignore_path, "a") as f:
+            with _localfs.open_write(
+                fs, gitignore_path, binary=False, append=True
+            ) as f:
                 f.write("\n" + "".join(f"{line}\n" for line in missing))
     else:
-        gitignore_path.write_text("".join(f"{line}\n" for line in lines))
+        _localfs.write_text(
+            fs,
+            gitignore_path,
+            "".join(f"{line}\n" for line in lines),
+            atomic=False,
+        )
 
 
 def ensure_local_config_gitignored(project_dir=None):
@@ -264,15 +275,19 @@ def ensure_project_scaffold(name, project_dir=None):
     """
     base = project_dir or Path.cwd()
     config_path = base / CONFIG_FILENAME
-    if not config_path.exists():
-        config_path.write_text(
-            json.dumps({"project": {"name": name}}, indent=2) + "\n"
+    fs = _localfs.localfs()
+    if not fs.exists(config_path):
+        _localfs.write_text(
+            fs,
+            config_path,
+            json.dumps({"project": {"name": name}}, indent=2) + "\n",
+            atomic=False,
         )
     else:
         # A frontend-only run records only the dev server's port here; give
         # that file the project name. A malformed file is left as it is.
         try:
-            doc = json.loads(config_path.read_text())
+            doc = json.loads(_localfs.read_text(fs, config_path))
         except (OSError, ValueError):
             doc = None
         project = doc.get("project") if isinstance(doc, dict) else None
@@ -281,7 +296,12 @@ def ensure_project_scaffold(name, project_dir=None):
                 **(project if isinstance(project, dict) else {}),
                 "name": name,
             }
-            config_path.write_text(json.dumps(doc, indent=2) + "\n")
+            _localfs.write_text(
+                fs,
+                config_path,
+                json.dumps(doc, indent=2) + "\n",
+                atomic=False,
+            )
     ensure_db_password(base)
     ensure_secrets_gitignored(base)
 
@@ -373,11 +393,12 @@ def _mounted_config_problems(amplify_jsonc):
     forgives) and reads its auth config at backend.auth, refusing a `backend` that is not
     an object and a `backend.auth` of null. No file is no problem: nothing is mounted.
     """
-    if not amplify_jsonc.is_file():
+    fs = _localfs.localfs()
+    if not fs.is_file(amplify_jsonc):
         return None
     try:
         stripped = strip_jsonc_comments_strictly(
-            amplify_jsonc.read_text(encoding="utf-8")
+            _localfs.read_text(fs, amplify_jsonc, encoding="utf-8")
         ).strip()
         document = json.loads(stripped) if stripped else None
     except (OSError, ValueError) as e:
@@ -553,10 +574,11 @@ def load_client_secrets_file(project_dir=None):
     """
     base = project_dir or Path.cwd()
     path = base / CLIENT_SECRETS_ENV_FILENAME
-    if not path.is_file():
+    fs = _localfs.localfs()
+    if not fs.is_file(path):
         return {}
     values = {}
-    for line in path.read_text().splitlines():
+    for line in _localfs.read_text(fs, path).splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#") or "=" not in stripped:
             continue
@@ -617,11 +639,12 @@ def config_fingerprint(directory=None, origins=None):
     """
     base = directory or Path.cwd()
     fingerprint = {}
+    fs = _localfs.localfs()
     for filename, relative_path in LOCAL_CONFIG_FILES.items():
         path = base / relative_path
-        if path.is_file():
+        if fs.is_file(path):
             fingerprint[filename] = hashlib.sha256(
-                path.read_bytes()
+                _localfs.read_bytes(fs, path)
             ).hexdigest()
         else:
             fingerprint[filename] = CONFIG_ABSENT
@@ -636,9 +659,14 @@ def folder_fingerprint(folder):
     """One digest of the regular files directly in `folder` (names and contents),
     or CONFIG_ABSENT when it is not a folder or holds none: an empty folder serves
     what a missing one does."""
-    if not folder.is_dir():
+    fs = _localfs.localfs()
+    if not fs.is_dir(folder):
         return CONFIG_ABSENT
-    files = sorted(p for p in folder.iterdir() if p.is_file())
+    files = sorted(
+        p
+        for p in (folder / name for name in fs.list_dir(folder))
+        if fs.is_file(p)
+    )
     if not files:
         return CONFIG_ABSENT
     digest = hashlib.sha256()
@@ -646,7 +674,7 @@ def folder_fingerprint(folder):
         digest.update(
             path.name.encode()
             + b"\0"
-            + hashlib.sha256(path.read_bytes()).digest()
+            + hashlib.sha256(_localfs.read_bytes(fs, path)).digest()
         )
     return digest.hexdigest()
 
@@ -964,7 +992,7 @@ def _any_container_may_exist(names):
 def read_json_object(path):
     """The JSON object in `path`, or {} when it is absent, unreadable or not an object."""
     try:
-        doc = json.loads(path.read_text())
+        doc = json.loads(_localfs.read_text(_localfs.localfs(), path))
     except (OSError, ValueError):
         return {}
     return doc if isinstance(doc, dict) else {}
@@ -973,14 +1001,21 @@ def read_json_object(path):
 def write_json_object(path, doc):
     """Write `doc` to `path` through a temporary file and a rename, so a reader
     never sees half a file. Raises OSError."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # Not LocalFS.open_write(atomic=True): that one also fsyncs, keeps an
+    # existing file's mode, follows a link at `path`, and on Windows falls
+    # back to an in-place copy when the rename is refused. This writer
+    # replaces a link, resets the mode, and raises instead.
+    fs = _localfs.localfs()
+    fs.makedirs(path.parent)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
-        tmp.write_text(json.dumps(doc, indent=2) + "\n")
-        os.replace(tmp, path)
+        _localfs.write_text(
+            fs, tmp, json.dumps(doc, indent=2) + "\n", atomic=False
+        )
+        _localfs.replace(fs, tmp, path)
     finally:
-        if tmp.exists():
-            tmp.unlink()
+        if fs.exists(tmp):
+            fs.remove(tmp)
 
 
 # --- Local Mailpit mail-catcher sidecar -------------------------------------
@@ -1163,11 +1198,14 @@ def save_stopped_logs(container_name):
     or why it could not."""
     path = stopped_logs_path(container_name)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    fs = _localfs.localfs()
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(
-            tmp, "wb", opener=lambda name, flags: os.open(name, flags, 0o600)
+        fs.makedirs(path.parent)
+        with _localfs.open_write(
+            fs, tmp, binary=True, atomic=False, mode=0o600
         ) as f:
+            # Checked hand-off: the runtime writes to the open handle, not
+            # to a path.
             result = subprocess.run(
                 [runtime_cli(), "logs", container_name],
                 stdout=f,
@@ -1175,19 +1213,23 @@ def save_stopped_logs(container_name):
             )
         if result.returncode != 0:
             # The runtime's error went to the file.
-            error = tmp.read_text(errors="replace").strip().splitlines()
+            error = (
+                _localfs.read_text(fs, tmp, errors="replace")
+                .strip()
+                .splitlines()
+            )
             return (
                 error[-1]
                 if error
                 else f"'{runtime_cli()} logs' exited {result.returncode}"
             )
-        os.replace(tmp, path)
+        _localfs.replace(fs, tmp, path)
         return None
     except OSError as e:
         return str(e)
     finally:
         try:
-            tmp.unlink()
+            fs.remove(tmp)
         except OSError:
             pass
 
@@ -1196,7 +1238,7 @@ def forget_stopped_logs(container_name):
     """Drop the saved output once a new container of that name starts or the stack
     is destroyed."""
     try:
-        stopped_logs_path(container_name).unlink()
+        _localfs.localfs().remove(stopped_logs_path(container_name))
     except OSError:
         pass
 
@@ -1207,7 +1249,10 @@ def removed_on_stop(container_name):
     A copy whose volume is gone (removed by hand, or with the Finch VM) is dropped:
     that stack is not stopped but gone."""
     path = stopped_logs_path(container_name)
-    if not path.is_file() or container_exists(container_name) is not False:
+    if (
+        not _localfs.localfs().is_file(path)
+        or container_exists(container_name) is not False
+    ):
         return None
     volume = volume_exists(f"{container_name}_data")
     if volume is False:

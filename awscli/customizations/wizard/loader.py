@@ -54,23 +54,29 @@ class WizardNotExistError(Exception):
 
 
 class WizardLoader:
-    def __init__(self, spec_dir=None):
+    def __init__(self, spec_dir=None, fs=None):
         if spec_dir is None:
             spec_dir = WIZARD_SPEC_DIR
         self._spec_dir = spec_dir
+        if fs is None:
+            from awscli.localfs import get_localfs
+
+            # Wizard registration runs before any session exists.
+            fs = get_localfs(None)
+        self._fs = fs
 
         self._yaml = YAML(typ='rt')
 
     def list_commands_with_wizards(self):
         """Returns a list of commands with at least one wizard."""
-        return os.listdir(self._spec_dir)
+        return self._fs.list_dir(self._spec_dir)
 
     def list_available_wizards(self, command_name):
         """List the names of wizards available for a service.
 
         If no wizards are avaiable, then an empty list is returned.
         """
-        files = os.listdir(os.path.join(self._spec_dir, command_name))
+        files = self._fs.list_dir(os.path.join(self._spec_dir, command_name))
         return [os.path.splitext(f)[0] for f in files]
 
     def load_wizard(self, command_name, wizard_name):
@@ -82,11 +88,18 @@ class WizardLoader:
         of the file.
 
         """
+        from awscli.localfs import PathKind
+
         filename = os.path.join(
             self._spec_dir, command_name, wizard_name + '.yml'
         )
         try:
-            with open(filename) as f:
+            # command_name and wizard_name come from the command line and
+            # are joined unchecked; open the path as given, as before.
+            with self._fs.open_read(
+                self._fs.resolve(filename, kind=PathKind.INPUT_FILE),
+                binary=False,
+            ) as f:
                 return self._load_yaml(f.read())
         except OSError:
             raise WizardNotExistError(
@@ -102,4 +115,4 @@ class WizardLoader:
         filename = os.path.join(
             self._spec_dir, command_name, wizard_name + '.yml'
         )
-        return os.path.isfile(filename)
+        return self._fs.is_file(filename)

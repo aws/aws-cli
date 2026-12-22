@@ -25,6 +25,7 @@ from dateutil.tz import tzlocal, tzutc
 
 from awscli.compat import bytes_print, queue
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import LocalFS
 
 LOGGER = logging.getLogger(__name__)
 HUMANIZE_SUFFIXES = ('KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB')
@@ -257,7 +258,7 @@ def get_file_stat(path):
     the file in bytes and time of last modification.
     """
     try:
-        stats = os.stat(path)
+        stats = LocalFS.stat(path)
     except OSError as e:
         raise ValueError(
             'Could not retrieve file stat of "%s": %s' % (path, e)
@@ -386,6 +387,9 @@ def set_file_utime(filename, desired_time):
     :raises: SetFileUtimeError: if you do not have permission (errno 1)
     :raises: OSError: for all errors other than errno 1
     """
+    # LOCALFS-GAP: no utime in the layer. Proposed:
+    # LocalFS.set_times(path, atime, mtime, follow=True), applying the
+    # read-only and containment checks.
     try:
         os.utime(filename, (desired_time, desired_time))
     except OSError as e:

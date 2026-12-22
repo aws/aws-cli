@@ -23,7 +23,6 @@ those revocations first, and fails while any of them does. No AWS
 credentials and no AWS client are involved.
 """
 
-import os
 import urllib.error
 
 from awscli.customizations.agentregistry import cache
@@ -43,6 +42,7 @@ from awscli.customizations.agentregistry.utils import (
 )
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import get_localfs
 
 # Enough bytes for MAX_PRINTED_TEXT characters of UTF-8.
 _ERROR_BODY_BYTES = 4 * MAX_PRINTED_TEXT
@@ -322,7 +322,7 @@ class SignOutCommand(BasicCommand):
 
     def _remove(self, path, what):
         try:
-            os.remove(path)
+            get_localfs().remove(path)
         except FileNotFoundError:
             return True
         except OSError as e:
@@ -395,7 +395,7 @@ class SignOutCommand(BasicCommand):
     def _remove_entry(self, path, outcome):
         """Delete an entry file; report ``outcome`` if that fails."""
         try:
-            os.remove(path)
+            get_localfs().remove(path)
         except FileNotFoundError:
             pass
         except OSError as e:

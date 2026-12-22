@@ -15,7 +15,6 @@ import logging
 import os
 import re
 import stat
-import tempfile
 import time
 import zipfile
 
@@ -31,6 +30,7 @@ from awscli.customizations.lambdaweb.exceptions import (
     WrapperConflictError,
 )
 from awscli.customizations.lambdaweb.utils import posix_relpath
+from awscli.localfs import SkipReport, get_localfs
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +38,9 @@ logger = logging.getLogger(__name__)
 _FUNCTION_NAME_RE = re.compile(FUNCTION_NAME_PATTERN)
 
 
-def _normalize_force_include(source_dir, paths):
+def _normalize_force_include(source_dir, paths, fs=None):
     """Return validated ``--force-include`` paths in ZIP path form."""
+    fs = fs or get_localfs(None)
     normalized_paths = set()
     for path in paths or ():
         normalized = os.path.normpath(path)
@@ -54,7 +55,7 @@ def _normalize_force_include(source_dir, paths):
                 'and remain inside that directory.'
             )
         full_path = os.path.join(source_dir, normalized)
-        if os.path.islink(full_path) or not os.path.isfile(full_path):
+        if fs.is_link(full_path) or not fs.is_file(full_path):
             raise InvalidSourceError(
                 f"--force-include path '{path}' must identify a regular file "
                 f"under --code '{source_dir}'. Directories, symlinks, and "
@@ -204,6 +205,7 @@ def build_zip(
     include_hidden,
     force_include=None,
     symlink_hint=None,
+    fs=None,
 ):
     """Build a zip from ``source_dir`` and return ``(temp_path, size)``.
 
@@ -217,8 +219,9 @@ def build_zip(
     special-file checks. Common hidden build and runtime paths are included by
     default. ``include_hidden`` controls other dotfiles and dot-directories.
     """
-    forced_files = _normalize_force_include(source_dir, force_include)
-    tmp = tempfile.NamedTemporaryFile(suffix='.zip', delete=False)
+    fs = fs or get_localfs(None)
+    forced_files = _normalize_force_include(source_dir, force_include, fs)
+    tmp = fs.named_temp_file(suffix='.zip', delete=False)
     tmp.close()
     temp_path = tmp.name
     try:
@@ -230,17 +233,18 @@ def build_zip(
             include_hidden,
             forced_files,
             symlink_hint,
+            fs=fs,
         )
     except BaseException:
-        remove_bundle(temp_path)
+        remove_bundle(temp_path, fs=fs)
         raise
-    return temp_path, os.path.getsize(temp_path)
+    return temp_path, fs.getsize(temp_path)
 
 
-def remove_bundle(zip_path):
+def remove_bundle(zip_path, fs=None):
     """Delete a bundle produced by ``build_zip``; missing files are fine."""
     try:
-        os.unlink(zip_path)
+        (fs or get_localfs(None)).remove(zip_path)
     except OSError:
         logger.debug('could not remove bundle %s', zip_path, exc_info=True)
 
@@ -253,92 +257,115 @@ def _write_zip(
     include_hidden,
     forced_files,
     symlink_hint=None,
+    fs=None,
 ):
+    fs = fs or get_localfs(None)
     # Collect skipped symlinks; _warn_skipped_symlinks emits a summary after the walk.
     skipped_links = []
     skipped_hidden_paths = []
     bundled_paths = set()
-    with zipfile.ZipFile(
-        temp_path, mode='w', compression=zipfile.ZIP_DEFLATED
-    ) as zf:
-        for root, dirs, files in os.walk(source_dir, followlinks=False):
-            rel_root = os.path.relpath(root, source_dir).replace(os.sep, '/')
-            dirs[:] = [
-                d
-                for d in dirs
-                if _keep_dir(
-                    root,
-                    rel_root,
-                    d,
-                    exclude_patterns,
-                    include_hidden,
-                    skipped_links,
-                    skipped_hidden_paths,
+    # Links the policy itself leaves out (any mode but ``follow``). The
+    # bundle never follows links, whatever the policy.
+    report = SkipReport()
+
+    def prune_dir(rel):
+        rel_root, _, name = rel.replace(os.sep, '/').rpartition('/')
+        rel_root = rel_root or '.'
+        root = source_dir
+        if rel_root != '.':
+            root = os.path.join(source_dir, *rel_root.split('/'))
+        return not _keep_dir(
+            root,
+            rel_root,
+            name,
+            exclude_patterns,
+            include_hidden,
+            skipped_links,
+            skipped_hidden_paths,
+        )
+
+    def entries():
+        for entry in fs.walk(source_dir, prune_dir=prune_dir, report=report):
+            full = entry.path
+            relpath = entry.relative_path.replace(os.sep, '/')
+            rel_root, _, fn = relpath.rpartition('/')
+            rel_root = rel_root or '.'
+            is_forced = relpath in forced_files
+            if not is_forced and _excluded(fn, relpath, exclude_patterns):
+                continue
+            if (
+                not is_forced
+                and not include_hidden
+                and _is_hidden(fn)
+                and fn not in DEFAULT_INCLUDED_HIDDEN_FILES
+                and not _inside_included_hidden_directory(rel_root)
+            ):
+                skipped_hidden_paths.append(relpath)
+                continue
+            if fs.is_link(full):
+                logger.debug('skipping symlink %s', full)
+                skipped_links.append(relpath)
+                continue
+            if not fs.is_file(full):
+                # FIFOs, sockets, and device nodes cannot be bundled --
+                # reading a FIFO would block the CLI forever.
+                output.progress(
+                    f'Warning: skipping {relpath}: not a regular file.'
                 )
-            ]
-            for fn in files:
-                full = os.path.join(root, fn)
-                relpath = fn if rel_root == '.' else f'{rel_root}/{fn}'
-                is_forced = relpath in forced_files
-                if not is_forced and _excluded(fn, relpath, exclude_patterns):
-                    continue
-                if (
-                    not is_forced
-                    and not include_hidden
-                    and _is_hidden(fn)
-                    and fn not in DEFAULT_INCLUDED_HIDDEN_FILES
-                    and not _inside_included_hidden_directory(rel_root)
-                ):
-                    skipped_hidden_paths.append(relpath)
-                    continue
-                if os.path.islink(full):
-                    logger.debug('skipping symlink %s', full)
-                    skipped_links.append(relpath)
-                    continue
-                if not os.path.isfile(full):
-                    # FIFOs, sockets, and device nodes cannot be bundled --
-                    # reading a FIFO would block the CLI forever.
-                    output.progress(
-                        f'Warning: skipping {relpath}: not a regular file.'
-                    )
-                    continue
-                arcname = relpath
-                zf.write(full, arcname)
-                bundled_paths.add(arcname)
-        missing_forced = sorted(forced_files - bundled_paths)
-        if missing_forced:
-            listed = ', '.join(f"'{path}'" for path in missing_forced)
-            raise InvalidSourceError(
-                "The command couldn't include these --force-include paths: "
-                f'{listed}. Use --include-hidden-files if a parent directory '
-                "is hidden. Files inside excluded or symlinked directories "
-                "can't be included."
+                continue
+            arcname = relpath
+            bundled_paths.add(arcname)
+            yield full, arcname
+
+    with fs.build_zip(
+        None,
+        entries=entries(),
+        dest=temp_path,
+        compression=zipfile.ZIP_DEFLATED,
+    ):
+        pass
+    for path, _reason in report:
+        skipped_links.append(posix_relpath(os.path.relpath(path, source_dir)))
+    missing_forced = sorted(forced_files - bundled_paths)
+    if missing_forced:
+        listed = ', '.join(f"'{path}'" for path in missing_forced)
+        raise InvalidSourceError(
+            "The command couldn't include these --force-include paths: "
+            f'{listed}. Use --include-hidden-files if a parent directory '
+            "is hidden. Files inside excluded or symlinked directories "
+            "can't be included."
+        )
+    _warn_skipped_hidden_paths(skipped_hidden_paths)
+    _warn_skipped_symlinks(skipped_links, symlink_hint)
+    entry = selection.bundle_path if selection is not None else None
+    if entry is not None and posix_relpath(entry) not in bundled_paths:
+        raise InvalidSourceError(
+            f"entry point '{entry}' is not included in the deployment "
+            'bundle. It may be hidden, excluded, a symlink, or not a '
+            'regular file. Choose an included file, use '
+            '--force-include for an excluded file, or use '
+            '--include-hidden-files for a hidden file.'
+        )
+    wrapper = selection.wrapper if selection is not None else None
+    if wrapper is not None:
+        arcname, content = wrapper
+        if arcname in bundled_paths:
+            existing = os.path.join(source_dir, arcname)
+            raise WrapperConflictError(
+                f"Cannot inject wrapper: '{existing}' already exists. "
+                f'Either rename your entry point to {arcname}, or '
+                f'remove the existing {arcname} from the source '
+                'directory.'
             )
-        _warn_skipped_hidden_paths(skipped_hidden_paths)
-        _warn_skipped_symlinks(skipped_links, symlink_hint)
-        entry = selection.bundle_path if selection is not None else None
-        if entry is not None and posix_relpath(entry) not in bundled_paths:
-            raise InvalidSourceError(
-                f"entry point '{entry}' is not included in the deployment "
-                'bundle. It may be hidden, excluded, a symlink, or not a '
-                'regular file. Choose an included file, use '
-                '--force-include for an excluded file, or use '
-                '--include-hidden-files for a hidden file.'
-            )
-        wrapper = selection.wrapper if selection is not None else None
-        if wrapper is not None:
-            arcname, content = wrapper
-            if arcname in bundled_paths:
-                existing = os.path.join(source_dir, arcname)
-                raise WrapperConflictError(
-                    f"Cannot inject wrapper: '{existing}' already exists. "
-                    f'Either rename your entry point to {arcname}, or '
-                    f'remove the existing {arcname} from the source '
-                    'directory.'
-                )
+        # LOCALFS-GAP: build_zip() only takes files on disk. The generated
+        # wrapper is appended to our own temp archive; 'a' mode rewrites
+        # the central directory, giving the same bytes as one 'w' pass.
+        with zipfile.ZipFile(
+            temp_path, mode='a', compression=zipfile.ZIP_DEFLATED
+        ) as zf:
             zf.writestr(_wrapper_zipinfo(arcname), content)
 
-        _warn_force_includes(forced_files)
+    _warn_force_includes(forced_files)
 
 
 def _wrapper_zipinfo(arcname):

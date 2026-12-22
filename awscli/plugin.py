@@ -109,10 +109,19 @@ def _import_plugins(plugin_mapping):
 
 
 def _add_plugin_path_to_sys_path(plugin_path):
+    from awscli.localfs import get_localfs
+
+    # Bootstrap: plugins load while the session is created, before
+    # command options exist, so only the environment's default policy
+    # applies. The folders are handed to Python's import system, which
+    # follows links and is outside the policy.
+    fs = get_localfs(None)
     for dirname in plugin_path.split(os.pathsep):
         log.debug(
             "Adding additional path from cli_legacy_plugin_path "
             "configuration: %s",
             dirname,
         )
-        sys.path.append(dirname)
+        sys.path.append(
+            fs.for_native(dirname, consumer='the Python import system')
+        )

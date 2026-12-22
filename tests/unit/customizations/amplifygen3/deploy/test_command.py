@@ -2579,14 +2579,16 @@ class TestFollowSymlinksFlag(unittest.TestCase):
 
     def test_symlinks_are_not_followed_by_default(self):
         ctx, _, _ = self._deploy()
+        # The uploader also gets the invocation's file-system layer.
         ctx.mock_uploader_cls.assert_called_once_with(
-            ctx.mock_api, follow_symlinks=False
+            ctx.mock_api, follow_symlinks=False, localfs=ANY
         )
 
     def test_flag_is_passed_to_the_uploader(self):
         ctx, _, _ = self._deploy(follow_symlinks=True)
+        # The uploader also gets the invocation's file-system layer.
         ctx.mock_uploader_cls.assert_called_once_with(
-            ctx.mock_api, follow_symlinks=True
+            ctx.mock_api, follow_symlinks=True, localfs=ANY
         )
 
     def test_skipped_outside_link_is_warned_and_deploy_succeeds(self):

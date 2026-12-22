@@ -79,6 +79,7 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import (
     ROLE_PERMISSIONS_MODE_HELP,
@@ -189,8 +190,10 @@ def _validate_auth_config_path(value):
     live only in the service, so a missing or wrongly scoped variable
     surfaces as its error rather than as a local one.
     """
+    # Not a PathArgument: the messages name the path as given (after ~
+    # expansion), where LocalFS.resolve makes it absolute.
     path = Path(value).expanduser()
-    if not path.is_file():
+    if not _localfs.localfs().is_file(path):
         raise ValidationError(
             f'--auth-config: no such file: {path}. Pass the path to an '
             'auth config file: a JSONC object like backend.auth in amplify.jsonc.'

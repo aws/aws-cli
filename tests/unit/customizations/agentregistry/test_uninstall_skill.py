@@ -26,6 +26,7 @@ from awscli.customizations.agentregistry.uninstall_skill import (
 from awscli.customizations.agentregistry.utils import AgentRegistryJWTError
 from awscli.customizations.agenttoolkit.agents import AGENT_CONFIGS
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import core as localfs_core
 from tests.unit.customizations.agentregistry.utils import make_agents
 
 
@@ -371,7 +372,7 @@ def test_folder_replaced_by_a_link_after_the_prompt_is_refused(
 
     with (
         patch.object(uninstall_skill, 'prompt', side_effect=swap),
-        patch.object(uninstall_skill.shutil, 'rmtree') as rmtree,
+        patch.object(localfs_core.shutil, 'rmtree') as rmtree,
     ):
         rc, _ = _run(skills)
     assert rc == 1
@@ -412,7 +413,7 @@ def test_regular_file_is_refused(skills, capsys):
 
 def test_failed_delete_is_reported(skills, capsys):
     with patch.object(
-        uninstall_skill.shutil, 'rmtree', side_effect=PermissionError('denied')
+        localfs_core.shutil, 'rmtree', side_effect=PermissionError('denied')
     ):
         rc, _ = _run(skills, yes=True)
     assert rc == 1

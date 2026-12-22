@@ -12,6 +12,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+import io
 import os
 import shutil
 import tempfile
@@ -20,12 +21,14 @@ from unittest import TestCase
 
 import pytest
 
-from awscli.customizations.cloudformation.artifact_exporter import (
-    Template,
-    make_zip,
-)
+from awscli.customizations.cloudformation.artifact_exporter import Template
 from awscli.customizations.cloudformation.yamlhelper import yaml_dump
-from awscli.testutils import skip_if_windows
+from awscli.localfs import LocalFS
+from awscli.testutils import (
+    BaseAWSCommandParamsTest,
+    FileCreator,
+    skip_if_windows,
+)
 
 
 class TestPackageZipFiles(TestCase):
@@ -54,12 +57,13 @@ class TestPackageZipFiles(TestCase):
         os.symlink(data_file, link_name)
 
         # Zip up the contents of folder `ziproot` which contains the symlink
-        zipfile_path = make_zip(
-            os.path.join(self.rootdir, "archive"), self.ziproot
-        )
+        # (the folder zip `package` uses, under the default policy)
+        with LocalFS().build_zip(self.ziproot) as zipfile_path:
+            with open(zipfile_path, "rb") as f:
+                data_bytes = f.read()
 
         # Now verify that the zipfile includes contents of the data file we created
-        myzip = zipfile.ZipFile(zipfile_path)
+        myzip = zipfile.ZipFile(io.BytesIO(data_bytes))
         # Data file should be the only file within the zip
         self.assertEqual(["data-link.txt"], myzip.namelist())
         myfile = myzip.open("data-link.txt", "r")
@@ -99,3 +103,36 @@ def test_known_templates(input_template, output_template):
         '\nDiffers from expected template:\n'
         '%s' % (result, expected)
     )
+
+
+class TestPackageTemplateFilePrefix(BaseAWSCommandParamsTest):
+    # --template-file and --output-template-file are path parameters in
+    # 'legacy' file_prefix mode: a file:// value is substituted exactly as
+    # for any other string parameter, so file://p.txt where p.txt holds a
+    # template path still packages that template.
+    def setUp(self):
+        super().setUp()
+        self.files = FileCreator()
+        self.template = self.files.create_file(
+            'template.yaml',
+            'Resources:\n  Topic:\n    Type: AWS::SNS::Topic\n',
+        )
+        self.pointer = self.files.create_file('p.txt', self.template)
+
+    def tearDown(self):
+        super().tearDown()
+        self.files.remove_all()
+
+    def test_file_prefix_substitutes_contents(self):
+        stdout, _, _ = self.run_cmd(
+            'cloudformation package --s3-bucket bucket '
+            f'--template-file file://{self.pointer}'
+        )
+        self.assertIn('AWS::SNS::Topic', stdout)
+
+    def test_plain_path(self):
+        stdout, _, _ = self.run_cmd(
+            'cloudformation package --s3-bucket bucket '
+            f'--template-file {self.template}'
+        )
+        self.assertIn('AWS::SNS::Topic', stdout)

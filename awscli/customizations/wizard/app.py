@@ -355,6 +355,21 @@ class WizardValues(MutableMapping):
 
 
 class FileIO:
+    def __init__(self, fs=None):
+        if fs is None:
+            from awscli.localfs import get_localfs
+
+            fs = get_localfs(None)
+        self._fs = fs
+
     def write_file_contents(self, filename, contents):
-        with open(os.path.expanduser(filename), 'w') as f:
+        from awscli.localfs import PathKind
+
+        filename = os.path.expanduser(filename)
+        # Same as open(path, 'w'): truncated in place, umask permissions.
+        with self._fs.open_write(
+            self._fs.resolve(filename, kind=PathKind.OUTPUT_FILE),
+            binary=False,
+            atomic=False,
+        ) as f:
             f.write(contents)

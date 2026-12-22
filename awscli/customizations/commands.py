@@ -24,7 +24,15 @@ from awscli.schema import SchemaTransformer
 from awscli.utils import add_command_lineage_to_user_agent_extra
 
 LOG = logging.getLogger(__name__)
-_open = open
+
+
+def _open(path):
+    """Open a packaged doc file (``BasicCommand.FROM_FILE``) as text."""
+    from awscli.localfs import get_localfs
+
+    # Help objects are built without the invocation's policy in reach;
+    # these are packaged files, so the default policy applies.
+    return get_localfs(None).open_read(path, binary=False)
 
 
 class _FromFile:
@@ -181,6 +189,21 @@ class BasicCommand(CLICommand):
             if xformed in self.arg_table:
                 cli_argument = self.arg_table[xformed]
 
+            if getattr(cli_argument, 'is_path', False):
+                # Path parameters resolve through the shared file-system
+                # layer. In 'legacy' file_prefix mode a file:// value is
+                # first substituted exactly as for any other parameter.
+                if getattr(cli_argument, 'file_prefix', None) == 'legacy':
+                    value = unpack_argument(
+                        self._session, 'custom', self.name, cli_argument, value
+                    )
+                setattr(
+                    parsed_args,
+                    key,
+                    cli_argument.resolve_value(self._session, value),
+                )
+                continue
+
             value = unpack_argument(
                 self._session, 'custom', self.name, cli_argument, value
             )
@@ -304,7 +327,11 @@ class BasicCommand(CLICommand):
                     arg_data.pop('schema')
                 )
                 arg_data['argument_model'] = argument_model
-            custom_argument = CustomArgument(**arg_data)
+            argument_class = arg_data.get('argument_class', CustomArgument)
+            kwargs = {
+                k: v for k, v in arg_data.items() if k != 'argument_class'
+            }
+            custom_argument = argument_class(**kwargs)
 
             arg_table[arg_data['name']] = custom_argument
         return arg_table

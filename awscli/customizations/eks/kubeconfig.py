@@ -17,12 +17,23 @@ import os
 import ruamel.yaml as yaml
 from botocore.compat import OrderedDict
 
-from awscli.compat import compat_open
+from awscli.compat import getpreferredencoding
+from awscli.customizations.configure import (
+    get_session_localfs,
+)
 from awscli.customizations.eks.exceptions import EKSError
 from awscli.customizations.eks.ordered_yaml import (
     ordered_yaml_dump,
     ordered_yaml_load,
 )
+from awscli.localfs import PathKind
+
+
+def localfs_of(obj):
+    """Return ``obj._localfs``, or the default ``LocalFS`` if unset."""
+    # getattr: instances may come from subclasses that skip __init__.
+    fs = getattr(obj, '_localfs', None)
+    return fs if fs is not None else get_session_localfs(None)
 
 
 class KubeconfigError(EKSError):
@@ -142,10 +153,11 @@ class KubeconfigValidator:
 
 
 class KubeconfigLoader:
-    def __init__(self, validator=None):
+    def __init__(self, validator=None, localfs=None):
         if validator is None:
             validator = KubeconfigValidator()
         self._validator = validator
+        self._localfs = localfs
 
     def load_kubeconfig(self, path):
         """
@@ -164,8 +176,15 @@ class KubeconfigLoader:
         :return: The loaded kubeconfig
         :rtype: Kubeconfig
         """
+        fs = localfs_of(self)
         try:
-            with compat_open(path, "r") as stream:
+            # Opened as given, with compat_open's encoding; OSErrors name
+            # the path as open() did (a folder fails on read, not open).
+            with fs.open_read(
+                fs.resolve(path, kind=PathKind.INPUT_FILE),
+                binary=False,
+                encoding=getpreferredencoding(),
+            ) as stream:
                 loaded_content = ordered_yaml_load(stream)
         except OSError as e:
             if e.errno == errno.ENOENT:
@@ -186,6 +205,9 @@ class KubeconfigLoader:
 
 
 class KubeconfigWriter:
+    def __init__(self, localfs=None):
+        self._localfs = localfs
+
     def write_kubeconfig(self, config):
         """
         Write config to disk.
@@ -197,18 +219,25 @@ class KubeconfigWriter:
         :raises KubeconfigInaccessableError: if the kubeconfig
         can't be opened for writing
         """
+        fs = localfs_of(self)
         directory = os.path.dirname(config.path)
 
         try:
-            os.makedirs(directory)
+            # exist_ok=False keeps the EEXIST check below as it was.
+            fs.makedirs(directory, exist_ok=False)
         except OSError as e:
             if e.errno != errno.EEXIST:
                 raise KubeconfigInaccessableError(
                     f"Can't create directory for writing: {e}"
                 )
         try:
-            with compat_open(
-                config.path, "w+", access_permissions=0o600
+            # In place (truncate and rewrite, through a symlink), 0600 at
+            # creation, as compat_open("w+", access_permissions=0o600).
+            with fs.open_write(
+                fs.resolve(config.path, kind=PathKind.OUTPUT_FILE),
+                binary=False,
+                encoding=getpreferredencoding(),
+                secret=True,
             ) as stream:
                 ordered_yaml_dump(config.content, stream)
         except OSError as e:

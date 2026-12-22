@@ -233,12 +233,26 @@ def unpack_scalar_cli_arg(argument_model, value, cli_name=''):
         argument_model.type_name == 'blob'
         and argument_model.serialization.get('streaming')
     ):
+        from awscli.localfs import PathKind, get_localfs
+
         file_path = os.path.expandvars(value)
         file_path = os.path.expanduser(file_path)
-        if not os.path.isfile(file_path):
+        # No session reaches this function, so the default file-system
+        # policy applies here, not the invocation's.
+        fs = get_localfs(None)
+        if not fs.is_file(file_path):
             msg = 'Blob values must be a path to a file.'
             raise ParamError(cli_name, msg)
-        return open(file_path, 'rb')
+        stream = fs.open_read(
+            fs.resolve(file_path, kind=PathKind.INPUT_FILE),
+            binary=True,
+        )
+        # LOCALFS-GAP: open_read returns os.fdopen() handles whose
+        # ``name`` is the descriptor number. This handle is the request
+        # body and shows up in --debug logs, so give it back the path
+        # name open() gave it.
+        stream.raw.name = file_path
+        return stream
     elif argument_model.type_name == 'boolean':
         if isinstance(value, str) and value.lower() == 'false':
             return False

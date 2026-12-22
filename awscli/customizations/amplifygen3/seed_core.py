@@ -32,6 +32,7 @@ import json
 import urllib.request
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.mgmt_http import request_json
 
 
@@ -63,7 +64,7 @@ def read_seed_file(path):
     the file is absent and ``OSError`` on any other read failure -- callers map
     those to their own structured output.
     """
-    return Path(path).read_text(encoding="utf-8")
+    return _localfs.read_text(_localfs.localfs(), path, encoding="utf-8")
 
 
 def post_seed(base_url, sql, headers=None):

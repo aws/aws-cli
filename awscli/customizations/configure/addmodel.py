@@ -16,6 +16,8 @@ import os
 from botocore.model import ServiceModel
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
+from awscli.localfs import PathKind
 
 
 def _get_endpoint_prefix_to_name_mappings(session):
@@ -117,12 +119,18 @@ class AddModelCommand(BasicCommand):
 
         # If the service_name/api_version directories do not exist,
         # then create them.
+        fs = get_session_localfs(self._session)
         model_directory = os.path.dirname(model_location)
-        if not os.path.exists(model_directory):
-            os.makedirs(model_directory)
+        # Not open_write(create_parents=True): that would also create the
+        # folder when a non-folder exists at that path (makedirs
+        # exist_ok), changing the error.
+        if not fs.exists(model_directory):
+            fs.makedirs(model_directory)
 
-        # Write the model to the specified location
-        with open(model_location, 'wb') as f:
+        # Write the model to the specified location (in place, through a
+        # symlink), opening the path as given.
+        model_path = fs.resolve(model_location, kind=PathKind.OUTPUT_FILE)
+        with fs.open_write(model_path) as f:
             f.write(parsed_args.service_model.encode('utf-8'))
 
         return 0

@@ -25,7 +25,21 @@ from awscli.customizations.gamelift.uploadbuild import (
     validate_directory,
     zip_directory,
 )
-from awscli.testutils import FileCreator, mock, unittest
+from awscli.localfs import FileSystemPolicy, LocalFS, SymlinkMode
+from awscli.testutils import FileCreator, mock, skip_if_windows, unittest
+
+
+def _legacy_zip_directory(zipfile_name, source_root):
+    """Copy of gamelift's zip_directory at 8d5c629108."""
+    source_root = os.path.abspath(source_root)
+    with open(zipfile_name, 'wb') as f:
+        zip_file = zipfile.ZipFile(f, 'w', zipfile.ZIP_DEFLATED, True)
+        with contextlib.closing(zip_file) as zf:
+            for root, dirs, files in os.walk(source_root):
+                for filename in files:
+                    full_path = os.path.join(root, filename)
+                    relative_path = os.path.relpath(full_path, source_root)
+                    zf.write(full_path, relative_path)
 
 
 class TestGetGameSessionLogCommand(unittest.TestCase):
@@ -346,6 +360,45 @@ class TestZipDirectory(unittest.TestCase):
         self.assert_contents_of_zip_file([filename])
 
 
+    def _read(self, path):
+        with open(path, 'rb') as f:
+            return f.read()
+
+    def test_matches_legacy_zip(self):
+        self.add_to_directory('foo')
+        self.add_to_directory(os.path.join('mydir', 'bar'))
+        self.add_to_directory(os.path.join('mydir', 'deeper', 'baz'))
+        legacy = self.file_creator.full_path('legacy.zip')
+        _legacy_zip_directory(legacy, self.dir_root)
+        zip_directory(self.zip_file, self.dir_root)
+        self.assertEqual(self._read(self.zip_file), self._read(legacy))
+
+    @skip_if_windows('Symlinks require elevated privileges on Windows')
+    def test_matches_legacy_zip_with_links(self):
+        # Linked files are archived with their target's content; linked
+        # folders are not entered.
+        self.add_to_directory('foo')
+        outside = self.file_creator.create_file('outside/target', 'x')
+        os.symlink(outside, os.path.join(self.dir_root, 'link'))
+        os.symlink(
+            os.path.dirname(outside), os.path.join(self.dir_root, 'linkdir')
+        )
+        legacy = self.file_creator.full_path('legacy.zip')
+        _legacy_zip_directory(legacy, self.dir_root)
+        zip_directory(self.zip_file, self.dir_root)
+        self.assertEqual(self._read(self.zip_file), self._read(legacy))
+        self.assert_contents_of_zip_file(['foo', 'link'])
+
+    @skip_if_windows('Symlinks require elevated privileges on Windows')
+    def test_honors_symlink_skip_policy(self):
+        self.add_to_directory('foo')
+        outside = self.file_creator.create_file('outside/target', 'x')
+        os.symlink(outside, os.path.join(self.dir_root, 'link'))
+        fs = LocalFS(FileSystemPolicy(symlinks=SymlinkMode.SKIP))
+        zip_directory(self.zip_file, self.dir_root, fs=fs)
+        self.assert_contents_of_zip_file(['foo'])
+
+
 class TestValidateDirectory(unittest.TestCase):
     def setUp(self):
         self.file_creator = FileCreator()
@@ -377,6 +430,18 @@ class TestValidateDirectory(unittest.TestCase):
 
     def test_nonprovided_directory(self):
         self.assertFalse(validate_directory(''))
+
+    @skip_if_windows('Symlinks require elevated privileges on Windows')
+    def test_only_linked_file_honors_skip_policy(self):
+        target = os.path.join(self.dir_root, 'target')
+        os.makedirs(os.path.join(self.dir_root, 'build'))
+        with open(target, 'w') as f:
+            f.write('x')
+        os.symlink(target, os.path.join(self.dir_root, 'build', 'link'))
+        build = os.path.join(self.dir_root, 'build')
+        self.assertTrue(validate_directory(build))
+        fs = LocalFS(FileSystemPolicy(symlinks=SymlinkMode.SKIP))
+        self.assertFalse(validate_directory(build, fs=fs))
 
     def test_empty_nested_directory(self):
         dirname = os.path.join(self.dir_root, 'foo')

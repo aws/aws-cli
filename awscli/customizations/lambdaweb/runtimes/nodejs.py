@@ -25,6 +25,7 @@ from awscli.customizations.lambdaweb.runtimes.base import (
     EntrySelection,
     Runtime,
     ScaffoldDocs,
+    open_source_text,
     validate_relative_entry,
 )
 from awscli.customizations.lambdaweb.utils import posix_relpath
@@ -87,7 +88,7 @@ def resolve_entry_point(source_dir, explicit=None):
     package_json_path = os.path.join(source_dir, 'package.json')
     if os.path.isfile(package_json_path):
         try:
-            with open(package_json_path, encoding='utf-8-sig') as f:
+            with open_source_text(package_json_path, 'utf-8-sig') as f:
                 package = json.load(f)
         except ValueError as e:
             lineno = getattr(e, 'lineno', '?')

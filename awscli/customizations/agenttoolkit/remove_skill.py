@@ -26,6 +26,7 @@ from awscli.customizations.agenttoolkit.utils import (
 )
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import get_localfs
 
 
 class RemoveCommand(BasicCommand):
@@ -82,14 +83,16 @@ class RemoveCommand(BasicCommand):
                 # Delete any backup left by an interrupted update, or the
                 # next recovery would restore the removed skill.
                 atomic.recover(entry)
+                fs = get_localfs()
+                # LOCALFS-GAP: LocalFS has no lexists.
                 if not os.path.lexists(entry):
                     # Another process removed it after it was listed.
                     removed_paths.add(entry)
                     continue
-                if os.path.islink(entry):
+                if fs.is_link(entry):
                     # The target may be shared with other agents, so only
                     # remove this agent's link to it.
-                    os.unlink(entry)
+                    fs.remove(entry)
                 else:
                     atomic.remove_dir(entry)
             removed_paths.add(entry)

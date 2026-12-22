@@ -22,6 +22,8 @@ from typing import Callable, Optional
 
 from awscli.compat import is_windows
 from awscli.customizations.agenttoolkit.atomic import write_file_atomic
+from awscli.customizations.agenttoolkit.fsutils import open_read
+from awscli.localfs import get_localfs
 
 HOOK_NAME = 'aws-agent-toolkit'
 _COMMAND_MARKERS = ('agent-toolkit update-skill', '--hook')
@@ -299,7 +301,7 @@ def remove_kiro_agent_hooks(agent):
             continue
         except OSError:
             # Directories raise PermissionError on Windows.
-            if not os.path.isdir(path):
+            if not get_localfs().is_dir(path):
                 results.append((HookAction.UNREADABLE, path))
             continue
         try:
@@ -319,8 +321,10 @@ def remove_kiro_agent_hooks(agent):
 
 def _kiro_default_agent_name(base_dir):
     try:
-        with open(
-            os.path.join(base_dir, _KIRO_CLI_SETTINGS), encoding='utf-8'
+        with open_read(
+            os.path.join(base_dir, _KIRO_CLI_SETTINGS),
+            binary=False,
+            encoding='utf-8',
         ) as f:
             settings = json.load(f)
     except (OSError, ValueError):
@@ -332,6 +336,7 @@ def _kiro_default_agent_name(base_dir):
 
 
 def _kiro_agent_paths(agent):
+    # LOCALFS-GAP: LocalFS has no glob.
     return sorted(
         glob.glob(os.path.join(agent.base_dir, _KIRO_AGENTS_DIR, '*.json'))
     )
@@ -339,7 +344,7 @@ def _kiro_agent_paths(agent):
 
 def _agent_name(path):
     try:
-        with open(path, encoding='utf-8') as f:
+        with open_read(path, binary=False, encoding='utf-8') as f:
             data = json.load(f)
     except (OSError, ValueError):
         return None
@@ -545,14 +550,16 @@ def _remove_entries(data, hook_format):
 
 
 def _mentions_hook(path):
-    with open(path, encoding='utf-8', errors='replace') as f:
+    with open_read(
+        path, binary=False, encoding='utf-8', errors='replace'
+    ) as f:
         return _has_markers(f.read())
 
 
 def _read_json(path):
     """Return ``(text, data)`` for the JSON file at ``path``."""
     try:
-        with open(path, encoding='utf-8') as f:
+        with open_read(path, binary=False, encoding='utf-8') as f:
             text = f.read()
     except FileNotFoundError:
         return None, {}
@@ -601,7 +608,13 @@ def _install_kiro_hook(agent, path):
     # The file is named for us, so it is ours. It is left alone while it
     # runs our command.
     try:
-        with open(path, encoding='utf-8', errors='replace', newline='') as f:
+        with open_read(
+            path,
+            binary=False,
+            encoding='utf-8',
+            errors='replace',
+            newline='',
+        ) as f:
             if _has_markers(f.read()):
                 return HookAction.ALREADY_INSTALLED
     except FileNotFoundError:
@@ -612,7 +625,7 @@ def _install_kiro_hook(agent, path):
 
 def _remove_kiro_hook(path):
     try:
-        os.remove(path)
+        get_localfs().remove(path)
     except FileNotFoundError:
         return HookAction.NOT_INSTALLED
     return HookAction.REMOVED
@@ -622,9 +635,10 @@ def _make_parent_dir(agent, path):
     # Directories are only created inside the agent's own directory, never
     # in place of it.
     root = agent.base_dir
-    if not os.path.isdir(root):
+    fs = get_localfs()
+    if not fs.is_dir(root):
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), root)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fs.makedirs(os.path.dirname(path))
 
 
 def _write(path, content):
@@ -632,7 +646,9 @@ def _write(path, content):
     # repository, rather than replacing the link.
     path = os.path.realpath(path)
     try:
-        mode = stat.S_IMODE(os.stat(path).st_mode)
+        mode = stat.S_IMODE(get_localfs().stat(path).st_mode)
     except FileNotFoundError:
         mode = None
+    # Not LocalFS.open_write(atomic=True): see the LOCALFS-GAP note on
+    # write_file_atomic.
     write_file_atomic(path, content, prefix=_TEMP_PREFIX, mode=mode)

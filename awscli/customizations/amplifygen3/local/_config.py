@@ -20,6 +20,7 @@ name for a per-developer test stack.
 import json
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.output import NextStep
 
 # The project config file, written to the project root. Plain JSON (not JSONC):
@@ -84,10 +85,11 @@ def load_config(config_path=None):
     """Load amplify.local.json from given path or cwd. Returns {} when absent
     or malformed."""
     path = config_path or Path.cwd() / CONFIG_FILENAME
-    if not path.exists():
+    fs = _localfs.localfs()
+    if not fs.exists(path):
         return {}
     try:
-        with open(path, "rb") as f:
+        with _localfs.open_read(fs, path) as f:
             return json.load(f)
     except (ValueError, OSError):
         # A corrupt OR unreadable config (bad JSON, permission denied, path is a

@@ -45,13 +45,11 @@ Each ``run_*`` flow takes:
 
 import errno
 import os
-import shutil
 import stat
 import sys
-import tempfile
-from pathlib import Path
 from urllib.parse import quote
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3 import dbexec_core
 from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.display import strict_stdout
@@ -114,8 +112,9 @@ def _output_file_refusal(path):
     does not tell that apart from a read-only file system.
     """
     writes = path
+    fs = _localfs.localfs()
     try:
-        if stat.S_ISDIR(os.stat(path).st_mode):
+        if stat.S_ISDIR(fs.stat(path).st_mode):
             return str(
                 IsADirectoryError(
                     errno.EISDIR, os.strerror(errno.EISDIR), path
@@ -127,7 +126,7 @@ def _output_file_refusal(path):
         # folder is also checked to be one.
         writes = os.path.dirname(os.path.abspath(path))
         try:
-            parent = os.stat(writes)
+            parent = fs.stat(writes)
         except OSError as e:
             return str(e)
         if not stat.S_ISDIR(parent.st_mode):
@@ -138,6 +137,8 @@ def _output_file_refusal(path):
             )
     except OSError as e:
         return str(e)
+    # LOCALFS-GAP: no access() query in LocalFS. Proposed:
+    # LocalFS.is_writable(path) (os.access W_OK plus the read-only policy).
     if os.access(writes, os.W_OK):
         return None
     return (
@@ -269,7 +270,9 @@ def _resolve_sql(args, out):
         try:
             # UTF-8, not the platform default: a .sql file may carry non-ASCII
             # literals/identifiers that a non-UTF-8 locale would mangle.
-            return Path(file).read_text(encoding="utf-8")
+            return _localfs.read_text(
+                _localfs.localfs(), file, encoding="utf-8"
+            )
         except FileNotFoundError:
             out.error(
                 "file_not_found",
@@ -668,7 +671,14 @@ def run_dump(args, out, connect):
         # newline="" so Windows does not turn each "\n" into "\r\n": the
         # file must be the dump pg_dump produced, byte for byte.
         try:
-            with open(out_path, "w", encoding="utf-8", newline="") as f:
+            with _localfs.open_write(
+                _localfs.localfs(),
+                out_path,
+                binary=False,
+                encoding="utf-8",
+                newline="",
+                atomic=False,
+            ) as f:
                 f.write(dump)
         except OSError as e:
             out.error(
@@ -770,14 +780,13 @@ def run_report(args, out, connect):
     # directory should be) map to a structured write_failed error, as in
     # run_dump, rather than a raw OSError traceback.
     resolution = f"Ensure {output_dir} is a writable directory with free space"
+    fs = _localfs.localfs()
     try:
-        os.makedirs(output_dir, exist_ok=True)
+        fs.makedirs(output_dir)
         # Stage inside output_dir so the final os.replace stays on one
         # filesystem. Made before connect: a folder that already exists passes
         # makedirs, and only this finds that it cannot be written.
-        tmp_dir = tempfile.mkdtemp(
-            prefix=".amplify-db-report-", dir=output_dir
-        )
+        tmp_dir = fs.mkdtemp(prefix=".amplify-db-report-", dir=output_dir)
     except OSError as e:
         out.error("write_failed", str(e), resolution=resolution)
     written = []
@@ -811,7 +820,14 @@ def run_report(args, out, connect):
                 )
             tmp_path = os.path.join(tmp_dir, f"{name}.csv")
             try:
-                with open(tmp_path, "w", encoding="utf-8", newline="") as f:
+                with _localfs.open_write(
+                    fs,
+                    tmp_path,
+                    binary=False,
+                    encoding="utf-8",
+                    newline="",
+                    atomic=False,
+                ) as f:
                     f.write(csv_text)
             except OSError as e:
                 out.error("write_failed", str(e), resolution=resolution)
@@ -820,12 +836,12 @@ def run_report(args, out, connect):
         # Every diagnostic succeeded -- publish the whole set into output_dir.
         for tmp_path, final_path in staged:
             try:
-                os.replace(tmp_path, final_path)
+                _localfs.replace(fs, tmp_path, final_path)
             except OSError as e:
                 out.error("write_failed", str(e), resolution=resolution)
             written.append(final_path)
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        fs.remove_tree(tmp_dir, ignore_errors=True)
 
     out.success(
         f"Wrote {len(written)} report file(s) to {output_dir}",

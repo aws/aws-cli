@@ -58,10 +58,14 @@ from awscli.customizations.agentregistry.utils import (
     select_bearer_token,
     write_status,
 )
+from awscli.customizations.agenttoolkit.fsutils import open_read
+from awscli.localfs import get_localfs
 
 logger = logging.getLogger(__name__)
 
 # Mirrors ~/.aws/sso/cache, where botocore keeps Identity Center tokens.
+# Computed at import, before any LocalFS policy exists, so not resolved
+# through it.
 CACHE_DIR = os.path.join(
     os.path.expanduser('~'), '.aws', 'agent-registry', 'cache'
 )
@@ -127,7 +131,7 @@ def _restrict_permissions(path, mode=0o600):
     if os.name == 'nt':
         return
     try:
-        os.chmod(path, mode)
+        get_localfs().chmod(path, mode)
     except OSError as e:
         logger.debug('Could not restrict permissions on %s: %s', path, e)
 
@@ -183,7 +187,7 @@ def pending_revocation_registry(path):
 
 def _temp_files(directory):
     try:
-        names = sorted(os.listdir(directory))
+        names = sorted(get_localfs().list_dir(directory))
     except OSError:
         return []
     return [
@@ -204,11 +208,12 @@ def list_temp_files():
 
 
 def _remove_stale_temp_files(directory):
+    fs = get_localfs()
     cutoff = time.time() - _STALE_TEMP_SECONDS
     for path in _temp_files(directory):
         try:
-            if os.lstat(path).st_mtime < cutoff:
-                os.remove(path)
+            if fs.stat(path, follow=False).st_mtime < cutoff:
+                fs.remove(path)
         except OSError as e:
             logger.debug('Could not remove %s: %s', path, e)
 
@@ -217,7 +222,7 @@ def _write_entry(path, entry, directory=None):
     """Write ``entry`` to ``path``, in ``directory`` or else ``CACHE_DIR``."""
     directory = directory or CACHE_DIR
     for folder in dict.fromkeys((CACHE_DIR, directory)):
-        os.makedirs(folder, mode=0o700, exist_ok=True)
+        get_localfs().makedirs(folder, mode=0o700)
         # makedirs leaves an existing directory's mode alone, so tighten it
         # too.
         _restrict_permissions(folder, 0o700)
@@ -225,6 +230,12 @@ def _write_entry(path, entry, directory=None):
     # On POSIX, mkstemp creates the file 0600, so the token is never readable
     # by others, and the rename replaces the entry in one step, so a reader
     # never sees a partial write.
+    # LOCALFS-GAP: not open_write(atomic=True, secret=True): the temp file
+    # must match _TEMP_NAME ('.tmp-*.json') so stale ones, which can hold a
+    # token, are found and removed here and by "sign-out --all"; LocalFS
+    # names it '.<name>.*.tmp'. It also copies in place on a Windows
+    # PermissionError. Proposed: open_write(..., temp_prefix=, temp_suffix=,
+    # windows_replace='raise'|'retry'|'copy').
     fd, temp = tempfile.mkstemp(dir=directory, prefix='.tmp-', suffix='.json')
     try:
         with os.fdopen(fd, 'w') as f:
@@ -240,7 +251,7 @@ def _write_entry(path, entry, directory=None):
 
 def _read_json(path):
     try:
-        with open(path) as f:
+        with open_read(path, binary=False) as f:
             document = json.load(f)
     except (OSError, ValueError):
         return None
@@ -262,7 +273,7 @@ def read_entry(endpoint, registry_id):
 def list_entries():
     """Every entry file as ``(path, entry)``, with None if unreadable."""
     try:
-        names = sorted(os.listdir(CACHE_DIR))
+        names = sorted(get_localfs().list_dir(CACHE_DIR))
     except OSError:
         return []
     return [
@@ -312,7 +323,7 @@ def read_pending_revocation(path):
     a document that is read are redacted from the CLI's logs and history.
     """
     try:
-        with open(path) as f:
+        with open_read(path, binary=False) as f:
             document = json.load(f)
     except FileNotFoundError:
         return None, None
@@ -352,7 +363,7 @@ def list_pending_revocations():
     """
     directory = pending_revocation_dir()
     try:
-        names = sorted(os.listdir(directory))
+        names = sorted(get_localfs().list_dir(directory))
     except FileNotFoundError:
         return []
     except OSError as e:
@@ -432,10 +443,7 @@ def remove_pending_revocations(path, revoked):
         if token['refreshToken'] not in revoked
     ]
     if not left:
-        try:
-            os.remove(path)
-        except FileNotFoundError:
-            pass
+        get_localfs().remove(path, missing_ok=True)
     elif len(left) < len(document['tokens']):
         _write_entry(
             path,

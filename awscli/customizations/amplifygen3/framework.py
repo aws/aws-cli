@@ -20,6 +20,8 @@ import shutil
 import subprocess
 import sys
 
+from awscli.customizations.amplifygen3 import _localfs
+
 
 def _parse_version(version_str):
     """Parse a semver-like version string into a tuple of ints.
@@ -713,7 +715,12 @@ def detect_framework(project_root='.', skip=()):
         return None
 
     try:
-        with open(package_json_path, encoding='utf-8') as f:
+        with _localfs.open_read(
+            _localfs.localfs(),
+            package_json_path,
+            binary=False,
+            encoding='utf-8',
+        ) as f:
             pkg = json.load(f)
     except (json.JSONDecodeError, OSError):
         return None
@@ -764,7 +771,13 @@ def _yarn_is_berry(lock_path):
     still accepts.
     """
     try:
-        with open(lock_path, encoding='utf-8', errors='replace') as f:
+        with _localfs.open_read(
+            _localfs.localfs(),
+            lock_path,
+            binary=False,
+            encoding='utf-8',
+            errors='replace',
+        ) as f:
             head = f.read(4096)
     except OSError:
         return False
@@ -1082,8 +1095,11 @@ def _run_resolved(argv, **kwargs):
 def _package_json(project_root):
     """The package.json in *project_root*, or {} when it is missing or not an object."""
     try:
-        with open(
-            os.path.join(project_root, 'package.json'), encoding='utf-8'
+        with _localfs.open_read(
+            _localfs.localfs(),
+            os.path.join(project_root, 'package.json'),
+            binary=False,
+            encoding='utf-8',
         ) as f:
             doc = json.load(f)
     except (OSError, ValueError):
@@ -1265,7 +1281,12 @@ def _dotenv_value(path, name):
     """The value Create React App's dotenv reads for *name* from the file at *path* (the
     file's last line for it wins), or None when the file sets none."""
     try:
-        with open(path, encoding='utf-8') as f:
+        with _localfs.open_read(
+            _localfs.localfs(),
+            path,
+            binary=False,
+            encoding='utf-8',
+        ) as f:
             lines = f.read().splitlines()
     except (OSError, UnicodeDecodeError):
         return None
@@ -1500,7 +1521,12 @@ def _config_port(project_root, cli, args):
     if not path:
         return None, None
     try:
-        with open(path, encoding='utf-8') as f:
+        with _localfs.open_read(
+            _localfs.localfs(),
+            path,
+            binary=False,
+            encoding='utf-8',
+        ) as f:
             text = f.read()
     except (OSError, UnicodeDecodeError):
         return None, None
@@ -1947,7 +1973,12 @@ _STATIC_DIRECTORY_OPTIONS = {
 def _read_text(path):
     """The text of the file at *path*, or None when it cannot be read."""
     try:
-        with open(path, encoding='utf-8') as f:
+        with _localfs.open_read(
+            _localfs.localfs(),
+            path,
+            binary=False,
+            encoding='utf-8',
+        ) as f:
             return f.read()
     except (OSError, UnicodeDecodeError):
         return None
@@ -3000,8 +3031,11 @@ def adapter_is_declared(framework, app_dir='.'):
     if adapter is None:
         return False
     try:
-        with open(
-            os.path.join(app_dir, 'package.json'), encoding='utf-8'
+        with _localfs.open_read(
+            _localfs.localfs(),
+            os.path.join(app_dir, 'package.json'),
+            binary=False,
+            encoding='utf-8',
         ) as f:
             data = json.load(f)
     except (OSError, ValueError):
@@ -3047,7 +3081,12 @@ def adapter_is_wired(framework, app_dir='.'):
     markers = adapter.get('wired_by', (adapter['package'],))
     for name in adapter_config_file_names(framework):
         try:
-            with open(os.path.join(app_dir, name), encoding='utf-8') as f:
+            with _localfs.open_read(
+                _localfs.localfs(),
+                os.path.join(app_dir, name),
+                binary=False,
+                encoding='utf-8',
+            ) as f:
                 text = f.read()
         except (OSError, UnicodeDecodeError):
             continue
@@ -3335,7 +3374,8 @@ def _run_install(command, app_dir, run):
     try:
         result = run(
             shlex.split(command),
-            cwd=app_dir,
+            # Checked hand-off: the package manager runs in the app folder.
+            cwd=_localfs.localfs().for_native(app_dir, consumer='npm'),
             capture_output=True,
             text=True,
             timeout=_ADAPTER_INSTALL_TIMEOUT_SECS,
@@ -3449,7 +3489,8 @@ def install_framework_adapter(project_root, framework, version):
     try:
         result = _run_resolved(
             ['npm', 'install', adapter],
-            cwd=project_root,
+            # Checked hand-off: npm runs in the project folder.
+            cwd=_localfs.localfs().for_native(project_root, consumer='npm'),
             capture_output=True,
             text=True,
             timeout=120,

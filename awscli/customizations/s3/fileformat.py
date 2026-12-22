@@ -12,6 +12,8 @@
 # language governing permissions and limitations under the License.
 import os
 
+from awscli.localfs import LocalFS
+
 
 class FileFormat:
     def format(self, src, dest, parameters):
@@ -85,7 +87,7 @@ class FileFormat:
                be of the one provided.
         """
         full_path = os.path.abspath(path)
-        if (os.path.exists(full_path) and os.path.isdir(full_path)) or dir_op:
+        if (LocalFS.exists(full_path) and LocalFS.is_dir(full_path)) or dir_op:
             full_path += os.sep
             return full_path, True
         else:

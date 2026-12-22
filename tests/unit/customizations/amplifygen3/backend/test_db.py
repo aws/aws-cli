@@ -1314,9 +1314,9 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
                 errno.EACCES, os.strerror(errno.EACCES), tmp
             )
             order = self._record_steps()
-            with patch.object(
-                db_commands_core.tempfile, 'mkdtemp', side_effect=denied
-            ):
+            # The staging folder is made through the file-system layer,
+            # which calls tempfile.mkdtemp.
+            with patch.object(tempfile, 'mkdtemp', side_effect=denied):
                 rc, _, err = self._run(
                     BackendDbReportCommand, _args(output_dir=tmp)
                 )

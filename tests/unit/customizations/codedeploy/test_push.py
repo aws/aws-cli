@@ -11,6 +11,11 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+import io
+import os
+import shutil
+import tempfile
+import zipfile
 from argparse import Namespace
 
 from botocore.exceptions import ClientError
@@ -19,7 +24,35 @@ import awscli
 from awscli.compat import ZIP_COMPRESSION_MODE, StringIO
 from awscli.customizations.codedeploy.push import Push
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.testutils import mock, unittest
+from awscli.localfs import FileSystemPolicy, LocalFS, SymlinkMode
+from awscli.testutils import mock, skip_if_windows, unittest
+
+
+def _legacy_compress(source, ignore_hidden_files=False):
+    """Copy of Push._compress at 8d5c629108, returning the archive bytes."""
+    source_path = os.path.abspath(source)
+    appspec_path = os.path.sep.join([source_path, 'appspec.yml'])
+    with tempfile.TemporaryFile('w+b') as tf:
+        zf = zipfile.ZipFile(tf, 'w', allowZip64=True)
+        try:
+            contains_appspec = False
+            for root, dirs, files in os.walk(source, topdown=True):
+                if ignore_hidden_files:
+                    files = [fn for fn in files if not fn.startswith('.')]
+                    dirs[:] = [dn for dn in dirs if not dn.startswith('.')]
+                for fn in files:
+                    filename = os.path.join(root, fn)
+                    filename = os.path.abspath(filename)
+                    arcname = filename[len(source_path) + 1 :]
+                    if filename == appspec_path:
+                        contains_appspec = True
+                    zf.write(filename, arcname, ZIP_COMPRESSION_MODE)
+            if not contains_appspec:
+                raise RuntimeError(f'{appspec_path} was not found')
+        finally:
+            zf.close()
+        tf.seek(0)
+        return tf.read()
 
 
 class TestPush(unittest.TestCase):
@@ -79,6 +112,8 @@ class TestPush(unittest.TestCase):
         self.zipfile_mock.__exit__.return_value = None
 
         self.session = mock.MagicMock()
+        # A Mock session would hand back a Mock as the localfs component.
+        self.session.get_component.side_effect = ValueError
 
         self.push = Push(self.session)
         self.push.s3 = mock.MagicMock()
@@ -195,42 +230,94 @@ class TestPush(unittest.TestCase):
         )
         self.assertEqual(expected_output, output)
 
-    @mock.patch('zipfile.ZipFile')
-    @mock.patch('tempfile.TemporaryFile')
-    @mock.patch('os.path')
-    @mock.patch('os.walk')
-    def test_compress_throws_when_no_appspec(self, walk, path, tf, zf):
-        walk.return_value = [(self.source, [], ['noappspec.yml'])]
-        noappsec_path = self.source + '/noappspec.yml'
-        path.join.return_value = noappsec_path
-        path.sep = '/'
-        path.abspath.side_effect = [self.source, noappsec_path]
-        tf.return_value = self.bundle_mock
-        zf.return_value = self.zipfile_mock
-        with self.assertRaises(RuntimeError):
-            with self.push._compress(
-                self.args.source, self.args.ignore_hidden_files
-            ):
-                pass
+    def _make_source(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        source = os.path.join(root, 'source')
+        os.makedirs(os.path.join(source, 'scripts', 'nested'))
+        os.makedirs(os.path.join(source, '.git'))
+        for rel, data in [
+            ('appspec.yml', 'version: 0.0\n'),
+            ('scripts/start.sh', '#!/bin/sh\necho start\n' * 50),
+            ('scripts/nested/deep.txt', 'deep'),
+            ('.env', 'SECRET=1'),
+            ('.git/config', '[core]'),
+        ]:
+            with open(os.path.join(source, *rel.split('/')), 'w') as f:
+                f.write(data)
+        return root, source
 
-    @mock.patch('zipfile.ZipFile')
-    @mock.patch('tempfile.TemporaryFile')
-    @mock.patch('os.path')
-    @mock.patch('os.walk')
-    def test_compress_writes_to_zip_file(self, walk, path, tf, zf):
-        walk.return_value = [(self.source, [], [self.appspec])]
-        path.join.return_value = self.appspec_path
-        path.sep = '/'
-        path.abspath.side_effect = [self.source, self.appspec_path]
-        tf.return_value = self.bundle_mock
-        zf.return_value = self.zipfile_mock
-        with self.push._compress(
-            self.args.source, self.args.ignore_hidden_files
-        ):
-            zf.assert_called_with(mock.ANY, 'w', allowZip64=True)
-            zf().write.assert_called_with(
-                '/tmp/appspec.yml', self.appspec, ZIP_COMPRESSION_MODE
+    def _bundle_bytes(self, source, ignore_hidden_files=False):
+        with self.push._compress(source, ignore_hidden_files) as bundle:
+            bundle.seek(0)
+            return bundle.read()
+
+    def test_compress_throws_when_no_appspec(self):
+        root, source = self._make_source()
+        os.remove(os.path.join(source, 'appspec.yml'))
+        with self.assertRaises(RuntimeError) as cm:
+            with self.push._compress(source, False):
+                pass
+        self.assertEqual(
+            str(cm.exception),
+            '%s was not found' % os.path.join(source, 'appspec.yml'),
+        )
+
+    def test_compress_writes_to_zip_file(self):
+        root, source = self._make_source()
+        with self.push._compress(source, False) as bundle:
+            with zipfile.ZipFile(bundle) as zf:
+                self.assertIn(self.appspec, zf.namelist())
+                info = zf.getinfo(self.appspec)
+                self.assertEqual(info.compress_type, ZIP_COMPRESSION_MODE)
+
+    def test_compress_matches_legacy_bundle(self):
+        root, source = self._make_source()
+        for ignore_hidden in (False, True):
+            expected = _legacy_compress(source, ignore_hidden)
+            self.assertEqual(
+                self._bundle_bytes(source, ignore_hidden), expected
             )
+
+    @skip_if_windows('Symlinks require elevated privileges on Windows')
+    def test_compress_matches_legacy_bundle_with_links(self):
+        # Linked files are archived with their target's content; linked
+        # folders are not entered.
+        root, source = self._make_source()
+        outside = os.path.join(root, 'outside')
+        os.mkdir(outside)
+        with open(os.path.join(outside, 'target.txt'), 'w') as f:
+            f.write('outside')
+        os.symlink(
+            os.path.join(outside, 'target.txt'),
+            os.path.join(source, 'link.txt'),
+        )
+        os.symlink(outside, os.path.join(source, 'linked-dir'))
+        expected = _legacy_compress(source, False)
+        actual = self._bundle_bytes(source)
+        self.assertEqual(actual, expected)
+        with zipfile.ZipFile(io.BytesIO(actual)) as zf:
+            self.assertIn('link.txt', zf.namelist())
+            self.assertFalse(
+                any(n.startswith('linked-dir') for n in zf.namelist())
+            )
+
+    @skip_if_windows('Symlinks require elevated privileges on Windows')
+    def test_compress_honors_symlink_skip_policy(self):
+        root, source = self._make_source()
+        target = os.path.join(root, 'target.txt')
+        with open(target, 'w') as f:
+            f.write('outside')
+        os.symlink(target, os.path.join(source, 'link.txt'))
+        fs = LocalFS(FileSystemPolicy(symlinks=SymlinkMode.SKIP))
+        with mock.patch(
+            'awscli.customizations.codedeploy.push.get_localfs',
+            return_value=fs,
+        ):
+            data = self._bundle_bytes(source)
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            self.assertNotIn('link.txt', zf.namelist())
+            self.assertIn(self.appspec, zf.namelist())
 
     def test_upload_to_s3_with_put_object(self):
         self.args.bucket = self.bucket

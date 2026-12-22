@@ -15,6 +15,7 @@
 import sys
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3 import email_templates
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.config import AmplifyConfigWriter
@@ -51,7 +52,7 @@ class TemplatesValidateCommand(AmplifyBaseCommand):
 
     def _execute(self, parsed_args, parsed_globals):
         directory = email_templates.templates_dir()
-        if not directory.is_dir():
+        if not _localfs.localfs().is_dir(directory):
             raise AmplifyError(
                 f'No {_DIR}/ directory found.',
                 hint=_SCAFFOLD_HINT,
@@ -125,7 +126,7 @@ class TemplatesValidateCommand(AmplifyBaseCommand):
 def _read_config():
     """The parsed amplify.jsonc beside the templates folder, or None when there is none to read."""
     path = Path.cwd() / 'amplify.jsonc'
-    if not path.is_file():
+    if not _localfs.localfs().is_file(path):
         return None
     try:
         return AmplifyConfigWriter(str(path)).read()

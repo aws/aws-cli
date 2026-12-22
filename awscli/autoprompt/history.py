@@ -26,13 +26,25 @@ LOG = logging.getLogger(__name__)
 class HistoryDriver(FileHistory):
     HISTORY_VERSION = 1
 
-    def __init__(self, filename, max_commands=500):
+    def __init__(self, filename, max_commands=500, fs=None):
         super().__init__(filename)
         self._max_commands = max_commands
+        if fs is None:
+            from awscli.localfs import get_localfs
+
+            # The prompt is built without a session; the default policy
+            # applies.
+            fs = get_localfs(None)
+        self._fs = fs
+
+    def _open_read(self):
+        return self._fs.open_read(
+            self.filename, binary=False
+        )
 
     def load_history_strings(self):
         try:
-            with open(self.filename) as f:
+            with self._open_read() as f:
                 commands = json.load(f).get('commands', [])
             return reversed(commands)
         except Exception as e:
@@ -44,17 +56,24 @@ class HistoryDriver(FileHistory):
     def store_string(self, string):
         history = {'version': self.HISTORY_VERSION, 'commands': []}
         try:
-            if os.path.exists(self.filename):
-                with open(self.filename) as f:
+            if self._fs.exists(self.filename):
+                with self._open_read() as f:
                     history = json.load(f)
-            elif not os.path.exists(os.path.dirname(self.filename)):
-                os.makedirs(os.path.dirname(self.filename))
+            elif not self._fs.exists(os.path.dirname(self.filename)):
+                self._fs.makedirs(os.path.dirname(self.filename), exist_ok=False)
             history['commands'].append(string)
             history['commands'] = history['commands'][-self._max_commands :]
-            with open(self.filename, 'w') as f:
+            # Truncated in place with umask permissions, then chmod 0600,
+            # as before. (``secret=True`` would create it 0600 from the
+            # start; not done here to keep behavior identical.)
+            with self._fs.open_write(
+                self.filename,
+                binary=False,
+                atomic=False,
+            ) as f:
                 json.dump(history, f)
             try:
-                os.chmod(self.filename, 0o600)
+                self._fs.chmod(self.filename, 0o600)
             except OSError as e:
                 LOG.debug('Unable to set file permissions for autoprompt history file: %s', e)
         except Exception as e:

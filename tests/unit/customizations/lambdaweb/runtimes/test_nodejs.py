@@ -234,7 +234,8 @@ def test_unreadable_package_json_raises_friendly_error(tmp_path, monkeypatch):
     def raise_permission_error(*args, **kwargs):
         raise PermissionError('permission denied')
 
-    monkeypatch.setattr('builtins.open', raise_permission_error)
+    # package.json is opened through the localfs layer (os.open).
+    monkeypatch.setattr('os.open', raise_permission_error)
     with pytest.raises(InvalidSourceError) as excinfo:
         nodejs.resolve_entry_point(src)
 

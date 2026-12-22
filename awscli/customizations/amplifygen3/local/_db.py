@@ -55,6 +55,7 @@ try:
 except ImportError:  # Windows
     termios = None
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.local._dev_server import (
     forwards_termination,
@@ -113,8 +114,9 @@ def get_local_db_password(config: dict) -> Optional[str]:
             if pw:
                 return unquote(pw)
     secret_path = Path.cwd() / ".secrets" / "db_password"
-    if secret_path.exists():
-        return secret_path.read_text().strip()
+    fs = _localfs.localfs()
+    if fs.exists(secret_path):
+        return _localfs.read_text(fs, secret_path).strip()
     return None
 
 

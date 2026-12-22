@@ -61,7 +61,13 @@ class DocsGetter:
         converted = publish_string(
             contents,
             writer=BasicTextWriter(),
-            settings_overrides={'report_level': 5, 'halt_level': 5},
+            # _disable_config: don't read docutils config files, such as
+            # a docutils.conf in the current folder.
+            settings_overrides={
+                'report_level': 5,
+                'halt_level': 5,
+                '_disable_config': True,
+            },
         )
         return converted.decode('utf-8').replace('\r', '')
 

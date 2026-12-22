@@ -167,9 +167,9 @@ class TestScaffold(_Case):
         self.assertIn('email-templates', error['Hint'])
 
     def test_unwritable_file_is_structured(self):
-        with patch.object(
-            Path,
-            'write_text',
+        # The templates are written through the file-system layer.
+        with patch(
+            'awscli.customizations.amplifygen3._localfs.write_text',
             side_effect=PermissionError(13, 'Permission denied'),
         ):
             rc, _, err = self._run(TemplatesScaffoldCommand, output='json')

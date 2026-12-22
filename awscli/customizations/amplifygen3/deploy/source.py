@@ -13,10 +13,12 @@
 import collections
 import os
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.exceptions import (
     ConfigError,
     ValidationError,
 )
+from awscli.localfs import PathKind
 
 _FILE_URI_PREFIX = 'file://'
 
@@ -64,6 +66,7 @@ def resolve_deployment_source(prebuilt, config_data, config_dir=None):
     """
     if prebuilt is None:
         return DeploymentSource(type='source', value=None)
+    fs = _localfs.localfs()
 
     if prebuilt == '':
         output_dir = config_data.get('deploy', {}).get(
@@ -76,16 +79,18 @@ def resolve_deployment_source(prebuilt, config_data, config_dir=None):
             )
         if config_dir:
             output_dir = os.path.join(config_dir, output_dir)
-        if not os.path.isdir(output_dir):
+        if not fs.is_dir(output_dir):
             raise ConfigError(
                 f'Output directory not found: {output_dir}. '
                 'Run your build step first.'
             )
         return DeploymentSource(type='output', value=output_dir)
 
-    path = os.path.abspath(prebuilt_path(prebuilt))
-    if os.path.isdir(path):
+    path = fs.resolve(
+        prebuilt_path(prebuilt), kind=PathKind.INPUT_ANY, normalize=True
+    ).path
+    if fs.is_dir(path):
         return DeploymentSource(type='output', value=path)
-    if os.path.isfile(path):
+    if fs.is_file(path):
         return DeploymentSource(type='zip', value=path)
     raise ValidationError(f'Path not found: {path}')

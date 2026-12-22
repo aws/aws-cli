@@ -57,6 +57,8 @@ class TestUninstall(unittest.TestCase):
         self.globals = Namespace()
         self.globals.region = self.region
         self.session = mock.MagicMock()
+        # A Mock session would hand back a Mock as the localfs component.
+        self.session.get_component.side_effect = ValueError
         self.uninstall = Uninstall(self.session)
 
     def tearDown(self):

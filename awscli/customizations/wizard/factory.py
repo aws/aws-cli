@@ -13,12 +13,14 @@
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.wizard import core, ui
 from awscli.customizations.wizard.app import (
+    FileIO,
     WizardApp,
     WizardAppRunner,
     WizardTraverser,
     WizardValues,
 )
 from awscli.customizations.wizard.ui.layout import WizardLayoutFactory
+from awscli.localfs import get_localfs
 
 
 def create_default_executor(api_invoker, shared_config):
@@ -68,6 +70,8 @@ def create_default_wizard_v2_runner(session):
 
 
 def create_wizard_app(definition, session, output=None, app_input=None):
+
+    fs = get_localfs(session)
     api_invoker = core.APIInvoker(session=session)
     shared_config = core.SharedConfigAPI(
         session=session, config_writer=ConfigFileWriter()
@@ -95,4 +99,5 @@ def create_wizard_app(definition, session, output=None, app_input=None):
         executor=executor,
         output=output,
         app_input=app_input,
+        file_io=FileIO(fs=fs),
     )

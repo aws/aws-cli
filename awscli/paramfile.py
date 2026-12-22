@@ -15,7 +15,7 @@ import logging
 import os
 
 from awscli import argprocess
-from awscli.compat import compat_open
+from awscli.compat import getpreferredencoding
 
 logger = logging.getLogger(__name__)
 
@@ -33,25 +33,32 @@ def register_init_uri_param_handler(event_emitter):
 
 def register_uri_param_handler(session, **kwargs):
     prefix_map = copy.deepcopy(LOCAL_PREFIX_MAP)
-    handler = URIArgumentHandler(prefix_map)
+    handler = URIArgumentHandler(prefix_map, session=session)
     session.register('load-cli-arg', handler)
 
 
 class URIArgumentHandler:
-    def __init__(self, prefixes):
+    def __init__(self, prefixes, session=None):
         self._prefixes = prefixes
+        self._session = session
 
     def __call__(self, event_name, param, value, **kwargs):
         """Handler that supports param values from local files."""
+        if getattr(param, 'is_path', False) and (
+            getattr(param, 'file_prefix', 'legacy') != 'legacy'
+        ):
+            # Path parameters that opted out of file:// substitution
+            # handle the prefix themselves (PathArgument.file_prefix).
+            return None
         if isinstance(value, list) and len(value) == 1:
             value = value[0]
         try:
-            return get_paramfile(value, self._prefixes)
+            return get_paramfile(value, self._prefixes, session=self._session)
         except ResourceLoadingError as e:
             raise argprocess.ParamError(param.cli_name, str(e))
 
 
-def get_paramfile(path, cases):
+def get_paramfile(path, cases, session=None):
     """Load parameter based on a resource URI.
 
     It is possible to pass parameters to operations by referring
@@ -69,6 +76,10 @@ def get_paramfile(path, cases):
     :param cases: A dictionary of URI prefixes to function mappings
         that a parameter is checked against.
 
+    :param session: The botocore session, if the caller has one. The file
+        is read through that session's ``LocalFS``; without a session the
+        default policy applies.
+
     :return: The loaded value associated with the resource URI.
         If the provided ``path`` is not a resource URI, then a
         value of ``None`` is returned.
@@ -79,14 +90,28 @@ def get_paramfile(path, cases):
         for prefix, function_spec in cases.items():
             if path.startswith(prefix):
                 function, kwargs = function_spec
+                if session is not None:
+                    kwargs = dict(kwargs, session=session)
                 data = function(prefix, path, **kwargs)
     return data
 
 
-def get_file(prefix, path, mode):
+def get_file(prefix, path, mode, session=None):
+    from awscli.localfs import PathKind, PolicyViolation, get_localfs
+
     file_path = os.path.expandvars(os.path.expanduser(path[len(prefix) :]))
+    fs = get_localfs(session)
+    binary = 'b' in mode
     try:
-        with compat_open(file_path, mode) as f:
+        # Expansion stays here (expanduser, then expandvars) and the path
+        # is opened as given, so the file opened and the error messages
+        # are the same as with open().
+        local_path = fs.resolve(file_path, kind=PathKind.INPUT_FILE)
+        with fs.open_read(
+            local_path,
+            binary=binary,
+            encoding=None if binary else getpreferredencoding(),
+        ) as f:
             return f.read()
     except UnicodeDecodeError:
         raise ResourceLoadingError(
@@ -94,7 +119,7 @@ def get_file(prefix, path, mode):
             'not be decoded.  If this is a binary file, please use the '
             'fileb:// prefix instead of the file:// prefix.' % file_path
         )
-    except OSError as e:
+    except (OSError, PolicyViolation) as e:
         raise ResourceLoadingError(
             'Unable to load paramfile %s: %s' % (path, e)
         )

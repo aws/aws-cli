@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 templates scaffold`` -- write starter email templates."""
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3 import email_templates
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
@@ -101,11 +102,12 @@ class TemplatesScaffoldCommand(AmplifyBaseCommand):
             )
 
         directory = email_templates.templates_dir()
+        fs = _localfs.localfs()
         # Map filesystem failures (permission denied, read-only disk, or
         # email-templates existing as a file) to a structured error rather
         # than a raw OSError traceback.
         try:
-            directory.mkdir(parents=True, exist_ok=True)
+            fs.makedirs(directory)
         except OSError as e:
             raise _write_error(f'{_DIR}/', e) from e
         builtins = email_templates.builtin_templates()
@@ -115,11 +117,13 @@ class TemplatesScaffoldCommand(AmplifyBaseCommand):
         for flow in flows:
             path = directory / f'{flow}.html'
             rel = f'{_DIR}/{flow}.html'
-            if path.exists() and not force:
+            if fs.exists(path) and not force:
                 skipped.append(rel)
                 continue
             try:
-                path.write_text(builtins[flow], encoding='utf-8')
+                _localfs.write_text(
+                    fs, path, builtins[flow], encoding='utf-8', atomic=False
+                )
             except OSError as e:
                 raise _write_error(rel, e) from e
             written.append(rel)

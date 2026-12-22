@@ -15,6 +15,7 @@ import os
 import posixpath
 import sys
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.exceptions import (
     ConfigError,
     ValidationError,
@@ -311,8 +312,14 @@ class AmplifyConfigWriter:
     the comments will be lost after the rewrite.
     """
 
-    def __init__(self, config_path='amplify.jsonc'):
+    def __init__(self, config_path='amplify.jsonc', localfs=None):
         self._config_path = config_path
+        self._fs = localfs if localfs is not None else _localfs.localfs()
+
+    def _read_raw(self):
+        return _localfs.read_text(
+            self._fs, self._config_path, encoding='utf-8'
+        )
 
     def read(self):
         """Parse the config file and return its contents as a dict.
@@ -321,10 +328,9 @@ class AmplifyConfigWriter:
         not exist. Raises ConfigError if the file contains invalid JSON, or
         JSON that is not an object.
         """
-        if not os.path.exists(self._config_path):
+        if not self._fs.exists(self._config_path):
             return {}
-        with open(self._config_path, encoding='utf-8') as f:
-            raw = f.read()
+        raw = self._read_raw()
         stripped, _ = _strip_jsonc_comments(raw)
         return self._parse(stripped)
 
@@ -357,19 +363,21 @@ class AmplifyConfigWriter:
         """
         parent = os.path.dirname(self._config_path)
         if parent:
-            os.makedirs(parent, exist_ok=True)
+            self._fs.makedirs(parent)
         # amplify.jsonc holds only non-sensitive app config (name,
         # region, environment blocks) and is meant to be committed, so
         # create it with an explicit, non-restrictive mode rather than
         # leaving it implicit. Secrets never land here -- those go through
         # the dotenv writer, which is locked to 0o600. os.open still honors
         # a stricter umask, so we never loosen a file the user tightened.
-        fd = os.open(
+        with _localfs.open_write(
+            self._fs,
             self._config_path,
-            os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
-            0o644,
-        )
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            binary=False,
+            encoding='utf-8',
+            atomic=False,
+            mode=0o644,
+        ) as f:
             json.dump(data, f, indent=2)
             f.write('\n')
 
@@ -386,12 +394,11 @@ class AmplifyConfigWriter:
         ``name`` key), it falls back to the full JSON rewrite -- which strips
         comments -- printing the one-time comment-loss warning first.
         """
-        if not os.path.exists(self._config_path):
+        if not self._fs.exists(self._config_path):
             self.write({'name': new_name})
             return
 
-        with open(self._config_path, encoding='utf-8') as f:
-            raw = f.read()
+        raw = self._read_raw()
 
         stripped, had_comments = _strip_jsonc_comments(raw)
         data = self._parse(stripped)
@@ -402,8 +409,13 @@ class AmplifyConfigWriter:
         if isinstance(data.get('name'), str):
             replaced = _replace_top_level_string_value(raw, 'name', new_name)
             if replaced is not None:
-                with open(self._config_path, 'w', encoding='utf-8') as f:
-                    f.write(replaced)
+                _localfs.write_text(
+                    self._fs,
+                    self._config_path,
+                    replaced,
+                    encoding='utf-8',
+                    atomic=False,
+                )
                 return
 
         # Fallback: full JSON rewrite (loses comments). Warn if the source
@@ -422,9 +434,8 @@ class AmplifyConfigWriter:
         file contains comments they will be stripped in the rewrite; a warning
         is printed beforehand.
         """
-        if os.path.exists(self._config_path):
-            with open(self._config_path, encoding='utf-8') as f:
-                raw = f.read()
+        if self._fs.exists(self._config_path):
+            raw = self._read_raw()
             stripped, had_comments = _strip_jsonc_comments(raw)
             data = self._parse(stripped)
         else:
@@ -449,9 +460,8 @@ class AmplifyConfigWriter:
         the file contains comments they will be stripped in the rewrite; a
         warning is printed beforehand.
         """
-        if os.path.exists(self._config_path):
-            with open(self._config_path, encoding='utf-8') as f:
-                raw = f.read()
+        if self._fs.exists(self._config_path):
+            raw = self._read_raw()
             stripped, had_comments = _strip_jsonc_comments(raw)
             data = self._parse(stripped)
         else:
@@ -498,7 +508,7 @@ def resolve_backend_config(config_path):
 
     Presence of the key is the whole signal (see :func:`backend_request`).
     """
-    if not os.path.exists(config_path):
+    if not _localfs.localfs().exists(config_path):
         return None
     data = AmplifyConfigWriter(config_path).read()
     return backend_request(data.get('backend'))
@@ -669,9 +679,9 @@ def ensure_gitignored(directory, entry):
         | {'**/' + name, '**/' + name + '/'}
     )
     existing = b''
-    if os.path.exists(path):
-        with open(path, 'rb') as f:
-            existing = f.read()
+    fs = _localfs.localfs()
+    if fs.exists(path):
+        existing = _localfs.read_bytes(fs, path)
         text = existing.decode('utf-8-sig', errors='replace')
         for line in text.splitlines():
             pattern = line.rstrip(' ')
@@ -679,7 +689,7 @@ def ensure_gitignored(directory, entry):
                 return False
     newline = b'\r\n' if b'\r\n' in existing else b'\n'
     separator = b'' if not existing or existing.endswith(b'\n') else newline
-    with open(path, 'ab') as f:
+    with _localfs.open_write(fs, path, binary=True, append=True) as f:
         f.write(separator + entry.encode('utf-8') + newline)
     return True
 

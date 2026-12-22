@@ -34,6 +34,7 @@ from botocore.exceptions import ClientError
 # package under both names as separate modules, and clients raise the
 # ``botocore`` classes, so only these match in an ``except``.
 import botocore.exceptions as botocore_exceptions
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.api import resolve_sts_region
 from awscli.customizations.amplifygen3.config import (
     AmplifyConfigWriter,
@@ -171,9 +172,12 @@ def resolve_app_name_and_source(
         project_dir = os.getcwd()
 
     package_json = os.path.join(project_dir, 'package.json')
-    if os.path.exists(package_json):
+    fs = _localfs.localfs()
+    if fs.exists(package_json):
         try:
-            with open(package_json, encoding='utf-8') as f:
+            with _localfs.open_read(
+                fs, package_json, binary=False, encoding='utf-8'
+            ) as f:
                 pkg = json.load(f)
             pkg_name = pkg.get('name', '') if isinstance(pkg, dict) else ''
             # A non-string name is not a valid package.json name; fall
@@ -207,7 +211,7 @@ def resolve_filter(filter_arg):
     """
     if not filter_arg:
         return None
-    if not os.path.isdir(filter_arg):
+    if not _localfs.localfs().is_dir(filter_arg):
         raise AmplifyError(f'--filter path is not a directory: {filter_arg}')
     filter_path = os.path.normpath(filter_arg).replace(os.sep, '/')
     # Must name a subdirectory of cwd. An absolute path, or one with a leading

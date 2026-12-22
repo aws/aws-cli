@@ -26,12 +26,12 @@ fields from the response.
 import base64
 import os
 
-from awscli.compat import compat_open
 from awscli.customizations.arguments import (
     StatefulArgument,
     is_parsed_result_successful,
     resolve_given_outfile_path,
 )
+from awscli.localfs import PathKind
 
 CHOICES = ('QRCodePNG', 'Base32StringSeed')
 OUTPUT_HELP = (
@@ -42,6 +42,7 @@ BOOTSTRAP_HELP = (
     'Method to use to seed the virtual MFA.  '
     'Valid values are: %s | %s' % CHOICES
 )
+from awscli.localfs import get_localfs
 
 
 class FileArgument(StatefulArgument):
@@ -83,7 +84,18 @@ class IAMVMFAWrapper:
         outfile = self._outfile.value
         if method in parsed['VirtualMFADevice']:
             body = parsed['VirtualMFADevice'][method]
-            with compat_open(outfile, 'wb', access_permissions=0o600) as fp:
+            # No session here; the default policy applies. In place,
+            # 0600 at creation, then 0600 on the open handle for an
+            # existing file.
+            fs = get_localfs(None)
+            with fs.open_write(
+                fs.resolve(outfile, kind=PathKind.OUTPUT_FILE),
+                mode=0o600,
+            ) as fp:
+                # LOCALFS-GAP: open_write's mode/secret apply only when
+                # the file is created. Proposed:
+                # open_write(..., mode=0o600, enforce_mode=True) to also
+                # fchmod an existing file.
                 if hasattr(os, 'fchmod'):
                     os.fchmod(fp.fileno(), 0o600)
                 fp.write(base64.b64decode(body))

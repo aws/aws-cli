@@ -18,7 +18,6 @@ installed skill and asks before deleting unless told not to.
 """
 
 import os
-import shutil
 
 from awscli.customizations.agentregistry.install_skill import (
     AGENT_ARGUMENT,
@@ -43,23 +42,25 @@ from awscli.customizations.agentregistry.utils import (
 )
 from awscli.customizations.agenttoolkit.agents import AGENT_CONFIGS
 from awscli.customizations.commands import BasicCommand
+from awscli.localfs import get_localfs
 
 
 def _require_installed_skill(path, name):
     """Refuse anything that is not a real skill directory."""
-    if os.path.islink(path):
+    fs = get_localfs()
+    if fs.is_link(path):
         raise AgentRegistryJWTError(
             f'Refusing to remove {path}: it is a symbolic link.'
         )
-    if not os.path.exists(path):
+    if not fs.exists(path):
         raise AgentRegistryJWTError(
             f'No skill named {name} is installed at {path}.'
         )
-    if not os.path.isdir(path):
+    if not fs.is_dir(path):
         raise AgentRegistryJWTError(
             f'Refusing to remove {path}: it is not a directory.'
         )
-    if not os.path.isfile(os.path.join(path, SKILL_MARKER)):
+    if not fs.is_file(os.path.join(path, SKILL_MARKER)):
         raise AgentRegistryJWTError(
             f'Refusing to remove {path}: it has no {SKILL_MARKER} at its '
             f'root, so it does not look like an installed skill.'
@@ -75,13 +76,14 @@ def _on_disk_path(path):
     be found, ``path`` is returned as it is.
     """
     parent, name = os.path.split(path)
+    fs = get_localfs()
     try:
-        info = os.lstat(path)
+        info = fs.stat(path, follow=False)
         if not info.st_ino:
             # No file id to tell two folders apart by, as on some network
             # shares: keep the name as typed.
             return path
-        with os.scandir(parent) as entries:
+        with fs.scandir(parent) as entries:
             match = None
             for count, entry in enumerate(entries):
                 if count >= MAX_SCANNED_ENTRIES:
@@ -93,7 +95,9 @@ def _on_disk_path(path):
                     and entry.name.casefold() == name.casefold()
                     # os.lstat, not entry.stat: on Windows a directory
                     # entry's stat has no file id, so it never matches
-                    and os.path.samestat(os.lstat(entry.path), info)
+                    and os.path.samestat(
+                        fs.stat(entry.path, follow=False), info
+                    )
                 ):
                     match = entry.path
     except OSError:
@@ -170,6 +174,7 @@ class UninstallSkillCommand(BasicCommand):
             try:
                 # Guaranteed a direct child of the skills folder.
                 path = skill_path(folder, name)
+                # LOCALFS-GAP: LocalFS has no lexists.
                 if not os.path.lexists(path):
                     continue
                 _require_installed_skill(path, name)
@@ -211,14 +216,14 @@ class UninstallSkillCommand(BasicCommand):
             # Checked again just before deleting: the directory could have
             # been replaced by a link while the prompt was open. rmtree
             # removes links inside the tree without following them.
-            if os.path.islink(path):
+            if get_localfs().is_link(path):
                 report(
                     agent, f'Refusing to remove {path}: it is a symbolic link.'
                 )
                 failed = True
                 continue
             try:
-                shutil.rmtree(path)
+                get_localfs().remove_tree(path)
             except OSError as e:
                 report(agent, f'Could not remove {path}: {printable(e)}')
                 failed = True

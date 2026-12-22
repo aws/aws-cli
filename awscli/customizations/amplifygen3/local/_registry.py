@@ -35,6 +35,7 @@ import urllib.parse
 import urllib.request
 
 from awscli.botocore.httpsession import get_cert_path
+from awscli.customizations.amplifygen3 import _localfs
 
 PUBLIC_REGISTRY = "public.ecr.aws"
 NOTARY_SIGNATURE_ARTIFACT_TYPE = "application/vnd.cncf.notary.signature"
@@ -121,8 +122,11 @@ def tls_context(ca_bundle=None):
         if not cafile:
             continue
         try:
+            # Checked hand-off: OpenSSL opens the CA file. A file the
+            # file-system policy refuses falls back like an unloadable one.
+            cafile = _localfs.localfs().for_native(cafile, consumer='OpenSSL')
             context = ssl.create_default_context(cafile=cafile)
-        except OSError:  # ssl.SSLError included
+        except (OSError, _localfs.PolicyViolation):  # ssl.SSLError included
             continue
         break
     else:

@@ -22,7 +22,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from pathlib import Path
 
-from awscli.customizations.amplifygen3 import email_templates
+from awscli.customizations.amplifygen3 import _localfs, email_templates
 from awscli.customizations.amplifygen3._progress import (
     format_elapsed,
     progress_enabled,
@@ -361,7 +361,7 @@ def _uploads_config(prebuilt):
     ``--prebuilt`` archive, which carries its own."""
     if not prebuilt:
         return True
-    return not os.path.isfile(prebuilt_path(prebuilt))
+    return not _localfs.localfs().is_file(prebuilt_path(prebuilt))
 
 
 def _inferred_name_source(name_source, project_dir):
@@ -382,6 +382,15 @@ def _inferred_name_source(name_source, project_dir):
     return 'the name of the current directory'
 
 
+# LOCALFS-GAP: kept instead of path_arg/PathArgument, which does not fit
+# --prebuilt: a bare --prebuilt (nargs='?', const='') means "use
+# deploy.output_directory", and PathArgument resolves '' to the current
+# folder; `file://` with nothing after it is an argparse error here, and a
+# folder there; ~ and $VAR are expanded only after a `file://` prefix (as
+# awscli.paramfile does), where PathArgument expands every value or none;
+# and PathArgument warns that the documented `file://` form is not needed.
+# Proposed: PathArgument(empty_value=<sentinel passed through>,
+# file_prefix='accept'|'warn'|'reject', expand_after_prefix=True).
 class _PrebuiltPathAction(argparse.Action):
     """argparse ``store`` that keeps ``--prebuilt file://...`` a path.
 
@@ -990,9 +999,10 @@ class DeployCommand(AmplifyBaseCommand):
 
         environment = parsed_args.env
 
+        fs = _localfs.localfs(self._session)
         config_writer = AmplifyConfigWriter(config_path)
         config_data = config_writer.read()
-        config_missing = not os.path.exists(config_path)
+        config_missing = not fs.exists(config_path)
         need_fresh_config = config_missing
 
         # Resolve the app name. resolve_app_name's package.json and
@@ -1371,7 +1381,9 @@ class DeployCommand(AmplifyBaseCommand):
             self._warn_migrations_left_out(source.value, config_path)
 
         uploader = SourceUploader(
-            api, follow_symlinks=parsed_args.follow_symlinks
+            api,
+            follow_symlinks=parsed_args.follow_symlinks,
+            localfs=_localfs.localfs(self._session),
         )
         source_type = (
             'SOURCE_CODE' if source.type == 'source' else 'PREBUILT_ARTIFACT'
@@ -1744,7 +1756,8 @@ class DeployCommand(AmplifyBaseCommand):
         directory = os.path.join(
             os.path.dirname(config_path), email_templates.TEMPLATES_DIRNAME
         )
-        if not Path(directory).is_dir():
+        fs = _localfs.localfs()
+        if not fs.is_dir(directory):
             return directory
         shown = directory.replace(os.sep, '/')
         try:
@@ -1785,7 +1798,7 @@ class DeployCommand(AmplifyBaseCommand):
         templates, and replacing it would drop them from the site.
         """
         folder = os.path.join(output_dir, email_templates.TEMPLATES_DIRNAME)
-        if Path(folder).is_dir():
+        if _localfs.localfs().is_dir(folder):
             shown = folder.replace(os.sep, '/')
             raise AmplifyError(
                 f'{shown}/ cannot be deployed with a backend: the service '
@@ -1821,7 +1834,8 @@ class DeployCommand(AmplifyBaseCommand):
         own, which is uploaded with the rest of the output.
         """
         folder = os.path.join(os.path.dirname(config_path), MIGRATIONS_DIR)
-        if not os.path.isdir(folder) or os.path.isdir(
+        fs = _localfs.localfs()
+        if not fs.is_dir(folder) or fs.is_dir(
             os.path.join(output_dir, MIGRATIONS_DIR)
         ):
             return

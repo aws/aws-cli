@@ -56,20 +56,18 @@ class TestRegister(unittest.TestCase):
         self.globals.verify_ssl = False
 
         self.os_open_patcher = mock.patch(
-            'awscli.customizations.codedeploy.register.os.open',
+            'os.open',
             return_value=3,
         )
         self.os_open = self.os_open_patcher.start()
 
         self.os_fdopen_patcher = mock.patch(
-            'awscli.customizations.codedeploy.register.os.fdopen',
+            'os.fdopen',
             mock.mock_open(),
         )
         self.os_fdopen = self.os_fdopen_patcher.start()
 
-        self.os_chmod_patcher = mock.patch(
-            'awscli.customizations.codedeploy.register.os.chmod'
-        )
+        self.os_chmod_patcher = mock.patch('os.chmod')
         self.os_chmod = self.os_chmod_patcher.start()
 
         self.codedeploy = mock.MagicMock()
@@ -166,7 +164,9 @@ class TestRegister(unittest.TestCase):
             mock.ANY,
             0o600,
         )
-        self.os_fdopen.assert_called_with(3, 'w')
+        self.os_fdopen.assert_called_with(
+            3, 'w', encoding=mock.ANY, errors=None, newline=None
+        )
         self.os_fdopen().write.assert_called_with(
             '---\n'
             f'region: {self.region}\n'

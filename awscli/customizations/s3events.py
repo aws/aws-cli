@@ -13,6 +13,8 @@
 """Add S3 specific event streaming output arg."""
 
 from awscli.arguments import CustomArgument
+from awscli.localfs import PathKind
+from awscli.localfs import get_localfs
 
 STREAM_HELP_TEXT = 'Filename where the records will be saved'
 
@@ -120,7 +122,11 @@ class S3SelectStreamOutputArgument(CustomArgument):
         if self._stream_key not in parsed:
             return
         event_stream = parsed[self._stream_key]
-        with open(self._output_file, 'wb') as fp:
+        # In place (truncate), default mode, opened as given.
+        fs = get_localfs(self._session)
+        with fs.open_write(
+            fs.resolve(self._output_file, kind=PathKind.OUTPUT_FILE)
+        ) as fp:
             for event in event_stream:
                 if 'Records' in event:
                     fp.write(event['Records']['Payload'])

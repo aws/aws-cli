@@ -27,10 +27,9 @@ class TestWindows(unittest.TestCase):
         self.check_call_patcher = mock.patch('subprocess.check_call')
         self.check_call = self.check_call_patcher.start()
 
+        # The installer is written through the localfs layer.
         self.open_patcher = mock.patch(
-            'awscli.customizations.codedeploy.systems.open',
-            mock.mock_open(),
-            create=True,
+            'awscli.localfs.core.LocalFS.open_write', mock.mock_open()
         )
         self.open = self.open_patcher.start()
 
@@ -49,6 +48,8 @@ class TestWindows(unittest.TestCase):
         self.s3.get_object.return_value = {'Body': self.reader}
 
         self.session = mock.MagicMock()
+        # A Mock session would hand back a Mock as the localfs component.
+        self.session.get_component.side_effect = ValueError
         self.session.create_client.return_value = self.s3
 
         self.params = Namespace()
@@ -191,7 +192,7 @@ class TestWindows(unittest.TestCase):
                 ),
             ]
         )
-        self.open.assert_called_with(self.installer, 'wb')
+        self.open.assert_called_with(self.installer, binary=True, atomic=False)
         self.open().write.assert_called_with(self.body)
 
     def test_uninstall(self):
@@ -240,16 +241,17 @@ class TestLinux(unittest.TestCase):
         self.check_call_patcher = mock.patch('subprocess.check_call')
         self.check_call = self.check_call_patcher.start()
 
+        # The installer is written through the localfs layer.
         self.open_patcher = mock.patch(
-            'awscli.customizations.codedeploy.systems.open',
-            mock.mock_open(),
-            create=True,
+            'awscli.localfs.core.LocalFS.open_write', mock.mock_open()
         )
         self.open = self.open_patcher.start()
 
         self.environ_patcher = mock.patch('os.environ')
         self.environ = self.environ_patcher.start()
         self.environ.copy.return_value = dict()
+        # The localfs policy reads AWS_CLI_FILE_SYMLINKS from os.environ.
+        self.environ.get.side_effect = lambda key, default=None: default
 
         self.config_dir = '/etc/codedeploy-agent/conf'
         self.config_file = 'codedeploy.onpremises.yml'
@@ -283,6 +285,8 @@ class TestLinux(unittest.TestCase):
         self.s3.get_object.return_value = {'Body': self.reader}
 
         self.session = mock.MagicMock()
+        # A Mock session would hand back a Mock as the localfs component.
+        self.session.get_component.side_effect = ValueError
         self.session.create_client.return_value = self.s3
         self.session.get_credentials.return_value = self.credentials
 
@@ -353,7 +357,7 @@ class TestUbuntu(TestLinux):
                 ),
             ]
         )
-        self.open.assert_called_with(self.installer, 'wb')
+        self.open.assert_called_with(self.installer, binary=True, atomic=False)
         self.open().write.assert_called_with(self.body)
 
     def test_uninstall(self):
@@ -427,7 +431,7 @@ class TestRHEL(TestLinux):
                 ),
             ]
         )
-        self.open.assert_called_with(self.installer, 'wb')
+        self.open.assert_called_with(self.installer, binary=True, atomic=False)
         self.open().write.assert_called_with(self.body)
 
     def test_uninstall(self):

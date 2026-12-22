@@ -10,6 +10,7 @@ from botocore.utils import (
 )
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.sso.logout import BaseCredentialSweeper
 from awscli.customizations.utils import uni_print
 
@@ -56,8 +57,10 @@ class LogoutCommand(BasicCommand):
         cache_key = generate_login_cache_key(session_id)
         file_to_delete = os.path.join(self._cache_dir, f"{cache_key}.json")
 
-        if os.path.exists(file_to_delete):
-            os.remove(file_to_delete)
+        fs = get_session_localfs(self._session)
+        # exists() follows links: a dangling link is left alone, as before.
+        if fs.exists(file_to_delete):
+            fs.remove(file_to_delete)
         uni_print(
             f"Removed cached login credentials for profile '{profile}'. "
             "Note, any local developer tools that have already loaded the "
@@ -67,7 +70,7 @@ class LogoutCommand(BasicCommand):
         return 0
 
     def _logout_all(self):
-        sweeper = LoginTokenSweeper()
+        sweeper = LoginTokenSweeper(self._session)
         deleted_count = sweeper.delete_credentials(self._cache_dir)
         if deleted_count > 0:
             plural = "s" if deleted_count != 1 else ""
@@ -95,11 +98,12 @@ class LogoutCommand(BasicCommand):
 class LoginTokenSweeper(BaseCredentialSweeper):
     def delete_credentials(self, creds_dir):
         """Override to return count of deleted credentials."""
-        if not os.path.isdir(creds_dir):
+        fs = self._fs
+        if not fs.is_dir(creds_dir):
             return 0
 
         deleted_count = 0
-        filenames = os.listdir(creds_dir)
+        filenames = fs.list_dir(creds_dir)
         for filename in filenames:
             filepath = os.path.join(creds_dir, filename)
             contents = self._get_json_contents(filepath)
@@ -107,7 +111,7 @@ class LoginTokenSweeper(BaseCredentialSweeper):
                 continue
             if self._should_delete(contents):
                 self._before_deletion(contents)
-                os.remove(filepath)
+                fs.remove(filepath)
                 deleted_count += 1
 
         return deleted_count

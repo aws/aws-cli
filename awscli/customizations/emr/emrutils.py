@@ -21,6 +21,7 @@ from botocore.exceptions import NoCredentialsError, WaiterError
 from awscli.clidriver import CLIOperationCaller
 from awscli.customizations.emr import constants, exceptions
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import PathKind, get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -197,7 +198,12 @@ def call(
 
 
 def get_example_file(command):
-    return open('awscli/examples/emr/' + command + '.rst')
+    # Relative to the current folder, opened as given, as before.
+    fs = get_localfs(None)
+    return fs.open_read(
+        fs.resolve('awscli/examples/emr/' + command + '.rst', kind=PathKind.INPUT_FILE),
+        binary=False,
+    )
 
 
 def dict_to_string(dict, indent=2):
@@ -229,10 +235,13 @@ def find_master_dns(session, parsed_globals, cluster_id):
 
 
 def which(program):
+    fs = get_localfs(None)
     for path in os.environ["PATH"].split(os.pathsep):
         path = path.strip('"')
         exe_file = os.path.join(path, program)
-        if os.path.isfile(exe_file) and os.access(exe_file, os.X_OK):
+        # LOCALFS-GAP: no access check in LocalFS; os.access stays here.
+        # Proposed: LocalFS.is_executable(path) (or access(path, mode)).
+        if fs.is_file(exe_file) and os.access(exe_file, os.X_OK):
             return exe_file
 
     return None

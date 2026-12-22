@@ -14,8 +14,6 @@
 import contextlib
 import os
 import sys
-import tempfile
-import zipfile
 from datetime import datetime
 
 from botocore.exceptions import ClientError
@@ -24,6 +22,7 @@ from awscli.compat import ZIP_COMPRESSION_MODE, BytesIO
 from awscli.customizations.codedeploy.utils import validate_s3_location
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import SkipReport, SymlinkMode, get_localfs
 
 ONE_MB = 1 << 20
 MULTIPART_LIMIT = 6 * ONE_MB
@@ -169,30 +168,48 @@ class Push(BasicCommand):
 
     @contextlib.contextmanager
     def _compress(self, source, ignore_hidden_files=False):
+        fs = get_localfs(self._session)
         source_path = os.path.abspath(source)
         appspec_path = os.path.sep.join([source_path, 'appspec.yml'])
-        with tempfile.TemporaryFile('w+b') as tf:
-            zf = zipfile.ZipFile(tf, 'w', allowZip64=True)
-            # Using 'try'/'finally' instead of 'with' statement since ZipFile
-            # does not have support context manager in Python 2.6.
-            try:
-                contains_appspec = False
-                for root, dirs, files in os.walk(source, topdown=True):
-                    if ignore_hidden_files:
-                        files = [fn for fn in files if not fn.startswith('.')]
-                        dirs[:] = [dn for dn in dirs if not dn.startswith('.')]
-                    for fn in files:
-                        filename = os.path.join(root, fn)
-                        filename = os.path.abspath(filename)
-                        arcname = filename[len(source_path) + 1 :]
-                        if filename == appspec_path:
-                            contains_appspec = True
-                        zf.write(filename, arcname, ZIP_COMPRESSION_MODE)
+        report = SkipReport()
+        contains_appspec = []
+
+        def prune_dir(rel):
+            return ignore_hidden_files and rel.split('/')[-1].startswith('.')
+
+        def entries():
+            # os.walk's default: linked files are archived with their
+            # target's content, linked folders are never entered.
+            walk = fs.walk(
+                source_path,
+                prune_dir=prune_dir,
+                report=report,
+                default_mode=SymlinkMode.FOLLOW_FILES,
+            )
+            for entry in walk:
+                name = os.path.basename(entry.path)
+                if ignore_hidden_files and name.startswith('.'):
+                    continue
+                filename = os.path.abspath(entry.path)
+                arcname = filename[len(source_path) + 1 :]
+                if filename == appspec_path:
+                    contains_appspec.append(filename)
+                yield filename, arcname
+
+        # The bundle used to be an anonymous TemporaryFile. build_zip needs
+        # a path, so the archive goes in a private (0700) temp folder.
+        with fs.temp_dir(ignore_cleanup_errors=True) as tmp:
+            with fs.build_zip(
+                None,
+                entries=entries(),
+                dest=os.path.join(tmp, 'bundle.zip'),
+                compression=ZIP_COMPRESSION_MODE,
+            ) as archive:
                 if not contains_appspec:
                     raise RuntimeError(f'{appspec_path} was not found')
-            finally:
-                zf.close()
-            yield tf
+                fs.emit(report)
+                with fs.open_read(archive) as tf:
+                    yield tf
 
     def _upload_to_s3(self, params, bundle):
         size_remaining = self._bundle_size(bundle)

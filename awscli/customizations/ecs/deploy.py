@@ -19,9 +19,10 @@ import sys
 from botocore import compat, config
 from botocore.exceptions import ClientError
 
-from awscli.compat import compat_open
+from awscli.compat import getpreferredencoding
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.ecs import exceptions, filehelpers
+from awscli.localfs import PathKind, get_localfs
 
 TIMEOUT_BUFFER_MIN = 10
 DEFAULT_DELAY_SEC = 15
@@ -175,11 +176,20 @@ class ECSDeploy(BasicCommand):
         sys.stdout.flush()
 
     def _get_file_contents(self, file_path):
+        fs = get_localfs(self._session)
+        # Unlike most commands, ecs deploy expands both ~ and $VAR.
         full_path = os.path.expandvars(os.path.expanduser(file_path))
         try:
-            with compat_open(full_path) as f:
-                return f.read()
+            path = fs.resolve(
+                file_path,
+                kind=PathKind.INPUT_FILE,
+                expand_user=True,
+                expand_vars=True,
+            )
+            # Same encoding as compat_open (honors AWS_CLI_FILE_ENCODING).
+            return fs.read_text(path, encoding=getpreferredencoding())
         except (OSError, UnicodeDecodeError) as e:
+            _keep_given_filename(e, full_path)
             raise exceptions.FileLoadError(file_path=file_path, error=e)
 
     def _get_resource_names(self, args, ecs_client):
@@ -487,3 +497,12 @@ class ECSClient:
             )
 
         return response
+
+
+def _keep_given_filename(error, given):
+    """Name the path as given in ``error``, like the old ``open()`` did."""
+    # LOCALFS-GAP: the layer opens the absolute path, so an OSError names
+    # it; open() named the path as passed. The layer should raise with
+    # ``LocalPath.original`` (or the expanded value) as the filename.
+    if getattr(error, 'filename', None) == os.path.abspath(given):
+        error.filename = given

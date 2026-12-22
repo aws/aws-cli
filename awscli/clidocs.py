@@ -816,7 +816,13 @@ class TopicDocumentEventHandler(TopicListerDocumentEventHandler):
         doc.style.new_paragraph()
 
     def _remove_tags_from_content(self, filename):
-        with open(filename) as f:
+        from awscli.localfs import get_localfs
+
+        # Packaged topic file; the default file-system policy applies.
+        fs = get_localfs(None)
+        with fs.open_read(
+            filename, binary=False
+        ) as f:
             lines = f.readlines()
 
         content_begin_index = 0

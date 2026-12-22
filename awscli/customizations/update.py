@@ -6,7 +6,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 
 from awscli.botocore.awsrequest import AWSRequest
 from awscli.botocore.httpsession import URLLib3Session
@@ -76,7 +75,18 @@ _WINDOWS_SIGNER_ORGS = (
 _WINDOWS_SIGNER_ISSUER = 'DigiCert'
 
 
-def download_with_retry(url, dest, retries=1, session=None):
+def _localfs(fs=None):
+    if fs is not None:
+        return fs
+    from awscli.localfs import get_localfs
+
+    return get_localfs(None)
+
+
+def download_with_retry(url, dest, retries=1, session=None, fs=None):
+    # ``session`` here is the HTTP session, not a botocore session, so
+    # the file system comes in as ``fs`` (default policy without it).
+    fs = _localfs(fs)
     session = session or URLLib3Session()
     uni_print(f"Downloading {url}\n")
     request = AWSRequest(method='GET', url=url).prepare()
@@ -87,7 +97,8 @@ def download_with_retry(url, dest, retries=1, session=None):
                 raise UpdateError(
                     f"unexpected HTTP status {response.status_code}"
                 )
-            with open(dest, 'wb') as out:
+            # Truncated in place, as open(dest, 'wb') did.
+            with fs.open_write(dest, binary=True, atomic=False) as out:
                 out.write(response.content)
             return
         except Exception as exc:
@@ -138,7 +149,16 @@ class BaseUpdateCommand(BasicCommand):
             if install_metadata is None
             else install_metadata
         )
-        self._download = downloader or download_with_retry
+        self._download = downloader or self._download_with_retry
+
+    @property
+    def _fs(self):
+        from awscli.localfs import get_localfs
+
+        return get_localfs(self._session)
+
+    def _download_with_retry(self, url, dest):
+        return download_with_retry(url, dest, fs=self._fs)
 
     def _read_install_json(self):
         import awscli
@@ -148,9 +168,9 @@ class BaseUpdateCommand(BasicCommand):
             'data',
             INSTALL_FILENAME,
         )
-        if not os.path.isfile(path):
+        if not self._fs.is_file(path):
             return {}
-        with open(path) as f:
+        with self._fs.open_read(path, binary=False) as f:
             return json.load(f)
 
     def _run_main(self, parsed_args, parsed_globals):
@@ -210,7 +230,8 @@ class UnixUpdateCommand(BaseUpdateCommand):
         is_system = self._is_system_install(self._install_metadata)
         if is_system:
             self._assert_elevated()
-        with tempfile.TemporaryDirectory() as tmp:
+        fs = self._fs
+        with fs.temp_dir() as tmp:
             script_path = os.path.join(tmp, 'install.sh')
             self._download(self.SCRIPT_URL, script_path)
             self._verify_script(script_path, tmp)
@@ -225,9 +246,16 @@ class UnixUpdateCommand(BaseUpdateCommand):
             if is_system:
                 cmd.append('--system')
             else:
-                env['XDG_DATA_HOME'] = os.path.dirname(install_dir)
+                # The install script writes to these folders.
+                env['XDG_DATA_HOME'] = fs.for_native(
+                    os.path.dirname(install_dir),
+                    write=True,
+                    consumer='the install script',
+                )
                 if bin_dir:
-                    env['XDG_BIN_HOME'] = bin_dir
+                    env['XDG_BIN_HOME'] = fs.for_native(
+                        bin_dir, write=True, consumer='the install script'
+                    )
                 else:
                     env['XDG_BIN_HOME'] = os.path.join(tmp, 'bin')
                     env['AWS_CLI_NO_BIN_DIR'] = '1'
@@ -236,6 +264,8 @@ class UnixUpdateCommand(BaseUpdateCommand):
                 # installer-signature check. Without this it would hard-fail
                 # when gpg is unavailable, defeating --skip-signature-verification.
                 cmd.append('--skip-signature-verification')
+            # Checked hand-off: bash reads the script by path.
+            fs.for_native(script_path, consumer='bash')
             uni_print('Running install script...\n')
             try:
                 self._run_update(cmd, env)
@@ -264,13 +294,24 @@ class UnixUpdateCommand(BaseUpdateCommand):
                 'AWS_CLI_INSTALL_SKIP_SIGNATURE_VERIFICATION=true, to update '
                 'without verification (not recommended).'
             )
+
+        fs = self._fs
         sig_path = script_path + '.sig'
         self._download(self.SCRIPT_URL + '.sig', sig_path)
         gpghome = os.path.join(tmp, 'gpghome')
-        os.makedirs(gpghome, mode=0o700, exist_ok=True)
+        fs.makedirs(gpghome, mode=0o700, exist_ok=True)
         keyfile = os.path.join(tmp, 'aws-cli.key')
-        with open(keyfile, 'w') as f:
+        with fs.open_write(
+            keyfile,
+            binary=False,
+            atomic=False,
+        ) as f:
             f.write(AWS_CLI_PGP_KEY)
+        # Checked hand-off: gpg opens these paths itself.
+        gpghome = fs.for_native(gpghome, write=True, consumer='gpg')
+        keyfile = fs.for_native(keyfile, consumer='gpg')
+        sig_path = fs.for_native(sig_path, consumer='gpg')
+        script_path = fs.for_native(script_path, consumer='gpg')
         gpg_opts = [gpg, '--homedir', gpghome, '--batch', '--no-autostart']
         # Import can exit non-zero on minimal systems even when it succeeds
         # (key-preference warnings, missing agent), so judge success by
@@ -339,7 +380,9 @@ class WindowsUpdateCommand(BaseUpdateCommand):
         # absolute path and never resolved from the current working
         # directory, which may contain a planted executable.
         system_dir = self._get_system_directory()
-        tmp = tempfile.mkdtemp()
+        fs = self._fs
+        # Not removed: the detached installer runs from it after exit.
+        tmp = fs.mkdtemp()
         script_path = os.path.join(tmp, 'install.ps1')
         self._download(self.SCRIPT_URL, script_path)
 
@@ -354,7 +397,11 @@ class WindowsUpdateCommand(BaseUpdateCommand):
             # verification, matching the user's --skip-signature-verification.
             ps_args += ' -SkipSignatureVerification'
 
-        with open(wrapper_path, 'w') as f:
+        with fs.open_write(
+            wrapper_path,
+            binary=False,
+            atomic=False,
+        ) as f:
             # Windows acquires a lock when running an exe process, preventing
             # an update in-place. The workaround is to launch a detached CMD
             # subprocess and exit the parent early. Use ping to wait before
@@ -374,6 +421,10 @@ class WindowsUpdateCommand(BaseUpdateCommand):
             f.write(f'"{ps_exe}" {ps_args}\n')
 
         cmd_exe = os.path.join(system_dir, 'cmd.exe')
+        # Checked hand-off: cmd.exe runs the wrapper, which runs
+        # PowerShell on the script.
+        fs.for_native(script_path, consumer='PowerShell')
+        wrapper_path = fs.for_native(wrapper_path, consumer='cmd.exe')
         self._run_update([cmd_exe, '/c', wrapper_path], tmp)
         uni_print(
             'Update started. This process will exit and the '
@@ -460,7 +511,10 @@ class WindowsUpdateCommand(BaseUpdateCommand):
             for key, value in os.environ.items()
             if key.upper() != 'PSMODULEPATH'
         }
-        env['AWS_CLI_VERIFY_PATH'] = script_path
+        # Checked hand-off: PowerShell opens the script by path.
+        env['AWS_CLI_VERIFY_PATH'] = self._fs.for_native(
+            script_path, consumer='PowerShell'
+        )
         result = subprocess.run(
             [ps_exe, '-NoProfile', '-Command', ps_command],
             capture_output=True,
@@ -506,14 +560,14 @@ class WindowsUpdateCommand(BaseUpdateCommand):
                 if not self._is_absolute_path(directory):
                     continue
                 path = os.path.join(directory, name)
-                if os.path.isfile(path):
+                if self._fs.is_file(path):
                     return path
         # PATH may be empty, trimmed, or contain unexpanded entries, so fall
         # back to the Windows PowerShell that ships in the system directory.
         path = os.path.join(
             system_dir, 'WindowsPowerShell', 'v1.0', 'powershell.exe'
         )
-        if os.path.isfile(path):
+        if self._fs.is_file(path):
             return path
         raise UpdateError(
             'Neither powershell.exe nor pwsh.exe was found on PATH or in the '

@@ -18,6 +18,8 @@ from awscrt.crypto import RSA, RSASignatureAlgorithm
 from botocore import model
 
 from awscli.arguments import BaseCLIArgument
+from awscli.localfs import PathKind
+from awscli.localfs import get_localfs
 
 logger = logging.getLogger(__name__)
 
@@ -87,9 +89,11 @@ class LaunchKeyArgument(BaseCLIArgument):
         variable ``_key_path`` for use by the decrypt routine.
         """
         if value:
+            # $VAR then ~, as before (fs.resolve expands in the other
+            # order).
             path = os.path.expandvars(value)
             path = os.path.expanduser(path)
-            if os.path.isfile(path):
+            if get_localfs(self._session).is_file(path):
                 self._key_path = path
                 service_id = self._operation_model.service_model.service_id
                 event = 'after-call.%s.%s' % (
@@ -119,7 +123,10 @@ class LaunchKeyArgument(BaseCLIArgument):
             if not value:
                 return
             try:
-                with open(self._key_path, 'rb') as pk_file:
+                fs = get_localfs(self._session)
+                with fs.open_read(
+                    fs.resolve(self._key_path, kind=PathKind.INPUT_FILE)
+                ) as pk_file:
                     pk_bytes = pk_file.read()
                     private_key = RSA.new_private_key_from_pem_data(pk_bytes)
                     value = base64.b64decode(value)

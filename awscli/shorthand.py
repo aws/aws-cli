@@ -374,6 +374,9 @@ class ShorthandParser:
             )
 
     def _resolve_paramfiles(self, val):
+        # The parser has no session, so ``key@=file://...`` is read with
+        # the default file-system policy (get_localfs(None)), not the
+        # invocation's.
         if (paramfile := get_paramfile(val, LOCAL_PREFIX_MAP)) is not None:
             return paramfile
         return val

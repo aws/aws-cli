@@ -1793,8 +1793,11 @@ class TestSymlinkHandling(unittest.TestCase):
 
     def test_unreadable_file_raises_amplify_error_naming_it(self):
         uploader, _ = _make_uploader()
-        with patch(
-            'zipfile.ZipFile.write',
+        # Archive writes go through SourceUploader._zip_write (the
+        # file-system layer), not ZipFile.write.
+        with patch.object(
+            SourceUploader,
+            '_zip_write',
             side_effect=PermissionError(13, 'Permission denied'),
         ):
             with self.assertRaises(AmplifyError) as cm:
@@ -1808,15 +1811,15 @@ class TestSymlinkHandling(unittest.TestCase):
         # error handling as the walked files.
         self._write('dist/index.html', '<html/>')
         self._write('amplify.jsonc', '{}')
-        real_write = zipfile.ZipFile.write
+        real_write = SourceUploader._zip_write
 
-        def write(zf, filename, arcname=None, *args, **kwargs):
+        def write(uploader, zf, filename, arcname):
             if filename == 'amplify.jsonc':
                 raise PermissionError(13, 'Permission denied')
-            return real_write(zf, filename, arcname, *args, **kwargs)
+            return real_write(uploader, zf, filename, arcname)
 
         uploader, _ = _make_uploader()
-        with patch.object(zipfile.ZipFile, 'write', write):
+        with patch.object(SourceUploader, '_zip_write', write):
             with self.assertRaises(AmplifyError) as cm:
                 uploader.upload_output_dir('dist', 'amplify.jsonc')
         self.assertEqual(

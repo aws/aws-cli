@@ -29,6 +29,7 @@ from botocore.endpoint import DEFAULT_TIMEOUT
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 import awscli.botocore as _botocore
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.botocore.utils import get_environ_proxies
 from awscli.customizations.amplifygen3.exit_codes import (
     PARAM_VALIDATION_ERROR_RC,
@@ -3138,6 +3139,10 @@ class AmplifyApiClient:
             ca_bundle = os.path.join(
                 os.path.dirname(_botocore.__file__), 'cacert.pem'
             )
+        # Checked hand-off: urllib3 hands the CA file to OpenSSL.
+        ca_bundle = _localfs.localfs(self._session).for_native(
+            ca_bundle, consumer='OpenSSL'
+        )
         return {'cert_reqs': 'CERT_REQUIRED', 'ca_certs': ca_bundle}
 
     def _get_presigned_pool(self, url):

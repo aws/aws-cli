@@ -15,7 +15,10 @@ import os
 import sys
 
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.configure import warn_if_permissive
+from awscli.customizations.configure import (
+    get_session_localfs,
+    warn_if_permissive,
+)
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.utils import uni_print
 
@@ -76,7 +79,7 @@ class ConfigureImportCommand(BasicCommand):
         self._csv_parser = csv_parser
 
         if importer is None:
-            writer = ConfigFileWriter()
+            writer = ConfigFileWriter(localfs=get_session_localfs(session))
             importer = CredentialImporter(writer)
         self._importer = importer
 
@@ -105,7 +108,7 @@ class ConfigureImportCommand(BasicCommand):
     def _check_possible_filepath(self, csv_data):
         if (
             '\n' not in csv_data
-            and os.path.exists(csv_data)
+            and get_session_localfs(self._session).exists(csv_data)
             and not csv_data.startswith('file://')
         ):
             raise ValueError(

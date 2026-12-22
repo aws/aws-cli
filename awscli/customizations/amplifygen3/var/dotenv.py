@@ -45,6 +45,7 @@ bytes, no annotation).
 import os
 import re
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.exceptions import (
     ConfigError,
     AmplifyError,
@@ -86,11 +87,11 @@ def parse_dotenv(path):
     include ``path:line_no`` so the user can locate the offending
     line.
     """
-    if not os.path.isfile(path):
+    fs = _localfs.localfs()
+    if not fs.is_file(path):
         raise ConfigError(f"Dotenv file not found: {path}")
     try:
-        with open(path, 'r', encoding='utf-8') as f:
-            text = f.read()
+        text = _localfs.read_text(fs, path, encoding='utf-8')
     except OSError as exc:
         raise ConfigError(f"Failed to read dotenv file {path}: {exc}")
     except UnicodeDecodeError as exc:
@@ -152,25 +153,26 @@ def write_dotenv(path, variables):
         # the secret content would be readable by other local users.
         # O_BINARY (Windows only) stops the C runtime turning "\n" into
         # "\r\n" under the text layer.
-        flags = (
-            os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_BINARY', 0)
-        )
-        fd = os.open(path, flags, 0o600)
-        # The raw fd is not owned by a file object until os.fdopen
-        # succeeds, so close it explicitly if fchmod or fdopen raises;
-        # otherwise the descriptor leaks. os.fchmod is POSIX-only; on
-        # Windows the os.open mode arg sets the read-only bit at creation
-        # and there is no fd-based equivalent.
-        try:
+        #
+        # LOCALFS-GAP: open_write(secret=True) sets 0600 only on a file it
+        # creates; a pre-existing file keeps its mode unless the write is
+        # atomic, and this one is in place. Proposed: open_write(...,
+        # secret=True) fchmods the handle before the first write. Until
+        # then the handle is fchmodded here. os.fchmod is POSIX-only; on
+        # Windows the mode sets the read-only bit at creation and there is
+        # no fd-based equivalent. newline='' keeps "\n" line endings on
+        # Windows too, so the file is the same on every platform.
+        with _localfs.open_write(
+            _localfs.localfs(),
+            path,
+            binary=False,
+            encoding='utf-8',
+            newline='',
+            atomic=False,
+            mode=0o600,
+        ) as f:
             if hasattr(os, 'fchmod'):
-                os.fchmod(fd, 0o600)
-            # newline='' keeps "\n" line endings on Windows too, so the
-            # file is the same on every platform.
-            f = os.fdopen(fd, 'w', encoding='utf-8', newline='')
-        except OSError:
-            os.close(fd)
-            raise
-        with f:
+                os.fchmod(f.fileno(), 0o600)
             f.write(content)
     except OSError as exc:
         raise AmplifyError(f"Failed to write dotenv file {path}: {exc}")

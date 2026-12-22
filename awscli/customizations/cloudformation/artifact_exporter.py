@@ -11,20 +11,17 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-import contextlib
 import logging
 import os
-import shutil
-import tempfile
-import uuid
 import zipfile
 from contextlib import contextmanager
 
 import jmespath
 from botocore.utils import set_value_from_jmespath
 
-from awscli.compat import compat_open, urlparse
+from awscli.compat import getpreferredencoding, urlparse
 from awscli.customizations.cloudformation import exceptions
+from awscli.localfs import PathKind, get_localfs
 from awscli.customizations.cloudformation.yamlhelper import (
     yaml_dump,
     yaml_parse,
@@ -60,8 +57,16 @@ def is_local_file(path):
     return is_path_value_valid(path) and os.path.isfile(path)
 
 
-def is_zip_file(path):
-    return is_path_value_valid(path) and zipfile.is_zipfile(path)
+def is_zip_file(path, fs=None):
+    if not is_path_value_valid(path):
+        return False
+    # zipfile.is_zipfile(path) also answers False when the file can't be
+    # opened.
+    try:
+        with (fs or get_localfs(None)).open_read(path) as f:
+            return zipfile.is_zipfile(f)
+    except OSError:
+        return False
 
 
 def parse_s3_url(
@@ -99,7 +104,14 @@ def parse_s3_url(
 
 
 def upload_local_artifacts(
-    resource_id, resource_dict, property_name, parent_dir, uploader
+    resource_id,
+    resource_dict,
+    property_name,
+    parent_dir,
+    uploader,
+    fs=None,
+    report=None,
+    force_zip=False,
 ):
     """
     Upload local artifacts referenced by the property at given resource and
@@ -120,10 +132,14 @@ def upload_local_artifacts(
     :param parent_dir:      Resolve all relative paths with respect to this
                             directory
     :param uploader:        Method to upload files to S3
+    :param fs:              ``LocalFS`` used to read and zip the artifact
+    :param report:          ``SkipReport`` collecting links left out of zips
+    :param force_zip:       Zip a single file that is not already a zip
 
     :return:                S3 URL of the uploaded object
     :raise:                 ValueError if path is not a S3 URL or a local path
     """
+    fs = fs or get_localfs(None)
 
     local_path = jmespath.search(property_name, resource_dict)
 
@@ -141,81 +157,66 @@ def upload_local_artifacts(
         )
         return local_path
 
-    local_path = make_abs_path(parent_dir, local_path)
+    if is_path_value_valid(local_path):
+        # make_abs_path: a relative path is joined and normalized, an
+        # absolute one is kept as given.
+        artifact = fs.resolve(
+            local_path,
+            kind=PathKind.INPUT_ANY,
+            base_dir=parent_dir,
+            normalize=not os.path.isabs(local_path),
+        )
 
-    # Or, pointing to a folder. Zip the folder and upload
-    if is_local_folder(local_path):
-        return zip_and_upload(local_path, uploader)
+        # Or, pointing to a folder. Zip the folder and upload
+        if is_local_folder(artifact.path):
+            return zip_and_upload(
+                artifact.path, uploader, fs=fs, report=report
+            )
 
-    # Path could be pointing to a file. Upload the file
-    elif is_local_file(local_path):
-        return uploader.upload_with_dedup(local_path)
+        # Path could be pointing to a file. Zip it first if the resource
+        # needs a zip, otherwise upload the file as is. The check runs on
+        # the resolved path, so a relative path is taken relative to the
+        # template folder, like every other artifact path.
+        elif is_local_file(artifact.path):
+            if force_zip and not is_zip_file(artifact.path, fs):
+                return zip_and_upload(
+                    artifact.path, uploader, fs=fs, report=report
+                )
+            return uploader.upload_with_dedup(artifact.path)
 
     raise exceptions.InvalidLocalPathError(
         resource_id=resource_id,
         property_name=property_name,
-        local_path=local_path,
+        local_path=make_abs_path(parent_dir, local_path),
     )
 
 
-def zip_and_upload(local_path, uploader):
-    with zip_folder(local_path) as zipfile:
-        return uploader.upload_with_dedup(zipfile)
+def zip_and_upload(local_path, uploader, fs=None, report=None):
+    """Zip a folder (or a single file) and upload the archive.
+
+    The archive's MD5 is its S3 key, so the default layout must stay
+    byte-identical to the historical ``make_zip`` output.
+    """
+    fs = fs or get_localfs(None)
+    with fs.build_zip(local_path, report=report) as zip_path:
+        return uploader.upload_with_dedup(zip_path)
 
 
 @contextmanager
-def zip_folder(folder_path):
-    """
-    Zip the entire folder and return a file to the zip. Use this inside
-    a "with" statement to cleanup the zipfile after it is used.
-
-    :param folder_path:
-    :return: Name of the zipfile
-    """
-
-    filename = os.path.join(tempfile.gettempdir(), "data-" + uuid.uuid4().hex)
-
-    zipfile_name = make_zip(filename, folder_path)
+def mktempfile(fs=None):
+    """Yield a text-mode temp file that other code may reopen by name."""
+    # LOCALFS-GAP: open_write() yields an os.fdopen handle whose ``.name``
+    # is the fd number, and it is write-only. Callers here hand the file
+    # name to the uploader while it is open. The layer should offer
+    # ``named_temp_text(encoding=, delete_on_exit=True)`` yielding an
+    # object with a real ``.name`` that is safe to reopen on Windows.
+    fs = fs or get_localfs(None)
+    handle = fs.named_temp_file(mode="w+", delete=False)
     try:
-        yield zipfile_name
-    finally:
-        if os.path.exists(zipfile_name):
-            os.remove(zipfile_name)
-
-
-def make_zip(filename, source_root):
-    zipfile_name = f"{filename}.zip"
-    source_root = os.path.abspath(source_root)
-    with open(zipfile_name, 'wb') as f:
-        zip_file = zipfile.ZipFile(f, 'w', zipfile.ZIP_DEFLATED)
-        with contextlib.closing(zip_file) as zf:
-            for root, dirs, files in os.walk(source_root, followlinks=True):
-                for filename in files:
-                    full_path = os.path.join(root, filename)
-                    relative_path = os.path.relpath(full_path, source_root)
-                    zf.write(full_path, relative_path)
-
-    return zipfile_name
-
-
-@contextmanager
-def mktempfile():
-    directory = tempfile.gettempdir()
-    filename = os.path.join(directory, uuid.uuid4().hex)
-
-    try:
-        with open(filename, "w+") as handle:
+        with handle:
             yield handle
     finally:
-        if os.path.exists(filename):
-            os.remove(filename)
-
-
-def copy_to_temp_dir(filepath):
-    tmp_dir = tempfile.mkdtemp()
-    dst = os.path.join(tmp_dir, os.path.basename(filepath))
-    shutil.copy(filepath, dst)
-    return tmp_dir
+        fs.remove(handle.name, missing_ok=True)
 
 
 class Resource:
@@ -230,8 +231,10 @@ class Resource:
     # up the file before uploading This is useful for Lambda functions.
     FORCE_ZIP = False
 
-    def __init__(self, uploader):
+    def __init__(self, uploader, fs=None, report=None):
         self.uploader = uploader
+        self.fs = fs or get_localfs(None)
+        self.report = report
 
     def export(self, resource_id, resource_dict, parent_dir):
         if resource_dict is None:
@@ -250,19 +253,6 @@ class Resource:
             )
             return
 
-        # If property is a file but not a zip file, place file in temp
-        # folder and send the temp folder to be zipped
-        temp_dir = None
-        if (
-            is_local_file(property_value)
-            and not is_zip_file(property_value)
-            and self.FORCE_ZIP
-        ):
-            temp_dir = copy_to_temp_dir(property_value)
-            set_value_from_jmespath(
-                resource_dict, self.PROPERTY_NAME, temp_dir
-            )
-
         try:
             self.do_export(resource_id, resource_dict, parent_dir)
 
@@ -274,9 +264,6 @@ class Resource:
                 property_value=property_value,
                 ex=ex,
             )
-        finally:
-            if temp_dir:
-                shutil.rmtree(temp_dir)
 
     def do_export(self, resource_id, resource_dict, parent_dir):
         """
@@ -289,6 +276,9 @@ class Resource:
             self.PROPERTY_NAME,
             parent_dir,
             self.uploader,
+            fs=self.fs,
+            report=self.report,
+            force_zip=self.FORCE_ZIP,
         )
         set_value_from_jmespath(
             resource_dict, self.PROPERTY_NAME, uploaded_url
@@ -305,8 +295,8 @@ class ResourceWithS3UrlDict(Resource):
     OBJECT_KEY_PROPERTY = None
     VERSION_PROPERTY = None
 
-    def __init__(self, uploader):
-        super(ResourceWithS3UrlDict, self).__init__(uploader)
+    def __init__(self, uploader, fs=None, report=None):
+        super(ResourceWithS3UrlDict, self).__init__(uploader, fs, report)
 
     def do_export(self, resource_id, resource_dict, parent_dir):
         """
@@ -320,6 +310,9 @@ class ResourceWithS3UrlDict(Resource):
             self.PROPERTY_NAME,
             parent_dir,
             self.uploader,
+            fs=self.fs,
+            report=self.report,
+            force_zip=self.FORCE_ZIP,
         )
 
         parsed_url = parse_s3_url(
@@ -465,8 +458,8 @@ class CloudFormationStackResource(Resource):
     RESOURCE_TYPE = "AWS::CloudFormation::Stack"
     PROPERTY_NAME = "TemplateURL"
 
-    def __init__(self, uploader):
-        super(CloudFormationStackResource, self).__init__(uploader)
+    def __init__(self, uploader, fs=None, report=None):
+        super(CloudFormationStackResource, self).__init__(uploader, fs, report)
 
     def do_export(self, resource_id, resource_dict, parent_dir):
         """
@@ -487,7 +480,13 @@ class CloudFormationStackResource(Resource):
             return
 
         abs_template_path = make_abs_path(parent_dir, template_path)
-        if not is_local_file(abs_template_path):
+        nested = self.fs.resolve(
+            template_path,
+            kind=PathKind.INPUT_FILE,
+            base_dir=parent_dir,
+            normalize=not os.path.isabs(template_path),
+        )
+        if not is_local_file(nested.path):
             raise exceptions.InvalidTemplateUrlParameterError(
                 property_name=self.PROPERTY_NAME,
                 resource_id=resource_id,
@@ -495,12 +494,16 @@ class CloudFormationStackResource(Resource):
             )
 
         exported_template_dict = Template(
-            template_path, parent_dir, self.uploader
+            nested.path,
+            parent_dir,
+            self.uploader,
+            fs=self.fs,
+            report=self.report,
         ).export()
 
         exported_template_str = yaml_dump(exported_template_dict)
 
-        with mktempfile() as temporary_file:
+        with mktempfile(self.fs) as temporary_file:
             temporary_file.write(exported_template_str)
             temporary_file.flush()
 
@@ -580,7 +583,9 @@ METADATA_EXPORT_LIST = [
 ]
 
 
-def include_transform_export_handler(template_dict, uploader, parent_dir):
+def include_transform_export_handler(
+    template_dict, uploader, parent_dir, fs=None
+):
     if template_dict.get("Name", None) != "AWS::Include":
         return template_dict
 
@@ -596,10 +601,17 @@ def include_transform_export_handler(template_dict, uploader, parent_dir):
         return template_dict
 
     # We are confident at this point that `include_location` is a string containing the local path
+    # The error message keeps the historical un-normalized join.
     abs_include_location = os.path.join(parent_dir, include_location)
-    if is_local_file(abs_include_location):
+    include = (fs or get_localfs(None)).resolve(
+        include_location,
+        kind=PathKind.INPUT_FILE,
+        base_dir=parent_dir,
+        normalize=not os.path.isabs(include_location),
+    )
+    if is_local_file(include.path):
         template_dict["Parameters"]["Location"] = uploader.upload_with_dedup(
-            abs_include_location
+            include.path
         )
     else:
         raise exceptions.InvalidLocalPathError(
@@ -626,10 +638,14 @@ class Template:
         uploader,
         resources_to_export=RESOURCES_EXPORT_LIST,
         metadata_to_export=METADATA_EXPORT_LIST,
+        fs=None,
+        report=None,
     ):
         """
         Reads the template and makes it ready for export
         """
+        self.fs = fs or get_localfs(None)
+        self.report = report
 
         if not (is_local_folder(parent_dir) and os.path.isabs(parent_dir)):
             raise ValueError(
@@ -637,11 +653,18 @@ class Template:
                 f"an absolute path to a folder {parent_dir}"
             )
 
-        abs_template_path = make_abs_path(parent_dir, template_path)
-        template_dir = os.path.dirname(abs_template_path)
+        template = self.fs.resolve(
+            template_path,
+            kind=PathKind.INPUT_FILE,
+            base_dir=parent_dir,
+            normalize=not os.path.isabs(template_path),
+        )
+        template_dir = os.path.dirname(template.path)
 
-        with compat_open(abs_template_path, "r") as handle:
-            template_str = handle.read()
+        # Same encoding as compat_open (honors AWS_CLI_FILE_ENCODING).
+        template_str = self.fs.read_text(
+            template, encoding=getpreferredencoding()
+        )
 
         self.template_dict = yaml_parse(template_str)
         self.template_dir = template_dir
@@ -659,7 +682,7 @@ class Template:
         for key, val in template_dict.items():
             if key in GLOBAL_EXPORT_DICT:
                 template_dict[key] = GLOBAL_EXPORT_DICT[key](
-                    val, self.uploader, self.template_dir
+                    val, self.uploader, self.template_dir, fs=self.fs
                 )
             elif isinstance(val, dict):
                 self.export_global_artifacts(val)
@@ -685,7 +708,9 @@ class Template:
                 if exporter_class.RESOURCE_TYPE != metadata_type:
                     continue
 
-                exporter = exporter_class(self.uploader)
+                exporter = exporter_class(
+                    self.uploader, fs=self.fs, report=self.report
+                )
                 exporter.export(
                     metadata_type, metadata_dict, self.template_dir
                 )
@@ -729,5 +754,7 @@ class Template:
                     continue
 
                 # Export code resources
-                exporter = exporter_class(self.uploader)
+                exporter = exporter_class(
+                    self.uploader, fs=self.fs, report=self.report
+                )
                 exporter.export(resource_id, resource_dict, self.template_dir)

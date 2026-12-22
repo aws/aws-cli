@@ -85,7 +85,11 @@ class TopicTagDB:
     JSON_INDEX = os.path.join(TOPIC_DIR, 'topic-tags.json')
 
     def __init__(
-        self, tag_dictionary=None, index_file=JSON_INDEX, topic_dir=TOPIC_DIR
+        self,
+        tag_dictionary=None,
+        index_file=JSON_INDEX,
+        topic_dir=TOPIC_DIR,
+        fs=None,
     ):
         """
         :param index_file: The path to a specific JSON index to load.
@@ -98,7 +102,16 @@ class TopicTagDB:
             index to the ``file_index`` argument as it may not be ignored when
             listing topic source files. If nothing is specified it will
             default to the default directory at ``TOPIC_DIR``.
+
+        :param fs: The ``LocalFS`` to read and write with. Defaults to
+            ``get_localfs(None)``: callers (help, docs build) have no
+            session.
         """
+        if fs is None:
+            from awscli.localfs import get_localfs
+
+            fs = get_localfs(None)
+        self._fs = fs
         self._tag_dictionary = tag_dictionary
         if self._tag_dictionary is None:
             self._tag_dictionary = {}
@@ -128,12 +141,18 @@ class TopicTagDB:
 
     def load_json_index(self):
         """Loads a JSON file into the tag dictionary."""
-        with open(self.index_file) as f:
+        with self._fs.open_read(self.index_file, binary=False) as f:
             self._tag_dictionary = json.load(f)
 
     def save_to_json_index(self):
         """Writes the loaded data back out to the JSON index."""
-        with open(self.index_file, 'w') as f:
+        # Build-time only (scripts/make-topic-index). Truncated in place,
+        # as open(path, 'w') did.
+        with self._fs.open_write(
+            self.index_file,
+            binary=False,
+            atomic=False,
+        ) as f:
             f.write(json.dumps(self._tag_dictionary, indent=4, sort_keys=True))
 
     def get_all_topic_names(self):
@@ -143,7 +162,7 @@ class TopicTagDB:
     def get_all_topic_src_files(self):
         """Retrieves the file paths of all the topics in directory"""
         topic_full_paths = []
-        topic_names = os.listdir(self.topic_dir)
+        topic_names = self._fs.list_dir(self.topic_dir)
         for topic_name in topic_names:
             # Do not try to load hidden files.
             if not topic_name.startswith('.'):
@@ -163,7 +182,7 @@ class TopicTagDB:
         :param topic_files: A list of paths to topics to scan into memory.
         """
         for topic_file in topic_files:
-            with open(topic_file) as f:
+            with self._fs.open_read(topic_file, binary=False) as f:
                 # Parse out the name of the topic
                 topic_name = self._find_topic_name(topic_file)
                 # Add the topic to the dictionary if it does not exist

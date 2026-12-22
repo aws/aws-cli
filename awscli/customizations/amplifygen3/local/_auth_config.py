@@ -43,6 +43,7 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.config import _strip_jsonc_comments
 
 DEFAULT_BACKEND_AUTH_FILENAME = "default-backend-auth.jsonc"
@@ -87,7 +88,9 @@ def load_auth_config(path):
     Assumes the file exists and parses -- call ``validate_auth_config`` first so
     a malformed file is reported rather than raised from here.
     """
-    return parse_auth_config_text(path.read_text(encoding="utf-8"))
+    return parse_auth_config_text(
+        _localfs.read_text(_localfs.localfs(), path, encoding="utf-8")
+    )
 
 
 def parse_auth_config_text(text):
@@ -176,11 +179,14 @@ def validate_auth_config(path):
     never the value: a pattern can guard a secret (``OAuthClientSecret`` takes only
     a ``${env:NAME}`` reference), and the value may be one pasted by mistake.
     """
-    if not path.is_file():
+    fs = _localfs.localfs()
+    if not fs.is_file(path):
         return []
 
     try:
-        stripped = _strip_comments(path.read_text(encoding="utf-8")).strip()
+        stripped = _strip_comments(
+            _localfs.read_text(fs, path, encoding="utf-8")
+        ).strip()
     except ValueError as e:
         return [f"not valid JSONC: {e}"]
 

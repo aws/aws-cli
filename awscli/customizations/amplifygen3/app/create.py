@@ -14,6 +14,7 @@ import os
 import sys
 from os.path import exists
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.api import (
     ROLE_PERMISSIONS_MODE_HELP,
     AmplifyApiClient,
@@ -131,8 +132,7 @@ def _gitignore_build_output(config_path):
 def _file_bytes(path):
     """*path*'s contents, or ``None`` when it cannot be read."""
     try:
-        with open(path, 'rb') as f:
-            return f.read()
+        return _localfs.read_bytes(_localfs.localfs(), path)
     except OSError:
         return None
 

@@ -497,7 +497,8 @@ class CRTTransferManager:
             credentials from, so transfers can handle credential failures.
         """
         if osutil is None:
-            self._osutil = OSUtils()
+            osutil = OSUtils()
+        self._osutil = osutil
         self._s3_args_creator = S3ClientArgsCreator(
             crt_request_serializer,
             self._osutil,

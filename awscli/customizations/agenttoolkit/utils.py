@@ -15,7 +15,6 @@ import io
 import json
 import logging
 import os
-import shutil
 import zipfile
 import zlib
 
@@ -28,8 +27,10 @@ from awscli.customizations.agenttoolkit.agents import (
     universal_first,
 )
 from awscli.customizations.agenttoolkit.filelock import file_lock
+from awscli.customizations.agenttoolkit.fsutils import open_read
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import create_client_from_parsed_globals
+from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 MAX_UNCOMPRESSED_SIZE = 10 * 1024 * 1024  # 10 MB
@@ -179,7 +180,7 @@ def read_installed_version(skill_dir):
 def read_skill_metadata(skill_dir):
     path = os.path.join(skill_dir, SKILL_METADATA_FILENAME)
     try:
-        with open(path, encoding='utf-8') as f:
+        with open_read(path, binary=False, encoding='utf-8') as f:
             metadata = json.load(f)
     except FileNotFoundError:
         return None
@@ -205,7 +206,7 @@ def read_skill_metadata(skill_dir):
 
 def write_skill_metadata(skill_dir, version):
     path = os.path.join(skill_dir, SKILL_METADATA_FILENAME)
-    with open(path, 'w', encoding='utf-8') as f:
+    with get_localfs().open_write(path, binary=False, encoding='utf-8') as f:
         json.dump({'version': version}, f)
         f.write('\n')
 
@@ -307,14 +308,16 @@ def _skip_reason(skill_name, real_dir, overwrite_existing, stream):
 
     The reason is also written to ``stream``.
     """
-    if os.path.lexists(real_dir) and not os.path.isdir(real_dir):
+    fs = get_localfs()
+    # LOCALFS-GAP: LocalFS has no lexists; exists() follows links.
+    if os.path.lexists(real_dir) and not fs.is_dir(real_dir):
         reason = 'a file that is not a skill directory is in the way'
         if stream:
             stream.write(f'  Skipped {skill_name} at {real_dir}: {reason}.\n')
         return reason
-    if os.path.isdir(real_dir):
+    if fs.is_dir(real_dir):
         marker = os.path.join(real_dir, SKILL_METADATA_FILENAME)
-        if not os.path.exists(marker):
+        if not fs.exists(marker):
             reason = 'directory was not installed by the AWS CLI'
             if stream:
                 stream.write(
@@ -324,7 +327,7 @@ def _skip_reason(skill_name, real_dir, overwrite_existing, stream):
         # Marker is present, but if SKILL.md is missing the previous install
         # is corrupted (e.g. user deleted files by hand).
         skill_file = os.path.join(real_dir, SKILL_FILENAME)
-        is_corrupted = not os.path.exists(skill_file)
+        is_corrupted = not fs.exists(skill_file)
         if not overwrite_existing and not is_corrupted:
             installed = read_installed_version(real_dir)
             version_note = f' ({installed})' if installed else ''
@@ -355,18 +358,24 @@ def _install_skill_dir(
     )
     if skip_reason is not None:
         return skip_reason
-    if os.path.isdir(real_dir) and not overwrite_existing and stream:
+    fs = get_localfs()
+    if fs.is_dir(real_dir) and not overwrite_existing and stream:
         # Not skipped, so the previous install is missing its SKILL.md.
         stream.write(
             f'  Reinstalling {skill_name} at {real_dir}: '
             f'previous install appears incomplete.\n'
         )
 
-    os.makedirs(os.path.dirname(real_dir), exist_ok=True)
+    fs.makedirs(os.path.dirname(real_dir))
     staging_dir = atomic.make_staging_dir(real_dir)
     try:
         # Extraction reads and checks every member, so a corrupt archive
         # fails here, before anything is swapped.
+        # LOCALFS-GAP: not LocalFS.extract_zip, which takes an archive path
+        # (this one is in memory), has no size limit, and refuses entries
+        # (symlinks, backslashes, drive letters) with a PolicyViolation that
+        # has no AgentToolkitServiceError message. _verify_skill_archive
+        # checks the names first.
         try:
             zf.extractall(staging_dir)
         except _ZIP_READ_ERRORS as e:
@@ -377,7 +386,7 @@ def _install_skill_dir(
         write_skill_metadata(staging_dir, version)
         atomic.swap_into_place(staging_dir, real_dir)
     except BaseException:
-        shutil.rmtree(staging_dir, ignore_errors=True)
+        fs.remove_tree(staging_dir, ignore_errors=True)
         raise
     return None
 
@@ -418,17 +427,18 @@ def _recover_interrupted_changes(agents):
 
 def _symlinked_skill_targets(roots):
     """Return resolved targets of skill symlinks outside ``roots``."""
+    fs = get_localfs()
     targets = set()
     for root in roots:
         try:
-            entries = os.listdir(root)
+            entries = fs.list_dir(root)
         except OSError as e:
             if not isinstance(e, (FileNotFoundError, NotADirectoryError)):
                 LOG.debug('Could not list %s: %s', root, e)
             continue
         for entry in entries:
             path = os.path.join(root, entry)
-            if not os.path.islink(path):
+            if not fs.is_link(path):
                 continue
             target = os.path.realpath(path)
             if os.path.dirname(target) not in roots:

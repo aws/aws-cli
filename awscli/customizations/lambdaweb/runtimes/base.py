@@ -15,6 +15,7 @@ import os
 import typing
 
 from awscli.customizations.lambdaweb.exceptions import InvalidSourceError
+from awscli.localfs import get_localfs
 
 
 @dataclasses.dataclass(frozen=True)
@@ -130,3 +131,14 @@ def validate_relative_entry(source_dir, explicit):
             f"entry point '{explicit}' escapes source dir"
         )
     return normalized
+
+
+def open_source_text(path, encoding):
+    """Open a file under ``--code`` as text through the localfs layer.
+
+    Runtime detection has no session, so it uses the invocation-wide
+    default policy.
+    """
+    # LOCALFS-GAP: code without a session cannot see command-level policy
+    # overrides; an ambient (contextvar) LocalFS would fix that.
+    return get_localfs(None).open_read(path, binary=False, encoding=encoding)

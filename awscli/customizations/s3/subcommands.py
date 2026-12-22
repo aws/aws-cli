@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import argparse
 import logging
 import os
 import sys
@@ -20,6 +21,7 @@ from botocore.utils import ensure_boolean, is_s3express_bucket
 from dateutil.parser import parse
 from dateutil.tz import tzlocal
 
+from awscli.arguments import CustomArgument
 from awscli.compat import queue
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
@@ -34,6 +36,10 @@ from awscli.customizations.s3.filegenerator import FileGenerator
 from awscli.customizations.s3.fileinfo import FileInfo
 from awscli.customizations.s3.fileinfobuilder import FileInfoBuilder
 from awscli.customizations.s3.filters import create_filter
+from awscli.customizations.s3.fsadapter import (
+    localfs_from_params,
+    localfs_with_follow,
+)
 from awscli.customizations.s3.s3handler import S3TransferHandlerFactory
 from awscli.customizations.s3.syncstrategy.base import (
     AlwaysSync,
@@ -54,6 +60,7 @@ from awscli.customizations.s3.utils import (
     split_s3_bucket_key,
 )
 from awscli.customizations.utils import uni_print
+from awscli.localfs import SkipReport, symlink_args
 
 LOGGER = logging.getLogger(__name__)
 
@@ -118,33 +125,44 @@ FORCE = {
 }
 
 
-FOLLOW_SYMLINKS = {
-    'name': 'follow-symlinks',
-    'action': 'store_true',
-    'default': True,
-    'group_name': 'follow_symlinks',
-    'help_text': (
-        "Symbolic links are followed when uploading to S3 from the local "
-        "filesystem. Note that S3 does not support symbolic links, so the "
-        "contents of the link target are uploaded under the "
-        "name of the link. When downloading from S3, "
-        "``--no-follow-symlinks`` skips any object whose destination is a "
-        "symbolic link, or is located under one, starting at the destination "
-        "you specified. Symbolic links in the path leading up to that "
-        "destination are still followed. When neither ``--follow-symlinks`` "
-        "nor ``--no-follow-symlinks`` is specified, the default "
-        "is to follow symlinks."
-    ),
-}
+FOLLOW_SYMLINKS, NO_FOLLOW_SYMLINKS = (
+    dict(arg) for arg in symlink_args(include_mode=False)
+)
 
 
-NO_FOLLOW_SYMLINKS = {
-    'name': 'no-follow-symlinks',
-    'action': 'store_false',
-    'dest': 'follow_symlinks',
-    'default': True,
-    'group_name': 'follow_symlinks',
-}
+class _OptionalFlagArgument(CustomArgument):
+    """A flag that leaves its dest unset when it is not given.
+
+    LOCALFS-GAP: symlink_args() uses default None, which CustomArgument
+    does not pass to argparse, so the store_true default (False) wins and
+    an absent flag reads as --no-follow-symlinks. A string sentinel does
+    not work either: boolean values are coerced with bool(). Suppressing
+    the default keeps follow_symlinks out of the parsed arguments.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._default = argparse.SUPPRESS
+
+
+# When neither option is given the invocation's file-system policy
+# applies; CommandParameters still records follow_symlinks as True then.
+FOLLOW_SYMLINKS['argument_class'] = _OptionalFlagArgument
+NO_FOLLOW_SYMLINKS['argument_class'] = _OptionalFlagArgument
+# The s3 help text is kept as it was, on the first option of the group.
+FOLLOW_SYMLINKS['help_text'] = (
+    "Symbolic links are followed when uploading to S3 from the local "
+    "filesystem. Note that S3 does not support symbolic links, so the "
+    "contents of the link target are uploaded under the "
+    "name of the link. When downloading from S3, "
+    "``--no-follow-symlinks`` skips any object whose destination is a "
+    "symbolic link, or is located under one, starting at the destination "
+    "you specified. Symbolic links in the path leading up to that "
+    "destination are still followed. When neither ``--follow-symlinks`` "
+    "nor ``--no-follow-symlinks`` is specified, the default "
+    "is to follow symlinks."
+)
+del NO_FOLLOW_SYMLINKS['help_text']
 
 
 NO_GUESS_MIME_TYPE = {
@@ -1537,12 +1555,16 @@ class CommandArchitecture:
         result_queue = queue.Queue()
         operation_name = cmd_translation[paths_type]
 
+        localfs = localfs_from_params(self.parameters, self.session)
+        skip_report = SkipReport()
         fgen_kwargs = {
             'client': self._source_client,
             'operation_name': operation_name,
             'follow_symlinks': self.parameters['follow_symlinks'],
             'page_size': self.parameters['page_size'],
             'result_queue': result_queue,
+            'localfs': localfs,
+            'skip_report': skip_report,
         }
         rgen_kwargs = {
             'client': self._client,
@@ -1550,6 +1572,8 @@ class CommandArchitecture:
             'follow_symlinks': self.parameters['follow_symlinks'],
             'page_size': self.parameters['page_size'],
             'result_queue': result_queue,
+            'localfs': localfs,
+            'skip_report': skip_report,
         }
 
         fgen_request_parameters = (
@@ -1657,6 +1681,9 @@ class CommandArchitecture:
                 else:
                     file_list.append(components[i].call(files[i]))
             files = file_list
+        # Silent under the default policy and for --no-follow-symlinks, so
+        # the command's output is unchanged.
+        localfs.emit(skip_report)
         # This is kinda quirky, but each call through the instructions
         # will replaces the files attr with the return value of the
         # file_list.  The very last call is a single list of
@@ -1818,7 +1845,13 @@ class CommandParameters:
         self._parsed_globals = parsed_globals
         if 'dir_op' not in parameters:
             self.parameters['dir_op'] = False
-        if 'follow_symlinks' not in parameters:
+        # Neither --follow-symlinks nor --no-follow-symlinks given: the
+        # invocation's file-system policy decides.
+        follow_symlinks = parameters.get('follow_symlinks')
+        self.parameters['localfs'] = localfs_with_follow(
+            follow_symlinks, session
+        )
+        if follow_symlinks is None:
             self.parameters['follow_symlinks'] = True
         if 'source_region' not in parameters:
             self.parameters['source_region'] = None
@@ -1904,8 +1937,9 @@ class CommandParameters:
 
         # If the user provided local path does not exist, hard fail because
         # we know that we will not be able to upload the file.
+        localfs = params['localfs']
         if 'locals3' == params['paths_type'] and not params['is_stream']:
-            if not os.path.exists(params['src']):
+            if not localfs.exists(params['src']):
                 raise RuntimeError(
                     'The user-provided path %s does not exist.' % params['src']
                 )
@@ -1913,8 +1947,8 @@ class CommandParameters:
         # create the directories so no warnings are thrown during the syncing
         # process.
         elif 's3local' == params['paths_type'] and params['dir_op']:
-            if not os.path.exists(params['dest']):
-                os.makedirs(params['dest'])
+            if not localfs.exists(params['dest']):
+                localfs.makedirs(params['dest'], exist_ok=False)
 
     def _same_path(self, src, dest):
         if not self.parameters['paths_type'] == 's3s3':

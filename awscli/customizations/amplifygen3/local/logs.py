@@ -25,6 +25,7 @@ import posixpath
 import re
 import subprocess
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.display import write_utf8
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._config import (
@@ -310,7 +311,9 @@ def _print_saved_logs(args, out, path):
     with `--follow` it prints them and returns, as there is nothing more to stream."""
     tail = str(args.tail)
     try:
-        with open(path, errors="replace") as f:
+        with _localfs.open_read(
+            _localfs.localfs(), path, binary=False, errors="replace"
+        ) as f:
             lines = (
                 collections.deque(f, maxlen=int(tail))
                 if tail.isdigit()

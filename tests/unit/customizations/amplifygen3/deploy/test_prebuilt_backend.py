@@ -146,7 +146,11 @@ class TestHoldsTextInADirectory(unittest.TestCase):
     def test_WHEN_a_file_cannot_be_read_THEN_unknown(self):
         _write(self.root, 'a.js', 'x')
         archived = _archived(self.root)
-        with patch('builtins.open', side_effect=PermissionError()):
+        # Files are read through the file-system layer (os.open).
+        with patch(
+            'awscli.localfs.core.LocalFS.open_read',
+            side_effect=PermissionError(),
+        ):
             self.assertEqual(self._holds(archived), UNKNOWN)
 
     def test_WHEN_a_file_is_gone_since_the_upload_THEN_unknown(self):

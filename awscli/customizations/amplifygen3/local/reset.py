@@ -26,6 +26,7 @@ import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3 import seed_core
 from awscli.customizations.amplifygen3.error_category import CLI_ERROR
@@ -278,7 +279,7 @@ def cmd_reset(args, out):
     seeded = getattr(args, "seed", False)
     if seeded:
         seed_path = seed_core.resolve_seed_path(None)
-        if not seed_path.exists():
+        if not _localfs.localfs().exists(seed_path):
             out.warn("--seed specified but no seed.sql found in app root")
             seeded = False
         else:
@@ -317,7 +318,7 @@ def cmd_reset(args, out):
         "aws amplifygen3 local backend seed",
         json_text="aws amplifygen3 local backend seed     # reload sample data",
     )
-    if not seed_core.resolve_seed_path().is_file():
+    if not _localfs.localfs().is_file(seed_core.resolve_seed_path()):
         reseed = json_only(reseed)
     out.success(
         "Database reset complete",

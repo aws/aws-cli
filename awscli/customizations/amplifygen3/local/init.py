@@ -65,6 +65,7 @@ from os.path import exists
 from pathlib import Path
 from urllib.parse import urlparse
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.output import NextStep, agent_skill_tip
 from awscli.customizations.amplifygen3._progress import (
@@ -589,9 +590,10 @@ def _scaffold_local_backend(name, force, out, project_dir):
     uses the default auth config.
     """
     project_dir = Path(project_dir)
+    fs = _localfs.localfs()
 
     for d in (MIGRATIONS_DIR, '.secrets'):
-        (project_dir / d).mkdir(parents=True, exist_ok=True)
+        fs.makedirs(project_dir / d)
 
     # amplify.local.json's project.name names the stack's containers, volume and
     # network (`local run`/`status`/`stop`/`destroy`). A new one is local_stack_name,
@@ -606,13 +608,16 @@ def _scaffold_local_backend(name, force, out, project_dir):
     stack_name = recorded_stack_name(
         load_config(config_path)
     ) or local_stack_name(name, project_dir)
-    if force or not config_path.exists():
-        config_path.write_text(
-            json.dumps({"project": {"name": stack_name}}, indent=2) + "\n"
+    if force or not fs.exists(config_path):
+        _localfs.write_text(
+            fs,
+            config_path,
+            json.dumps({"project": {"name": stack_name}}, indent=2) + "\n",
+            atomic=False,
         )
     else:
         try:
-            data = json.loads(config_path.read_text())
+            data = json.loads(_localfs.read_text(fs, config_path))
         except ValueError:
             data = None
         if not isinstance(data, dict):
@@ -627,7 +632,12 @@ def _scaffold_local_backend(name, force, out, project_dir):
                 data["project"] = project
             if project.get("name") != stack_name:
                 project["name"] = stack_name
-                config_path.write_text(json.dumps(data, indent=2) + "\n")
+                _localfs.write_text(
+                    fs,
+                    config_path,
+                    json.dumps(data, indent=2) + "\n",
+                    atomic=False,
+                )
 
     # Local DB password (gitignored) + ensure .secrets/ is gitignored. Shared
     # with `local run`, which recreates the same minimum for an app whose
@@ -658,7 +668,7 @@ def _unreachable_registry(project_root):
     try:
         result = subprocess.run(
             [npm, 'config', 'get'] + keys,
-            cwd=project_root,
+            cwd=_localfs.localfs().for_native(project_root, consumer='npm'),
             capture_output=True,
             text=True,
             timeout=30,
@@ -709,6 +719,11 @@ def _run_install(argv, cwd, ticker, label, timeout):
     as the child fills it -- which a package manager's output does. A
     temporary file has no such limit and needs no reader thread.
     """
+    # LOCALFS-GAP: no anonymous temp file (tempfile.TemporaryFile) in
+    # LocalFS; named_temp_file leaves a name on disk. Proposed:
+    # LocalFS.temp_file(mode='w+b').
+    if cwd is not None:
+        cwd = _localfs.localfs().for_native(cwd, consumer=argv[0])
     with tempfile.TemporaryFile() as out_f, tempfile.TemporaryFile() as err_f:
         proc = subprocess.Popen(argv, cwd=cwd, stdout=out_f, stderr=err_f)
         try:
@@ -749,10 +764,13 @@ def _install_backend_client(project_root, out):
     hand (else None).
     """
     package_json = os.path.join(project_root, 'package.json')
-    if not os.path.isfile(package_json):
+    fs = _localfs.localfs()
+    if not fs.is_file(package_json):
         return None, None
     try:
-        with open(package_json, encoding='utf-8') as f:
+        with _localfs.open_read(
+            fs, package_json, binary=False, encoding='utf-8'
+        ) as f:
             deps = _get_deps(json.load(f))
     except (ValueError, OSError, AttributeError):
         # An unreadable or non-object package.json: let the package manager
@@ -1004,7 +1022,10 @@ def cmd_init(args, out, headline=None):
             try:
                 existing = AmplifyConfigWriter(config_path).read()
                 commented = _recover_commented_blocks(
-                    Path(config_path).read_text(encoding='utf-8'), out
+                    _localfs.read_text(
+                        _localfs.localfs(), config_path, encoding='utf-8'
+                    ),
+                    out,
                 )
             except (ConfigError, OSError) as e:
                 out.error(
@@ -1069,10 +1090,17 @@ def cmd_init(args, out, headline=None):
     # atomically (temp file + os.replace) so a failed write never truncates the
     # user's existing config -- init relies on that config to preserve prior
     # edits across re-runs.
+    #
+    # Not LocalFS.open_write(atomic=True): that one also fsyncs, follows a
+    # link at config_path (this replaces the link), and on Windows falls
+    # back to an in-place copy when the rename is refused.
+    fs = _localfs.localfs()
     try:
         parent = os.path.dirname(config_path)
         if parent:
-            os.makedirs(parent, exist_ok=True)
+            fs.makedirs(parent)
+        # LOCALFS-GAP: no mkstemp in LocalFS (mkdtemp and named_temp_file
+        # only). Proposed: LocalFS.mkstemp(dir=, prefix=, suffix=).
         fd, tmp_path = tempfile.mkstemp(
             dir=parent or '.', suffix='.amplify.jsonc.tmp'
         )
@@ -1084,12 +1112,12 @@ def cmd_init(args, out, headline=None):
             # isn't silently tightened to owner-only on re-run.
             umask = os.umask(0o022)
             os.umask(umask)
-            os.chmod(tmp_path, 0o666 & ~umask)
-            os.replace(tmp_path, config_path)
+            fs.chmod(tmp_path, 0o666 & ~umask)
+            _localfs.replace(fs, tmp_path, config_path)
         except OSError:
             # Leave the original config untouched on failure.
-            if os.path.exists(tmp_path):
-                os.remove(tmp_path)
+            if fs.exists(tmp_path):
+                fs.remove(tmp_path)
             raise
     except OSError as e:
         out.error('write_error', f'Failed to write {config_path}: {e}')

@@ -18,6 +18,8 @@ import os
 
 from awscli.customizations.agenttoolkit.atomic import write_file_atomic
 from awscli.customizations.agenttoolkit.filelock import file_lock
+from awscli.customizations.agenttoolkit.fsutils import open_read
+from awscli.localfs import PathKind, get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -34,11 +36,18 @@ class StateFileError(Exception):
 
 
 def _state_file():
-    return os.path.expanduser(STATE_PATH)
+    # Read and written, so INPUT_ANY: a read-only policy still lets it be
+    # read. STATE_PATH is already normalized, so resolving it gives the same
+    # string os.path.expanduser did.
+    return (
+        get_localfs()
+        .resolve(STATE_PATH, kind=PathKind.INPUT_ANY, expand_user=True)
+        .path
+    )
 
 
 def _read_state(path):
-    with open(path, encoding='utf-8') as f:
+    with open_read(path, binary=False, encoding='utf-8') as f:
         state = json.load(f)
     if not isinstance(state, dict):
         raise ValueError(f'expected a JSON object, got {type(state).__name__}')
@@ -84,7 +93,7 @@ def update_state(mutate):
     """
     path = _state_file()
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        get_localfs().makedirs(os.path.dirname(path))
         with _state_lock(os.path.dirname(path)):
             try:
                 state = _read_state(path)
@@ -124,7 +133,13 @@ def set_auto_update(enabled):
 
 
 def _hook_key(path):
-    return os.path.abspath(os.path.expanduser(path))
+    return (
+        get_localfs()
+        .resolve(
+            path, kind=PathKind.INPUT_DIR, expand_user=True, normalize=True
+        )
+        .path
+    )
 
 
 def get_last_hook_runs(state=None):

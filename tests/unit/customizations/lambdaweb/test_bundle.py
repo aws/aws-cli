@@ -12,6 +12,8 @@
 # language governing permissions and limitations under the License.
 import os
 import sys
+import tempfile
+import time
 import zipfile
 
 import pytest
@@ -29,6 +31,8 @@ from awscli.customizations.lambdaweb.exceptions import (
 )
 from awscli.customizations.lambdaweb.runtimes import nodejs
 from awscli.customizations.lambdaweb.runtimes.base import EntrySelection
+from awscli.localfs import FileSystemPolicy, LocalFS, SymlinkMode
+from awscli.testutils import mock
 
 
 def _write(path, content=''):
@@ -857,7 +861,7 @@ def test_build_zip_removes_temp_file_on_failure(tmp_path, monkeypatch):
     _write(os.path.join(src, 'server.js'), '// real')
     tmpdir = tmp_path / 'tmpdir'
     tmpdir.mkdir()
-    monkeypatch.setattr(bundle.tempfile, 'tempdir', str(tmpdir))
+    monkeypatch.setattr(tempfile, 'tempdir', str(tmpdir))
     with pytest.raises(WrapperConflictError):
         bundle.build_zip(
             src,
@@ -951,3 +955,143 @@ def test_build_zip_appends_runtime_symlink_hint(tmp_path, capsys):
     err = capsys.readouterr().err
     assert 'Reinstall with pip.' in err
     assert 'npm' not in err
+
+
+def _legacy_write_zip(
+    temp_path,
+    source_dir,
+    selection,
+    exclude_patterns,
+    include_hidden,
+    forced_files,
+    symlink_hint=None,
+):
+    """Copy of bundle._write_zip at 8d5c629108 (helpers shared)."""
+    skipped_links = []
+    skipped_hidden_paths = []
+    bundled_paths = set()
+    with zipfile.ZipFile(
+        temp_path, mode='w', compression=zipfile.ZIP_DEFLATED
+    ) as zf:
+        for root, dirs, files in os.walk(source_dir, followlinks=False):
+            rel_root = os.path.relpath(root, source_dir).replace(os.sep, '/')
+            dirs[:] = [
+                d
+                for d in dirs
+                if bundle._keep_dir(
+                    root,
+                    rel_root,
+                    d,
+                    exclude_patterns,
+                    include_hidden,
+                    skipped_links,
+                    skipped_hidden_paths,
+                )
+            ]
+            for fn in files:
+                full = os.path.join(root, fn)
+                relpath = fn if rel_root == '.' else f'{rel_root}/{fn}'
+                is_forced = relpath in forced_files
+                if not is_forced and bundle._excluded(
+                    fn, relpath, exclude_patterns
+                ):
+                    continue
+                if (
+                    not is_forced
+                    and not include_hidden
+                    and bundle._is_hidden(fn)
+                    and fn not in DEFAULT_INCLUDED_HIDDEN_FILES
+                    and not bundle._inside_included_hidden_directory(rel_root)
+                ):
+                    skipped_hidden_paths.append(relpath)
+                    continue
+                if os.path.islink(full):
+                    skipped_links.append(relpath)
+                    continue
+                if not os.path.isfile(full):
+                    continue
+                zf.write(full, relpath)
+                bundled_paths.add(relpath)
+        bundle._warn_skipped_hidden_paths(skipped_hidden_paths)
+        bundle._warn_skipped_symlinks(skipped_links, symlink_hint)
+        wrapper = selection.wrapper if selection is not None else None
+        if wrapper is not None:
+            arcname, content = wrapper
+            zf.writestr(bundle._wrapper_zipinfo(arcname), content)
+        bundle._warn_force_includes(forced_files)
+
+
+def _golden_tree(tmp_path):
+    src = str(tmp_path / 'src')
+    for rel, data in [
+        ('server.js', '// real\n' * 40),
+        ('lib/util.js', 'module.exports = 1;\n'),
+        ('lib/deep/more.js', 'x'),
+        ('.env', 'SECRET=1'),
+        ('.hidden/file', 'h'),
+        ('node_modules/dep/index.js', 'dep'),
+    ]:
+        path = os.path.join(src, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _write(path, data)
+    return src
+
+
+def _bundle_bytes(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+@pytest.mark.parametrize('with_wrapper', [False, True])
+def test_build_zip_matches_legacy_bytes(tmp_path, with_wrapper, capsys):
+    src = _golden_tree(tmp_path)
+    if not sys.platform.startswith('win'):
+        os.symlink(
+            os.path.join(src, 'server.js'), os.path.join(src, 'link.js')
+        )
+        os.symlink(os.path.join(src, 'lib'), os.path.join(src, 'linkdir'))
+    selection = nodejs.select('server.js') if with_wrapper else None
+    legacy = str(tmp_path / 'legacy.zip')
+    fixed = time.localtime(1_700_000_000)
+    with mock.patch.object(bundle.time, 'localtime', return_value=fixed):
+        _legacy_write_zip(
+            legacy, src, selection, DEFAULT_EXCLUDE_PATTERNS, False, set()
+        )
+        legacy_err = capsys.readouterr().err
+        path, size = bundle.build_zip(
+            src,
+            selection,
+            exclude_patterns=DEFAULT_EXCLUDE_PATTERNS,
+            include_hidden=False,
+        )
+    try:
+        assert _bundle_bytes(path) == _bundle_bytes(legacy)
+        assert size == os.path.getsize(legacy)
+        assert capsys.readouterr().err == legacy_err
+    finally:
+        os.unlink(path)
+
+
+@pytest.mark.skipif(
+    sys.platform.startswith('win'), reason='symlinks need privileges'
+)
+def test_build_zip_honors_symlink_skip_policy(tmp_path):
+    src = _golden_tree(tmp_path)
+    outside = str(tmp_path / 'outside.js')
+    _write(outside, 'secret')
+    os.symlink(outside, os.path.join(src, 'link.js'))
+    fs = LocalFS(FileSystemPolicy(symlinks=SymlinkMode.SKIP))
+    path, _ = bundle.build_zip(
+        src,
+        None,
+        exclude_patterns=DEFAULT_EXCLUDE_PATTERNS,
+        include_hidden=False,
+        fs=fs,
+    )
+    try:
+        with zipfile.ZipFile(path) as zf:
+            names = zf.namelist()
+        assert 'link.js' not in names
+        assert 'server.js' in names
+    finally:
+        os.unlink(path)

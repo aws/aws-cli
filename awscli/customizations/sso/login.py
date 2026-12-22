@@ -14,6 +14,7 @@ import os
 
 from botocore.useragent import register_feature_id
 
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.sso.resolve import resolve_start_url
 from awscli.customizations.sso.utils import (
@@ -100,7 +101,7 @@ class LoginCommand(BaseSSOCommand):
         config_path = os.path.expanduser(
             self._session.get_config_variable('config_file')
         )
-        writer = ConfigFileWriter()
+        writer = ConfigFileWriter(localfs=get_session_localfs(self._session))
         if session_name:
             section = f'sso-session {session_name}'
         else:

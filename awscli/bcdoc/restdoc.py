@@ -120,7 +120,12 @@ class ReSTDocument:
             del self._writes[start:end]
 
     def write_from_file(self, filename):
-        with open(filename) as f:
+        from awscli.localfs import get_localfs
+
+        # Packaged doc files; no session here, so the default
+        # file-system policy applies.
+        fs = get_localfs(None)
+        with fs.open_read(filename, binary=False) as f:
             for line in f.readlines():
                 self.writeln(line.strip())
 

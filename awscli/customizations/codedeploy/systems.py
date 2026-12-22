@@ -16,6 +16,8 @@ import os
 import stat
 import subprocess
 
+from awscli.localfs import get_localfs
+
 DEFAULT_CONFIG_FILE = 'codedeploy.onpremises.yml'
 
 # Security descriptor for the Windows configuration file: a protected DACL
@@ -154,10 +156,11 @@ class Windows(System):
         The new file grants access only to LocalSystem and Administrators,
         whatever the ACL of CONFIG_DIR.
         """
+        fs = get_localfs(self.session)
         try:
             # os.remove fails on read-only files, so clear the attribute.
-            os.chmod(self.CONFIG_PATH, stat.S_IWRITE)
-            os.remove(self.CONFIG_PATH)
+            fs.chmod(self.CONFIG_PATH, stat.S_IWRITE)
+            fs.remove(self.CONFIG_PATH)
         except FileNotFoundError:
             pass
         except PermissionError as e:
@@ -167,6 +170,8 @@ class Windows(System):
                 'other process has the file open, then run install again.'
             )
         try:
+            # LOCALFS-GAP: no ACL-aware exclusive create in the layer
+            # (open_write(secret=True) only sets POSIX modes).
             return _create_windows_file(
                 self.CONFIG_PATH, _WINDOWS_CONFIG_FILE_SDDL
             )
@@ -197,10 +202,16 @@ class Windows(System):
                 f'Failed to stop the AWS CodeDeploy Agent:\n{error}'
             )
 
+        fs = get_localfs(self.session)
         response = self.s3.get_object(Bucket=params.bucket, Key=params.key)
-        with open(self.INSTALLER, 'wb') as f:
-            f.write(response['Body'].read())
+        _write_installer(fs, self.INSTALLER, response['Body'].read())
 
+        # Checked hand-off: msiexec runs the installer and writes its log
+        # in the current folder. The command line is unchanged.
+        fs.for_native(self.INSTALLER, consumer='msiexec')
+        fs.for_native(
+            'codedeploy-agent-install-log.txt', write=True, consumer='msiexec'
+        )
         subprocess.check_call(
             [
                 rf'.\{self.INSTALLER}',
@@ -298,10 +309,13 @@ class Linux(System):
         self._update_system(params)
         self._stop_agent(params)
 
+        fs = get_localfs(self.session)
         response = self.s3.get_object(Bucket=params.bucket, Key=params.key)
-        with open(self.INSTALLER, 'wb') as f:
-            f.write(response['Body'].read())
+        _write_installer(fs, self.INSTALLER, response['Body'].read())
 
+        # Checked hand-off: chmod and the installer itself get the
+        # cwd-relative path. The command lines are unchanged.
+        fs.for_native(self.INSTALLER, write=True, consumer='chmod')
         subprocess.check_call(['chmod', '+x', f'./{self.INSTALLER}'])
 
         credentials = self.session.get_credentials()
@@ -311,6 +325,7 @@ class Linux(System):
         environment['AWS_SECRET_ACCESS_KEY'] = credentials.secret_key
         if credentials.token is not None:
             environment['AWS_SESSION_TOKEN'] = credentials.token
+        fs.for_native(self.INSTALLER, consumer='the agent installer')
         subprocess.check_call([f'./{self.INSTALLER}', 'auto'], env=environment)
 
     def uninstall(self, params):
@@ -363,3 +378,17 @@ class RHEL(Linux):
             'Redirecting to /bin/systemctl stop  codedeploy-agent.service'
         )
         return Linux._stop_agent(self, params)
+
+
+def _write_installer(fs, path, data):
+    # Plain open(path, 'wb') semantics: truncated in place, in the
+    # current folder.
+    try:
+        with fs.open_write(path, binary=True, atomic=False) as f:
+            f.write(data)
+    except OSError as e:
+        # LOCALFS-GAP: OSError names the absolute path; keep the name as
+        # given, like open() did (install prints the error).
+        if getattr(e, 'filename', None) == os.path.abspath(path):
+            e.filename = path
+        raise

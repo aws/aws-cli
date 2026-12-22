@@ -42,6 +42,7 @@ import urllib.request
 from botocore.exceptions import BotoCoreError
 
 from awscli.botocore.httpsession import get_cert_path
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3 import migration_core
 from awscli.customizations.amplifygen3.app.utils import stored_backend_status
 from awscli.customizations.amplifygen3.constants import BACKEND_URL_ENV
@@ -98,9 +99,12 @@ def opener_for(ca_bundle):
         if not cafile:
             continue
         try:
+            # Checked hand-off: OpenSSL opens the CA file. A file the
+            # file-system policy refuses falls back like an unloadable one.
+            cafile = _localfs.localfs().for_native(cafile, consumer='OpenSSL')
             context = ssl.create_default_context(cafile=cafile)
             break
-        except OSError:
+        except (OSError, _localfs.PolicyViolation):
             continue
     return urllib.request.build_opener(
         _NoRedirect,

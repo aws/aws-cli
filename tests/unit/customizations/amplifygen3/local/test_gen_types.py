@@ -257,8 +257,10 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(
                 gen_types_catalog, 'build_model', return_value=_MODEL
             ),
+            # types.ts is written through the file-system layer.
             patch(
-                'pathlib.Path.write_text', side_effect=OSError('read-only fs')
+                'awscli.customizations.amplifygen3._localfs.write_text',
+                side_effect=OSError('read-only fs'),
             ),
         ):
             # types.ts in the empty temp cwd passes the check before the

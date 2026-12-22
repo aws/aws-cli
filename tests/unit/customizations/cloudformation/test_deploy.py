@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import collections
 import json
+import os
 import tempfile
 
 from awscli.customizations.cloudformation import exceptions
@@ -45,6 +46,8 @@ class TestDeployCommand(BaseYAMLTest):
         super(TestDeployCommand, self).setUp()
         self.session = mock.Mock()
         self.session.get_scoped_config.return_value = {}
+        # A Mock session would hand back a Mock as the localfs component.
+        self.session.get_component.side_effect = ValueError
         self.parsed_args = FakeArgs(
             template_file='./foo',
             stack_name="some_stack_name",
@@ -86,11 +89,10 @@ class TestDeployCommand(BaseYAMLTest):
         with tempfile.NamedTemporaryFile() as handle:
             file_path = handle.name
 
-            open_mock = mock.mock_open()
-            # Patch the file open method to return template string
+            # Patch the file read to return template string
             with mock.patch(
-                "awscli.customizations.cloudformation.deploy.compat_open",
-                open_mock(read_data=template_str),
+                "awscli.localfs.core.LocalFS.read_text",
+                return_value=template_str,
             ) as open_mock:
                 fake_template = get_example_template()
                 mock_yaml_parse.return_value = fake_template
@@ -111,7 +113,10 @@ class TestDeployCommand(BaseYAMLTest):
                     self.parsed_args, parsed_globals=self.parsed_globals
                 )
                 self.assertEqual(0, result)
-                open_mock.assert_called_once_with(file_path, "r")
+                open_mock.assert_called_once_with(mock.ANY, encoding=mock.ANY)
+                self.assertEqual(
+                    os.fspath(open_mock.call_args[0][0]), file_path
+                )
 
                 self.deploy_command.deploy.assert_called_once_with(
                     mock.ANY,
@@ -188,11 +193,9 @@ class TestDeployCommand(BaseYAMLTest):
         mock_getsize.return_value = 51201
         mock_isfile.return_value = True
         mock_yaml_parse.return_value = template_str
-        open_mock = mock.mock_open()
-
         with mock.patch(
-            "awscli.customizations.cloudformation.deploy.compat_open",
-            open_mock(read_data=template_str),
+            "awscli.localfs.core.LocalFS.read_text",
+            return_value=template_str,
         ) as open_mock:
             with self.assertRaises(exceptions.DeployBucketRequiredError):
                 result = self.deploy_command._run_main(
@@ -223,11 +226,9 @@ class TestDeployCommand(BaseYAMLTest):
         mock_getsize.return_value = 1024
         mock_isfile.return_value = True
         mock_yaml_parse.return_value = template_str
-        open_mock = mock.mock_open()
-
         with mock.patch(
-            "awscli.customizations.cloudformation.deploy.compat_open",
-            open_mock(read_data=template_str),
+            "awscli.localfs.core.LocalFS.read_text",
+            return_value=template_str,
         ) as open_mock:
             self.parsed_args.s3_bucket = bucket_name
             s3UploaderObject = mock.Mock()

@@ -72,10 +72,10 @@ class TestInstall(unittest.TestCase):
         self.makedirs_patcher = mock.patch('os.makedirs')
         self.makedirs = self.makedirs_patcher.start()
 
+        # The config file is read through the localfs layer.
         self.config_open_patcher = mock.patch(
-            'awscli.customizations.codedeploy.install.open',
-            mock.mock_open(read_data=b'config-contents'),
-            create=True,
+            'awscli.localfs.core.LocalFS.read_bytes',
+            return_value=b'config-contents',
         )
         self.config_open = self.config_open_patcher.start()
 
@@ -123,6 +123,8 @@ class TestInstall(unittest.TestCase):
         self.s3.get_object.return_value = {'Body': self.reader}
 
         self.session = mock.MagicMock()
+        # A Mock session would hand back a Mock as the localfs component.
+        self.session.get_component.side_effect = ValueError
         self.session.create_client.return_value = self.s3
         self.install = Install(self.session)
 
@@ -213,8 +215,10 @@ class TestInstall(unittest.TestCase):
         self.assertEqual('latest/install', self.args.key)
         self.assertIn('installer', self.args)
         self.assertEqual('install', self.args.installer)
-        self.makedirs.assert_called_with('/etc/codedeploy-agent/conf')
-        self.config_open.assert_called_with(self.config_file, 'rb')
+        self.makedirs.assert_called_with(
+            '/etc/codedeploy-agent/conf', mode=0o777, exist_ok=False
+        )
+        self.config_open.assert_called_with(self.config_file)
         self.os_open.assert_called_with(
             '/etc/codedeploy-agent/conf/codedeploy.onpremises.yml',
             mock.ANY,
@@ -234,8 +238,10 @@ class TestInstall(unittest.TestCase):
         self.assertEqual('latest/codedeploy-agent.msi', self.args.key)
         self.assertIn('installer', self.args)
         self.assertEqual('codedeploy-agent.msi', self.args.installer)
-        self.makedirs.assert_called_with(r'C:\ProgramData\Amazon\CodeDeploy')
-        self.config_open.assert_called_with(self.config_file, 'rb')
+        self.makedirs.assert_called_with(
+            r'C:\ProgramData\Amazon\CodeDeploy', mode=0o777, exist_ok=False
+        )
+        self.config_open.assert_called_with(self.config_file)
         self.create_config_file.assert_called_with()
         self.assertFalse(self.os_open.called)
         self.assertFalse(self.os_chmod.called)
@@ -262,7 +268,7 @@ class TestInstall(unittest.TestCase):
             [name for name, _, _ in calls.mock_calls if '.' not in name],
             ['read', 'create_config_file'],
         )
-        self.config_open.assert_called_with(config_path, 'rb')
+        self.config_open.assert_called_with(config_path)
         self.os_fdopen().write.assert_called_with(b'config-contents')
         install.assert_called_with(self.args)
 
@@ -337,7 +343,10 @@ class TestInstallConfigFileMode(unittest.TestCase):
                 RECREATE_CONFIG_FILE=False,
             ),
         )
-        self.install = Install(mock.MagicMock())
+        session = mock.MagicMock()
+        # A Mock session would hand back a Mock as the localfs component.
+        session.get_component.side_effect = ValueError
+        self.install = Install(session)
 
     def tearDown(self):
         os.umask(self.old_umask)
@@ -450,7 +459,10 @@ class TestInstallConfigFileWindowsAcl(unittest.TestCase):
         system.CONFIG_DIR = self.config_dir
         system.CONFIG_PATH = self.config_path
         self.params = Namespace(config_file=self.source, system=system)
-        self.install = Install(mock.MagicMock())
+        session = mock.MagicMock()
+        # A Mock session would hand back a Mock as the localfs component.
+        session.get_component.side_effect = ValueError
+        self.install = Install(session)
 
     def tearDown(self):
         shutil.rmtree(self.tempdir)

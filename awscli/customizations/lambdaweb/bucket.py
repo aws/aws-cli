@@ -28,6 +28,7 @@ from awscli.customizations.lambdaweb.exceptions import (
     BucketNotOwnedError,
     LambdaWebError,
 )
+from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ def _check_bucket_access(
     return False
 
 
-def upload_zip(s3_client, bucket, function_name, zip_path):
+def upload_zip(s3_client, bucket, function_name, zip_path, fs=None):
     """Upload ``zip_path`` to S3 and return ``{bucket, key, versionId}``."""
     utc_iso = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     key = f'lambda-web/{function_name}/{utc_iso}-{uuid4().hex[:8]}.zip'
@@ -100,8 +101,11 @@ def upload_zip(s3_client, bucket, function_name, zip_path):
     )
     transfer = S3Transfer(s3_client, config)
     try:
+        # s3transfer opens the bundle by name: checked hand-off.
         transfer.upload_file(
-            zip_path,
+            (fs or get_localfs(None)).for_native(
+                zip_path, consumer='s3transfer'
+            ),
             bucket,
             key,
             extra_args={'ContentType': 'application/zip'},

@@ -19,6 +19,7 @@ from s3transfer.constants import FULL_OBJECT_CHECKSUM_ARGS
 from s3transfer.manager import TransferManager
 
 from awscli.compat import get_binary_stdin, is_windows
+from awscli.customizations.s3.fsadapter import localfs_from_params
 from awscli.customizations.s3.results import (
     CommandResultRecorder,
     DoneResultSubscriber,
@@ -61,6 +62,7 @@ from awscli.customizations.s3.utils import (
     human_readable_size,
     relative_path,
 )
+from awscli.localfs import SymlinkMode
 
 LOGGER = logging.getLogger(__name__)
 
@@ -225,6 +227,10 @@ class BaseTransferRequestSubmitter:
         self._transfer_manager = transfer_manager
         self._result_queue = result_queue
         self._cli_params = cli_params
+
+    @property
+    def _localfs(self):
+        return localfs_from_params(self._cli_params)
 
     def submit(self, fileinfo):
         """Submits a transfer request based on the FileInfo provided
@@ -397,7 +403,7 @@ class UploadRequestSubmitter(BaseTransferRequestSubmitter):
         if self._should_inject_content_type():
             subscribers.append(ProvideUploadContentTypeSubscriber())
         if self._cli_params.get('is_move', False):
-            subscribers.append(DeleteSourceFileSubscriber())
+            subscribers.append(DeleteSourceFileSubscriber(self._localfs))
 
     def _submit_transfer_request(self, fileinfo, extra_args, subscribers):
         bucket, key = find_bucket_key(fileinfo.dest)
@@ -441,7 +447,7 @@ class DownloadRequestSubmitter(BaseTransferRequestSubmitter):
         return fileinfo.operation_name == 'download'
 
     def _add_additional_subscribers(self, subscribers, fileinfo):
-        subscribers.append(DirectoryCreatorSubscriber())
+        subscribers.append(DirectoryCreatorSubscriber(self._localfs))
         subscribers.append(
             ProvideLastModifiedTimeSubscriber(
                 fileinfo.last_update, self._result_queue
@@ -514,7 +520,7 @@ class DownloadRequestSubmitter(BaseTransferRequestSubmitter):
         :rtype: bool
         :returns: True if the download should be skipped, False otherwise
         """
-        if self._cli_params.get('follow_symlinks', True):
+        if self._localfs.policy.follows_links:
             return False
         unfollowable = self._find_link_in_dest_path(fileinfo.dest)
         if unfollowable is None:
@@ -542,7 +548,7 @@ class DownloadRequestSubmitter(BaseTransferRequestSubmitter):
         creates missing directories afterwards, so it is never followed.
         """
         root = os.path.abspath(self._cli_params.get('dest', ''))
-        if is_link(root):
+        if self._is_unfollowable_link(root, root):
             return root
         prefix = root if root.endswith(os.sep) else root + os.sep
         if not dest.startswith(prefix):
@@ -557,9 +563,23 @@ class DownloadRequestSubmitter(BaseTransferRequestSubmitter):
                 break
             path = parent
         for path in reversed(parents):
-            if os.path.basename(path) == os.pardir or is_link(path):
+            if os.path.basename(path) == os.pardir or (
+                self._is_unfollowable_link(path, root)
+            ):
                 return path
-        return dest if is_link(dest) else None
+        return dest if self._is_unfollowable_link(dest, root) else None
+
+    def _is_unfollowable_link(self, path, root):
+        if not is_link(path):
+            return False
+        if self._localfs.policy.symlinks is SymlinkMode.SKIP:
+            # --no-follow-symlinks: every link is left out. is_link also
+            # covers junctions on Pythons where the layer cannot see them.
+            return True
+        # LOCALFS-GAP: link_decision only sees junctions on Python 3.12+
+        # (os.path.isjunction); is_link reads the reparse tag. A shared
+        # is_link(path) that covers both would let this call go alone.
+        return self._localfs.link_decision(path, root) is not None
 
     def _warn_if_file_exists_with_no_overwrite(self, fileinfo):
         """
@@ -579,7 +599,7 @@ class DownloadRequestSubmitter(BaseTransferRequestSubmitter):
         if not self._cli_params.get('no_overwrite'):
             return False
         fileout = self._get_fileout(fileinfo)
-        if os.path.exists(fileout):
+        if self._localfs.exists(fileout):
             LOGGER.debug(
                 f"warning: skipping {fileinfo.src} -> {fileinfo.dest}, file exists at destination"
             )
@@ -735,7 +755,7 @@ class LocalDeleteRequestSubmitter(BaseTransferRequestSubmitter):
             self._result_queue.put(
                 QueuedResult(total_transfer_size=0, **result_kwargs)
             )
-            os.remove(fileinfo.src)
+            self._localfs.remove(fileinfo.src)
             self._result_queue.put(SuccessResult(**result_kwargs))
         except Exception as e:
             self._result_queue.put(FailureResult(exception=e, **result_kwargs))

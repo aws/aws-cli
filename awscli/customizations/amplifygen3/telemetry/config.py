@@ -16,6 +16,7 @@ import threading
 import uuid
 from typing import Optional
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.telemetry import is_telemetry_disabled
 
 # Tokens accepted for AWS_AMPLIFY_TELEMETRY. The variable is tri-state --
@@ -178,8 +179,15 @@ class TelemetryConfig:
         same way -- no recorded preference -- so is_enabled() applies the
         default and nothing is rewritten unless telemetry turns out to be on.
         """
+        # No session reaches the telemetry singleton, so this reads through
+        # the default file-system policy.
         try:
-            with open(self.config_path, encoding='utf-8') as f:
+            with _localfs.open_read(
+                _localfs.localfs(),
+                self.config_path,
+                binary=False,
+                encoding='utf-8',
+            ) as f:
                 data = json.load(f)
         except (json.JSONDecodeError, OSError, ValueError, TypeError):
             return {}
@@ -193,11 +201,13 @@ class TelemetryConfig:
 
     def _write_config_strict(self, path: str, data: dict) -> None:
         directory = os.path.dirname(path)
-        os.makedirs(directory, exist_ok=True)
+        fs = _localfs.localfs()
+        fs.makedirs(directory)
         # telemetry.json holds only a random installation_id and an
         # enabled flag -- no secrets -- so create it with an explicit,
         # non-restrictive mode (like ~/.aws/config) rather than relying
         # on the ambient umask. os.open still honors a stricter umask.
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        with _localfs.open_write(
+            fs, path, binary=False, encoding='utf-8', atomic=False, mode=0o644
+        ) as f:
             json.dump(data, f, indent=2)

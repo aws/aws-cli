@@ -34,9 +34,7 @@ import posixpath
 import re
 import secrets
 import shlex
-import shutil
 import stat
-import tempfile
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -68,9 +66,14 @@ from awscli.customizations.agenttoolkit.agents import (
     SKILL_METADATA_FILENAME,
     universal_first,
 )
+from awscli.customizations.agenttoolkit.fsutils import (
+    open_exclusive,
+    open_read,
+)
 from awscli.customizations.agenttoolkit.utils import AGENT_ARG, resolve_agents
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import PolicyViolation, SymlinkMode, get_localfs
 
 logger = logging.getLogger(__name__)
 
@@ -271,10 +274,11 @@ def skill_path(target_root, name):
 
 def is_installed_skill(path):
     """True for a real directory with a ``SKILL.md`` at its root."""
+    fs = get_localfs()
     return (
-        not os.path.islink(path)
-        and os.path.isdir(path)
-        and os.path.isfile(os.path.join(path, SKILL_MARKER))
+        not fs.is_link(path)
+        and fs.is_dir(path)
+        and fs.is_file(os.path.join(path, SKILL_MARKER))
     )
 
 
@@ -289,30 +293,25 @@ def read_provenance(skill_dir):
     install-skill never replaces it.
     """
     path = os.path.join(skill_dir, PROVENANCE_MARKER)
+    fs = get_localfs()
     try:
-        info = os.lstat(path)
+        info = fs.stat(path, follow=False)
         if (
             not stat.S_ISREG(info.st_mode)
             or info.st_size > _MAX_PROVENANCE_BYTES
         ):
             return None
         # No following links, and no blocking if the file was just swapped
-        # for a FIFO; fstat checks what was actually opened.
-        flags = (
-            os.O_RDONLY
-            | getattr(os, 'O_NOFOLLOW', 0)
-            | getattr(os, 'O_NONBLOCK', 0)
-            | getattr(os, 'O_BINARY', 0)
-        )
-        fd = os.open(path, flags)
-        with os.fdopen(fd, 'rb') as f:
-            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                return None
+        # for a FIFO: refusing special files opens with O_NONBLOCK and
+        # checks what was actually opened with fstat, and follow=False opens
+        # with O_NOFOLLOW. Either refusal is a PolicyViolation.
+        strict = fs.with_policy(allow_special_files=False)
+        with strict.open_read(path, follow=False) as f:
             data = f.read(_MAX_PROVENANCE_BYTES + 1)
         if len(data) > _MAX_PROVENANCE_BYTES:
             return None
         marker = json.loads(data)
-    except (OSError, ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError, PolicyViolation):
         return None
     if not isinstance(marker, dict) or not all(
         isinstance(marker.get(field), str) for field in _PROVENANCE_FIELDS
@@ -381,7 +380,7 @@ def installed_skills(folder):
     root = os.path.realpath(folder)
     found = []
     try:
-        with os.scandir(root) as entries:
+        with get_localfs().scandir(root) as entries:
             for count, entry in enumerate(entries):
                 if count >= MAX_SCANNED_ENTRIES:
                     logger.debug(
@@ -473,6 +472,9 @@ def resolve_skill_folders(parsed_args, agent_configs=None):
             '--agent and --target-directory cannot be used together.'
         )
     if target_directory:
+        # LOCALFS-GAP: not LocalFS.resolve, which would make a relative
+        # folder absolute and normalize it, changing the folder printed in
+        # the uninstall-skill command this suggests. See agents._expand_user.
         return [(None, os.path.expanduser(target_directory), None)]
     folders = []
     seen = set()
@@ -755,7 +757,7 @@ class InstallSkillCommand(BasicCommand):
             )
 
         url = validate_download_url(payload, data_plane.region)
-        with tempfile.TemporaryDirectory(prefix='agent-registry-') as scratch:
+        with get_localfs().temp_dir(prefix='agent-registry-') as scratch:
             archive = os.path.join(scratch, 'package.zip')
             write_status(f'Downloading {shown} from {url_origin(url)}...')
             self._download(url, archive, data_plane.ca_bundle)
@@ -878,7 +880,7 @@ class InstallSkillCommand(BasicCommand):
                 ca_bundle=ca_bundle,
             ) as response:
                 written = 0
-                with open(destination, 'wb') as f:
+                with get_localfs().open_write(destination) as f:
                     while True:
                         chunk = response.read(_CHUNK_BYTES)
                         if not chunk:
@@ -981,6 +983,7 @@ def _report_earlier_copies(agent, copies, destination, folder, agent_id):
     same source before this run, as :func:`installed_copies` returns them.
     """
     for earlier, path, _ in copies:
+        # LOCALFS-GAP: LocalFS has no lexists or samefile.
         if os.path.lexists(path) and not _same_file(path, destination):
             report(
                 agent,
@@ -1012,7 +1015,7 @@ def _plan_destination(destination, name, force, source, uninstall):
     ``uninstall`` is the command that would uninstall the folder's skill,
     for the advice in a refusal.
     """
-    if os.path.islink(destination):
+    if get_localfs().is_link(destination):
         raise _Refused(
             f'Refusing to replace {destination}: it is a symbolic link.'
         )
@@ -1251,7 +1254,7 @@ def _skill_md_bytes(data, shown):
 
 def _sha256(path):
     digest = hashlib.sha256()
-    with open(path, 'rb') as f:
+    with open_read(path) as f:
         for chunk in iter(lambda: f.read(_CHUNK_BYTES), b''):
             digest.update(chunk)
     return digest.hexdigest()
@@ -1600,7 +1603,10 @@ def _check_archive(archive, shown):
     package's files are installed without does not count.
     """
     try:
-        with zipfile.ZipFile(archive) as zf:
+        # LOCALFS-GAP: LocalFS can build and extract archives but not open
+        # one to inspect, so the file is opened through it and handed to
+        # zipfile. Proposed: LocalFS.open_zip(path) -> zipfile.ZipFile.
+        with open_read(archive) as f, zipfile.ZipFile(f) as zf:
             plan = _install_plan(_checked_entries(zf))
             skill_md = next(
                 info for info, installed in plan if installed == SKILL_MARKER
@@ -1665,9 +1671,9 @@ def _extract_file(zf, info, target, budget):
     than ``budget`` in total.
     """
     written = 0
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
-    fd = os.open(target, flags, 0o600)
-    with os.fdopen(fd, 'wb') as out, zf.open(info) as source:
+    fs = get_localfs()
+    # O_WRONLY | O_CREAT | O_EXCL | O_BINARY, created 0600.
+    with open_exclusive(target, mode=0o600) as out, zf.open(info) as source:
         while True:
             chunk = source.read(_CHUNK_BYTES)
             if not chunk:
@@ -1684,7 +1690,7 @@ def _extract_file(zf, info, target, budget):
                     f'allowed.'
                 )
             out.write(chunk)
-    os.chmod(target, _file_mode(info))
+    fs.chmod(target, _file_mode(info))
     return written
 
 
@@ -1695,11 +1701,20 @@ def _safe_extract(archive, destination):
     anything is written. Entries are written under the names of the install
     plan. Directories get ``0o755`` and files keep their mode from the
     archive within ``0o755``.
+
+    LOCALFS-GAP: not LocalFS.extract_zip, which is less strict. It has no
+    entry count or size limit (declared or counted while writing), no
+    portable or reserved name checks, no duplicate or case-collision
+    checks, no encrypted entry refusal, no renaming of entries (the install
+    plan), no mode handling, writes with O_TRUNC rather than O_EXCL, and
+    raises PolicyViolation where this raises AgentRegistryJWTError with
+    the messages customers see.
     """
-    os.makedirs(destination, exist_ok=True)
+    fs = get_localfs()
+    fs.makedirs(destination)
     real_destination = os.path.realpath(destination)
     try:
-        with zipfile.ZipFile(archive) as zf:
+        with open_read(archive) as f, zipfile.ZipFile(f) as zf:
             targets = []
             for info, installed in _install_plan(_checked_entries(zf)):
                 if installed is None:
@@ -1717,20 +1732,32 @@ def _safe_extract(archive, destination):
             budget = MAX_EXTRACTED_BYTES
             for info, target in targets:
                 if info.is_dir():
-                    os.makedirs(target, exist_ok=True)
+                    fs.makedirs(target)
                     continue
-                os.makedirs(os.path.dirname(target), exist_ok=True)
+                fs.makedirs(os.path.dirname(target))
                 budget -= _extract_file(zf, info, target, budget)
     except _ZIP_ERRORS as e:
         raise _damaged(e)
-    for directory, _, _ in os.walk(destination):
-        os.chmod(directory, 0o755)
+    # Every folder, top-down, without entering linked folders (as
+    # os.walk did).
+    trav = fs.traversal(destination, default_mode=SymlinkMode.FOLLOW_FILES)
+    for directory in _iter_dirs(trav, destination):
+        fs.chmod(directory, 0o755)
+
+
+def _iter_dirs(trav, directory):
+    # os.walk order: list a folder, yield it, then descend.
+    children = trav.children(directory)
+    yield directory
+    for entry in children:
+        if trav.enter(entry):
+            yield from _iter_dirs(trav, entry.path)
 
 
 def remove_leftover(path):
     """Delete a staging or backup folder, warning if it cannot be removed."""
     try:
-        shutil.rmtree(path)
+        get_localfs().remove_tree(path)
     except OSError as e:
         write_status(
             f'Warning: could not remove {path} ({printable(e)}). Remove it '
@@ -1745,21 +1772,19 @@ def _write_skill_md(staged, data):
     theirs.
     """
     path = os.path.join(staged, SKILL_MARKER)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
-    fd = os.open(path, flags, 0o644)
-    with os.fdopen(fd, 'wb') as f:
+    fs = get_localfs()
+    with open_exclusive(path, mode=0o644) as f:
         f.write(data)
     # The umask may have narrowed the modes: as an extracted package's.
-    os.chmod(path, 0o644)
-    os.chmod(staged, 0o755)
+    fs.chmod(path, 0o644)
+    fs.chmod(staged, 0o755)
 
 
 def _write_provenance(skill_dir, source):
     """Record where the skill came from, as part of the staged folder."""
     path = os.path.join(skill_dir, PROVENANCE_MARKER)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
-    fd = os.open(path, flags, 0o644)
-    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+    fs = get_localfs()
+    with open_exclusive(path, binary=False, encoding='utf-8', mode=0o644) as f:
         json.dump(
             {
                 **{field: source[field] for field in _PROVENANCE_FIELDS},
@@ -1768,8 +1793,8 @@ def _write_provenance(skill_dir, source):
             f,
         )
         f.write('\n')
-    # The umask may have narrowed the mode os.open was given.
-    os.chmod(path, 0o644)
+    # The umask may have narrowed the mode the file was created with.
+    fs.chmod(path, 0o644)
 
 
 def _install(populate, name, destination, source, force, uninstall):
@@ -1786,11 +1811,12 @@ def _install(populate, name, destination, source, force, uninstall):
     # Stage next to the destination, on the same filesystem, so the final
     # swap is a rename rather than a copy.
     parent = os.path.dirname(destination)
-    os.makedirs(parent, exist_ok=True)
-    staged = tempfile.mkdtemp(prefix=f'.{name}.staging-', dir=parent)
+    fs = get_localfs()
+    fs.makedirs(parent)
+    staged = fs.mkdtemp(prefix=f'.{name}.staging-', dir=parent)
     try:
         populate(staged)
-        if not os.path.isfile(os.path.join(staged, SKILL_MARKER)):
+        if not fs.is_file(os.path.join(staged, SKILL_MARKER)):
             raise AgentRegistryJWTError(
                 f'The archive for {name} has no {SKILL_MARKER} at its root, '
                 f'so it is not a valid skill package.'
@@ -1803,6 +1829,7 @@ def _install(populate, name, destination, source, force, uninstall):
             _replace(staged, destination)
         return action, installed
     finally:
+        # LOCALFS-GAP: LocalFS has no lexists.
         if os.path.lexists(staged):
             remove_leftover(staged)
 
@@ -1812,6 +1839,10 @@ def _replace(staged, destination):
 
     ``staged`` sits in the same directory as ``destination``, so every step is
     an atomic rename. If the swap fails, the previous install is restored.
+
+    LOCALFS-GAP: folder swap. LocalFS.rename is os.replace and resolves a
+    link at the destination, so the renames stay here. See
+    agenttoolkit.atomic for the proposed replace_dir.
     """
     backup = None
     if os.path.lexists(destination):

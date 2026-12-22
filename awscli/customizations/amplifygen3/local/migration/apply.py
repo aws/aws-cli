@@ -30,6 +30,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3 import db_commands_core
 from awscli.customizations.amplifygen3.mgmt_http import NoAnswer, request_json
@@ -129,12 +130,13 @@ def write_new_migration(out, slug, sql, now):
     create`` and ``apply --sql``.
     """
     migrations_dir = Path.cwd() / MIGRATIONS_DIR
+    fs = _localfs.localfs()
     # Creating/writing can fail (permission denied, disk full, read-only fs);
     # surface it as structured output rather than a raw traceback. The mkdir
     # stays outside the FileExistsError branch below: it raises that error when
     # migrations/ is a file, which is not a taken migration name.
     try:
-        migrations_dir.mkdir(parents=True, exist_ok=True)
+        fs.makedirs(migrations_dir)
     except OSError as e:
         out.error(
             "write_error",
@@ -157,7 +159,9 @@ def write_new_migration(out, slug, sql, now):
                 resolution="Run the command again: it takes the next free timestamp.",
             )
         try:
-            with filepath.open("x", encoding="utf-8") as f:
+            with _localfs.open_write(
+                fs, filepath, binary=False, encoding="utf-8", exclusive=True
+            ) as f:
                 f.write(sql)
             return filepath
         except FileExistsError:
@@ -189,7 +193,8 @@ def _post_apply(base_url, sql, migration_id):
 def _read_local_migrations():
     """Read migrations/*.sql sorted by filename. Returns [(name, sql)] or raises."""
     migrations_dir = Path.cwd() / MIGRATIONS_DIR
-    if not migrations_dir.exists():
+    fs = _localfs.localfs()
+    if not fs.exists(migrations_dir):
         return []
     files = sorted(migrations_dir.glob("*.sql"))
     result = []
@@ -202,7 +207,7 @@ def _read_local_migrations():
         # Pin UTF-8: the checksum (sql.encode()) and the /mgmt/apply payload are
         # UTF-8, so decoding with the platform-default locale encoding could
         # mis-decode a UTF-8 file and produce a checksum that never matches.
-        result.append((f.name, f.read_text(encoding="utf-8")))
+        result.append((f.name, _localfs.read_text(fs, f, encoding="utf-8")))
     return result
 
 

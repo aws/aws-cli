@@ -50,6 +50,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3._progress import (
     TICK_INTERVAL_SECONDS,
     Ticker,
@@ -1764,7 +1765,8 @@ def _write_local_config(
     from awscli.customizations.amplifygen3.local._config import CONFIG_FILENAME
 
     path = Path.cwd() / CONFIG_FILENAME
-    doc = json.loads(path.read_text()) if path.exists() else {}
+    fs = _localfs.localfs()
+    doc = json.loads(_localfs.read_text(fs, path)) if fs.exists(path) else {}
     previous = doc.get("local") if isinstance(doc.get("local"), dict) else {}
     doc["local"] = {
         # The dev server's port, which _record_frontend_port keeps beside these.
@@ -1790,7 +1792,9 @@ def _write_local_config(
         # The verified digest the stack runs; the cloud DB commands run psql from it.
         "image": image,
     }
-    path.write_text(json.dumps(doc, indent=2) + "\n")
+    _localfs.write_text(
+        fs, path, json.dumps(doc, indent=2) + "\n", atomic=False
+    )
     # A project made before amplify.local.json was gitignored gets the line now.
     try:
         ensure_local_config_gitignored(path.parent)
@@ -2026,10 +2030,17 @@ def _stack_config_args(
     # mounted, not its files, so ones `local migration create` adds later show up; it
     # is created first because a running stack is never recreated just to pick up
     # a new mount.
+    fs = _localfs.localfs()
     migrations_dir = Path.cwd() / MIGRATIONS_DIR
-    if not migrations_dir.exists():
-        migrations_dir.mkdir()
+    if not fs.exists(migrations_dir):
+        # Path.mkdir(): no parents, mode 0o777 (umask applies).
+        fs.makedirs(migrations_dir, exist_ok=False)
     email_templates_dir = Path.cwd() / TEMPLATES_DIRNAME
+
+    def mount(host_path):
+        # Checked hand-off: the container runtime opens the bind source.
+        return fs.for_native(host_path, consumer="the container runtime")
+
     return [
         # The project's whole amplify.jsonc, read-only. The auth server reads its
         # backend.auth (AUTH_CONFIG_POINTER) once, at boot; with no backend.auth, or an
@@ -2037,13 +2048,13 @@ def _stack_config_args(
         *(
             [
                 "-v",
-                f"{amplify_config}:{AMPLIFY_CONFIG_MOUNT}:ro",
+                f"{mount(amplify_config)}:{AMPLIFY_CONFIG_MOUNT}:ro",
                 "-e",
                 f"AMPLIFY_CONFIG_PATH={AMPLIFY_CONFIG_MOUNT}",
                 "-e",
                 f"AUTH_CONFIG_POINTER={AUTH_CONFIG_POINTER}",
             ]
-            if amplify_config.is_file()
+            if fs.is_file(amplify_config)
             else []
         ),
         # Bind-mount the gitignored client-secrets file (read-only) so the auth
@@ -2053,7 +2064,7 @@ def _stack_config_args(
         *(
             [
                 "-v",
-                f"{Path.cwd() / CLIENT_SECRETS_ENV_FILENAME}:{ENV_VARIABLES_MOUNT}:ro",
+                f"{mount(Path.cwd() / CLIENT_SECRETS_ENV_FILENAME)}:{ENV_VARIABLES_MOUNT}:ro",
                 "-e",
                 f"ENV_VARIABLES_PATH={ENV_VARIABLES_MOUNT}",
             ]
@@ -2063,10 +2074,10 @@ def _stack_config_args(
         *(
             [
                 "-v",
-                f"{migrations_dir}:/app/migrations:ro",
+                f"{mount(migrations_dir)}:/app/migrations:ro",
                 *_host_fact_args(MIGRATIONS_DIR_ENV, "/app/migrations"),
             ]
-            if migrations_dir.is_dir()
+            if fs.is_dir(migrations_dir)
             else []
         ),
         # The project's email templates, read-only, only when the folder exists (a
@@ -2076,12 +2087,12 @@ def _stack_config_args(
         *(
             [
                 "-v",
-                f"{email_templates_dir}:{EMAIL_TEMPLATES_MOUNT}:ro",
+                f"{mount(email_templates_dir)}:{EMAIL_TEMPLATES_MOUNT}:ro",
                 *_host_fact_args(
                     EMAIL_TEMPLATES_PATH_ENV, EMAIL_TEMPLATES_MOUNT
                 ),
             ]
-            if email_templates_dir.is_dir()
+            if fs.is_dir(email_templates_dir)
             else []
         ),
         # Pass POSTGRES_PASSWORD by NAME only: an inline "-e NAME=value" puts the
@@ -2639,7 +2650,7 @@ def _resolve_run_targets(out):
     from awscli.customizations.amplifygen3.exceptions import ConfigError
 
     path = Path.cwd() / AMPLIFY_CONFIG_FILENAME
-    if not path.exists():
+    if not _localfs.localfs().exists(path):
         out.error(
             "not_initialized",
             f"No {AMPLIFY_CONFIG_FILENAME} found in {Path.cwd()}.",
@@ -2748,9 +2759,10 @@ def _update_local_section(out, project_dir, update):
     from awscli.customizations.amplifygen3.local._config import CONFIG_FILENAME
 
     path = Path(project_dir) / CONFIG_FILENAME
-    if path.exists():
+    fs = _localfs.localfs()
+    if fs.exists(path):
         try:
-            doc = json.loads(path.read_text())
+            doc = json.loads(_localfs.read_text(fs, path))
         except (OSError, ValueError):
             doc = None
         if not isinstance(doc, dict):
@@ -2915,7 +2927,7 @@ def _plan_frontend(args, out, run_backend):
     interface unless given a host gets FRONTEND_HOST when nothing sets one.
     """
     project_dir = Path.cwd()
-    if not (project_dir / "package.json").exists():
+    if not _localfs.localfs().exists(project_dir / "package.json"):
         return None
     server = DevServer(dev_script(str(project_dir)), str(project_dir))
     local = _local_section(_read_config()) if run_backend else {}
@@ -3109,7 +3121,7 @@ def _run_frontend(args, out, backend_data=None, frontend=None):
     that ``local stop`` ended is a stop, not a failure: 0.
     """
     project_root = Path.cwd()
-    if not (project_root / "package.json").exists():
+    if not _localfs.localfs().exists(project_root / "package.json"):
         if backend_data and not getattr(out, "json_mode", True):
             print_links(backend_data)
         out.error(
@@ -3170,7 +3182,10 @@ def _run_frontend(args, out, backend_data=None, frontend=None):
         try:
             proc = subprocess.Popen(
                 spawnable_argv(argv),
-                cwd=str(project_root),
+                # Checked hand-off: the package manager runs in the project.
+                cwd=_localfs.localfs().for_native(
+                    project_root, consumer=argv[0]
+                ),
                 env=env,
                 **_dev_server.spawn_options(),
             )

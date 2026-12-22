@@ -11,6 +11,8 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+import contextlib
+import os
 import platform
 import re
 from socket import timeout
@@ -134,3 +136,21 @@ def validate_s3_location(params, arg_name):
                     '--{0} must specify the Amazon S3 URL format as '
                     's3://<bucket>/<key>.'.format(arg_name.replace('_', '-'))
                 )
+
+
+@contextlib.contextmanager
+def keep_given_filename(*given):
+    """Name paths in an ``OSError`` as given, like the old ``open()`` did.
+
+    The localfs layer opens the absolute path, so its errors name it.
+    These commands print the error, so the text must not change.
+    """
+    # LOCALFS-GAP: the layer should raise with LocalPath.original.
+    try:
+        yield
+    except OSError as e:
+        for path in given:
+            if getattr(e, 'filename', None) == os.path.abspath(path):
+                e.filename = path
+                break
+        raise

@@ -32,6 +32,13 @@ from s3transfer.manager import TransferManager
 
 from awscli.compat import urlparse
 from awscli.customizations.s3 import constants
+from awscli.customizations.s3.fsadapter import (
+    CRT_TLS_CONSUMER,
+    CRTLocalFSOSUtils,
+    LocalFSOSUtils,
+    for_native_config_file,
+    localfs_from_params,
+)
 from awscli.customizations.s3.transferconfig import (
     DEFAULTS,
     InvalidConfigError,
@@ -363,6 +370,9 @@ class TransferManagerFactory:
             crt_request_serializer=self._create_crt_request_serializer(
                 params, botocore_client
             ),
+            osutil=CRTLocalFSOSUtils(
+                self._get_localfs(params), self._get_local_root(params)
+            ),
             transfer_config=self._create_crt_transfer_config(config_kwargs),
             crt_credentials_wrapper=crt_credentials_wrapper,
         )
@@ -392,9 +402,15 @@ class TransferManagerFactory:
         connect_timeout_ms=None,
         crt_credentials_wrapper=None,
     ):
+        verify = self._resolve_verify(params)
+        if isinstance(verify, str):
+            # The CA bundle is read by awscrt, not by the CLI.
+            verify = for_native_config_file(
+                self._get_localfs(params), verify, CRT_TLS_CONSUMER
+            )
         create_crt_client_kwargs = {
             'region': region,
-            'verify': self._resolve_verify(params),
+            'verify': verify,
             'bootstrap': bootstrap,
             'use_ssl': use_ssl,
             'connect_timeout_ms': connect_timeout_ms,
@@ -522,7 +538,26 @@ class TransferManagerFactory:
             transfer_config.multipart_threshold,
             transfer_config.multipart_chunksize,
         )
-        return TransferManager(client, transfer_config)
+        return TransferManager(
+            client,
+            transfer_config,
+            osutil=LocalFSOSUtils(
+                self._get_localfs(params), self._get_local_root(params)
+            ),
+        )
+
+    def _get_localfs(self, params):
+        return localfs_from_params(params, self._session)
+
+    def _get_local_root(self, params):
+        # The local path the command was given: what link decisions are
+        # relative to.
+        paths_type = params.get('paths_type')
+        if paths_type == 'locals3':
+            return params.get('src')
+        if paths_type == 's3local':
+            return params.get('dest')
+        return None
 
     def _resolve_region(self, params):
         region = params.get('region')

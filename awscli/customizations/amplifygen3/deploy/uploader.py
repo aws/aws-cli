@@ -17,11 +17,14 @@ import io
 import os
 import posixpath
 import re
+import shutil
 import zipfile
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.email_templates import TEMPLATES_DIRNAME
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
+from awscli.localfs import PolicyViolation, get_localfs
 
 #: Most symlinks listed under one heading of :func:`format_symlink_notice`.
 #: The rest are summarised as a count so a tree with many links cannot
@@ -215,6 +218,11 @@ def _symlink_block(heading, entries):
 _IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003
 
 
+# LOCALFS-GAP: LocalFS has no public "is this a link or a junction" query.
+# LocalFS.is_link misses junctions, and the private junction check used by
+# link_decision relies on os.path.isjunction (Python 3.12+) without the
+# st_reparse_tag fallback below. Proposed:
+# LocalFS.is_link(path, junctions=True).
 def _is_link_or_junction(path):
     """True if *path* is a symlink or a Windows directory junction.
 
@@ -460,9 +468,10 @@ class SourceUploader:
     #: uploads a deployment with no ``index.html``.
     AMBIGUOUS_OUTPUT_DIRECTORIES = frozenset({'public'})
 
-    def __init__(self, api_client, follow_symlinks=False):
+    def __init__(self, api_client, follow_symlinks=False, localfs=None):
         self._api = api_client
         self._follow_symlinks = follow_symlinks
+        self._fs = localfs if localfs is not None else get_localfs(None)
         #: The :class:`SymlinkReport` of the most recent archive. Read it
         #: after an upload to tell the user which links were skipped or
         #: followed.
@@ -530,7 +539,9 @@ class SourceUploader:
         """
         archive = self._create_archive(
             '.',
-            extra_dirs=self._email_templates_extra_dirs(email_templates_dir),
+            extra_dirs=self._email_templates_extra_dirs(
+                email_templates_dir, self._fs
+            ),
             replaced_dirs=self._email_templates_replaced(email_templates_dir),
             always_excluded_dirs=self.ALWAYS_EXCLUDED
             | self.SOURCE_ALWAYS_EXCLUDED,
@@ -563,8 +574,10 @@ class SourceUploader:
         *email_templates_dir* is the project's email templates folder, when
         it has one: see :meth:`_email_templates_extra_dirs`.
         """
-        extra_dirs = self._email_templates_extra_dirs(email_templates_dir)
-        if migrations_dir and not os.path.isdir(
+        extra_dirs = self._email_templates_extra_dirs(
+            email_templates_dir, self._fs
+        )
+        if migrations_dir and not self._fs.is_dir(
             os.path.join(output_dir, MIGRATIONS_DIR)
         ):
             extra_dirs.append((migrations_dir, MIGRATIONS_DIR))
@@ -581,14 +594,13 @@ class SourceUploader:
 
     def upload_zip(self, zip_path):
         """Upload an existing zip/archive file directly. Returns upload_id."""
-        with open(zip_path, 'rb') as f:
-            data = f.read()
+        data = _localfs.read_bytes(self._fs, zip_path)
         upload_id, upload_url, digest = self._create_upload(data)
         self._put(upload_url, data, digest)
         return upload_id
 
     @staticmethod
-    def _email_templates_extra_dirs(email_templates_dir):
+    def _email_templates_extra_dirs(email_templates_dir, localfs=None):
         """The ``extra_dirs`` entry that puts *email_templates_dir* at the
         archive root as ``email-templates/``, or none when it is not a folder.
 
@@ -598,7 +610,8 @@ class SourceUploader:
         added there for both a source and a prebuilt upload, regardless of
         the ignore rules.
         """
-        if email_templates_dir and os.path.isdir(email_templates_dir):
+        localfs = localfs if localfs is not None else get_localfs(None)
+        if email_templates_dir and localfs.is_dir(email_templates_dir):
             return [(email_templates_dir, TEMPLATES_DIRNAME)]
         return []
 
@@ -677,7 +690,7 @@ class SourceUploader:
         """
         if always_excluded_dirs is None:
             always_excluded_dirs = self.ALWAYS_EXCLUDED
-        if not (config_path and os.path.isfile(config_path)):
+        if not (config_path and self._fs.is_file(config_path)):
             config_path = None
         replaced = set()
         if config_path is not None:
@@ -768,7 +781,7 @@ class SourceUploader:
                 rel = os.path.relpath(path, source_dir)
                 if os.path.islink(path):
                     links.append((rel, path))
-                elif os.path.isfile(path):
+                elif self._fs.is_file(path):
                     included.add(os.path.normcase(rel))
                     entries.append((rel, path, path))
         for rel, path in links:
@@ -794,13 +807,36 @@ class SourceUploader:
         read, instead of letting a bare ``OSError`` reach the CLI's generic
         ``[Errno N]`` handler."""
         try:
-            zf.write(source_path, arcname=arcname)
+            self._zip_write(zf, source_path, arcname)
         except OSError as e:
             raise AmplifyError(
                 f'Could not read {shown} for the upload: {e.strerror or e}.',
                 hint=hint,
             ) from e
+        except PolicyViolation as e:
+            # Only under a non-default file-system policy (for example one
+            # that refuses special files).
+            raise AmplifyError(
+                f'Could not read {shown} for the upload: '
+                f'{str(e).rstrip(".")}.',
+                hint=hint,
+            ) from e
         self.archived.append((arcname, source_path))
+
+    # LOCALFS-GAP: LocalFS.build_zip owns the ZipFile, writes it to a file,
+    # and gives no per-entry error hook, so it cannot build this in-memory
+    # archive whose unreadable files are reported by name. Proposed:
+    # LocalFS.zip_write(zf, path, arcname) -> ZipInfo, the policy-checked
+    # equivalent of ZipFile.write into a caller-owned archive.
+    def _zip_write(self, zf, source_path, arcname):
+        """``zf.write(source_path, arcname)``, reading through the
+        file-system layer. Same entry metadata and bytes as
+        ``ZipFile.write`` for a regular file."""
+        info = zipfile.ZipInfo.from_file(source_path, arcname)
+        info.compress_type = zf.compression
+        with self._fs.open_read(source_path) as src:
+            with zf.open(info, 'w') as dest:
+                shutil.copyfileobj(src, dest, 1024 * 8)
 
     def _collect_entries(
         self,
@@ -1045,7 +1081,7 @@ class SourceUploader:
         """
         shown = rel_path.replace(os.sep, '/')
         target = os.path.realpath(abs_path)
-        if not os.path.isfile(target):
+        if not self._fs.is_file(target):
             try:
                 link_text = os.readlink(abs_path)
             except OSError:
@@ -1157,10 +1193,12 @@ class SourceUploader:
         Shared by .gitignore and .amplifyignore so the two files can never
         diverge in how they are parsed.
         """
-        if not os.path.isfile(path):
+        if not self._fs.is_file(path):
             return []
         entries = []
-        with open(path, encoding='utf-8') as f:
+        with _localfs.open_read(
+            self._fs, path, binary=False, encoding='utf-8'
+        ) as f:
             for line in f:
                 line = line.strip()
                 if not line or line.startswith('#'):

@@ -15,6 +15,7 @@ import textwrap
 
 from awscli.customizations.lambdaweb import constants, naming
 from awscli.customizations.lambdaweb.exceptions import InvalidSourceError
+from awscli.localfs import get_localfs
 
 _AGENT_TOOLKIT_REGION = 'us-east-1'
 _AGENT_TOOLKIT_MIN_CLI_VERSION = '2.35.9'
@@ -254,10 +255,11 @@ Common deploys:
 
 def is_empty_dir(path):
     """Return True if *path* does not exist or is an empty directory."""
+    fs = get_localfs(None)
     try:
-        if not os.path.exists(path):
+        if not fs.exists(path):
             return True
-        return os.path.isdir(path) and not os.listdir(path)
+        return fs.is_dir(path) and not fs.list_dir(path)
     except OSError as e:
         detail = e.strerror or str(e)
         raise InvalidSourceError(
@@ -272,7 +274,8 @@ def write_hello_world(source_dir, function_name, runtime):
     Raises ``InvalidSourceError`` instead of overwriting existing content.
     Returns the entry in the runtime's display form.
     """
-    if os.path.exists(source_dir) and not os.path.isdir(source_dir):
+    fs = get_localfs(None)
+    if fs.exists(source_dir) and not fs.is_dir(source_dir):
         raise InvalidSourceError(
             '--hello-world requires a --code path that does not exist or '
             f"identifies an existing empty directory, but '{source_dir}' is "
@@ -290,9 +293,9 @@ def write_hello_world(source_dir, function_name, runtime):
     files['README.md'] = _readme(function_name, runtime)
     files['AGENTS.md'] = _agents_md(function_name, runtime)
     try:
-        os.makedirs(source_dir, exist_ok=True)
+        fs.makedirs(source_dir)
         for relpath, content in files.items():
-            _write(os.path.join(source_dir, relpath), content)
+            _write(fs, os.path.join(source_dir, relpath), content)
     except OSError as e:
         detail = e.strerror or str(e)
         raise InvalidSourceError(
@@ -303,6 +306,6 @@ def write_hello_world(source_dir, function_name, runtime):
     return runtime.scaffold_entry()
 
 
-def _write(path, content):
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(content)
+def _write(fs, path, content):
+    # Plain open(path, 'w') semantics: truncated in place.
+    fs.write_text(path, content, encoding='utf-8', atomic=False)

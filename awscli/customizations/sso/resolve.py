@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
-import os
 import re
 import ssl
 import urllib.error
@@ -20,6 +19,7 @@ import urllib.request
 
 from awscli.botocore.httpsession import get_cert_path
 from awscli.customizations.exceptions import ConfigurationError
+from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -120,12 +120,23 @@ def _follow_redirect(url, timeout=_DEFAULT_TIMEOUT, verify=None):
         ssl_context.check_hostname = False
         ssl_context.verify_mode = ssl.CERT_NONE
     elif verify and verify is not True:
-        if os.path.isdir(verify):
-            ssl_context.load_verify_locations(capath=verify)
+        # Checked hand-off: OpenSSL opens the bundle (or the hashed folder
+        # of links) itself.
+        fs = get_localfs(None)
+        if fs.is_dir(verify):
+            ssl_context.load_verify_locations(
+                capath=fs.for_native(verify, root=verify, consumer='OpenSSL')
+            )
         else:
-            ssl_context.load_verify_locations(cafile=verify)
+            ssl_context.load_verify_locations(
+                cafile=fs.for_native(verify, consumer='OpenSSL')
+            )
     else:
-        ssl_context.load_verify_locations(cafile=get_cert_path(True))
+        ssl_context.load_verify_locations(
+            cafile=get_localfs(None).for_native(
+                get_cert_path(True), consumer='OpenSSL'
+            )
+        )
     https_handler = urllib.request.HTTPSHandler(context=ssl_context)
     opener = urllib.request.build_opener(_NoRedirectHandler, https_handler)
     redirect_codes = (301, 302, 303, 307, 308)

@@ -11,11 +11,12 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-import os
+import locale
 import sys
 
 from awscli.customizations.codedeploy.systems import DEFAULT_CONFIG_FILE
 from awscli.customizations.codedeploy.utils import (
+    keep_given_filename,
     IAM_USER_ARN_ARG,
     INSTANCE_NAME_ARG,
     validate_iam_user_arn,
@@ -24,6 +25,7 @@ from awscli.customizations.codedeploy.utils import (
     validate_tags,
 )
 from awscli.customizations.commands import BasicCommand
+from awscli.localfs import get_localfs
 
 
 class Register(BasicCommand):
@@ -163,14 +165,21 @@ class Register(BasicCommand):
             f'Creating the on-premises instance configuration file named {DEFAULT_CONFIG_FILE}'
             '...'
         )
+        fs = get_localfs(self._session)
         try:
-            fd = os.open(
-                DEFAULT_CONFIG_FILE,
-                os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
-                0o600,
-            )
-            with os.fdopen(fd, 'w') as f:
-                os.chmod(DEFAULT_CONFIG_FILE, 0o600)
+            # Truncate in place, created 0600, then chmod 0600 so an
+            # existing file with a wider mode is narrowed too.
+            with (
+                keep_given_filename(DEFAULT_CONFIG_FILE),
+                fs.open_write(
+                    DEFAULT_CONFIG_FILE,
+                    binary=False,
+                    encoding=locale.getpreferredencoding(False),
+                    atomic=False,
+                    mode=0o600,
+                ) as f,
+            ):
+                fs.chmod(DEFAULT_CONFIG_FILE, 0o600)
                 f.write(
                     '---\n'
                     f'region: {params.region}\n'

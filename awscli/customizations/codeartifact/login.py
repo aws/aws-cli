@@ -14,10 +14,56 @@ from botocore.utils import original_ld_library_path, parse_timestamp
 from dateutil.relativedelta import relativedelta
 from dateutil.tz import tzutc
 
-from awscli.compat import get_stderr_encoding, is_macos, is_windows, urlparse
+from awscli.compat import (
+    get_stderr_encoding,
+    is_macos,
+    is_windows,
+    urlparse,
+)
 from awscli.customizations import utils as cli_utils
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import (
+    get_session_localfs
+)
 from awscli.customizations.utils import uni_print
+from awscli.localfs import PathKind
+
+
+def _codeartifact_localfs():
+    # BaseLogin and its subclasses have no session; the default policy
+    # applies.
+    return get_session_localfs(None)
+
+
+def _open_config_for_rewrite(fs, path):
+    """Open ``path`` as os.open(O_WRONLY|O_CREAT|O_TRUNC, 0o600) did.
+
+    In place (truncated, written through a symlink), 0600 at creation,
+    opened as given; OSErrors name the path as given.
+    """
+    return fs.open_write(
+        fs.resolve(path, kind=PathKind.OUTPUT_FILE),
+        binary=False,
+        mode=0o600,
+    )
+
+
+def _create_config_file(fs, path):
+    """Open ``path`` as os.open(O_WRONLY|O_CREAT, 0o600) did."""
+    return fs.open_write(
+        fs.resolve(path, kind=PathKind.OUTPUT_FILE),
+        binary=False,
+        mode=0o600,
+        truncate=False,
+    )
+
+
+def _read_config_text(fs, path):
+    with fs.open_read(
+        fs.resolve(path, kind=PathKind.INPUT_FILE),
+        binary=False,
+    ) as f:
+        return f.read()
 
 
 def get_relative_expiration_time(remaining):
@@ -177,11 +223,11 @@ class SwiftLogin(BaseLogin):
             self.NETRC_REGEX_FMT.format(escaped_hostname=re.escape(hostname)),
             re.M,
         )
-        if not os.path.isfile(netrc_path):
+        fs = _codeartifact_localfs()
+        if not fs.is_file(netrc_path):
             self._create_netrc_file(netrc_path, new_entry)
         else:
-            with open(netrc_path) as f:
-                contents = f.read()
+            contents = _read_config_text(fs, netrc_path)
             escaped_auth_token = self.auth_token.replace('\\', r'\\')
             new_contents = re.sub(
                 pattern, rf"\g<entry_start>{escaped_auth_token}", contents
@@ -192,26 +238,23 @@ class SwiftLogin(BaseLogin):
                     new_contents, new_entry
                 )
 
-            fd = os.open(netrc_path,
-                         os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-           
-            try:
-                os.chmod(netrc_path, 0o600) # Ensure secure perms on pre-existing files
-            except OSError as e:
-                uni_print('Unable to set file permissions '
-                          'for %s: %s%s' % (netrc_path, e, os.linesep),
-                          sys.stderr)
-
-            with os.fdopen(fd, 'w') as f:
+            # Truncated on open, then chmod, then written, as before.
+            with _open_config_for_rewrite(fs, netrc_path) as f:
+                try:
+                    # Ensure secure perms on pre-existing files
+                    fs.chmod(netrc_path, 0o600)
+                except OSError as e:
+                    uni_print('Unable to set file permissions '
+                              'for %s: %s%s' % (netrc_path, e, os.linesep),
+                              sys.stderr)
                 f.write(new_contents)
 
     def _create_netrc_file(self, netrc_path, new_entry):
+        fs = _codeartifact_localfs()
         dirname = os.path.split(netrc_path)[0]
-        if not os.path.isdir(dirname):
-            os.makedirs(dirname)
-        with os.fdopen(
-            os.open(netrc_path, os.O_WRONLY | os.O_CREAT, 0o600), 'w'
-        ) as f:
+        if not fs.is_dir(dirname):
+            fs.makedirs(dirname)
+        with _create_config_file(fs, netrc_path) as f:
             f.write(new_entry + '\n')
 
     def _append_netrc_entry(self, contents, new_entry):
@@ -509,11 +552,11 @@ class NpmLogin(BaseLogin):
         pattern = re.compile(
             r'^' + re.escape(key) + r'=.*$', re.M
         )
-        if not os.path.isfile(npmrc_path):
+        fs = _codeartifact_localfs()
+        if not fs.is_file(npmrc_path):
             self._create_npmrc_file(npmrc_path, new_entry)
         else:
-            with open(npmrc_path) as f:
-                contents = f.read()
+            contents = _read_config_text(fs, npmrc_path)
 
             if pattern.search(contents):
                 new_contents = pattern.sub(lambda _: new_entry, contents)
@@ -522,36 +565,54 @@ class NpmLogin(BaseLogin):
                     contents, new_entry
                 )
 
+            # Atomic replace next to the path as given: a symlinked
+            # .npmrc is replaced by a regular file, as before (fs.rename
+            # has os.replace semantics for a link at the destination).
             dirname = os.path.dirname(npmrc_path) or '.'
-            fd, tmp_path = self._create_tmp_file(dirname)
-
+            tmp_path = self._write_tmp_file(dirname, new_contents)
             try:
-                with os.fdopen(fd, 'w') as f:
-                    f.write(new_contents)
-                os.replace(tmp_path, npmrc_path)
+                fs.rename(tmp_path, npmrc_path)
             except BaseException:
-                if os.path.exists(tmp_path):
-                    os.unlink(tmp_path)
+                if fs.exists(tmp_path):
+                    fs.remove(tmp_path)
                 raise
 
-    def _create_tmp_file(self, dirname):
+    def _write_tmp_file(self, dirname, contents):
+        """Write ``contents`` to a new 0600 temp file in ``dirname``.
+
+        Returns the temp file's path. The file is created exclusively
+        (O_EXCL) and removed if the write fails.
+        """
+        fs = _codeartifact_localfs()
         for _ in range(10):
             suffix = secrets.token_hex(8)
             tmp_path = os.path.join(dirname, f'.npmrc.tmp.{suffix}')
+            created = False
             try:
-                fd = os.open(tmp_path,
-                             os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                return fd, tmp_path
+                with fs.open_write(
+                    fs.resolve(tmp_path, kind=PathKind.OUTPUT_FILE),
+                    binary=False,
+                    mode=0o600,
+                    exclusive=True,
+                ) as f:
+                    created = True
+                    f.write(contents)
+                return tmp_path
             except FileExistsError:
+                if created:
+                    raise
                 continue
+            except BaseException:
+                if created and fs.exists(tmp_path):
+                    fs.remove(tmp_path)
+                raise
         raise RuntimeError('Unable to create temporary file for .npmrc')
 
     def _create_npmrc_file(self, npmrc_path, new_entry):
+        fs = _codeartifact_localfs()
         dirname = os.path.split(npmrc_path)[0] or '.'
-        os.makedirs(dirname, exist_ok=True)
-        with os.fdopen(
-            os.open(npmrc_path, os.O_WRONLY | os.O_CREAT, 0o600), 'w'
-        ) as f:
+        fs.makedirs(dirname, exist_ok=True)
+        with _create_config_file(fs, npmrc_path) as f:
             f.write(new_entry + '\n')
 
     def _append_npmrc_entry(self, contents, new_entry):
@@ -654,10 +715,19 @@ password: {auth_token}'''
             repository_endpoint=endpoint, auth_token=auth_token
         )
 
+        fs = _codeartifact_localfs()
         pypi_rc = RawConfigParser()
-        if os.path.exists(pypi_rc_path):
+        if fs.exists(pypi_rc_path):
             try:
-                pypi_rc.read(pypi_rc_path)
+                # RawConfigParser.read(path) skipped a file it could not
+                # open; kept.
+                try:
+                    pypi_rc.read_string(
+                        _read_config_text(fs, pypi_rc_path),
+                        source=pypi_rc_path,
+                    )
+                except OSError:
+                    pass
                 index_servers = pypi_rc.get('distutils', 'index-servers')
                 servers = [
                     server.strip()
@@ -711,17 +781,17 @@ password: {auth_token}'''
             sys.stdout.write(pypi_rc_str)
             sys.stdout.write(os.linesep)
         else:
-            fd = os.open(self.pypi_rc_path,
-                         os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-          
-            try:
-                os.chmod(self.pypi_rc_path, 0o600) # Ensure secure perms on pre-existing files
-            except OSError as e:
-                uni_print('Unable to set file permissions '
-                          'for %s: %s%s' % (self.pypi_rc_path, e, os.linesep), 
-                          sys.stderr)
-            
-            with os.fdopen(fd, 'w') as fp:
+            fs = _codeartifact_localfs()
+            # Truncated on open, then chmod, then written, as before.
+            with _open_config_for_rewrite(fs, self.pypi_rc_path) as fp:
+                try:
+                    # Ensure secure perms on pre-existing files
+                    fs.chmod(self.pypi_rc_path, 0o600)
+                except OSError as e:
+                    uni_print('Unable to set file permissions '
+                              'for %s: %s%s' % (self.pypi_rc_path, e,
+                                                os.linesep),
+                              sys.stderr)
                 fp.write(pypi_rc_str)
 
             self._write_success_message('twine')

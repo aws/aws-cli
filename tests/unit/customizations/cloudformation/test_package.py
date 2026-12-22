@@ -15,6 +15,7 @@ import sys
 import tempfile
 from io import StringIO
 
+from awscli.customizations.cloudformation import exceptions
 from awscli.customizations.cloudformation.artifact_exporter import Template
 from awscli.customizations.cloudformation.package import PackageCommand
 from awscli.customizations.cloudformation.yamlhelper import yaml_dump
@@ -39,6 +40,8 @@ class TestPackageCommand(BaseYAMLTest):
         super(TestPackageCommand, self).setUp()
         self.session = mock.Mock()
         self.session.get_scoped_config.return_value = {}
+        # A Mock session would hand back a Mock as the localfs component.
+        self.session.get_component.side_effect = ValueError
         self.parsed_args = FakeArgs(
             template_file='./foo',
             s3_bucket="s3bucket",
@@ -105,3 +108,45 @@ class TestPackageCommand(BaseYAMLTest):
 
         self.package_command.write_output(filename, data)
         stdoutmock.write.assert_called_once_with(data)
+
+    def test_write_output_to_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "out.yaml")
+            self.package_command.write_output(path, "some data")
+            with open(path) as f:
+                self.assertEqual(f.read(), "some data")
+
+    @mock.patch("awscli.customizations.cloudformation.package.sys.stdout")
+    def test_main_writes_relative_output_file(self, stdoutmock):
+        with tempfile.TemporaryDirectory() as tmp:
+            template = os.path.join(tmp, "template.yaml")
+            with open(template, "w") as f:
+                f.write("Parameters:\n  Key1: Value1\n")
+            old_cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                self.parsed_args.template_file = "template.yaml"
+                self.parsed_args.output_template_file = "out.yaml"
+                rc = self.package_command._run_main(
+                    self.parsed_args, self.parsed_globals
+                )
+            finally:
+                os.chdir(old_cwd)
+            self.assertEqual(rc, 0)
+            with open(os.path.join(tmp, "out.yaml")) as f:
+                self.assertIn("Key1: Value1", f.read())
+        written = "".join(c[0][0] for c in stdoutmock.write.call_args_list)
+        # The message keeps the name as given, and the absolute path.
+        self.assertIn("to file out.yaml.", written)
+        expected = os.path.join(os.path.realpath(tmp), "out.yaml")
+        self.assertIn("--template-file %s " % expected, written)
+
+    def test_invalid_template_path_keeps_given_value(self):
+        self.parsed_args.template_file = "./does-not-exist.yaml"
+        with self.assertRaises(exceptions.InvalidTemplatePathError) as cm:
+            self.package_command._run_main(
+                self.parsed_args, self.parsed_globals
+            )
+        self.assertEqual(
+            str(cm.exception), "Invalid template path ./does-not-exist.yaml"
+        )

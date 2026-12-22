@@ -29,6 +29,7 @@ from collections import OrderedDict
 
 from botocore.exceptions import ClientError
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.api import configured_region
 from awscli.customizations.amplifygen3.arn_utils import parse_environment_arn
 from awscli.customizations.amplifygen3.config import AmplifyConfigWriter
@@ -98,9 +99,12 @@ def _resolve_local_app_name():
         return name
 
     package_json = os.path.join(os.getcwd(), 'package.json')
-    if os.path.exists(package_json):
+    fs = _localfs.localfs()
+    if fs.exists(package_json):
         try:
-            with open(package_json, encoding='utf-8') as f:
+            with _localfs.open_read(
+                fs, package_json, binary=False, encoding='utf-8'
+            ) as f:
                 pkg = json.load(f)
             pkg_name = pkg.get('name', '') if isinstance(pkg, dict) else ''
             if pkg_name and isinstance(pkg_name, str):

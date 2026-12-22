@@ -16,12 +16,12 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 
 from awscrt.crypto import ED25519, ED25519ExportFormat
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.ec2instanceconnect.eicefetcher import (
     InstanceConnectEndpointRequestFetcher,
 )
@@ -225,7 +225,10 @@ class SshCommand(BasicCommand):
         # Validate ssh key exist (either use user defined or create new one)
         key_file = parsed_args.private_key_file
 
-        with tempfile.TemporaryDirectory() as tmp_dir:
+        fs = get_session_localfs(self._session)
+        # A private (0700) temp folder, removed on exit (read-only
+        # entries such as the 0400 key included).
+        with fs.temp_dir() as tmp_dir:
             if not key_file:
                 key_file = os.path.join(tmp_dir, 'private-key')
                 logger.debug('Generate new ssh key and upload')
@@ -235,10 +238,14 @@ class SshCommand(BasicCommand):
                     parsed_globals,
                 )
 
-                with open(key_file, 'wb') as fd:
+                # Created with the default mode (inside the 0700 folder),
+                # then made 0400, as before.
+                with fs.open_write(key_file) as fd:
                     fd.write(private_pem_bytes)
                     logger.debug('Generated temporary key file: %s', key_file)
-                os.chmod(key_file, 0o400)
+                fs.chmod(key_file, 0o400)
+            # Checked hand-off: ssh reads the key file.
+            key_file = fs.for_native(key_file, consumer='ssh')
 
             return self._ssh(
                 use_open_tunnel,

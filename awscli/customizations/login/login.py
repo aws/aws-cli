@@ -8,7 +8,6 @@ from awscrt.crypto import EC, ECType
 from botocore.configprovider import ConfiguredEndpointProvider
 from botocore.exceptions import ProfileNotFound
 from botocore.utils import (
-    JSONFileCache,
     LoginCredentialsLoader,
     get_login_token_cache_directory,
 )
@@ -18,6 +17,7 @@ from awscli.customizations.agenttoolkit.hint import (
     maybe_prompt_agent_toolkit,
 )
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.utils import (
@@ -36,6 +36,7 @@ from awscli.customizations.sso.utils import (
     validate_redirect_port,
 )
 from awscli.customizations.utils import load_all_regions, uni_print
+from awscli.localfs_adapters.cache import JSONFileCache
 from awscli.utils import is_stdin_a_tty
 
 DEFAULT_REGION_FOR_PROMPT = 'us-east-1'
@@ -86,12 +87,17 @@ class LoginCommand(BasicCommand):
         self._prompted_for_region = False
 
         if token_loader is None:
-            token_cache = JSONFileCache(get_login_token_cache_directory())
+            token_cache = JSONFileCache(
+                get_login_token_cache_directory(),
+                localfs=get_session_localfs(session),
+            )
             token_loader = LoginCredentialsLoader(token_cache)
         self._token_loader = token_loader
 
         if config_file_writer is None:
-            config_file_writer = ConfigFileWriter()
+            config_file_writer = ConfigFileWriter(
+                localfs=get_session_localfs(session)
+            )
         self._config_file_writer = config_file_writer
 
     def _run_main(self, parsed_args, parsed_globals):

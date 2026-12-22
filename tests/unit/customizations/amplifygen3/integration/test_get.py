@@ -166,8 +166,9 @@ class TestIntegrationGetCommand(unittest.TestCase):
         ]
         if open_side_effect is not None:
             patches.append(
+                # package.json is read through the file-system layer.
                 patch(
-                    'builtins.open',
+                    'awscli.customizations.amplifygen3._localfs.open_read',
                     side_effect=open_side_effect,
                 )
             )
@@ -175,8 +176,9 @@ class TestIntegrationGetCommand(unittest.TestCase):
             from unittest.mock import mock_open
 
             patches.append(
+                # package.json is read through the file-system layer.
                 patch(
-                    'builtins.open',
+                    'awscli.customizations.amplifygen3._localfs.open_read',
                     mock_open(read_data=open_read_data),
                 )
             )

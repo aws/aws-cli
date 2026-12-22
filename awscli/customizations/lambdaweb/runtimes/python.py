@@ -26,6 +26,7 @@ from awscli.customizations.lambdaweb.runtimes.base import (
     EntrySelection,
     Runtime,
     ScaffoldDocs,
+    open_source_text,
     validate_relative_entry,
 )
 from awscli.customizations.lambdaweb.utils import posix_relpath
@@ -229,7 +230,8 @@ def _entry_from_path(source_dir, value):
 def _object_name(source_dir, relpath):
     """Pick ``app`` or ``application`` from the module's definitions."""
     try:
-        with open(os.path.join(source_dir, relpath), encoding='utf-8') as f:
+        path = os.path.join(source_dir, relpath)
+        with open_source_text(path, 'utf-8') as f:
             text = f.read()
     except (OSError, UnicodeDecodeError):
         return 'app'
@@ -259,7 +261,7 @@ def _django_entry(source_dir):
     if not os.path.isfile(manage):
         return None
     try:
-        with open(manage, encoding='utf-8') as f:
+        with open_source_text(manage, 'utf-8') as f:
             match = _DJANGO_SETTINGS.search(f.read())
     except (OSError, UnicodeDecodeError):
         match = None
@@ -376,7 +378,7 @@ def _declared_dependencies(source_dir):
     requirements = os.path.join(source_dir, 'requirements.txt')
     if os.path.isfile(requirements):
         try:
-            with open(requirements, encoding='utf-8') as f:
+            with open_source_text(requirements, 'utf-8') as f:
                 lines = [line.strip() for line in f]
         except (OSError, UnicodeDecodeError):
             lines = []
@@ -404,7 +406,7 @@ def _declared_dependencies(source_dir):
     pyproject = os.path.join(source_dir, 'pyproject.toml')
     if os.path.isfile(pyproject):
         try:
-            with open(pyproject, encoding='utf-8') as f:
+            with open_source_text(pyproject, 'utf-8') as f:
                 text = f.read()
         except (OSError, UnicodeDecodeError):
             text = ''
@@ -484,7 +486,8 @@ def _foreign_wheels(dist_info_dirs, version):
     foreign = []
     for path in dist_info_dirs:
         try:
-            with open(os.path.join(path, 'WHEEL'), encoding='utf-8') as f:
+            wheel = os.path.join(path, 'WHEEL')
+            with open_source_text(wheel, 'utf-8') as f:
                 text = f.read()
         except (OSError, UnicodeDecodeError):
             continue

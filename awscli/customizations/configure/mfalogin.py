@@ -22,7 +22,10 @@ from botocore.exceptions import ClientError, ProfileNotFound
 
 from awscli.compat import compat_input
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.configure import profile_to_section
+from awscli.customizations.configure import (
+    get_session_localfs,
+    profile_to_section,
+)
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.errorformat import write_error
 
@@ -109,7 +112,9 @@ class ConfigureMFALoginCommand(BasicCommand):
             prompter = InteractiveMFAPrompter()
         self._prompter = prompter
         if config_writer is None:
-            config_writer = ConfigFileWriter()
+            config_writer = ConfigFileWriter(
+                localfs=get_session_localfs(session)
+            )
         self._config_writer = config_writer
 
     def _generate_profile_name_from_mfa(self, mfa_serial):

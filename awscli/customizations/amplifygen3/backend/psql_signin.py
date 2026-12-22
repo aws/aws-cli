@@ -26,7 +26,7 @@ import os
 import platform
 import re
 import shlex
-import shutil
+import stat
 import sys
 
 from botocore.config import Config
@@ -42,6 +42,7 @@ from botocore.exceptions import (
     TokenRetrievalError,
 )
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.api import configured_region
 from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
@@ -148,9 +149,9 @@ def write_service(name, fields, path):
     Returns whether an entry was replaced."""
     check_service_name(name)
     lines = []
-    if os.path.isfile(path):
-        with open(path, encoding='utf-8') as f:
-            lines = f.read().splitlines()
+    fs = _localfs.localfs()
+    if fs.is_file(path):
+        lines = _localfs.read_text(fs, path, encoding='utf-8').splitlines()
     kept, replaced, skipping = [], False, False
     for line in lines:
         header = re.fullmatch(r'\s*\[([^\]]*)\]\s*', line)
@@ -166,18 +167,26 @@ def write_service(name, fields, path):
     # A value runs to the end of its line, so nothing here is quoted.
     kept += [f'[{name}]', *(f'{key}={value}' for key, value in fields)]
     # Write through a symlink (a dotfiles repo) and keep the file's mode.
-    target = os.path.realpath(path)
-    os.makedirs(os.path.dirname(target), exist_ok=True)
+    # Not LocalFS.open_write(atomic=True), which would also fsync and, on
+    # Windows, fall back to an in-place copy when the rename is refused.
+    target = _localfs.write_target(fs, path)
+    fs.makedirs(os.path.dirname(target))
     partial = target + '.partial'
     try:
-        with open(partial, 'w', encoding='utf-8') as f:
-            f.write('\n'.join(kept) + '\n')
-        if os.path.isfile(target):
-            shutil.copymode(target, partial)
-        os.replace(partial, target)
+        _localfs.write_text(
+            fs,
+            partial,
+            '\n'.join(kept) + '\n',
+            encoding='utf-8',
+            atomic=False,
+        )
+        if fs.is_file(target):
+            # shutil.copymode(target, partial)
+            fs.chmod(partial, stat.S_IMODE(fs.stat(target).st_mode))
+        _localfs.replace(fs, partial, target)
     finally:
-        if os.path.exists(partial):
-            os.remove(partial)
+        if fs.exists(partial):
+            fs.remove(partial)
     return replaced
 
 
@@ -294,9 +303,12 @@ def duckdb_root_cert(session):
     ``sslrootcert=system`` as a file named "system" and fails, so the DuckDB
     conninfo names a file instead."""
     configured = session.get_config_variable('ca_bundle')
+    # Checked hand-off: DuckDB (libpq) opens the file.
+    fs = _localfs.localfs(session)
     if isinstance(configured, str) and configured:
-        return configured
-    return get_cert_path(True)
+        return fs.for_native(configured, consumer='DuckDB')
+    cert = get_cert_path(True)
+    return cert and fs.for_native(cert, consumer='DuckDB')
 
 
 def with_root_cert(fields, root_cert):

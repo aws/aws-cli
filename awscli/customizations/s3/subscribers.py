@@ -19,6 +19,7 @@ from botocore.utils import percent_encode_sequence
 from s3transfer.subscribers import BaseSubscriber
 
 from awscli.customizations.s3 import utils
+from awscli.localfs import get_localfs
 
 LOGGER = logging.getLogger(__name__)
 
@@ -198,8 +199,11 @@ class DeleteCopySourceObjectSubscriber(DeleteSourceObjectSubscriber):
 class DeleteSourceFileSubscriber(DeleteSourceSubscriber):
     """A subscriber which deletes a file."""
 
+    def __init__(self, localfs=None):
+        self._localfs = localfs or get_localfs(None)
+
     def _delete_source(self, future):
-        os.remove(future.meta.call_args.fileobj)
+        self._localfs.remove(future.meta.call_args.fileobj)
 
 
 class BaseProvideContentTypeSubscriber(BaseSubscriber):
@@ -245,11 +249,14 @@ class ProvideLastModifiedTimeSubscriber(OnDoneFilteredSubscriber):
 class DirectoryCreatorSubscriber(BaseSubscriber):
     """Creates a directory to download if it does not exist"""
 
+    def __init__(self, localfs=None):
+        self._localfs = localfs or get_localfs(None)
+
     def on_queued(self, future, **kwargs):
         d = os.path.dirname(future.meta.call_args.fileobj)
         try:
-            if not os.path.exists(d):
-                os.makedirs(d)
+            if not self._localfs.exists(d):
+                self._localfs.makedirs(d, exist_ok=False)
         except OSError as e:
             if not e.errno == errno.EEXIST:
                 raise CreateDirectoryError(

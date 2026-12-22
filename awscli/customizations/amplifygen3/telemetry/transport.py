@@ -18,6 +18,7 @@ from typing import Optional
 import urllib3
 from botocore.httpsession import get_cert_path
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.telemetry.metric import Metric
 
 LOG = logging.getLogger(__name__)
@@ -36,6 +37,12 @@ class TelemetryTransport:
         self._endpoint_url = endpoint_url
         # Use the session's ca_bundle, else the bundle the CLI ships
         self._ca_certs = get_cert_path(ca_bundle or True)
+        # Checked hand-off: urllib3 hands the CA file to OpenSSL. No session
+        # reaches the transport, so the default policy applies.
+        if self._ca_certs:
+            self._ca_certs = _localfs.localfs().for_native(
+                self._ca_certs, consumer='OpenSSL'
+            )
 
     def emit(self, metric: Metric) -> None:
         if self._endpoint_url is None:

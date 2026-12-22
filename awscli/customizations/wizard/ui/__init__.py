@@ -48,7 +48,11 @@ class FileCompleter(Completer):
         dirname, partial = os.path.split(path)
         full_dirname = os.path.expanduser(dirname)
         try:
-            children = os.listdir(full_dirname)
+            from awscli.localfs import get_localfs
+
+            # LocalFS.list_dir is a plain os.listdir; no policy applies to
+            # completion (and no session reaches the completer).
+            children = get_localfs(None).list_dir(full_dirname)
             for child in sorted(children):
                 if child.startswith(partial):
                     result = os.path.join(dirname, child)

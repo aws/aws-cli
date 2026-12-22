@@ -16,15 +16,26 @@ import re
 import jmespath
 
 from awscli.arguments import CustomArgument
-from awscli.compat import compat_open
+from awscli.compat import getpreferredencoding
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import get_localfs
 
 
-def resolve_given_outfile_path(path):
+def resolve_given_outfile_path(path, session=None):
     """Asserts that a path is writable and returns the expanded path"""
+    from awscli.localfs import PathKind
+
     if path is None:
         return
+    # LOCALFS-GAP: LocalFS.resolve expands ``~`` before ``$VAR``; this
+    # site expands ``$VAR`` first, so expansion stays here.
     outfile = os.path.expanduser(os.path.expandvars(path))
+    # Policy checks (containment, read-only) on the output path. Callers
+    # without a session (iam create-virtual-mfa-device) get the default
+    # policy.
+    get_localfs(session).resolve(outfile, kind=PathKind.OUTPUT_FILE)
+    # LOCALFS-GAP: no LocalFS query for "can I create a file here"
+    # (os.access on the parent folder).
     if not os.access(os.path.dirname(os.path.abspath(outfile)), os.W_OK):
         raise ParamValidationError('Unable to write to file: %s' % outfile)
     return outfile
@@ -120,7 +131,7 @@ class QueryOutFileArgument(StatefulArgument):
         return self._perm
 
     def add_to_params(self, parameters, value):
-        value = resolve_given_outfile_path(value)
+        value = resolve_given_outfile_path(value, session=self._session)
         super(QueryOutFileArgument, self).add_to_params(parameters, value)
         if self.value is not None:
             # Only register the event to save the argument if it is set
@@ -132,10 +143,20 @@ class QueryOutFileArgument(StatefulArgument):
         This method only saves the query data if the response code of
         the parsed result is < 300.
         """
+        from awscli.localfs import PathKind
+
         if is_parsed_result_successful(parsed):
             contents = jmespath.search(self.query, parsed)
-            with compat_open(
-                self.value, 'w', access_permissions=self.perm
+            fs = get_localfs(self._session)
+            # Same as compat_open(path, 'w', access_permissions=perm):
+            # truncate in place (not atomic), create with ``perm`` (minus
+            # the umask), compat_open's text encoding.
+            with fs.open_write(
+                fs.resolve(self.value, kind=PathKind.OUTPUT_FILE),
+                binary=False,
+                encoding=getpreferredencoding(),
+                mode=self.perm,
+                atomic=False,
             ) as fp:
                 # Don't write 'None' to a file -- write ''.
                 if contents is None:
@@ -149,7 +170,7 @@ class QueryOutFileArgument(StatefulArgument):
                 # retained here to preserve behavior of this argument always
                 # clobbering a preexisting file's permissions to the desired
                 # mode.
-                os.chmod(self.value, self.perm)
+                fs.chmod(self.value, self.perm)
 
 
 class NestedBlobArgumentHoister:

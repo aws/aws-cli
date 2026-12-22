@@ -358,9 +358,18 @@ class DebugPanelWidget:
             app.layout.focus(self._dialog_prev_focus)
 
         def ok_handler(*args, **kwargs):
+            from awscli.localfs import PathKind, get_localfs
+
             app = get_app()
             buffer = app.layout.get_buffer_by_name('debug_buffer')
-            with open(os.path.expanduser(textfield.text), 'w') as f:
+            # No session in the prompt UI; the default policy applies.
+            fs = get_localfs(None)
+            filename = os.path.expanduser(textfield.text)
+            with fs.open_write(
+                fs.resolve(filename, kind=PathKind.OUTPUT_FILE),
+                binary=False,
+                atomic=False,
+            ) as f:
                 f.write(buffer.document.text)
             textfield.text = default_filename
             app.layout.focus(textfield)

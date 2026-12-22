@@ -16,7 +16,6 @@ import collections.abc
 import http.client
 import json
 import logging
-import os
 import re
 import ssl
 import sys
@@ -43,6 +42,7 @@ from awscli.customizations.agentregistry.constants import (
     TOKEN_ENV_VAR,
     WANTED_SCOPES,
 )
+from awscli.localfs import PolicyViolation, get_localfs
 
 logger = logging.getLogger(__name__)
 
@@ -196,10 +196,12 @@ def _ssl_context(ca_bundle=None):
     """
     path = ca_bundle or get_cert_path(True)
     try:
-        if os.path.isdir(path):
+        # Checked hand-off: OpenSSL opens the bundle itself.
+        path = get_localfs().for_native(path, consumer='OpenSSL')
+        if get_localfs().is_dir(path):
             return ssl.create_default_context(capath=path)
         return ssl.create_default_context(cafile=path)
-    except OSError as e:
+    except (OSError, PolicyViolation) as e:
         raise AgentRegistryJWTError(
             f'Could not load the CA bundle {path}: {e}'
         )

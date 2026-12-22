@@ -128,6 +128,7 @@ def create_clidriver(args=None, event_hooks=None):
         )
     session = botocore.session.Session(event_hooks=event_hooks)
     _set_user_agent_for_session(session)
+    _register_localfs_data_loader(session)
     load_plugins(
         session.full_config.get('plugins', {}),
         event_hooks=session.get_component('event_emitter'),
@@ -137,6 +138,22 @@ def create_clidriver(args=None, event_hooks=None):
         session=session, error_handler=error_handlers_chain, debug=debug
     )
     return driver
+
+
+def _register_localfs_data_loader(session):
+    # Same lazy registration botocore does, but customer-supplied model
+    # files (~/.aws/models, AWS_DATA_PATH) are read through the shared
+    # file-system layer. Built-in models are read directly.
+    def _create():
+        from awscli.localfs import get_localfs
+        from awscli.localfs_adapters.loaders import create_localfs_loader
+
+        return create_localfs_loader(
+            session.get_config_variable('data_path'),
+            localfs=get_localfs(session),
+        )
+
+    session.lazy_register_component('data_loader', _create)
 
 
 def validate_auto_prompt_args_are_mutually_exclusive(args):
@@ -170,12 +187,18 @@ def resolve_auto_prompt_mode(args, session):
 
 
 def get_distribution_source():
+    from awscli.localfs import get_localfs
+
+    # Bootstrap: this runs while the session is being set up (user
+    # agent), before any command options are parsed. Packaged files, read
+    # with the default (environment) policy.
+    fs = get_localfs(None)
     data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
     for name in (INSTALL_FILENAME, METADATA_FILENAME):
         path = os.path.join(data_dir, name)
-        if not os.path.isfile(path):
+        if not fs.is_file(path):
             continue
-        with open(path) as f:
+        with fs.open_read(path, binary=False) as f:
             data = json.load(f)
         if 'distribution_source' in data:
             return data['distribution_source']

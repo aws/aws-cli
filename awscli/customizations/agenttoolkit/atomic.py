@@ -19,13 +19,11 @@ import logging
 import os
 import re
 import secrets
-import shutil
-import stat
-import sys
 import tempfile
 import time
 
 from awscli.compat import is_macos, is_windows
+from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -116,6 +114,14 @@ def _rename(src, dst):
     _call_with_windows_retry(os.rename, src, dst)
 
 
+# LOCALFS-GAP: LocalFS.open_write(atomic=True) can't stand in here yet. It
+# names the temp file ``.<name>.*.tmp`` (callers choose ``<prefix>*.tmp``),
+# writes through a symlink at ``path`` (this replaces it), falls back to an
+# in-place copy on a Windows PermissionError (this retries for a second,
+# then raises), creates new files with the umask applied (this keeps
+# mkstemp's 0600), and fsyncs. Proposed: open_write(..., atomic=True,
+# temp_prefix=None, temp_suffix='.tmp', link_at_target=None,
+# windows_replace='retry'|'copy', retry_timeout=1.0, fsync=True).
 def write_file_atomic(path, content, prefix, mode=None):
     """Replace ``path`` with ``content`` without ever leaving it partial.
 
@@ -138,23 +144,12 @@ def write_file_atomic(path, content, prefix, mode=None):
         raise
 
 
-def _clear_readonly_and_retry(func, path, _):
-    # Windows refuses to delete read-only files, so clear the flag and retry.
-    if not is_windows:
-        return
-    try:
-        os.chmod(path, stat.S_IWRITE)
-        func(path)
-    except OSError:
-        pass
-
-
 def _remove_tree(path):
     # Best effort. Anything left behind is removed by the next recover().
-    if sys.version_info >= (3, 12):
-        shutil.rmtree(path, onexc=_clear_readonly_and_retry)
-    else:
-        shutil.rmtree(path, onerror=_clear_readonly_and_retry)
+    # Windows refuses to delete read-only files: clear the flag and retry.
+    get_localfs().remove_tree(
+        path, ignore_errors=True, clear_readonly=is_windows
+    )
 
 
 def _sibling(live_dir, kind):
@@ -164,6 +159,12 @@ def _sibling(live_dir, kind):
     )
 
 
+# LOCALFS-GAP: folder swaps (staging dir, RENAME_EXCHANGE, backup/trash
+# siblings, recovery) have no LocalFS equivalent; rename() is os.replace on
+# files and resolves a link at the destination. Proposed:
+# LocalFS.replace_dir(staging, live, *, exchange=True, retry=...) plus
+# LocalFS.staging_dir(live, kind='staging') and a recover(live) helper that
+# understand the same sibling naming.
 def make_staging_dir(live_dir):
     """Create an empty staging directory next to ``live_dir``."""
     path = _sibling(live_dir, _STAGING)
@@ -217,8 +218,9 @@ def remove_dir(live_dir):
 
 def _find_leftovers(parent):
     """Return ``{name: (to_delete, backup_dirs)}`` found in ``parent``."""
+    fs = get_localfs()
     try:
-        entries = os.listdir(parent)
+        entries = fs.list_dir(parent)
     except (FileNotFoundError, NotADirectoryError):
         return {}
     leftovers = {}
@@ -227,7 +229,7 @@ def _find_leftovers(parent):
         if not match:
             continue
         path = os.path.join(parent, entry)
-        if not os.path.isdir(path) or os.path.islink(path):
+        if not fs.is_dir(path) or fs.is_link(path):
             continue
         to_delete, backups = leftovers.setdefault(
             match.group('name'), ([], [])

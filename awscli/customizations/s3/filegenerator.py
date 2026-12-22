@@ -27,8 +27,15 @@ from awscli.customizations.s3.utils import (
     find_dest_path_comp_key,
     get_file_stat,
 )
+from awscli.customizations.s3.fsadapter import localfs_with_follow
+from awscli.localfs import LocalFS, get_localfs
 
-_open = open
+
+def _open(path, mode, localfs=None):
+    # The link decision was made by the listing, relative to its root, so
+    # the readability probe follows the link the listing kept.
+    localfs = localfs or get_localfs(None)
+    return localfs.open_read(path, binary='b' in mode, follow=True)
 
 
 def is_special_file(path):
@@ -37,7 +44,7 @@ def is_special_file(path):
     file is a character special device, block special device, FIFO, or
     socket.
     """
-    mode = os.stat(path).st_mode
+    mode = LocalFS.stat(path).st_mode
     # Character special device.
     if stat.S_ISCHR(mode):
         return True
@@ -53,20 +60,21 @@ def is_special_file(path):
     return False
 
 
-def is_readable(path):
+def is_readable(path, localfs=None):
     """
     This function checks to see if a file or a directory can be read.
     This is tested by performing an operation that requires read access
     on the file or the directory.
     """
-    if os.path.isdir(path):
+    localfs = localfs or get_localfs(None)
+    if localfs.is_dir(path):
         try:
-            os.listdir(path)
+            localfs.list_dir(path)
         except OSError:
             return False
     else:
         try:
-            with _open(path, 'r') as fd:
+            with _open(path, 'r', localfs) as fd:
                 pass
         except OSError:
             return False
@@ -143,10 +151,16 @@ class FileGenerator:
         page_size=None,
         result_queue=None,
         request_parameters=None,
+        localfs=None,
+        skip_report=None,
     ):
         self._client = client
         self.operation_name = operation_name
         self.follow_symlinks = follow_symlinks
+        if localfs is None:
+            localfs = localfs_with_follow(bool(follow_symlinks))
+        self._localfs = localfs
+        self._skip_report = skip_report
         self.page_size = page_size
         self.result_queue = result_queue
         if not result_queue:
@@ -190,7 +204,7 @@ class FileGenerator:
         if src_type == 's3':
             file_stat_kwargs['response_data'] = extra_information
 
-    def list_files(self, path, dir_op):
+    def list_files(self, path, dir_op, _root=None):
         """
         This function yields the appropriate local file or local files
         under a directory depending on if the operation is on a directory.
@@ -199,9 +213,15 @@ class FileGenerator:
         outputs.  It yields the file's source path, size, and last
         update
         """
-        join, isdir, isfile = os.path.join, os.path.isdir, os.path.isfile
-        error, listdir = os.error, os.listdir
-        if not self.should_ignore_file(path):
+        # LOCALFS-GAP: LocalFS.walk yields os.walk order and has no
+        # per-entry warning hooks, so this keeps its own walk and asks
+        # the layer for each decision. Link decisions are relative to the
+        # path the command was given.
+        root = path if _root is None else _root
+        localfs = self._localfs
+        join, isdir = os.path.join, localfs.is_dir
+        listdir = localfs.list_dir
+        if not self.should_ignore_file(path, root):
             if not dir_op:
                 stats = self._safely_get_file_stats(path)
                 if stats:
@@ -220,7 +240,7 @@ class FileGenerator:
                 names = []
                 for name in listdir_names:
                     if not self.should_ignore_file_with_decoding_warnings(
-                        path, name
+                        path, name, root
                     ):
                         file_path = join(path, name)
                         if isdir(file_path):
@@ -236,7 +256,7 @@ class FileGenerator:
                         # means we need to recurse into this sub directory
                         # before yielding the rest of this directory's
                         # contents.
-                        for x in self.list_files(file_path, dir_op):
+                        for x in self.list_files(file_path, dir_op, root):
                             yield x
                     else:
                         stats = self._safely_get_file_stats(file_path)
@@ -274,7 +294,9 @@ class FileGenerator:
         """
         names.sort(key=lambda item: item.replace(os_sep, character))
 
-    def should_ignore_file_with_decoding_warnings(self, dirname, filename):
+    def should_ignore_file_with_decoding_warnings(
+        self, dirname, filename, root=None
+    ):
         """
         We can get a UnicodeDecodeError if we try to listdir(<unicode>) and
         can't decode the contents with sys.getfilesystemencoding().  In this
@@ -291,19 +313,29 @@ class FileGenerator:
             self.result_queue.put(warning)
             return True
         path = os.path.join(dirname, filename)
-        return self.should_ignore_file(path)
+        return self.should_ignore_file(path, root)
 
-    def should_ignore_file(self, path):
+    def should_ignore_file(self, path, root=None):
         """
         This function checks whether a file should be ignored in the
         file generation process.  This includes symlinks that are not to be
         followed and files that generate warnings.
+
+        ``root`` is the path the listing started from; links are judged
+        relative to it.
         """
-        if not self.follow_symlinks:
-            if os.path.isdir(path) and path.endswith(os.sep):
+        localfs = self._localfs
+        if not localfs.policy.follows_links:
+            link_path = path
+            if localfs.is_dir(path) and path.endswith(os.sep):
                 # Trailing slash must be removed to check if it is a symlink.
-                path = path[:-1]
-            if os.path.islink(path):
+                link_path = path[:-1]
+            reason = localfs.link_decision(
+                link_path, root, current_dir=os.path.dirname(link_path)
+            )
+            if reason is not None:
+                if self._skip_report is not None:
+                    self._skip_report.add(link_path, reason)
                 return True
         warning_triggered = self.triggers_warning(path)
         if warning_triggered:
@@ -320,7 +352,7 @@ class FileGenerator:
         checks for files that do not exist and files that the user does
         not have read access.
         """
-        if not os.path.exists(path):
+        if not self._localfs.exists(path):
             warning = create_warning(path, "File does not exist.")
             self.result_queue.put(warning)
             return True
@@ -335,7 +367,7 @@ class FileGenerator:
             )
             self.result_queue.put(warning)
             return True
-        if not is_readable(path):
+        if not is_readable(path, self._localfs):
             warning = create_warning(path, "File/Directory is not readable.")
             self.result_queue.put(warning)
             return True

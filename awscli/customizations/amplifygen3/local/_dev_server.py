@@ -42,6 +42,7 @@ import threading
 import time
 from collections import namedtuple
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.local._config import CONFIG_FILENAME
 from awscli.customizations.amplifygen3.local._shared import (
     ensure_local_config_gitignored,
@@ -182,8 +183,9 @@ def _update(project_dir, update):
     """
     path = _config_path(project_dir)
     try:
-        if path.exists():
-            doc = json.loads(path.read_text())
+        fs = _localfs.localfs()
+        if fs.exists(path):
+            doc = json.loads(_localfs.read_text(fs, path))
             if not isinstance(doc, dict):
                 # Not ours to rewrite: the file is left as it is, as `run` leaves
                 # it when it records the dev server's port.

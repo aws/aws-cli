@@ -11,13 +11,37 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-import os
 import subprocess
 import sys
-import tempfile
 
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.emr import constants, emrutils, sshutils
 from awscli.customizations.emr.command import Command
+from awscli.localfs import PolicyNotEnforceable, SkipReport, SymlinkMode
+
+
+def _for_scp_source(fs, path):
+    """Checked hand-off of a local path that ``scp -r`` reads.
+
+    ``for_native`` checks only the path itself; ``scp -r`` also follows
+    every link inside a folder. Under a policy that does not follow
+    links, a folder holding links is refused.
+    """
+    # LOCALFS-GAP: for_native has no way to say the consumer walks the
+    # folder recursively and follows links (scp -r, docker build, zip
+    # tools). Proposed: for_native(path, recursive=True) running this
+    # check.
+    path = fs.for_native(path, root=path, consumer='scp')
+    if fs.policy.symlinks is not SymlinkMode.FOLLOW and fs.is_dir(path):
+        report = SkipReport()
+        for _ in fs.walk(path, report=report):
+            pass
+        if report:
+            raise PolicyNotEnforceable(
+                f'{report.items[0][0]} is a symbolic link and scp would '
+                'follow it.'
+            )
+    return path
 
 KEY_PAIR_FILE_HELP_TEXT = (
     '\nA value for the variable Key Pair File '
@@ -119,22 +143,26 @@ class Socks(Command):
                 cluster_id=parsed_args.cluster_id,
             )
 
+            fs = get_session_localfs(self._session)
             key_file = parsed_args.key_pair_file
             sshutils.validate_ssh_with_key_file(key_file)
-            f = tempfile.NamedTemporaryFile(delete=False)
+            # Checked hand-off: ssh/putty read the key file.
+            key_file = fs.for_native(key_file, consumer='ssh')
+            # Created and never removed, as before.
+            f = fs.named_temp_file(delete=False)
             if emrutils.which('ssh') or emrutils.which('ssh.exe'):
                 ssh_options = _build_ssh_options(parsed_args.ssh_options)
                 command = ['ssh'] + ssh_options + [
                     '-o', 'ServerAliveInterval=10',
                     '-ND', '8157',
-                    '-i', parsed_args.key_pair_file,
+                    '-i', key_file,
                     constants.SSH_USER + '@' + master_dns,
                 ]
             else:
                 if parsed_args.ssh_options:
                     sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
                 command = [
-                    'putty', '-ssh', '-i', parsed_args.key_pair_file,
+                    'putty', '-ssh', '-i', key_file,
                     constants.SSH_USER + '@' + master_dns,
                     '-N', '-D', '8157',
                 ]
@@ -178,14 +206,17 @@ class SSH(Command):
             cluster_id=parsed_args.cluster_id,
         )
 
+        fs = get_session_localfs(self._session)
         key_file = parsed_args.key_pair_file
         sshutils.validate_ssh_with_key_file(key_file)
-        f = tempfile.NamedTemporaryFile(delete=False)
+        # Checked hand-off: ssh/putty read the key file.
+        key_file = fs.for_native(key_file, consumer='ssh')
+        f = fs.named_temp_file(delete=False)
         if emrutils.which('ssh') or emrutils.which('ssh.exe'):
             ssh_options = _build_ssh_options(parsed_args.ssh_options)
             command = ['ssh'] + ssh_options + [
                 '-o', 'ServerAliveInterval=10',
-                '-i', parsed_args.key_pair_file,
+                '-i', key_file,
                 constants.SSH_USER + '@' + master_dns,
                 '-t',
             ]
@@ -195,7 +226,7 @@ class SSH(Command):
             if parsed_args.ssh_options:
                 sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
             command = [
-                'putty', '-ssh', '-i', parsed_args.key_pair_file,
+                'putty', '-ssh', '-i', key_file,
                 constants.SSH_USER + '@' + master_dns, '-t',
             ]
             if parsed_args.command:
@@ -207,7 +238,7 @@ class SSH(Command):
         f.close()
         print(' '.join(command))
         rc = subprocess.call(command)
-        os.remove(f.name)
+        fs.remove(f.name)
         return rc
 
 
@@ -247,21 +278,26 @@ class Put(Command):
             cluster_id=parsed_args.cluster_id,
         )
 
+        fs = get_session_localfs(self._session)
         key_file = parsed_args.key_pair_file
         sshutils.validate_scp_with_key_file(key_file)
+        # Checked hand-off: scp/pscp read the key file and the local
+        # source (recursively).
+        key_file = fs.for_native(key_file, consumer='scp')
+        src = _for_scp_source(fs, parsed_args.src)
         if emrutils.which('scp') or emrutils.which('scp.exe'):
             ssh_options = _build_ssh_options(parsed_args.ssh_options)
             command = ['scp', '-r'] + ssh_options + [
-                '-i', parsed_args.key_pair_file,
-                parsed_args.src,
+                '-i', key_file,
+                src,
                 constants.SSH_USER + '@' + master_dns,
             ]
         else:
             if parsed_args.ssh_options:
                 sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
             command = [
-                'pscp', '-scp', '-r', '-i', parsed_args.key_pair_file,
-                parsed_args.src, constants.SSH_USER + '@' + master_dns,
+                'pscp', '-scp', '-r', '-i', key_file,
+                src, constants.SSH_USER + '@' + master_dns,
             ]
 
         if parsed_args.dest:
@@ -307,26 +343,31 @@ class Get(Command):
             cluster_id=parsed_args.cluster_id,
         )
 
+        fs = get_session_localfs(self._session)
         key_file = parsed_args.key_pair_file
         sshutils.validate_scp_with_key_file(key_file)
+        # Checked hand-off: scp/pscp read the key file and write the
+        # local destination.
+        key_file = fs.for_native(key_file, consumer='scp')
         if emrutils.which('scp') or emrutils.which('scp.exe'):
             ssh_options = _build_ssh_options(parsed_args.ssh_options)
             command = ['scp', '-r'] + ssh_options + [
-                '-i', parsed_args.key_pair_file,
+                '-i', key_file,
                 constants.SSH_USER + '@' + master_dns + ':' + parsed_args.src,
             ]
         else:
             if parsed_args.ssh_options:
                 sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
             command = [
-                'pscp', '-scp', '-r', '-i', parsed_args.key_pair_file,
+                'pscp', '-scp', '-r', '-i', key_file,
                 constants.SSH_USER + '@' + master_dns + ':' + parsed_args.src,
             ]
 
         if parsed_args.dest:
-            command.append(parsed_args.dest)
+            dest = parsed_args.dest
         else:
-            command.append(parsed_args.src.split('/')[-1])
+            dest = parsed_args.src.split('/')[-1]
+        command.append(fs.for_native(dest, write=True, consumer='scp'))
         print(' '.join(command))
         rc = subprocess.call(command)
         return rc

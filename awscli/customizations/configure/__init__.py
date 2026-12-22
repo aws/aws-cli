@@ -10,11 +10,14 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import os
 import sys
 
 from awscli.compat import is_windows, shlex
 from awscli.customizations.utils import uni_print
+
+# The invocation's LocalFS for a session. get_localfs falls back to the
+# bootstrap policy for test fakes and mock sessions.
+from awscli.localfs import get_localfs as get_session_localfs
 
 NOT_SET = '<not set>'
 PREDEFINED_SECTION_NAMES = 'plugins'
@@ -73,18 +76,21 @@ PERMISSIONS_WARNING_TEMPLATE = (
 )
 
 
-def warn_if_permissive(file_path, err_stream=None):
+def warn_if_permissive(file_path, err_stream=None, localfs=None):
     if is_windows:
         return
 
-    if not os.path.isfile(file_path):
+    if localfs is None:
+        localfs = get_session_localfs(None)
+
+    if not localfs.is_file(file_path):
         return
 
     if err_stream is None:
         err_stream = sys.stderr
 
     try:
-        file_mode = os.stat(file_path).st_mode
+        file_mode = localfs.stat(file_path).st_mode
         if is_overly_permissive(file_mode, 0o700):
             uni_print(
                 PERMISSIONS_WARNING_TEMPLATE.format(

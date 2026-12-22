@@ -1272,17 +1272,17 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
             contents = f.read()
         self.assertEqual(contents, original_content)
 
-    @mock.patch('os.unlink')
-    def test_atomic_write_cleans_up_tmp_on_replace_failure(self, mock_unlink):
+    def test_atomic_write_cleans_up_tmp_on_replace_failure(self):
         self.file_creator.create_file(
             '.npmrc', 'registry=https://example.com/\n')
+        dirname = os.path.dirname(self.test_npmrc_path)
         with mock.patch('os.replace', side_effect=OSError('replace failed')):
             with self.assertRaises(OSError):
                 self.test_subject._write_npmrc_value(
                     self.auth_token_key, self.auth_token, self.test_npmrc_path)
-        mock_unlink.assert_called_once()
-        unlinked_path = mock_unlink.call_args[0][0]
-        self.assertIn('.npmrc.tmp.', unlinked_path)
+        tmp_files = [f for f in os.listdir(dirname)
+                     if '.npmrc.tmp.' in f]
+        self.assertEqual(tmp_files, [])
 
     def test_atomic_write_no_tmp_file_left_after_success(self):
         self.file_creator.create_file(
@@ -1295,34 +1295,41 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.assertEqual(tmp_files, [])
 
     @skip_if_windows("Unix file permissions are not supported on Windows.")
-    def test_create_tmp_file_returns_fd_and_path(self):
+    def test_write_tmp_file_returns_path(self):
         dirname = self.file_creator.rootdir
-        fd, tmp_path = self.test_subject._create_tmp_file(dirname)
+        tmp_path = self.test_subject._write_tmp_file(dirname, 'a=b\n')
         try:
             self.assertTrue(tmp_path.startswith(dirname))
             self.assertIn('.npmrc.tmp.', tmp_path)
             file_mode = os.stat(tmp_path).st_mode
             self.assertEqual(stat.S_IMODE(file_mode), 0o600)
+            with open(tmp_path) as f:
+                self.assertEqual(f.read(), 'a=b\n')
         finally:
-            os.close(fd)
             os.unlink(tmp_path)
 
-    def test_create_tmp_file_retries_on_collision(self):
+    def test_write_tmp_file_retries_on_collision(self):
         dirname = self.file_creator.rootdir
-        fd1, path1 = self.test_subject._create_tmp_file(dirname)
-        fd2, path2 = self.test_subject._create_tmp_file(dirname)
+        with mock.patch(
+            'secrets.token_hex', side_effect=['a' * 16, 'a' * 16, 'b' * 16]
+        ):
+            path1 = self.test_subject._write_tmp_file(dirname, 'first')
+            path2 = self.test_subject._write_tmp_file(dirname, 'second')
         try:
             self.assertNotEqual(path1, path2)
+            self.assertIn('b' * 16, path2)
+            with open(path1) as f:
+                self.assertEqual(f.read(), 'first')
         finally:
-            os.close(fd1)
-            os.close(fd2)
             os.unlink(path1)
             os.unlink(path2)
 
-    def test_create_tmp_file_raises_after_max_retries(self):
+    def test_write_tmp_file_raises_after_max_retries(self):
         with mock.patch('os.open', side_effect=FileExistsError('exists')):
             with self.assertRaises(RuntimeError):
-                self.test_subject._create_tmp_file(self.file_creator.rootdir)
+                self.test_subject._write_tmp_file(
+                    self.file_creator.rootdir, 'contents'
+                )
 
 
 class TestPipLogin(unittest.TestCase):

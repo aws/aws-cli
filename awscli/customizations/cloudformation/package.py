@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 
 import json
+import locale
 import logging
 import os
 import sys
@@ -23,6 +24,7 @@ from awscli.customizations.cloudformation.artifact_exporter import Template
 from awscli.customizations.cloudformation.yamlhelper import yaml_dump
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.s3uploader import S3Uploader
+from awscli.localfs import PathKind, SkipReport, get_localfs, path_arg
 
 LOG = logging.getLogger(__name__)
 
@@ -46,14 +48,15 @@ class PackageCommand(BasicCommand):
     )
 
     ARG_TABLE = [
-        {
-            'name': 'template-file',
-            'required': True,
-            'help_text': (
+        path_arg(
+            'template-file',
+            kind=PathKind.INPUT_FILE,
+            required=True,
+            help_text=(
                 'The path where your AWS CloudFormation'
                 ' template is located.'
             ),
-        },
+        ),
         {
             'name': 's3-bucket',
             'required': True,
@@ -78,15 +81,16 @@ class PackageCommand(BasicCommand):
                 ' to encrypt artifacts that are at rest in the S3 bucket.'
             ),
         },
-        {
-            "name": "output-template-file",
-            "help_text": (
+        path_arg(
+            "output-template-file",
+            kind=PathKind.OUTPUT_FILE,
+            help_text=(
                 "The path to the file where the command writes the"
                 " output AWS CloudFormation template. If you don't specify"
                 " a path, the command writes the template to the standard"
                 " output."
             ),
-        },
+        ),
         {
             "name": "use-json",
             "action": "store_true",
@@ -124,11 +128,16 @@ class PackageCommand(BasicCommand):
             region_name=parsed_globals.region,
             verify=parsed_globals.verify_ssl,
         )
+        self._fs = get_localfs(self._session).with_command_args(parsed_args)
+        self._report = SkipReport()
 
-        template_path = parsed_args.template_file
-        if not os.path.isfile(template_path):
+        # --template-file is relative to the current folder.
+        template = self._fs.resolve(
+            parsed_args.template_file, kind=PathKind.INPUT_FILE
+        )
+        if not self._fs.is_file(template):
             raise exceptions.InvalidTemplatePathError(
-                template_path=template_path
+                template_path=template.original
             )
 
         bucket = parsed_args.s3_bucket
@@ -139,29 +148,45 @@ class PackageCommand(BasicCommand):
             parsed_args.s3_prefix,
             parsed_args.kms_key_id,
             parsed_args.force_upload,
+            fs=self._fs,
         )
         # attach the given metadata to the artifacts to be uploaded
         self.s3_uploader.artifact_metadata = parsed_args.metadata
 
         output_file = parsed_args.output_template_file
         use_json = parsed_args.use_json
-        exported_str = self._export(template_path, use_json)
+        exported_str = self._export(template.path, use_json)
+        self._fs.emit(self._report)
 
         sys.stdout.write("\n")
         self.write_output(output_file, exported_str)
 
         if output_file:
+            output = self._fs.resolve(output_file, kind=PathKind.OUTPUT_FILE)
             msg = self.MSG_PACKAGED_TEMPLATE_WRITTEN.format(
-                output_file_name=output_file,
-                output_file_path=os.path.abspath(output_file),
+                output_file_name=output.original,
+                output_file_path=output.absolute,
             )
             sys.stdout.write(msg)
 
         sys.stdout.flush()
         return 0
 
+    def _get_fs(self):
+        fs = getattr(self, '_fs', None)
+        if fs is None:
+            fs = self._fs = get_localfs(self._session)
+        return fs
+
     def _export(self, template_path, use_json):
-        template = Template(template_path, os.getcwd(), self.s3_uploader)
+        fs = self._get_fs()
+        template = Template(
+            template_path,
+            os.getcwd(),
+            self.s3_uploader,
+            fs=fs,
+            report=getattr(self, '_report', None),
+        )
         exported_template = template.export()
 
         if use_json:
@@ -178,5 +203,19 @@ class PackageCommand(BasicCommand):
             sys.stdout.write(data)
             return
 
-        with open(output_file_name, "w") as fp:
-            fp.write(data)
+        # Plain open(..., "w") semantics: locale encoding, truncated in
+        # place, default permissions.
+        try:
+            with self._get_fs().open_write(
+                output_file_name,
+                binary=False,
+                encoding=locale.getpreferredencoding(False),
+            ) as fp:
+                fp.write(data)
+        except OSError as e:
+            # LOCALFS-GAP: OSError names the absolute path; keep the
+            # name as given, like open() did.
+            given = getattr(output_file_name, 'original', output_file_name)
+            if e.filename == os.path.abspath(given):
+                e.filename = given
+            raise

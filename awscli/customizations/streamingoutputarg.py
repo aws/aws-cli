@@ -13,6 +13,7 @@
 from botocore.model import Shape
 
 from awscli.arguments import BaseCLIArgument
+from awscli.localfs import get_localfs
 
 
 def register_streaming_output_arg(event_emitter):
@@ -109,9 +110,18 @@ class StreamingOutputArgument(BaseCLIArgument):
             # error handler print out an error message.  We have no
             # file to save in this situation.
             return
+        from awscli.localfs import PathKind
+
         body = parsed[self._response_key]
         buffer_size = self._buffer_size
-        with open(self._output_file, 'wb') as fp:
+        fs = get_localfs(self._session)
+        # Same as open(path, 'wb'): truncated in place, not atomic, so a
+        # failed download leaves a partial file as before.
+        with fs.open_write(
+            fs.resolve(self._output_file, kind=PathKind.OUTPUT_FILE),
+            binary=True,
+            atomic=False,
+        ) as fp:
             data = body.read(buffer_size)
             while data:
                 fp.write(data)

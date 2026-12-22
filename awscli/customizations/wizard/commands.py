@@ -13,6 +13,7 @@
 from awscli.customizations.commands import BasicCommand, BasicHelp
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.wizard.loader import WizardLoader
+from awscli.localfs import get_localfs
 
 
 def register_wizard_commands(event_handlers):
@@ -32,9 +33,10 @@ def _register_wizards_for_commands(commands, event_handlers):
 
 
 def _add_wizard_command(session, command_object, command_table, **kwargs):
+
     cmd = TopLevelWizardCommand(
         session=session,
-        loader=WizardLoader(),
+        loader=WizardLoader(fs=get_localfs(session)),
         parent_command=command_object.name,
     )
     command_table['wizard'] = cmd

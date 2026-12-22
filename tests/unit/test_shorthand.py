@@ -231,7 +231,7 @@ def test_parse(data, expected):
 
 
 class TestShorthandParserParamFile:
-    @patch('awscli.paramfile.compat_open')
+    @patch('awscli.localfs.core.LocalFS.open_read')
     @pytest.mark.parametrize(
         'file_contents, data, expected',
         (
@@ -268,7 +268,7 @@ class TestShorthandParserParamFile:
         result = shorthand.ShorthandParser().parse(data)
         assert result == expected
 
-    @patch('awscli.paramfile.compat_open')
+    @patch('awscli.localfs.core.LocalFS.open_read')
     def test_paramfile_list(self, mock_compat_open):
         f1_contents = 'file-contents123'
         f2_contents = 'contents2'

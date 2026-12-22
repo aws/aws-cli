@@ -35,6 +35,7 @@ from awscli.customizations.agentregistry import (
 )
 from awscli.customizations.agentregistry.sign_out import SignOutCommand
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import core as localfs_core
 from tests.unit.customizations.agentregistry.utils import make_jwt
 
 ENDPOINT = 'https://agent-registry.us-west-2.api.aws'
@@ -619,7 +620,7 @@ def test_exactly_one_of_registry_id_and_all(revoke, kwargs):
 def test_failure_to_delete_is_reported(revoke, capsys):
     _signed_in()
     with patch.object(
-        sign_out.os, 'remove', side_effect=PermissionError('denied')
+        localfs_core.os, 'remove', side_effect=PermissionError('denied')
     ):
         assert _run(REG)[0] == 1
     err = capsys.readouterr().err

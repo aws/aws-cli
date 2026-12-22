@@ -13,7 +13,9 @@ from awscli.customizations.cloudtrail.utils import (
     parse_date,
 )
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import get_session_localfs
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import PathKind
 
 SIGN_FILE_NAME = "result_sign.json"
 
@@ -116,15 +118,28 @@ class BaseSignFileProvider(ABC):
             )
 
 
+def _open_local_input(fs, file_path, binary):
+    # Opened as given, as open() did; OSErrors name the path as given.
+    return fs.open_read(
+        fs.resolve(file_path, kind=PathKind.INPUT_FILE),
+        binary=binary,
+        encoding=None,
+    )
+
+
 class LocalSignFileProvider(BaseSignFileProvider):
     def __init__(
         self,
         local_path_prefix=None,
+        localfs=None,
     ):
         self._local_path_prefix = local_path_prefix
+        self._localfs = localfs
 
     def provide_sign_file(self):
-        with open(path.join(self._local_path_prefix, SIGN_FILE_NAME)) as f:
+        fs = getattr(self, '_localfs', None) or get_session_localfs(None)
+        sign_file_path = path.join(self._local_path_prefix, SIGN_FILE_NAME)
+        with _open_local_input(fs, sign_file_path, binary=False) as f:
             sign_file = self._load_sign_file(f.read())
 
         return sign_file
@@ -214,15 +229,23 @@ class LocalExportFilesHashValidator(BaseExportFilesHashValidator):
     def __init__(
         self,
         local_path_prefix=None,
+        localfs=None,
     ):
         self.local_path_prefix = local_path_prefix
+        self._localfs = localfs
 
     def validate_export_files(self, sign_file):
         self._validate_number_of_files(sign_file)
 
+        fs = getattr(self, '_localfs', None) or get_session_localfs(None)
         for file_info in sign_file["files"]:
-            with open(
-                path.join(self.local_path_prefix, file_info["fileName"]), "rb"
+            # fileName comes from the sign file; joined as before. A
+            # containment policy checks the joined path.
+            export_path = path.join(
+                self.local_path_prefix, file_info["fileName"]
+            )
+            with _open_local_input(
+                fs, export_path, binary=True
             ) as export_file:
                 self._validate_hash_value(
                     export_file,
@@ -394,11 +417,12 @@ class CloudTrailVerifyQueryResult(BasicCommand):
                 s3_path_prefix=s3_prefix,
             )
         else:
+            fs = get_session_localfs(self._session)
             sign_file_provider = LocalSignFileProvider(
-                local_path_prefix=local_export_path
+                local_path_prefix=local_export_path, localfs=fs
             )
             export_file_hash_validator = LocalExportFilesHashValidator(
-                local_path_prefix=local_export_path
+                local_path_prefix=local_export_path, localfs=fs
             )
 
         return (

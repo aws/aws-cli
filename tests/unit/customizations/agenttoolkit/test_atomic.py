@@ -316,28 +316,17 @@ def test_swap_removes_read_only_old_files(live, swap_mode):
     assert _leftovers(live.parent) == []
 
 
-def test_remove_tree_clears_read_only_flag_on_windows(tmp_path):
-    path = tmp_path / 'f'
-    path.write_text('x')
-    remove = Mock()
+@pytest.mark.parametrize('windows', [True, False])
+def test_remove_tree_clears_read_only_flag_only_on_windows(tmp_path, windows):
+    fs = Mock()
     with (
-        patch.object(atomic, 'is_windows', True),
-        patch.object(atomic.os, 'chmod') as chmod,
+        patch.object(atomic, 'is_windows', windows),
+        patch.object(atomic, 'get_localfs', return_value=fs),
     ):
-        atomic._clear_readonly_and_retry(remove, str(path), None)
-    chmod.assert_called_once_with(str(path), stat.S_IWRITE)
-    remove.assert_called_once_with(str(path))
-
-
-def test_remove_tree_does_not_chmod_on_posix(tmp_path):
-    remove = Mock()
-    with (
-        patch.object(atomic, 'is_windows', False),
-        patch.object(atomic.os, 'chmod') as chmod,
-    ):
-        atomic._clear_readonly_and_retry(remove, str(tmp_path), None)
-    chmod.assert_not_called()
-    remove.assert_not_called()
+        atomic._remove_tree(str(tmp_path))
+    fs.remove_tree.assert_called_once_with(
+        str(tmp_path), ignore_errors=True, clear_readonly=windows
+    )
 
 
 def test_recover_finishes_interrupted_remove(live):

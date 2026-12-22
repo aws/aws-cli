@@ -83,11 +83,22 @@ class CLISessionDatabaseConnection:
     """
     _ENABLE_WAL = 'PRAGMA journal_mode=WAL'
 
-    def __init__(self, connection=None, cache_dir=None):
+    def __init__(self, connection=None, cache_dir=None, fs=None):
+        if fs is None:
+            from awscli.localfs import get_localfs
+
+            # Built from a factory with no session; the default policy
+            # applies.
+            fs = get_localfs(None)
+        self._fs = fs
         self._cache_dir = cache_dir or _CACHE_DIR
         self._ensure_cache_dir()
         self._connection = connection or sqlite3.connect(
-            self._cache_dir / _DATABASE_FILENAME,
+            self._fs.for_native(
+                self._cache_dir / _DATABASE_FILENAME,
+                write=True,
+                consumer='sqlite3',
+            ),
             check_same_thread=False,
             isolation_level=None,
         )
@@ -108,7 +119,8 @@ class CLISessionDatabaseConnection:
             return sqlite3.Cursor(self._connection)
 
     def _ensure_cache_dir(self):
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
+        # Same as Path.mkdir(parents=True, exist_ok=True).
+        self._fs.makedirs(self._cache_dir, mode=0o777, exist_ok=True)
 
     def _ensure_database_setup(self):
         self._create_session_table()

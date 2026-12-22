@@ -13,6 +13,8 @@
 import os
 import re
 
+from awscli.localfs import PathKind, get_localfs
+
 from . import SectionNotFoundError, warn_if_permissive
 
 
@@ -23,6 +25,19 @@ class ConfigFileWriter:
         r'\s*(?P<vi>[:=])\s*'
         r'(?P<value>.*)$'
     )  # fmt: skip
+
+    def __init__(self, localfs=None):
+        # Callers with a session pass get_localfs(session); others get
+        # the default policy on first use.
+        self._localfs = localfs
+
+    @property
+    def _fs(self):
+        # getattr: subclasses written before __init__ existed may not
+        # call it.
+        if getattr(self, '_localfs', None) is None:
+            self._localfs = get_localfs(None)
+        return self._localfs
 
     def _validate_no_newlines_or_carriage_returns(
         self,
@@ -101,36 +116,55 @@ class ConfigFileWriter:
                             f"returns are not allowed."
                         )
                     )
-        if not os.path.isfile(config_filename):
-            self._create_file(config_filename)
-            self._write_new_section(section_name, new_values, config_filename)
+        fs = self._fs
+        # Opened as given (not normalized to an absolute path), so the
+        # file and the error messages are the same as with open().
+        config_path = fs.resolve(config_filename, kind=PathKind.OUTPUT_FILE)
+        if not fs.is_file(config_path):
+            self._create_file(config_path)
+            self._write_new_section(section_name, new_values, config_path)
             return
-        with open(config_filename) as f:
+        with fs.open_read(
+            config_path, binary=False
+        ) as f:
             contents = f.readlines()
         # We can only update a single section at a time so we first need
         # to find the section in question
         try:
             self._update_section_contents(contents, section_name, new_values)
-            with open(config_filename, 'w') as f:
+            # In-place truncate and rewrite (not atomic), through a
+            # symlinked config file.
+            # open_write resolves a symlink itself; errors name the path
+            # given, as open() did.
+            with fs.open_write(
+                config_path,
+                binary=False,
+            ) as f:
                 f.write(''.join(contents))
         except SectionNotFoundError:
-            self._write_new_section(section_name, new_values, config_filename)
+            self._write_new_section(section_name, new_values, config_path)
         if check_permissions:
             warn_if_permissive(config_filename)
 
     def _create_file(self, config_filename):
         # Create the file as well as the parent dir if needed.
-        dirname = os.path.split(config_filename)[0]
-        if not os.path.isdir(dirname):
-            os.makedirs(dirname)
-        with os.fdopen(
-            os.open(config_filename, os.O_WRONLY | os.O_CREAT, 0o600), 'w'
+        fs = self._fs
+        dirname = os.path.split(os.fspath(config_filename))[0]
+        # The parent of the path as given (not of a symlink's target) is
+        # created, with the default mode, so open_write(create_parents=)
+        # is not used here.
+        if not fs.is_dir(dirname):
+            # A bare relative file name fails here, as before.
+            fs.makedirs(dirname, exist_ok=False)
+        # O_WRONLY|O_CREAT, 0600 at creation, no truncation.
+        with fs.open_write(
+            config_filename, mode=0o600, truncate=False
         ):
             pass
 
     def _check_file_needs_newline(self, filename):
         # check if the last byte is a newline
-        with open(filename, 'rb') as f:
+        with self._fs.open_read(filename) as f:
             # check if the file is empty
             f.seek(0, os.SEEK_END)
             if not f.tell():
@@ -141,7 +175,11 @@ class ConfigFileWriter:
 
     def _write_new_section(self, section_name, new_values, config_filename):
         needs_newline = self._check_file_needs_newline(config_filename)
-        with open(config_filename, 'a') as f:
+        with self._fs.open_write(
+            config_filename,
+            binary=False,
+            append=True,
+        ) as f:
             if needs_newline:
                 f.write('\n')
             f.write(f'[{section_name}]\n')

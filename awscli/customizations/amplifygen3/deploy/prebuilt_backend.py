@@ -36,6 +36,7 @@ import zipfile
 import zlib
 from urllib.parse import urlparse
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.constants import (
     BACKEND_PUBLISHABLE_KEY_ENV,
@@ -110,26 +111,32 @@ def holds_text(source_type, path, text, archived=None):
 def _files_hold(archived, needle):
     budget = MAX_TOTAL_BYTES
     skipped_big = False
+    fs = _localfs.localfs()
     for name, path in archived:
         if SKIPPED_DIRS.intersection(name.split('/')[:-1]):
             continue
-        size = os.path.getsize(path)
+        size = fs.getsize(path)
         if size > MAX_FILE_BYTES:
             skipped_big = True
             continue
         budget -= size
         if budget < 0:
             return UNKNOWN
-        with open(path, 'rb') as f:
-            if needle in f.read():
-                return FOUND
+        if needle in _localfs.read_bytes(fs, path):
+            return FOUND
     return UNKNOWN if skipped_big else MISSING
 
 
 def _zip_holds(path, needle):
     budget = MAX_TOTAL_BYTES
     skipped_big = False
-    with zipfile.ZipFile(path) as archive:
+    # The archive is opened through the file-system layer, and zipfile
+    # reads it from the handle.
+    fs = _localfs.localfs()
+    with (
+        _localfs.open_read(fs, path) as handle,
+        zipfile.ZipFile(handle) as archive,
+    ):
         for info in archive.infolist():
             parts = info.filename.replace('\\', '/').split('/')
             if info.is_dir() or SKIPPED_DIRS.intersection(parts[:-1]):

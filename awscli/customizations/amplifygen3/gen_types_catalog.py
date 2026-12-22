@@ -36,9 +36,9 @@ lives here:
 import json
 import os
 import re
-from pathlib import Path
 from typing import Callable
 
+from awscli.customizations.amplifygen3 import _localfs
 from awscli.customizations.amplifygen3 import db_commands_core, gen_types_core
 from awscli.customizations.amplifygen3.output import NextStep
 
@@ -706,7 +706,9 @@ def generate(args, out, make_query, options, *, status_hint, next_steps=None):
         # UTF-8, not the platform default: the emitter preserves raw
         # non-ASCII identifiers/enum values, which a non-UTF-8 locale would
         # fail to encode (or mangle) on write.
-        Path(out_path).write_text(ts, encoding="utf-8")
+        _localfs.write_text(
+            _localfs.localfs(), out_path, ts, encoding="utf-8", atomic=False
+        )
     except OSError as e:
         out.error(
             "write_failed",

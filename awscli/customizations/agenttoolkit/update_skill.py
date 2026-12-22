@@ -57,6 +57,7 @@ from awscli.customizations.agenttoolkit.utils import (
 )
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.localfs import get_localfs
 
 LOG = logging.getLogger(__name__)
 
@@ -186,10 +187,13 @@ def _root_succeeded(root, results):
     """Whether no skill failed to update or install in skills ``root``."""
     for name in results.failed_names:
         # Still installed here, so its update was due here.
-        if os.path.exists(os.path.join(root, name, SKILL_METADATA_FILENAME)):
+        if get_localfs().exists(
+            os.path.join(root, name, SKILL_METADATA_FILENAME)
+        ):
             return False
     for name in results.failed_install_names:
         # Still missing here, so the install was meant for here.
+        # LOCALFS-GAP: LocalFS has no lexists.
         if not os.path.lexists(os.path.join(root, name)):
             return False
     return True
@@ -529,10 +533,11 @@ class UpdateSkillCommand(BasicCommand):
                 continue
             seen_roots.add(root)
             skill_dir = os.path.join(root, skill_name)
-            if os.path.exists(
+            if get_localfs().exists(
                 os.path.join(skill_dir, SKILL_METADATA_FILENAME)
             ):
                 continue
+            # LOCALFS-GAP: LocalFS has no lexists.
             if os.path.lexists(skill_dir):
                 skipped.append(
                     (

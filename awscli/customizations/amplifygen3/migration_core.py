@@ -26,6 +26,8 @@ output sink.
 import re
 from pathlib import Path
 
+from awscli.customizations.amplifygen3 import _localfs
+
 __all__ = [
     'CHECKSUM_MISMATCH',
     'MIGRATIONS_DIR',
@@ -80,7 +82,7 @@ def read_local_migration_ids():
     breaks the naming convention.
     """
     migrations_dir = Path.cwd() / MIGRATIONS_DIR
-    if not migrations_dir.exists():
+    if not _localfs.localfs().exists(migrations_dir):
         return []
     ids = []
     for f in sorted(migrations_dir.glob("*.sql")):

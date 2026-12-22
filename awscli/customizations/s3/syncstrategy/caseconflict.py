@@ -1,11 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import logging
-import os
 import sys
 
 from awscli.customizations.s3.syncstrategy.base import BaseSync
 from awscli.customizations.utils import uni_print
+from awscli.localfs import LocalFS
 
 LOG = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class CaseConflictSync(BaseSync):
         should_sync = True
         # Normalize compare key for case sensitivity.
         lower_compare_key = src_file.compare_key.lower()
-        if lower_compare_key in self._submitted or os.path.exists(
+        if lower_compare_key in self._submitted or LocalFS.exists(
             src_file.dest
         ):
             handler = getattr(self, f"_handle_{self._on_case_conflict}")

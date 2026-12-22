@@ -20,24 +20,34 @@ from awscli.autocomplete.local import indexer
 from awscli.autocomplete.serverside.indexer import APICallIndexer
 
 
-def generate_index(filename):
+def generate_index(filename, fs=None):
     """Generates the default auto-complete index"""
+    from awscli.localfs import LocalFS
+
+    # Build-time (scripts/gen-ac-index); no session. The index is a file
+    # the CLI ships, so this writer is the one place that may write into
+    # the internal data folder: use a policy without internal roots.
+    fs = fs if fs is not None else LocalFS()
     filename = os.path.abspath(filename)
     index_dir = os.path.dirname(filename)
-    if not os.path.isdir(index_dir):
-        os.makedirs(index_dir)
+    if not fs.is_dir(index_dir):
+        fs.makedirs(index_dir, exist_ok=False)
 
     # Using a temporary name so if the index already exists, we'll
     # only replace the entire file once we successfully regenerate the
     # index.
     temp_name = f'{filename}.temp'
     try:
-        _do_generate_index(temp_name)
+        _do_generate_index(
+            fs.for_native(temp_name, write=True, consumer='sqlite3')
+        )
     except BaseException:
-        if os.path.exists(temp_name):
-            os.remove(temp_name)
+        if fs.exists(temp_name):
+            fs.remove(temp_name)
         raise
 
+    # LOCALFS-GAP: LocalFS.rename has os.replace semantics; os.rename
+    # fails on Windows when the target exists. Kept os.rename.
     os.rename(temp_name, filename)
     return filename
 

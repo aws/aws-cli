@@ -12,7 +12,6 @@
 # language governing permissions and limitations under the License.
 
 import errno
-import os
 import sys
 
 from awscli.customizations.codedeploy.utils import (
@@ -20,6 +19,7 @@ from awscli.customizations.codedeploy.utils import (
     validate_region,
 )
 from awscli.customizations.commands import BasicCommand
+from awscli.localfs import get_localfs
 
 
 class Uninstall(BasicCommand):
@@ -60,7 +60,7 @@ class Uninstall(BasicCommand):
     def _delete_config_file(self, params):
         sys.stdout.write('Deleting the on-premises instance configuration... ')
         try:
-            os.remove(params.system.CONFIG_PATH)
+            get_localfs(self._session).remove(params.system.CONFIG_PATH)
         except OSError as e:
             if e.errno != errno.ENOENT:
                 raise e

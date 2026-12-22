@@ -22,6 +22,7 @@ from . import (
     PREDEFINED_SECTION_NAMES,
     SUBSECTION_TYPE_ALLOWLIST,
     get_section_header,
+    get_session_localfs,
     profile_to_section,
 )
 
@@ -76,7 +77,9 @@ class ConfigureSetCommand(BasicCommand):
     def __init__(self, session, config_writer=None):
         super().__init__(session)
         if config_writer is None:
-            config_writer = ConfigFileWriter()
+            config_writer = ConfigFileWriter(
+                localfs=get_session_localfs(session)
+            )
         self._config_writer = config_writer
 
     def _get_config_file(self, path):

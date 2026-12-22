@@ -1293,10 +1293,10 @@ class TestDump(unittest.TestCase):
             with (
                 patch.object(_leaf, "resolve_running_db", return_value=_CONN),
                 patch.object(_db, "run_pg_dump", return_value="-- DUMP\n"),
+                # The dump is written through the file-system layer.
                 patch(
-                    "awscli.customizations.amplifygen3.db_commands_core.open",
+                    "awscli.customizations.amplifygen3._localfs.open_write",
                     side_effect=OSError("disk full"),
-                    create=True,
                 ),
             ):
                 _, err, code = _capture(
@@ -1543,7 +1543,11 @@ class TestReport(unittest.TestCase):
             with (
                 patch.object(_leaf, "resolve_running_db", return_value=_CONN),
                 patch.object(_db, "run_sql_csv", return_value="a\n1\n"),
-                patch("builtins.open", side_effect=OSError("disk full")),
+                # The CSVs are written through the file-system layer.
+                patch(
+                    "awscli.customizations.amplifygen3._localfs.open_write",
+                    side_effect=OSError("disk full"),
+                ),
             ):
                 _, err, code = _capture(
                     lambda: report_mod.cmd_db_report(Args(output_dir=d), out),

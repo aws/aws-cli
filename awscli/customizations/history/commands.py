@@ -23,6 +23,7 @@ from awscli.customizations.history.db import (
     DatabaseRecordReader,
 )
 from awscli.utils import OutputStreamFactory, is_a_tty
+from awscli.localfs import get_localfs
 
 
 class HistorySubcommand(BasicCommand):
@@ -39,8 +40,13 @@ class HistorySubcommand(BasicCommand):
         return OutputStreamFactory(self._session)
 
     def _connect_to_history_db(self):
+
         if self._db_reader is None:
-            connection = DatabaseConnection(self._get_history_db_filename())
+            connection = DatabaseConnection(
+                self._get_history_db_filename(),
+                fs=get_localfs(self._session),
+                write=False,
+            )
             self._db_reader = DatabaseRecordReader(connection)
 
     def _close_history_db(self):
@@ -50,7 +56,9 @@ class HistorySubcommand(BasicCommand):
         filename = os.environ.get(
             HISTORY_FILENAME_ENV_VAR, DEFAULT_HISTORY_FILENAME
         )
-        if not os.path.exists(filename):
+        from awscli.localfs import LocalFS
+
+        if not LocalFS.exists(filename):
             raise RuntimeError(
                 'Could not locate history. Make sure cli_history is set to '
                 'enabled in the ~/.aws/config file'

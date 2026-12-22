@@ -47,6 +47,8 @@ def register_docs_add_examples(event_emitter):
 
 
 def add_examples(help_command, **kwargs):
+    from awscli.localfs import get_localfs
+
     doc_path = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'examples'
     )
@@ -55,7 +57,9 @@ def add_examples(help_command, **kwargs):
     )
     doc_path = doc_path + '.rst'
     LOG.debug("Looking for example file at: %s", doc_path)
-    if os.path.isfile(doc_path):
+    # Packaged example file; the default file-system policy applies.
+    fs = get_localfs(None)
+    if fs.is_file(doc_path):
         help_command.doc.style.h2('Examples')
         help_command.doc.style.start_note()
         msg = (
@@ -73,6 +77,9 @@ def add_examples(help_command, **kwargs):
         )
         help_command.doc.include_doc_string(msg)
         help_command.doc.style.end_note()
-        fp = open(doc_path)
-        for line in fp.readlines():
+        # The old code never closed this handle; reading it fully and
+        # closing it gives the same output.
+        with fs.open_read(doc_path, binary=False) as fp:
+            lines = fp.readlines()
+        for line in lines:
             help_command.doc.write(line)

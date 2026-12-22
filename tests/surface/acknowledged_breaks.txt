@@ -1,0 +1,14 @@
+# Acknowledged BREAKING changes to the public CLI surface.
+#
+# scripts/surface/compare.py (the "API surface check" pull request job)
+# fails on every BREAKING finding that is not listed here.  Add one line
+# per intended break in the same pull request that makes it:
+#
+#     <rule> | <path pattern> | <PR / reason>
+#
+# <rule> is a BREAKING rule from tests/surface/classify.py (RULES) and
+# <path pattern> is the finding's path exactly as the report prints it
+# (fnmatch patterns allowed, e.g. "ec2 run-instances --*" or
+# "sts assume-role => *").  The report prints ready-to-paste lines.
+# Model-sourced breaks (botocore data) need an entry too.  Remove entries
+# once the change has been released.

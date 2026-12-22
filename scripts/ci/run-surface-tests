@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License"). You
+# may not use this file except in compliance with the License. A copy of
+# the License is located at
+#
+#     http://aws.amazon.com/apache2.0/
+#
+# or in the "license" file accompanying this file. This file is
+# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
+# ANY KIND, either express or implied. See the License for the specific
+# language governing permissions and limitations under the License.
+"""Run the public-surface generator and classifier tests (tests/surface).
+
+The extraction imports the adversarial harness, so it needs Python >= 3.12
+and awscli installed *editable* from this checkout (``pip install -e .``)
+plus requirements-test-blackbox-lock.txt.
+
+``--compare-base REF`` then also runs the same check as the pull request
+job locally: ``scripts/surface/compare.py --base-ref REF`` (the surface of
+merge-base(REF, HEAD) against the working tree; exit status 1 on an
+unacknowledged BREAKING change).
+
+Any arguments after ``--`` are passed to pytest unchanged.
+"""
+
+import argparse
+import os
+import sys
+from contextlib import contextmanager
+from subprocess import call
+
+_dname = os.path.dirname
+
+REPO_ROOT = _dname(_dname(_dname(os.path.abspath(__file__))))
+
+
+@contextmanager
+def cd(path):
+    """Change directory while inside context manager."""
+    cwd = os.getcwd()
+    try:
+        os.chdir(path)
+        yield
+    finally:
+        os.chdir(cwd)
+
+
+def max_processes():
+    if os.getenv('PYTEST_XDIST_AUTO_NUM_WORKERS'):
+        return int(os.environ['PYTEST_XDIST_AUTO_NUM_WORKERS'])
+    if os.getenv('GITHUB_ACTIONS', 'false') == 'true':
+        return 3
+    return 8
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        '--compare-base',
+        metavar='REF',
+        help='also compare merge-base(REF, HEAD) with the working tree',
+    )
+    parser.add_argument(
+        '--junit-xml-path',
+        default=None,
+        type=os.path.abspath,
+        help='Optional path to output a JUnit XML result file to.',
+    )
+    argv = sys.argv[1:]
+    extra = []
+    if '--' in argv:
+        index = argv.index('--')
+        argv, extra = argv[:index], argv[index + 1 :]
+    args = parser.parse_args(argv)
+    if sys.version_info < (3, 12):
+        print('surface tests need Python >= 3.12; nothing to run')
+        return 0
+    cmd = [
+        sys.executable,
+        '-m',
+        'pytest',
+        'surface',
+        '-q',
+        '--numprocesses=auto',
+        f'--maxprocesses={max_processes()}',
+        '--dist=load',
+    ]
+    if args.junit_xml_path:
+        cmd.append(f'--junit-xml={args.junit_xml_path}')
+    cmd += extra
+    tests_path = os.path.join(REPO_ROOT, 'tests')
+    print(f'CDing to {tests_path}')
+    print(f'Running {" ".join(cmd)}...', flush=True)
+    with cd(tests_path):
+        rc = call(cmd)
+    if rc or not args.compare_base:
+        return rc
+    compare = [
+        sys.executable,
+        os.path.join(REPO_ROOT, 'scripts', 'surface', 'compare.py'),
+        '--base-ref',
+        args.compare_base,
+    ]
+    print(f'Running {" ".join(compare)}...', flush=True)
+    return call(compare)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

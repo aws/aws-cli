@@ -1,0 +1,80 @@
+name: API surface check
+
+# Generates the public API surface (commands, arguments, choices, env vars,
+# config keys, input forms, output members, printed output structure, exit
+# codes) of the pull request's base and of the pull request with
+# scripts/surface/generate.py, and classifies the difference with
+# scripts/surface/compare.py. Gating: fails only on a BREAKING change (an
+# input or output removed, an exit code changed) that is not listed in
+# tests/surface/acknowledged_breaks.txt. The report is in the job summary.
+# Nothing is checked in; see tests/surface/README.md.
+
+on:
+  pull_request:
+    branches-ignore: [ master ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api-surface:
+
+    runs-on: ubuntu-latest
+    env:
+      # The extraction never needs IMDS; keep it off the network entirely.
+      AWS_EC2_METADATA_DISABLED: 'true'
+
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+        # The base commit is checked out from this clone.
+        fetch-depth: 0
+    - name: Check out the base
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        # The default checkout is the PR merge commit; its first parent is
+        # the base it was merged into, so base -> HEAD is exactly the PR.
+        if git rev-parse -q --verify 'HEAD^2' > /dev/null; then
+          base=$(git rev-parse 'HEAD^1')
+        else
+          base=$(git merge-base "$BASE_SHA" HEAD)
+        fi
+        echo "base commit: $base"
+        git worktree add --detach "$RUNNER_TEMP/surface-base" "$base"
+    - name: Set up Python 3.14
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: "3.14"
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements-dev-lock.txt
+          requirements/download-deps/bootstrap-lock.txt
+          requirements-test-blackbox-lock.txt
+    - name: Install dependencies
+      run: |
+        python scripts/ci/install
+        python -m pip install --no-build-isolation --no-deps -e .
+        python -m pip install -r requirements-test-blackbox-lock.txt
+    - name: Run the generator and classifier tests
+      run: python scripts/ci/run-surface-tests
+    - name: Generate the base surface
+      # The base tree's awscli is imported via PYTHONPATH (checked by every
+      # extraction subprocess); the tool itself is this checkout's.
+      run: >
+        python scripts/surface/generate.py --no-strict
+        --source-root "$RUNNER_TEMP/surface-base"
+        --out "$RUNNER_TEMP/surface/base"
+    - name: Generate the head surface
+      run: python scripts/surface/generate.py --out "$RUNNER_TEMP/surface/head"
+    - name: Compare
+      run: >
+        python scripts/surface/compare.py
+        "$RUNNER_TEMP/surface/base" "$RUNNER_TEMP/surface/head"
+        --summary "$GITHUB_STEP_SUMMARY"
+        --json-out "$RUNNER_TEMP/surface/report.json"

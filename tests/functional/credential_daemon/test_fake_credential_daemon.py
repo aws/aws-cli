@@ -18,6 +18,7 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
+from tests.functional.credential_daemon.keys_helpers import assert_keys_stored
 from tests.utils.credential_daemon import (
     ACTIVE,
     DEFAULT_ACCOUNT_ID,
@@ -39,6 +40,10 @@ from tests.utils.credential_daemon import (
     identity_credential_name,
 )
 from tests.utils.credential_daemon.__main__ import main
+from tests.utils.credential_daemon.real import (
+    assert_no_approval_requests,
+    real_target,
+)
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
@@ -91,7 +96,6 @@ def import_keys(client, name='ci', **extra):
                 'access_key_id': 'AKIAIOSFODNN7EXAMPLE',
                 'secret_access_key': 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
                 'region': 'us-east-1',
-                'creator': CLI,
             },
             **extra,
         ),
@@ -102,7 +106,7 @@ def mfa_login(client, name='ci', code='123456', seen=None):
     def answer(client, notification):
         if seen is not None:
             seen.append(notification)
-        client.respond(notification['request_id'], selection=code)
+        client.respond(selection=code)
 
     return client.call(
         LOGIN_METHOD, {'credential': name}, on_notification=answer
@@ -112,7 +116,7 @@ def mfa_login(client, name='ci', code='123456', seen=None):
 def sso_login(client, name='acme', on_notification=None, **provider):
     provider = dict(
         {
-            'type': 'sso',
+            'type': 'aws_idc_sso',
             'start_url': 'https://acme.awsapps.com/start',
             'sso_region': 'us-east-1',
             'account_id': '111111111111',
@@ -164,6 +168,18 @@ def bootstrap_keys(client, name='ci', **provider):
         'credential/bootstrap',
         {'credential': name, 'provider': provider, 'creator': CLI},
     )
+
+
+# An SSO sign-in with no account or role: it asks for both.
+ASK_FOR_AN_ACCOUNT = {
+    'credential': 'acme',
+    'provider': {
+        'type': 'aws_idc_sso',
+        'start_url': 'https://acme.awsapps.com/start',
+        'sso_region': 'us-east-1',
+        'remote': True,
+    },
+}
 
 
 def domain_error(call, *args, **kwargs):
@@ -218,28 +234,33 @@ class TestProtocol:
             client.call('credential/get', {'credential': name})
         assert e.value.code == -32602
 
+    # credsd refuses a message with no id (-32600); the fake drops it.
+    @pytest.mark.fake_only
     def test_notifications_get_no_response(self, client):
         client.send({'jsonrpc': '2.0', 'method': 'system/health'})
         request_id = client.request('system/health')
         assert client.read()['id'] == request_id
 
+    # credsd sends -32700 for an oversized line; the fake -32600.
+    @pytest.mark.fake_only
     def test_oversized_message_closes_the_connection(self, client):
         client.send_raw(b'x' * (MAX_LINE_BYTES + 1))
         assert client.read()['error']['code'] == -32600
         with pytest.raises(EOFError):
             client.read()
 
-    def test_progress_carries_the_request_id(self, client):
+    def test_progress_names_no_request(self, client):
         request_id = client.request(
             'credential/bootstrap',
             {
                 'credential': 'dev',
-                'provider': {'type': 'aws_login'},
+                'provider': {'type': 'aws_login', 'region': 'us-east-1'},
                 'creator': CLI,
             },
         )
         client.wait_for(request_id)
-        assert client.notifications[0]['request_id'] == request_id
+        assert client.notifications[0]['type'] == 'authorize_url'
+        assert 'request_id' not in client.notifications[0]
 
 
 class TestSocket:
@@ -249,6 +270,7 @@ class TestSocket:
         assert stat.S_IMODE(socket_mode) == 0o600
         assert stat.S_IMODE(dir_mode) == 0o700
 
+    @pytest.mark.fake_only
     def test_refuses_a_shared_directory(self, sock_dir):
         shared = sock_dir / 'shared'
         shared.mkdir()
@@ -258,10 +280,12 @@ class TestSocket:
                 socket_path=str(shared / 'credsd.sock')
             ).start()
 
+    @pytest.mark.fake_only
     def test_refuses_to_replace_a_running_daemon(self, fake):
         with pytest.raises(RuntimeError):
             FakeCredentialDaemon(socket_path=fake.socket_path).start()
 
+    @pytest.mark.fake_only
     def test_replaces_a_stale_socket(self, sock_dir):
         directory = sock_dir / 'private'
         directory.mkdir(mode=0o700)
@@ -273,6 +297,7 @@ class TestSocket:
             with RawClient(fake.socket_path) as client:
                 assert client.call('system/health')['protocol'] == 1
 
+    @pytest.mark.fake_only
     def test_serve_forever_after_start(self):
         fake = FakeCredentialDaemon().start()
         thread = threading.Thread(target=fake.serve_forever, daemon=True)
@@ -283,6 +308,7 @@ class TestSocket:
         thread.join(SCRIPTED_CALL_TIMEOUT)
         assert not thread.is_alive()
 
+    @pytest.mark.fake_only
     def test_stop_removes_the_socket(self):
         fake = FakeCredentialDaemon().start()
         path = fake.socket_path
@@ -297,10 +323,13 @@ class TestStaticKeys:
         material = result['material']
         assert material['type'] == 'session_credentials'
         assert material['access_key_id'].startswith('ASIA')
-        assert material['account_id'] == DEFAULT_ACCOUNT_ID
+        assert material['session_token']
         assert 'EXAMPLE' not in json.dumps(material)
         assert result['expires_at'].endswith('Z')
 
+    # credsd refuses these too, but the real target's STS stub accepts
+    # every key it doesn't know.
+    @pytest.mark.fake_only
     def test_get_refuses_keys_sts_does_not_recognize(self, client):
         # Stored without trying them, as credsd does; refused when used.
         import_keys(client, access_key_id=UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE1')
@@ -330,6 +359,8 @@ class TestStaticKeys:
         assert result['credential'] == 'ci'
         assert result['status'] == 'imported'
 
+    # Compares the fake's own credential objects.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('kind', [KIND_IAM_USER, KIND_LOGIN])
     def test_import_skips_a_name_that_exists(self, fake, client, kind):
         fake.seed('ci', kind=kind)
@@ -342,13 +373,17 @@ class TestStaticKeys:
         # Nothing is stored or replaced.
         assert fake.credential('ci') is before
 
-    def test_import_drops_the_mfa_device(self, fake, client):
-        # As credsd's ImportProfile does, with no error.
-        result = import_keys(client, mfa_serial=SERIAL, duration_seconds=1)
-        assert result['status'] == 'imported'
-        assert fake.credential('ci').mfa_serial is None
-        assert client.call(LOGIN_METHOD, {'credential': 'ci'}) == {}
-        client.call('credential/get', {'credential': 'ci'})
+    # credsd drops fields its ImportProfile doesn't have; the fake refuses
+    # them, so a CLI that sends one fails its tests.
+    @pytest.mark.fake_only
+    @pytest.mark.parametrize(
+        'extra',
+        [{'mfa_serial': SERIAL}, {'duration_seconds': 900}, {'creator': CLI}],
+    )
+    def test_import_refuses_fields_credsd_drops(self, client, extra):
+        with pytest.raises(RawRpcError) as e:
+            import_keys(client, **extra)
+        assert e.value.code == -32602
 
     def test_mfa_device_needs_a_login_before_credentials(self, client):
         bootstrap_keys(client, mfa_serial=SERIAL)
@@ -357,6 +392,7 @@ class TestStaticKeys:
         )
         assert error.data_code == 'REAUTH_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_mfa_session_is_served_until_it_expires(self, fake, client):
         bootstrap_keys(client, mfa_serial=SERIAL, duration_seconds=900)
         seen = []
@@ -377,6 +413,7 @@ class TestStaticKeys:
         )
         assert error.data_code == 'REAUTH_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_mfa_code_is_redacted_from_recorded_calls(self, fake, client):
         bootstrap_keys(client, mfa_serial=SERIAL)
         mfa_login(client)
@@ -388,14 +425,14 @@ class TestStaticKeys:
         assert client.call(LOGIN_METHOD, {'credential': 'ci'}) == {}
         client.call('credential/get', {'credential': 'ci'})
 
-    def test_wrong_mfa_code_is_an_internal_error(self, client):
+    def test_wrong_mfa_code_is_refused(self, client):
         bootstrap_keys(client, mfa_serial=SERIAL)
         for code in ('000000', '12'):
             error = domain_error(mfa_login, client, code=code)
-            assert error.data_code == 'INTERNAL'
+            assert error.data_code == 'PROVIDER_REFUSED'
             assert error.message == (
-                'provider error: MultiFactorAuthentication failed with '
-                'invalid MFA one time pass code.'
+                'MultiFactorAuthentication failed with invalid MFA one time '
+                'pass code.'
             )
         error = domain_error(
             client.call, 'credential/get', {'credential': 'ci'}
@@ -434,7 +471,7 @@ class TestStaticKeys:
             'aws-login provider'
         )
         assert fake.credential('dev').principal == DEFAULT_PRINCIPAL
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_login_on_a_credential_with_no_record_is_a_mismatch(
         self, fake, client
@@ -454,6 +491,7 @@ class TestStaticKeys:
         assert client.call(LOGIN_METHOD, {'credential': 'dev'}) == {}
         assert fake.credential('dev').principal == fake.next_principal
 
+    @pytest.mark.fake_only
     def test_login_on_an_sso_credential_renews_it_unattended(
         self, fake, client
     ):
@@ -474,7 +512,7 @@ class TestStaticKeys:
         )
         assert seen == []
         assert fake.credential('acme').status == ACTIVE
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         client.call(
             'credential/get',
             {
@@ -520,13 +558,16 @@ class TestStaticKeys:
             assert row['tags'] == {}
             assert 'creator' not in row
 
-    def test_get_sends_credential_daemons_material_kind(self, fake):
+    def test_get_names_the_kind_only_in_the_material(self, fake):
         fake.seed('keys.ci', kind=KIND_IAM_USER)
         with RawClient(fake.socket_path) as client:
             result = client.call('credential/get', {'credential': 'keys.ci'})
-        assert result['kind'] == 'session_credentials'
+        assert result['material']['type'] == 'session_credentials'
+        assert 'kind' not in result
         assert 'source' not in result
 
+    # credsd leaves the session length to STS; the fake checks it first.
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_checks_the_mfa_session_length(self, client):
         for duration in (899, 129601, '900'):
             with pytest.raises(RawRpcError) as e:
@@ -535,14 +576,30 @@ class TestStaticKeys:
                 )
             assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_backing_profile_supplies_the_credentials(
         self, tmp_path, monkeypatch
     ):
+        result = self.backing_get(
+            tmp_path, monkeypatch, 'aws_session_token = backing-token\n'
+        )
+        assert result['material']['access_key_id'] == 'ASIABACKING'
+        assert result['material']['secret_access_key'] == 'backing-secret'
+        assert result['material']['session_token'] == 'backing-token'
+
+    @pytest.mark.fake_only
+    def test_backing_long_term_keys_are_refused(self, tmp_path, monkeypatch):
+        # credsd hands out only session credentials.
+        with pytest.raises(RawRpcError) as e:
+            self.backing_get(tmp_path, monkeypatch)
+        assert e.value.data['code'] == 'PROVIDER_UNAVAILABLE'
+
+    def backing_get(self, tmp_path, monkeypatch, token_line=''):
         credentials_file = tmp_path / 'credentials'
         credentials_file.write_text(
             '[backing]\n'
-            'aws_access_key_id = AKIDBACKING\n'
-            'aws_secret_access_key = backing-secret\n'
+            'aws_access_key_id = ASIABACKING\n'
+            'aws_secret_access_key = backing-secret\n' + token_line
         )
         monkeypatch.setenv(
             'AWS_SHARED_CREDENTIALS_FILE', str(credentials_file)
@@ -551,9 +608,7 @@ class TestStaticKeys:
         with FakeCredentialDaemon(backing_profile='backing') as fake:
             with RawClient(fake.socket_path) as client:
                 import_keys(client)
-                result = client.call('credential/get', {'credential': 'ci'})
-        assert result['material']['access_key_id'] == 'AKIDBACKING'
-        assert result['material']['secret_access_key'] == 'backing-secret'
+                return client.call('credential/get', {'credential': 'ci'})
 
     def test_a_region_that_isnt_a_string_is_refused(self, client):
         with pytest.raises(RawRpcError) as e:
@@ -576,20 +631,23 @@ class TestStaticKeys:
         import_keys(client, region='no_network')
         assert fake.credential('ci') is not None
 
+    @pytest.mark.fake_only
     def test_secrets_are_redacted_from_recorded_calls(self, fake, client):
         import_keys(client)
         method, params = fake.calls[-1]
         assert method == 'credential/import'
         assert params['secret_access_key'] == '<redacted>'
 
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_stores_a_new_name(self, fake, client):
         assert bootstrap_keys(client, mfa_serial=SERIAL) == {}
         credential = fake.credential('ci')
         assert credential.kind == KIND_IAM_USER
         assert credential.secrets['secret_access_key'] == NEW_SECRET
         assert credential.mfa_serial == SERIAL
-        assert not fake.approval_requests()
+        assert_no_approval_requests(fake)
 
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_over_a_name_needs_approval(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -599,11 +657,15 @@ class TestStaticKeys:
         assert error.data_code == 'APPROVAL_REQUIRED'
         assert isinstance(error.data['challenge'], dict)
         request_id = error.data['challenge']['id']
-        assert error.data['remediation'].endswith(request_id)
+        assert error.data['remediation'].endswith(
+            f'sudo creds request approve {request_id}, then re-run the same '
+            'bootstrap with a credential for the same account, user or role'
+        )
         assert fake.approval_requests() == [request_id]
         # Nothing changes until it's approved.
         assert fake.credential('ci') is before
 
+    @pytest.mark.fake_only
     def test_approved_iam_user_bootstrap_replaces_the_keys(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -617,6 +679,7 @@ class TestStaticKeys:
         error = domain_error(bootstrap_keys, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_approval_is_for_the_same_params_only(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -627,6 +690,7 @@ class TestStaticKeys:
         assert error.data_code == 'APPROVAL_REQUIRED'
         assert fake.credential('ci').secrets['secret_access_key'] != NEW_SECRET
 
+    @pytest.mark.fake_only
     def test_approve_over_rpc(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -639,8 +703,8 @@ class TestStaticKeys:
     def test_same_user_replace_needs_no_approval(self, fake, client):
         import_keys(client)
         assert bootstrap_keys(client) == {}
-        assert fake.credential('ci').secrets['secret_access_key'] == NEW_SECRET
-        assert not fake.approval_requests()
+        assert_keys_stored(fake, ('AKIANEWEXAMPLE123456', NEW_SECRET), 'ci')
+        assert_no_approval_requests(fake)
 
     @pytest.mark.parametrize(
         'changed',
@@ -656,6 +720,17 @@ class TestStaticKeys:
         import_keys(client)
         error = domain_error(bootstrap_keys, client, **changed)
         assert error.data_code == 'APPROVAL_REQUIRED'
+        # As credsd: asked before the keys are checked, naming the new key.
+        request_id = error.data['challenge']['id']
+        assert str(error) == (
+            "approval required: replace existing credential 'ci' (source "
+            'and sealed material) with a new iam-user (access key '
+            'AKIANEWEXAMPLE123456)'
+        )
+        assert error.data['remediation'] == (
+            f'sudo creds request approve {request_id}, then re-run the same '
+            'bootstrap'
+        )
 
     def test_leaving_out_a_stored_device_needs_approval(self, fake, client):
         # One left out is none, not the stored value.
@@ -668,6 +743,7 @@ class TestStaticKeys:
         error = domain_error(bootstrap_keys, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_an_approved_replace_records_the_new_user(self, fake, client):
         import_keys(client)
         fake.iam_user_principal = IAM_USER_BOB
@@ -684,11 +760,14 @@ class TestStaticKeys:
         assert e.value.code == -32602
         assert e.value.message == 'missing field `region`'
 
+    # credsd drops unknown provider fields; the fake refuses them.
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_refuses_unknown_fields(self, client):
         with pytest.raises(RawRpcError) as e:
             bootstrap_keys(client, session_token='x')
         assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_keys_are_redacted(self, fake, client):
         bootstrap_keys(client)
         [(method, params)] = fake.calls
@@ -767,10 +846,12 @@ class TestTags:
             {'k' * 64: 'y'},
             {'x': 'tab\there'},
             {'x': 'v' * 257},
-            {'x': 1},
+            # credsd refuses it in serde's words, without "tag".
+            pytest.param({'x': 1}, marks=pytest.mark.fake_only),
             {'Env': 'a', 'env': 'b'},
             {f'k{i}': 'v' for i in range(33)},
-            ['created-by'],
+            # credsd refuses it in serde's words, without "tag".
+            pytest.param(['created-by'], marks=pytest.mark.fake_only),
         ],
     )
     def test_bad_bootstrap_tags_are_refused(self, client, tags):
@@ -849,6 +930,8 @@ class TestTags:
 
 
 class TestLogout:
+    # credsd's list doesn't show the principal it keeps.
+    @pytest.mark.fake_only
     def test_logout_keeps_the_entry_and_principal(self, fake, client):
         login(client)
         client.call('credential/logout', {'credential': 'dev'})
@@ -881,12 +964,14 @@ class TestLogout:
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result == {'signed_out': True, 'provider': 'ended'}
 
+    @pytest.mark.fake_only
     def test_sso_logout_whose_token_sso_rejected(self, fake, client):
         fake.seed('acme', kind=KIND_SSO)
         fake.set_sso_logout('token_rejected')
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result == {'signed_out': True, 'provider': 'token_rejected'}
 
+    @pytest.mark.fake_only
     def test_failed_sso_logout_says_where_to_sign_out(self, fake, client):
         # The local session is still deleted.
         credential = fake.seed('acme', kind=KIND_SSO)
@@ -903,6 +988,7 @@ class TestLogout:
         }
         assert fake.credential('acme').status == NO_SESSION
 
+    @pytest.mark.fake_only
     def test_failed_sso_logout_names_the_credentials_start_url(
         self, fake, client
     ):
@@ -919,6 +1005,7 @@ class TestLogout:
             'start_url': 'https://acme.awsapps.com/start',
         }
 
+    @pytest.mark.fake_only
     def test_sso_logout_of_a_signed_out_session_sends_nothing(
         self, fake, client
     ):
@@ -927,6 +1014,7 @@ class TestLogout:
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result == {'signed_out': False, 'provider': 'none'}
 
+    @pytest.mark.fake_only
     def test_reset_ends_sso_sessions_again(self, fake, client):
         fake.set_sso_logout('failed')
         fake.reset()
@@ -934,6 +1022,7 @@ class TestLogout:
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result['provider'] == 'ended'
 
+    @pytest.mark.fake_only
     def test_unknown_sso_logout_result(self, fake):
         with pytest.raises(ValueError):
             fake.set_sso_logout('local_only')
@@ -1001,7 +1090,7 @@ class TestLogout:
         fake.approve()
         assert fake.credential('ci') is None
         assert client.call('credential/list')['credentials'] == []
-        assert not fake.approval_requests()
+        assert_no_approval_requests(fake)
 
     @pytest.mark.parametrize(
         'method', ['credential/get', 'credential/logout', 'credential/remove']
@@ -1012,8 +1101,10 @@ class TestLogout:
 
 
 class TestLogin:
-    def test_local_sign_in(self, client):
+    def test_local_sign_in(self, fake, client):
         result = login(client)
+        # The idToken's sub; its value is Sign-In's, so only its type.
+        assert isinstance(result['identity'].pop('sub'), str)
         # credsd's shape: the name and who signed in, no expiry.
         assert result == {
             'credential': 'dev',
@@ -1029,10 +1120,10 @@ class TestLogin:
         [notification] = client.notifications
         assert notification['type'] == 'authorize_url'
         assert notification['url'].startswith(
-            'https://us-west-2.signin.credential-daemon.invalid/v1/authorize?'
+            fake.sign_in_origin('us-west-2') + 'v1/authorize?'
         )
         result = client.call('credential/get', {'credential': 'dev'})
-        assert result['material']['account_id'] == DEFAULT_ACCOUNT_ID
+        assert result['material']['type'] == 'session_credentials'
 
     def test_get_names_the_credential_in_credential(self, client):
         login(client)
@@ -1041,6 +1132,34 @@ class TestLogin:
         assert 'name' not in result
         assert result['provenance'] == 'cached_shared'
 
+    @pytest.mark.parametrize('status', [ACTIVE, NO_SESSION])
+    def test_get_refuses_an_sso_pair(self, fake, client, status):
+        # As credsd: before the session is checked.
+        fake.seed('dev', status=status)
+        error = domain_error(
+            client.call,
+            'credential/get',
+            {
+                'credential': 'dev',
+                'account_id': '111111111111',
+                'role_name': 'Admin',
+            },
+        )
+        assert error.data_code == 'ROLE_SELECTION_UNSUPPORTED'
+        assert str(error) == (
+            'account_id and role_name apply only to an aws-idc-sso credential'
+        )
+
+    def test_get_serves_a_null_sso_pair(self, fake, client):
+        # As credsd: a null pair is no pair.
+        fake.seed('dev')
+        result = client.call(
+            'credential/get',
+            {'credential': 'dev', 'account_id': None, 'role_name': None},
+        )
+        assert result['material']['type'] == 'session_credentials'
+
+    @pytest.mark.fake_only
     def test_listens_on_the_callback_port(self):
         port = free_port()
         with FakeCredentialDaemon(signin='manual') as fake:
@@ -1073,9 +1192,67 @@ class TestLogin:
             taken.listen(1)
             port = taken.getsockname()[1]
             error = domain_error(login, client, callback_port=port)
-        assert error.data_code == 'REDIRECT_PORT_IN_USE'
+        assert error.data_code == 'PROVIDER_UNAVAILABLE'
+        assert str(error).startswith(f'could not bind callback port {port}: ')
 
-    @pytest.mark.parametrize('port', [0, 80, 1023, 65536])
+    def test_needs_a_region(self, client):
+        with pytest.raises(RawRpcError) as e:
+            client.call(
+                'credential/bootstrap',
+                {'credential': 'dev', 'provider': {'type': 'aws_login'}},
+            )
+        assert e.value.code == -32602
+        assert e.value.message == 'missing field `region`'
+        assert client.notifications == []
+
+    @pytest.mark.fake_only
+    def test_one_sign_in_at_a_time_on_a_connection(self):
+        with FakeCredentialDaemon(signin='manual') as fake:
+            with RawClient(fake.socket_path) as client:
+                first = client.request(
+                    'credential/bootstrap',
+                    {
+                        'credential': 'dev',
+                        'provider': {
+                            'type': 'aws_login',
+                            'region': 'us-west-2',
+                        },
+                    },
+                )
+                client.read()
+                error = domain_error(login, client, name='other')
+                assert error.data_code == 'PROVIDER_UNAVAILABLE'
+                assert str(error) == (
+                    'another bootstrap/login is already in progress on this '
+                    'connection'
+                )
+                fake.complete_signin('dev')
+                assert client.wait_for(first)['credential'] == 'dev'
+                second = client.request(
+                    'credential/bootstrap',
+                    {
+                        'credential': 'other',
+                        'provider': {
+                            'type': 'aws_login',
+                            'region': 'us-west-2',
+                        },
+                    },
+                )
+                client.read()
+                fake.complete_signin('other')
+                assert client.wait_for(second)['credential'] == 'other'
+
+    @pytest.mark.fake_only
+    def test_an_answer_with_no_sign_in_is_dropped(self, fake, client):
+        client.respond(selection='123456')
+        assert client.call('system/health')['protocol'] == 1
+        assert [m for m, _ in fake.calls] == ['system/health']
+
+    @pytest.mark.parametrize(
+        'port',
+        # credsd refuses 65536 in serde's words, as no u16.
+        [0, 80, 1023, pytest.param(65536, marks=pytest.mark.fake_only)],
+    )
     def test_refuses_a_callback_port_outside_1024_to_65535(self, client, port):
         # As real credsd does (bootstrap.rs, 066082d).
         with pytest.raises(RawRpcError) as e:
@@ -1104,16 +1281,17 @@ class TestLogin:
         challenge = error.data['challenge']
         assert challenge['description'] == (
             "replace existing credential 'dev' with a new aws-login (region "
-            'us-west-2) signed in as role ReadOnly in account '
-            f'{DEFAULT_ACCOUNT_ID} (aws); it was role Admin in account '
+            'us-west-2) for role ReadOnly in account '
+            f'{DEFAULT_ACCOUNT_ID} (aws); it was for role Admin in account '
             f'{DEFAULT_ACCOUNT_ID} (aws)'
         )
         assert error.data['remediation'] == (
-            'this sign-in is for a different account or role than the '
-            'credential records, so nothing was saved. sudo creds request '
-            f'approve {challenge["id"]}, then re-run the same bootstrap and '
-            'sign in as the same account and role again'
+            'the new credential is for a different account, user or role '
+            'than the one on record, so nothing was saved. sudo creds '
+            f'request approve {challenge["id"]}, then re-run the same '
+            'bootstrap with a credential for the same account, user or role'
         )
+        assert str(error) == f'approval required: {challenge["description"]}'
         assert [n['type'] for n in client.notifications] == [
             'authorize_url',
             'authorize_url',
@@ -1128,7 +1306,7 @@ class TestLogin:
         assert login(client)['identity']['arn'] == BOB
         assert fake.credential('dev').principal == BOB
         # Each approval is used once.
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_an_approval_is_bound_to_who_signed_in(self, fake, client):
         # An approval shown one account and role doesn't approve a re-run
@@ -1152,7 +1330,7 @@ class TestLogin:
         fake.next_principal = DEFAULT_PRINCIPAL.replace('/alice', '/alice-2')
         login(client)
         assert fake.credential('dev').principal == fake.next_principal
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_a_credential_with_no_record_needs_approval(self, fake, client):
         # Made before credsd recorded who signed in.
@@ -1160,7 +1338,11 @@ class TestLogin:
         error = domain_error(login, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
         assert error.data['challenge']['description'].endswith(
-            '; it was no recorded sign-in'
+            '; it has no identity on record'
+        )
+        assert error.data['remediation'].startswith(
+            'the credential has no identity on record yet, so nothing was '
+            'saved. sudo creds request approve '
         )
         assert fake.credential('dev').principal is None
 
@@ -1202,8 +1384,11 @@ class TestLogin:
         fake.seed('dev')
         login(client)
         assert fake.credential('dev').kind == KIND_LOGIN
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
+    # credsd drops the field; the fake refuses it so a CLI still sending
+    # it fails here.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'method', ['credential/bootstrap', 'credential/import']
     )
@@ -1211,7 +1396,7 @@ class TestLogin:
         params = {
             'credential/bootstrap': {
                 'credential': 'dev',
-                'provider': {'type': 'aws_login'},
+                'provider': {'type': 'aws_login', 'region': 'us-west-2'},
             },
             'credential/import': {
                 'credential': 'ci',
@@ -1238,12 +1423,13 @@ class TestLogin:
         login(client)
         rows = client.call('credential/list')['credentials']
         assert 'creator' not in rows[0]
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
+    @pytest.mark.fake_only
     def test_remote_sign_in_reads_the_code(self, client):
         def paste(client, notification):
             if notification['type'] == 'authorize_code':
-                client.respond(notification['request_id'], selection='abc123')
+                client.respond(selection='abc123')
 
         assert login(client, remote=True, on_notification=paste)
         assert [n['type'] for n in client.notifications] == ['authorize_code']
@@ -1251,6 +1437,7 @@ class TestLogin:
         assert 'devtools%2Fcross-device' in url
         assert 'v1%2Fsessions%2Fconfirmation' in url
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'code, message',
         [
@@ -1265,7 +1452,7 @@ class TestLogin:
     def test_remote_sign_in_takes_one_code(self, fake, client, code, message):
         def paste(client, notification):
             if notification['type'] == 'authorize_code':
-                client.respond(notification['request_id'], selection=code)
+                client.respond(selection=code)
 
         error = domain_error(login, client, remote=True, on_notification=paste)
         assert error.data_code == 'PROVIDER_UNAVAILABLE'
@@ -1273,6 +1460,7 @@ class TestLogin:
         assert [n['type'] for n in client.notifications] == ['authorize_code']
         assert fake.credential('dev') is None
 
+    @pytest.mark.fake_only
     def test_remote_sign_in_refuses_a_callback_port(self, client):
         error = domain_error(login, client, remote=True, callback_port=8400)
         assert error.data_code == 'PROVIDER_REFUSED'
@@ -1306,21 +1494,24 @@ class TestLogin:
         login(client, region=region)
         assert fake.credential('dev') is not None
 
+    # credsd names the field callback_port and drops unknown ones; the
+    # fake refuses them so a CLI still sending redirect_port fails here.
+    @pytest.mark.fake_only
     def test_refuses_redirect_port(self, client):
-        # The credential daemon names the field callback_port and drops
-        # unknown ones.
         with pytest.raises(RawRpcError) as e:
             login(client, redirect_port=8400)
         assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_remote_code_is_redacted(self, fake, client):
         def paste(client, notification):
             if notification['type'] == 'authorize_code':
-                client.respond(notification['request_id'], selection='abc123')
+                client.respond(selection='abc123')
 
         login(client, remote=True, on_notification=paste)
         assert 'abc123' not in repr(fake.calls)
 
+    @pytest.mark.fake_only
     def test_manual_sign_in_waits_until_completed(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             with RawClient(fake.socket_path) as client:
@@ -1328,7 +1519,10 @@ class TestLogin:
                     'credential/bootstrap',
                     {
                         'credential': 'dev',
-                        'provider': {'type': 'aws_login'},
+                        'provider': {
+                            'type': 'aws_login',
+                            'region': 'us-west-2',
+                        },
                         'creator': CLI,
                     },
                 )
@@ -1342,18 +1536,52 @@ class TestLogin:
                     assert completed == {'completed': 1}
                 assert client.wait_for(request_id)['credential'] == 'dev'
 
+    @pytest.mark.fake_only
+    def test_a_name_taken_during_the_sign_in_needs_approval(self):
+        with FakeCredentialDaemon(signin='manual') as fake:
+            with RawClient(fake.socket_path) as client:
+                request_id = client.request(
+                    'credential/bootstrap',
+                    {
+                        'credential': 'dev',
+                        'provider': {
+                            'type': 'aws_login',
+                            'region': 'us-west-2',
+                        },
+                        'creator': CLI,
+                    },
+                )
+                client.read()
+                fake.seed('dev', kind=KIND_IAM_USER)
+                fake.complete_signin('dev')
+                with pytest.raises(RawRpcError) as e:
+                    client.wait_for(request_id)
+        assert e.value.data_code == 'APPROVAL_REQUIRED'
+        challenge_id = e.value.data['challenge']['id']
+        assert e.value.data['remediation'] == (
+            'the credential changed while you were signing in, so that '
+            f'sign-in was discarded. sudo creds request approve {challenge_id}'
+            ', then re-run the same bootstrap'
+        )
+        assert fake.credential('dev').kind == KIND_IAM_USER
+
+    @pytest.mark.fake_only
     def test_sign_in_times_out(self):
         with FakeCredentialDaemon(signin='manual', auth_timeout=0.2) as fake:
             with RawClient(fake.socket_path) as client:
                 error = domain_error(login, client)
         assert error.data_code == 'AUTH_TIMEOUT'
 
+    @pytest.mark.fake_only
     def test_hanging_up_cancels_the_sign_in(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             client = RawClient(fake.socket_path)
             client.request(
                 'credential/bootstrap',
-                {'credential': 'dev', 'provider': {'type': 'aws_login'}},
+                {
+                    'credential': 'dev',
+                    'provider': {'type': 'aws_login', 'region': 'us-west-2'},
+                },
             )
             client.read()
             assert fake.waiting_signins() == ['dev']
@@ -1361,6 +1589,7 @@ class TestLogin:
             eventually(lambda: fake.waiting_signins() == [])
             assert fake.credential('dev') is None
 
+    @pytest.mark.fake_only
     def test_expired_session_needs_a_new_sign_in(self, fake, client):
         login(client)
         fake.expire('dev')
@@ -1371,6 +1600,7 @@ class TestLogin:
         [row] = client.call('credential/list')['credentials']
         assert row['status'] == EXPIRED
 
+    @pytest.mark.fake_only
     def test_injected_failure(self, fake, client):
         login(client)
         fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE')
@@ -1380,6 +1610,7 @@ class TestLogin:
         assert error.data_code == 'PROVIDER_UNAVAILABLE'
         assert client.call('credential/get', {'credential': 'dev'})['material']
 
+    @pytest.mark.fake_only
     def test_config_that_doesnt_validate_refuses_reads(self, fake, client):
         login(client)
         fake.set_config_invalid('bad tag key')
@@ -1402,6 +1633,7 @@ class TestLogin:
         fake.reset()
         assert client.call('credential/list') == {'credentials': []}
 
+    @pytest.mark.fake_only
     def test_mock_controls_over_the_socket(self, client):
         client.call('mock/set_principal', {'principal': BOB})
         assert login(client)['identity']['arn'] == BOB
@@ -1480,6 +1712,7 @@ class TestLoginByIdentity:
         result = login_by_identity(client)
         assert result['credential'] == 'login.111111111111-role-Admin'
         assert result['identity']['arn'] == fake.next_principal
+        assert isinstance(result['identity']['sub'], str)
         assert 'expires_at' not in result
         cred = fake.credential('login.111111111111-role-Admin')
         assert cred.kind == KIND_LOGIN
@@ -1499,8 +1732,10 @@ class TestLoginByIdentity:
             f'login.{DEFAULT_ACCOUNT_ID}-role-Admin',
             f'login.{DEFAULT_ACCOUNT_ID}-role-ReadOnly',
         ]
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
+    # Compares the fake's own credential objects.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('status', [ACTIVE, NO_SESSION])
     def test_same_identity_refreshes_in_place(self, fake, client, status):
         name = f'login.{DEFAULT_ACCOUNT_ID}-role-Admin'
@@ -1543,7 +1778,7 @@ class TestLoginByIdentity:
                 {
                     'credential': 'dev',
                     'name_prefix': 'login.',
-                    'provider': {'type': 'aws_login'},
+                    'provider': {'type': 'aws_login', 'region': 'us-west-2'},
                     'creator': CLI,
                 },
             )
@@ -1562,7 +1797,7 @@ class TestLoginByIdentity:
                 {
                     'name_prefix': 'sso.',
                     'provider': {
-                        'type': 'sso',
+                        'type': 'aws_idc_sso',
                         'start_url': 'https://acme.awsapps.com/start',
                         'sso_region': 'us-east-1',
                     },
@@ -1571,6 +1806,7 @@ class TestLoginByIdentity:
             )
         assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_manual_sign_in_waits_under_the_prefix(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             with RawClient(fake.socket_path) as client:
@@ -1578,7 +1814,10 @@ class TestLoginByIdentity:
                     'credential/bootstrap',
                     {
                         'name_prefix': 'login.',
-                        'provider': {'type': 'aws_login'},
+                        'provider': {
+                            'type': 'aws_login',
+                            'region': 'us-west-2',
+                        },
                         'creator': CLI,
                     },
                 )
@@ -1588,67 +1827,6 @@ class TestLoginByIdentity:
                 assert client.wait_for(request_id)['credential'] == (
                     f'login.{DEFAULT_ACCOUNT_ID}-role-Admin'
                 )
-
-
-class TestMultiRole:
-    def sign_in(self, client, roles):
-        def pick(client, notification):
-            if notification['type'] == 'select_role':
-                client.respond(notification['request_id'], roles=roles)
-
-        return client.call(
-            'credential/bootstrap',
-            {
-                'provider': {'type': 'aws_login', 'multi_role': True},
-                'creator': CLI,
-            },
-            on_notification=pick,
-        )
-
-    def test_one_credential_per_chosen_role(self, client):
-        result = self.sign_in(
-            client,
-            [
-                {'account_id': '123456789012', 'role_name': 'Admin'},
-                {'account_id': '555555555555', 'role_name': 'ReadOnly'},
-            ],
-        )
-        names = [c['name'] for c in result['credentials']]
-        assert names == ['Admin-123456789012', 'ReadOnly-555555555555']
-        assert result['credentials'][0]['principal'] == (
-            'arn:aws:sts::123456789012:assumed-role/Admin/alice'
-        )
-        rows = client.call('credential/list')['credentials']
-        assert [r['credential'] for r in rows] == names
-
-    def test_configured_roles_are_marked(self, client):
-        admin = {'account_id': '123456789012', 'role_name': 'Admin'}
-        self.sign_in(client, [admin])
-        self.sign_in(client, [admin])
-        roles = client.notifications[-1]['roles']
-        configured = {r['name']: r['configured'] for r in roles}
-        assert configured == {
-            'Admin-123456789012': True,
-            'ReadOnly-123456789012': False,
-            'ReadOnly-555555555555': False,
-        }
-
-    def test_the_client_can_name_the_credentials(self, client):
-        result = self.sign_in(
-            client,
-            [
-                {
-                    'account_id': '123456789012',
-                    'role_name': 'Admin',
-                    'name': 'a',
-                }
-            ],
-        )
-        assert result['credentials'][0]['name'] == 'a'
-
-    def test_choosing_nothing_cancels(self, client):
-        error = domain_error(self.sign_in, client, [])
-        assert error.data_code == 'AUTH_CANCELLED'
 
 
 class TestSso:
@@ -1662,7 +1840,7 @@ class TestSso:
                 'role_name': 'Admin',
             },
         )
-        assert result['material']['account_id'] == '111111111111'
+        assert result['material']['type'] == 'session_credentials'
         with pytest.raises(RawRpcError) as e:
             client.call('credential/get', {'credential': 'acme'})
         assert e.value.code == -32602
@@ -1688,6 +1866,7 @@ class TestSso:
         assert client.notifications == []
         assert client.call('credential/list')['credentials'] == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'reason', ['auth_code_refused', 'redirect_timeout']
     )
@@ -1705,6 +1884,7 @@ class TestSso:
         assert client.call('credential/list')['credentials'] == []
         sso_login(client)
 
+    @pytest.mark.fake_only
     def test_a_device_code_sign_in_has_no_flow_failure(self, fake, client):
         fake.fail_auth_code_sign_in('redirect_timeout')
         sso_login(client, remote=True)
@@ -1721,10 +1901,11 @@ class TestSso:
             account_id=None,
             role_name=None,
         )
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['account_id'] == (
-            '111111111111'
-        )
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['account_id'] == (
+                '111111111111'
+            )
 
     def test_an_explicit_null_pair_keeps_the_stored_one(self, fake, client):
         sso_login(client)
@@ -1739,10 +1920,11 @@ class TestSso:
             'credential/bootstrap',
             {'credential': 'acme', 'provider': provider},
         )
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['account_id'] == (
-            '111111111111'
-        )
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['account_id'] == (
+                '111111111111'
+            )
 
     def test_no_pair_over_a_stored_credential_keeps_its_pair(
         self, fake, client
@@ -1758,7 +1940,7 @@ class TestSso:
             'authorize_url',
             'authorize_url',
         ]
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_a_changed_setting_needs_approval(self, fake, client):
         sso_login(client)
@@ -1773,8 +1955,9 @@ class TestSso:
         sso_login(client)
         own = {'account_id': '111111111111', 'role_name': 'Admin'}
         sso_login(client, allowed_roles=[own])
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['allowed_roles'] == []
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['allowed_roles'] == []
 
     def test_a_pair_it_doesnt_serve_still_needs_approval(self, fake, client):
         sso_login(client)
@@ -1792,9 +1975,11 @@ class TestSso:
         other = {'account_id': '333333333333', 'role_name': 'Ops'}
         sso_login(client, allowed_roles=[other])
         sso_login(client, allowed_roles=[])
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['allowed_roles'] == []
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['allowed_roles'] == []
 
+    @pytest.mark.fake_only
     def test_a_resolved_pair_leaves_the_allowed_list(self, fake, client):
         fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
         sso_login(
@@ -1829,18 +2014,94 @@ class TestSso:
             '123456789012',
             '555555555555',
         ]
-        client.respond(select['request_id'], selection='123456789012')
+        client.respond(selection='123456789012')
         select = client.read()['params']
         assert select == dict(
             select, type='select_role', roles=['Admin', 'ReadOnly']
         )
-        client.respond(select['request_id'], selection='ReadOnly')
+        client.respond(selection='ReadOnly')
         assert client.wait_for(request_id) == {
             'credential': 'acme',
             'account_id': '123456789012',
             'role_name': 'ReadOnly',
         }
 
+    def test_one_sign_in_at_a_time_per_user(self, fake, client):
+        # As credsd: while one connection's sign-in waits, another
+        # connection's is refused, and it can sign in once the first ends.
+        first = client.request('credential/bootstrap', ASK_FOR_AN_ACCOUNT)
+        assert client.read()['params']['type'] == 'device_code'
+        assert client.read()['params']['type'] == 'select_account'
+        with RawClient(fake.socket_path) as other:
+            error = domain_error(login, other, name='other')
+            assert error.data_code == 'PROVIDER_UNAVAILABLE'
+            assert str(error) == (
+                'a login is already in progress for this identity'
+            )
+            client.respond(selection='123456789012')
+            assert client.read()['params']['type'] == 'select_role'
+            client.respond(selection='ReadOnly')
+            assert client.wait_for(first)['credential'] == 'acme'
+            assert login(other, name='other')['credential'] == 'other'
+
+    @pytest.mark.fake_only
+    def test_an_answer_before_the_question_is_dropped(self):
+        # As credsd: an answer counts only while a question waits for it.
+        with FakeCredentialDaemon(signin='manual') as fake:
+            with RawClient(fake.socket_path) as client:
+                request_id = client.request(
+                    'credential/bootstrap', ASK_FOR_AN_ACCOUNT
+                )
+                assert client.read()['params']['type'] == 'device_code'
+                client.respond(selection='555555555555')
+                # Lines on a connection are read in order, so the answer
+                # has been handled once this returns.
+                client.call('system/health')
+                fake.complete_signin('acme')
+                assert client.read()['params']['type'] == 'select_account'
+                client.respond(selection='123456789012')
+                assert client.read()['params']['type'] == 'select_role'
+                client.respond(selection='ReadOnly')
+                assert client.wait_for(request_id)['account_id'] == (
+                    '123456789012'
+                )
+
+    def test_another_role_names_the_change(self, fake, client):
+        sso_login(client)
+        error = domain_error(sso_login, client, role_name='ReadOnly')
+        assert error.data_code == 'APPROVAL_REQUIRED'
+        assert str(error) == (
+            "approval required: replace existing credential 'acme' (source "
+            'and sealed material) with a new aws-idc-sso; change role_name '
+            'from Admin to ReadOnly'
+        )
+
+    def test_another_start_url_names_what_is_kept(self, fake, client):
+        sso_login(client)
+        error = domain_error(
+            sso_login, client, start_url='https://other.awsapps.com/start'
+        )
+        assert str(error) == (
+            "approval required: replace existing credential 'acme' (source "
+            'and sealed material) with a new aws-idc-sso; change start_url '
+            'from https://acme.awsapps.com/start to '
+            'https://other.awsapps.com/start (kept on the new sign-in: '
+            'account 111111111111 role Admin)'
+        )
+
+    def test_over_another_source_names_the_whole_provider(self, fake, client):
+        import_keys(client, name='acme')
+        error = domain_error(
+            sso_login, client, account_id=None, role_name=None
+        )
+        assert str(error) == (
+            "approval required: replace existing credential 'acme' (source "
+            'and sealed material) with a new aws-idc-sso '
+            '(https://acme.awsapps.com/start \u2192 account chosen at '
+            'sign-in, role chosen at sign-in)'
+        )
+
+    @pytest.mark.fake_only
     def test_the_only_account_and_role_are_picked_and_reported(
         self, fake, client
     ):
@@ -1853,6 +2114,7 @@ class TestSso:
         }
         assert [n['type'] for n in client.notifications] == ['authorize_url']
 
+    @pytest.mark.fake_only
     def test_listens_on_the_callback_port(self):
         port = free_port()
         with FakeCredentialDaemon(signin='manual') as fake:
@@ -1862,7 +2124,7 @@ class TestSso:
                     {
                         'credential': 'acme',
                         'provider': {
-                            'type': 'sso',
+                            'type': 'aws_idc_sso',
                             'start_url': 'https://acme.awsapps.com/start',
                             'sso_region': 'us-east-1',
                             'callback_port': port,
@@ -1887,6 +2149,7 @@ class TestSso:
         [notification] = client.notifications
         assert 'redirect_uri=http%3A%2F%2F127.0.0.1%3A' in notification['url']
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('refused', [False, True])
     def test_callback_port_in_use(self, fake, client, refused):
         # The bind fails first, as PROVIDER_UNAVAILABLE with no reason.
@@ -1927,6 +2190,8 @@ class TestSso:
         assert e.value.code == -32602
         assert client.notifications == []
 
+    # Only the fake shows the stored provider settings.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('remote', [False, True])
     def test_a_null_callback_port_is_left_out(self, fake, client, remote):
         provider = {
@@ -1955,12 +2220,7 @@ class TestSso:
         else:
             seen = client.notifications
         [notification] = seen
-        assert set(notification) == {
-            'type',
-            'request_id',
-            'user_code',
-            'verification_uri',
-        }
+        assert set(notification) == {'type', 'user_code', 'verification_uri'}
         assert notification['type'] == 'device_code'
 
     def test_login_listens_on_the_stored_callback_port(self, fake, client):
@@ -1979,14 +2239,17 @@ class TestSso:
     ):
         sso_login(client, remote=True)
         sso_login(client)
-        assert fake.approval_requests() == []
-        provider = fake.credential('acme').provider
-        assert 'remote' not in provider
-        assert 'callback_port' not in provider
+        assert_no_approval_requests(fake)
+        if not real_target():
+            provider = fake.credential('acme').provider
+            assert 'remote' not in provider
+            assert 'callback_port' not in provider
         client.call('credential/logout', {'credential': 'acme'})
         _, [notification] = sso_relogin(client)
         assert notification['type'] == 'authorize_url'
 
+    # Storing both settings needs the fake's provider edit.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('status', ['active', 'no_session'])
     def test_login_over_both_stored_flow_settings_is_a_config_error(
         self, fake, client, status
@@ -2004,6 +2267,7 @@ class TestSso:
         assert 'callback_port' in error.message
         assert fake.credential('acme').status == status
 
+    @pytest.mark.fake_only
     def test_a_transient_renewal_failure_fails_the_login(self, fake, client):
         sso_login(client)
         fake.expire('acme')
@@ -2122,6 +2386,7 @@ class TestSsoListing:
         )
         assert error.data_code == 'CREDENTIAL_NOT_FOUND'
 
+    @pytest.mark.fake_only
     def test_an_ended_session_needs_a_sign_in(self, fake, client):
         sso_login(client)
         fake.expire('acme')
@@ -2137,6 +2402,7 @@ class TestSsoListing:
             client.call('credential/roles', {'credential': 'acme'})
         assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'failure,code',
         [
@@ -2163,14 +2429,13 @@ def answer_steps(answers):
 
     def on_notification(client, notification):
         if notification['type'].startswith('enter_'):
-            client.respond(
-                notification['request_id'], selection=answers.pop(0)
-            )
+            client.respond(selection=answers.pop(0))
 
     return on_notification
 
 
 class TestSsoListingFailuresAtSignIn:
+    @pytest.mark.fake_only
     def test_a_failed_account_listing_asks_for_both(self, fake, client):
         fake.fail_listing('accounts', 'listing_refused')
         result = sso_login(
@@ -2199,6 +2464,7 @@ class TestSsoListingFailuresAtSignIn:
         # The role's step names the account just entered.
         assert steps[1]['account_id'] == '999999999999'
 
+    @pytest.mark.fake_only
     def test_a_failed_role_listing_asks_for_the_role(self, fake, client):
         fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
         fake.fail_listing('roles', 'listing_unavailable')
@@ -2219,6 +2485,7 @@ class TestSsoListingFailuresAtSignIn:
         # The account it picked itself, named in the step.
         assert steps[0]['account_id'] == '555555555555'
 
+    @pytest.mark.fake_only
     def test_a_malformed_answer_ends_the_sign_in(self, fake, client):
         fake.fail_listing('accounts', 'listing_refused')
         error = domain_error(
@@ -2232,6 +2499,7 @@ class TestSsoListingFailuresAtSignIn:
         assert error.data['reason'] == 'malformed_step_answer'
         assert client.call('credential/list')['credentials'] == []
 
+    @pytest.mark.fake_only
     def test_a_refused_token_stores_nothing(self, fake, client):
         fake.fail_listing('accounts', 'token_refused')
         error = domain_error(
@@ -2243,6 +2511,7 @@ class TestSsoListingFailuresAtSignIn:
         )
         assert client.call('credential/list')['credentials'] == []
 
+    @pytest.mark.fake_only
     def test_a_named_pair_never_lists(self, fake, client):
         fake.fail_listing('accounts', 'listing_refused')
         sso_login(client)

@@ -713,6 +713,7 @@ def test_a_stopped_credential_daemon(
     assert err.endswith(end)
 
 
+@pytest.mark.fake_only
 @pytest.mark.parametrize(
     'profiles, sso_sessions, rc, err',
     [

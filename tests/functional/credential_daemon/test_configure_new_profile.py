@@ -139,6 +139,7 @@ def assert_nothing_written(home, config=''):
 
 
 class TestNewProfile:
+    @pytest.mark.fake_only
     def test_yes_stores_the_keys_in_one_config_write(self, fake, home, capsys):
         ask = configure(fake, answer=True, **new_keys(region='us-west-2'))
         assert ask.call_args[0][0] == (
@@ -164,6 +165,7 @@ class TestNewProfile:
         assert out.out.endswith('Stored in the credential daemon.\n')
         assert out.err == PREVIEW_LINE
 
+    @pytest.mark.fake_only
     def test_store_sends_the_keys_region_and_creator(self, fake, home):
         configure(fake, answer=True, **new_keys(region='eu-west-1'))
         (params,) = bootstraps(fake)
@@ -175,6 +177,7 @@ class TestNewProfile:
         )
         assert params['provider']['region'] == 'eu-west-1'
 
+    @pytest.mark.fake_only
     def test_no_region_stores_with_us_east_1(self, fake, home):
         configure(fake, answer=True, **new_keys())
         (params,) = bootstraps(fake)
@@ -185,6 +188,7 @@ class TestNewProfile:
             'credential_daemon = keys.ci\n'
         )
 
+    @pytest.mark.fake_only
     def test_aws_region_isnt_the_stored_region(self, fake, home, monkeypatch):
         # No region typed or in the profile: us-east-1, as aws configure
         # import stores it, whatever the shell's AWS_REGION is.
@@ -202,6 +206,7 @@ class TestNewProfile:
             'credential_daemon = keys.default\n'
         )
 
+    @pytest.mark.fake_only
     def test_profile_name_is_cleaned_in_the_credential_name(self, fake, home):
         configure(fake, profile='me@corp', answer=True, **new_keys())
         (params,) = bootstraps(fake)
@@ -218,6 +223,7 @@ class TestNewProfile:
         assert credentials.method == 'credential-daemon'
         assert credentials.access_key != ACCESS_KEY
 
+    @pytest.mark.fake_only
     def test_no_writes_the_files_and_saves_the_answer(
         self, fake, home, capsys
     ):
@@ -236,6 +242,7 @@ class TestNewProfile:
             '~/.aws/credentials.\n'
         )
 
+    @pytest.mark.fake_only
     def test_no_terminal_writes_the_files_without_asking(
         self, fake, home, capsys
     ):
@@ -246,6 +253,7 @@ class TestNewProfile:
         assert fake.calls == []
         assert capsys.readouterr().err == ''
 
+    @pytest.mark.fake_only
     def test_no_daemon_writes_the_files_without_asking(
         self, fake, home, capsys
     ):
@@ -255,12 +263,14 @@ class TestNewProfile:
         assert SECRET_KEY in read(home, 'credentials')
         assert 'credential_storage' not in read(home, 'config')
 
+    @pytest.mark.fake_only
     def test_ctrl_d_at_the_question_writes_nothing(self, fake, home):
         with pytest.raises(KeyboardInterrupt):
             configure(fake, answer=EOFError(), **new_keys())
         assert bootstraps(fake) == []
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'values',
         [
@@ -304,6 +314,7 @@ class TestNewProfile:
 
 
 class TestStoreFails:
+    @pytest.mark.fake_only
     def test_a_refused_store_saves_nothing(self, fake, home):
         fake.fail_next(
             'credential/bootstrap', 'CONFIG_DRIFTED', 'config drifted'
@@ -329,6 +340,7 @@ class TestStoreFails:
         assert str(e.value).endswith(NOT_STORED)
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     def test_a_name_already_there_is_refused_before_the_store(
         self, fake, home
     ):
@@ -342,6 +354,7 @@ class TestStoreFails:
         assert bootstraps(fake) == []
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     def test_a_name_stored_since_the_list_is_refused_the_same_way(
         self, fake, home
     ):
@@ -351,6 +364,7 @@ class TestStoreFails:
         assert 'already has a credential named' in str(e.value)
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'error, raised',
         [
@@ -399,6 +413,7 @@ def store_then_fail(error):
     return mock.patch.object(CredentialDaemonClient, 'store_keys', store)
 
 
+@pytest.mark.fake_only
 class TestStoreInterrupted:
     def assert_left_stored(self, fake, home):
         assert fake.credential('keys.ci') is not None
@@ -431,6 +446,7 @@ class TestStoreInterrupted:
         self.assert_left_stored(fake, home)
 
 
+@pytest.mark.fake_only
 class TestExistingProfile:
     def test_keys_in_files_are_replaced_as_before_without_a_terminal(
         self, fake, home
@@ -486,6 +502,7 @@ class TestPreviewNotice:
         assert PREVIEW_NOTICE not in capsys.readouterr().err
 
 
+@pytest.mark.fake_only
 class TestSsoProfileWithoutRole:
     """aws configure on an SSO profile with no account and no role: the
     credential daemon can't serve its credentials, so credential_storage =
@@ -547,6 +564,7 @@ class TestMFADevice:
     """A new profile's keys are stored with the mfa_serial its config
     already has, and serve only MFA sessions."""
 
+    @pytest.mark.fake_only
     def test_keys_are_stored_with_the_profiles_mfa_serial(
         self, fake, home, capsys
     ):
@@ -580,6 +598,7 @@ class TestMFADevice:
             'To start an MFA session: aws configure mfa-login --profile ci\n'
         )
 
+    @pytest.mark.fake_only
     def test_without_mfa_serial_the_keys_get_no_device(
         self, fake, home, capsys
     ):
@@ -588,6 +607,7 @@ class TestMFADevice:
         assert fake.credential('keys.ci').mfa_serial is None
         assert 'MFA device' not in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_settings_next_to_mfa_serial_keep_the_profile_new(
         self, fake, home
     ):
@@ -606,6 +626,7 @@ class TestMFADevice:
         assert provider(fake)['mfa_serial'] == DEVICE
         assert provider(fake)['region'] == 'eu-west-1'
 
+    @pytest.mark.fake_only
     def test_the_default_profile_reads_its_mfa_serial(self, fake, home):
         write(home, 'config', f'[default]\nmfa_serial = {DEVICE}\n')
         configure(fake, profile=None, answer=True, **new_keys())
@@ -616,6 +637,7 @@ class TestMFADevice:
             'credential_daemon = keys.default\n'
         )
 
+    @pytest.mark.fake_only
     def test_a_quoted_profile_name_reads_its_mfa_serial(self, fake, home):
         # aws configure writes a name with a space as [profile 'my dev'],
         # so that section gets credential_daemon and keeps mfa_serial.
@@ -629,6 +651,7 @@ class TestMFADevice:
             f'credential_daemon = {name}\n'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'header,profile',
         [
@@ -654,6 +677,7 @@ class TestMFADevice:
         assert SECRET_KEY in read(home, 'credentials')
         assert 'credential_daemon' not in read(home, 'config')
 
+    @pytest.mark.fake_only
     def test_an_invalid_storage_variable_is_refused(self, fake, home):
         # The profile is new, so the variable decides, as for a profile in
         # neither file.
@@ -710,6 +734,7 @@ class TestMFADevice:
         assert credentials.method == 'credential-daemon'
         assert credentials.access_key != ACCESS_KEY
 
+    @pytest.mark.fake_only
     def test_no_terminal_with_the_variable_stores_the_device(self, fake, home):
         write(home, 'config', f'[profile ci]\nmfa_serial = {DEVICE}\n')
         ask = configure(
@@ -725,6 +750,7 @@ class TestMFADevice:
             'credential_daemon = keys.ci\n'
         )
 
+    @pytest.mark.fake_only
     def test_no_keeps_the_keys_and_mfa_serial_in_files(
         self, fake, home, capsys
     ):
@@ -738,6 +764,7 @@ class TestMFADevice:
         )
         assert 'MFA device' not in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_no_terminal_writes_the_files_without_asking(self, fake, home):
         write(home, 'config', f'[profile ci]\nmfa_serial = {DEVICE}\n')
         ask = configure(fake, tty=False, **new_keys())
@@ -748,6 +775,7 @@ class TestMFADevice:
             f'[profile ci]\nmfa_serial = {DEVICE}\n'
         )
 
+    @pytest.mark.fake_only
     def test_a_refused_store_saves_nothing(self, fake, home):
         config = f'[profile ci]\nmfa_serial = {DEVICE}\n'
         write(home, 'config', config)
@@ -759,6 +787,7 @@ class TestMFADevice:
         assert fake.credential('keys.ci') is None
         assert_nothing_written(home, config)
 
+    @pytest.mark.fake_only
     def test_control_characters_in_the_device_are_not_printed(
         self, fake, home, capsys
     ):
@@ -772,6 +801,7 @@ class TestMFADevice:
         assert f'with MFA device {DEVICE}[2J.\n' in out
 
 
+@pytest.mark.fake_only
 class TestMFADeviceExistingProfile:
     """Profiles that get their credentials another way, or have two
     config sections, keep today's behavior: the

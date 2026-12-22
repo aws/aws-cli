@@ -7,6 +7,11 @@ from tests import mock
 from tests.functional.credential_daemon.login_helpers import HANDLER
 from tests.utils.credential_daemon import FakeCredentialDaemon
 from tests.utils.credential_daemon.pauses import PauseWatch
+from tests.utils.credential_daemon.real import (
+    keeps_default_timeouts,
+    real_daemon,
+    real_target,
+)
 from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
 
 # What a developer's own shell or ~/.aws could otherwise feed into a test.
@@ -68,8 +73,9 @@ def set_home(monkeypatch, path):
 def scripted_timeouts(request):
     """Clients wait generously on the fake and the scripted daemons, so a
     stalled CI runner doesn't trip the 5-second call timeout. A test about
-    the default timeouts asks for ``default_client_timeouts`` instead."""
-    if 'default_client_timeouts' in request.fixturenames:
+    the default timeouts asks for ``default_client_timeouts`` instead, and
+    one on a real credential daemon keeps the defaults too."""
+    if keeps_default_timeouts(request.fixturenames):
         yield
         return
     with scripted_client_timeouts():
@@ -81,17 +87,34 @@ def default_client_timeouts():
     """The client's own default timeouts, for a test about them."""
 
 
+def pytest_collection_modifyitems(config, items):
+    if not real_target():
+        return
+    skip = pytest.mark.skip(reason='needs the fake credential daemon')
+    for item in items:
+        if 'fake_only' in item.keywords:
+            item.add_marker(skip)
+
+
 @pytest.fixture
-def fake(request):
+def fake(request, monkeypatch):
     """A fake credential daemon. Parametrize it indirectly to pass
     FakeCredentialDaemon's options, or override it as ``fake(fake)`` to seed
     it.
+
+    With CREDSD_TEST_TARGET=real it's a RealCredentialDaemon instead: a
+    fresh real credential daemon from the credential_daemon_harness fixture,
+    which a plugin provides. Tests that pass FakeCredentialDaemon options
+    are fake_only.
 
     Windows has no Unix sockets, so every test that uses the fake skips
     there; the tests that don't need it still run.
     """
     if is_windows:
         pytest.skip('The fake credential daemon needs Unix sockets')
+    if real_target():
+        yield from real_daemon(request, monkeypatch)
+        return
     with FakeCredentialDaemon(**getattr(request, 'param', {})) as fake:
         yield fake
 

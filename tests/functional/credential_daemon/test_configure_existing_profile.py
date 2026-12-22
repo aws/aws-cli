@@ -33,6 +33,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import StubbedSession, mock
+from tests.functional.credential_daemon.keys_helpers import assert_keys_stored
 from tests.utils.credential_daemon import (
     DEFAULT_IAM_USER_PRINCIPAL,
     KIND_IAM_USER,
@@ -226,6 +227,7 @@ class TestKeysInFiles:
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
         write(home, 'config', '[profile dev]\nregion = us-west-2\n')
 
+    @pytest.mark.fake_only
     def test_yes_stores_the_keys_and_removes_the_old_ones(
         self, fake, home, capsys
     ):
@@ -242,6 +244,7 @@ class TestKeysInFiles:
         )
         assert read(home, 'credentials') == ''
 
+    @pytest.mark.fake_only
     def test_the_profiles_region_goes_with_the_keys_over_aws_region(
         self, fake, home, capsys, monkeypatch
     ):
@@ -256,6 +259,7 @@ class TestKeysInFiles:
         (params,) = bootstraps(fake)
         assert params['provider']['region'] == 'us-east-1'
 
+    @pytest.mark.fake_only
     def test_a_typed_region_goes_with_the_keys(
         self, fake, home, capsys, monkeypatch
     ):
@@ -277,6 +281,7 @@ class TestKeysInFiles:
         credentials = Session(profile='dev').get_credentials()
         assert credentials.method == 'credential-daemon'
 
+    @pytest.mark.fake_only
     def test_no_writes_the_new_keys_to_the_files(self, fake, home, capsys):
         self.given(home)
         run = configure(fake, capsys, answer=False, **new_pair())
@@ -366,6 +371,7 @@ class TestKeysInFiles:
             'credential_storage = daemon\n' + DAEMON_SETTING
         )
 
+    @pytest.mark.fake_only
     def test_no_terminal_writes_the_files_as_before(self, fake, home, capsys):
         self.given(home)
         run = configure(fake, capsys, tty=False, **new_pair())
@@ -389,6 +395,7 @@ class TestSavedDaemon:
             f'[profile dev]\ncredential_storage = daemon\n{config}',
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('tty', [True, False])
     def test_stores_without_asking(self, fake, home, capsys, tty):
         self.given(home)
@@ -430,11 +437,7 @@ class TestSavedDaemon:
         assert run.rc == 0
         assert run.out == STORED + REMOVED
         assert run.err == ''
-        credential = fake.credential('keys.dev')
-        assert credential.secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
@@ -454,9 +457,7 @@ class TestSavedDaemon:
             "Removed the old keys for profile 'dev' from ~/.aws/config "
             '[profile dev].\n'
         )
-        assert fake.credential('keys.dev').secrets['access_key_id'] == (
-            'AKIAOLD'
-        )
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
@@ -475,11 +476,9 @@ class TestSavedDaemon:
         assert run.rc == 0
         assert run.out == STORED + REMOVED
         assert read(home, 'credentials') == ''
-        assert fake.credential('keys.dev').secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
 
+    @pytest.mark.fake_only
     def test_a_new_secret_is_stored_with_the_device(self, fake, home, capsys):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}mfa_serial = {DEVICE}\n')
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
@@ -497,6 +496,7 @@ class TestSavedDaemon:
         assert fake.credential('keys.dev').mfa_serial == DEVICE
         assert read(home, 'credentials') == f'[dev]\nmfa_serial = {DEVICE}\n'
 
+    @pytest.mark.fake_only
     def test_a_new_secret_with_file_storage_goes_to_the_files(
         self, fake, home, capsys
     ):
@@ -511,6 +511,7 @@ class TestSavedDaemon:
             f'aws_secret_access_key = {NEW_SECRET}\n'
         )
 
+    @pytest.mark.fake_only
     def test_a_new_secret_for_a_temporary_key_id_stays_in_files(
         self, fake, home, capsys
     ):
@@ -534,6 +535,7 @@ class TestSavedDaemon:
             'aws_session_token = token\n'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'token_name', ['aws_session_token', 'aws_security_token']
     )
@@ -573,10 +575,7 @@ class TestSavedDaemon:
             f'Note: ~/.aws/config [profile dev] still has {token_name}, '
             "which the CLI doesn't use. Remove it if nothing else uses it.\n"
         )
-        assert fake.credential('keys.dev').secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'credentials') == ''
 
     @pytest.mark.parametrize(
@@ -603,12 +602,10 @@ class TestSavedDaemon:
             f'Note: ~/.aws/credentials [dev] still has {token_name}, '
             "which the CLI doesn't use. Remove it if nothing else uses it.\n"
         )
-        assert fake.credential('keys.dev').secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'credentials') == f'[dev]\n{token_name} = stale\n'
 
+    @pytest.mark.fake_only
     def test_a_new_secret_with_no_current_key_id_is_refused(
         self, fake, home, capsys
     ):
@@ -624,6 +621,7 @@ class TestSavedDaemon:
         assert fake.calls == []
         assert (read(home, 'config'), read(home, 'credentials')) == before
 
+    @pytest.mark.fake_only
     def test_only_a_new_key_id_is_refused(self, fake, home, capsys):
         self.given(home)
         before = (read(home, 'config'), read(home, 'credentials'))
@@ -637,6 +635,7 @@ class TestSavedDaemon:
         assert fake.calls == []
         assert (read(home, 'config'), read(home, 'credentials')) == before
 
+    @pytest.mark.fake_only
     def test_temporary_keys_stay_in_files_with_a_note(
         self, fake, home, capsys
     ):
@@ -661,6 +660,7 @@ class TestSavedDaemon:
             'aws_session_token = token\n'
         )
 
+    @pytest.mark.fake_only
     def test_daemon_down_is_todays_text_and_writes_nothing(
         self, fake, home, capsys
     ):
@@ -675,6 +675,7 @@ class TestSavedDaemon:
         assert run.err.endswith(f'{NOT_STORED}\n')
         assert (read(home, 'config'), read(home, 'credentials')) == before
 
+    @pytest.mark.fake_only
     def test_a_refused_store_writes_nothing(self, fake, home, capsys):
         self.given(home)
         before = (read(home, 'config'), read(home, 'credentials'))
@@ -690,6 +691,7 @@ class TestSavedDaemon:
 
 
 class TestInterrupted:
+    @pytest.mark.fake_only
     def test_a_store_that_fails_after_the_question_changes_no_file(
         self, fake, home, capsys
     ):
@@ -717,6 +719,7 @@ class TestInterrupted:
         assert read(home, 'credentials') == before
         assert read(home, 'config') == ''
 
+    @pytest.mark.fake_only
     def test_a_failed_removal_says_what_is_left_and_exits_1(
         self, fake, home, capsys
     ):
@@ -735,6 +738,7 @@ class TestInterrupted:
         assert DAEMON_SETTING in read(home, 'config')
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
+    @pytest.mark.fake_only
     @skip_if_root('root writes read-only files')
     def test_a_failed_daemon_setting_write_says_the_keys_are_stored(
         self, fake, home, capsys
@@ -770,7 +774,13 @@ class TestInterrupted:
             tags=CLI_TAGS,
             principal=DEFAULT_IAM_USER_PRINCIPAL,
         )
-        write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
+        # The seed's region, so the replace keeps its settings on both
+        # targets.
+        write(
+            home,
+            'config',
+            '[profile dev]\nregion = us-west-2\n' + DAEMON_SETTING,
+        )
         (home / 'config').chmod(0o400)
         try:
             run = configure(fake, capsys, **new_pair(output='json'))
@@ -780,6 +790,7 @@ class TestInterrupted:
         assert 'credential daemon' not in run.err
         assert '[Errno 13] Permission denied' in run.err
 
+    @pytest.mark.fake_only
     @skip_if_root('root writes read-only files')
     def test_a_failed_config_write_for_files_is_as_before(
         self, fake, home, capsys
@@ -808,6 +819,7 @@ class TestSourceProfileUsers:
     the CLI gets that profile's source credentials through this one's
     credential_daemon."""
 
+    @pytest.mark.fake_only
     def test_keys_another_profile_uses_are_removed(self, fake, home, capsys):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
         write(home, 'config', '[profile dev]\nregion = us-west-2\n' + ADMIN)
@@ -870,6 +882,7 @@ class TestSourceProfileUsers:
         assert run.out == STORED + REMOVED
         assert read(home, 'credentials') == ''
 
+    @pytest.mark.fake_only
     def test_the_other_profile_still_assumes_its_role(
         self, fake, home, capsys, daemon_env
     ):
@@ -974,6 +987,7 @@ class TestSymlinkedCredentialsFile:
 class TestRefused:
     """Refusals before anything is sent or written."""
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config, credentials, environ, values, message',
         [
@@ -1073,6 +1087,7 @@ class TestRefused:
             )[:-1]
         )
 
+    @pytest.mark.fake_only
     def test_a_name_another_profile_uses_isnt_a_failed_store(
         self, fake, home, capsys
     ):
@@ -1097,6 +1112,7 @@ class TestRefused:
         assert bootstraps(fake) == []
         assert read(home, 'config') == config
 
+    @pytest.mark.fake_only
     def test_a_name_in_the_daemon_isnt_a_failed_store(
         self, fake, home, capsys
     ):
@@ -1115,6 +1131,7 @@ class TestRefused:
         )
         assert bootstraps(fake) == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config',
         [
@@ -1148,6 +1165,7 @@ class TestDefaultKeysInProfileDefault:
         '[default], then run the command again.'
     )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config, environ',
         [
@@ -1173,6 +1191,7 @@ class TestDefaultKeysInProfileDefault:
         assert read(home, 'config') == config
         assert read(home, 'credentials') == ''
 
+    @pytest.mark.fake_only
     def test_no_storage_set_isnt_asked_and_uses_the_files(
         self, fake, home, capsys
     ):
@@ -1195,6 +1214,7 @@ class TestDefaultKeysInProfileDefault:
         assert 'credential_daemon = keys.default\n' in read(home, 'config')
 
 
+@pytest.mark.fake_only
 class TestSectionAwsConfigureDoesNotWrite:
     """A profile whose one config section isn't the one aws configure
     writes to: the keys go to the files, nothing asked, even with keys
@@ -1296,6 +1316,7 @@ class TestSectionAwsConfigureDoesNotWrite:
         )
 
 
+@pytest.mark.fake_only
 class TestOtherSources:
     """Keys go to the files as before, nothing asked or sent, whatever the
     storage says."""
@@ -1367,6 +1388,7 @@ class TestOtherSources:
         assert NEW_SECRET in read(home, 'credentials')
 
 
+@pytest.mark.fake_only
 class TestTemporaryKeysNewProfile:
     def test_the_variable_adds_a_note(self, fake, home, capsys):
         run = configure(
@@ -1387,6 +1409,7 @@ class TestTemporaryKeysNewProfile:
         assert 'aws_session_token = token' in read(home, 'credentials')
 
 
+@pytest.mark.fake_only
 class TestMFADevice:
     def test_a_device_in_the_credentials_file_is_stored(
         self, fake, home, capsys

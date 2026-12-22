@@ -178,6 +178,7 @@ def configure_import(fake, ask):
 class TestKeysForAnSsoProfile:
     """Keys typed for an SSO profile go to the files."""
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('profile,listed', STATES)
     @pytest.mark.parametrize(
         'command', [configure, configure_set, configure_import]
@@ -233,7 +234,10 @@ class TestKeysForAnSsoProfile:
         capsys.readouterr()
         rc = configure(fake, mock.Mock(side_effect=AssertionError('asked')))
         assert rc == 253
-        assert 'Replacing keys.dev needs approval.' in capsys.readouterr().err
+        assert (
+            "approval required: replace existing credential 'keys.dev' "
+            '(source and sealed material) with a new iam-user'
+        ) in capsys.readouterr().err
         assert read(home, 'credentials') == ''
         assert read(home, 'config') == profile + ACME
 
@@ -253,6 +257,7 @@ class TestMfaLoginOnAnSsoProfile:
         )
         return rc, typed, message
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('profile', [DEV, DEV_ON_FILES])
     def test_a_listed_sign_in_is_refused(
         self, fake, home, capsys, daemon_env, profile

@@ -196,3 +196,10 @@ class TestHistoryDriver(unittest.TestCase):
         self.history_driver.store_string('aws ec2 describe-instances')
         permissions = os.stat(self.filename).st_mode & 0o777
         self.assertEqual(permissions, 0o600)
+
+    @skip_if_windows('chmod is not supported on Windows')
+    def test_creates_file_with_permissions_0600(self):
+        with mock.patch('awscli.autoprompt.history.os.chmod'):
+            self.history_driver.store_string('aws ec2 describe-instances')
+        permissions = os.stat(self.filename).st_mode & 0o777
+        self.assertEqual(permissions, 0o600)

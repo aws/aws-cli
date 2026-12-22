@@ -434,6 +434,30 @@ class TestGuessContentType(unittest.TestCase):
             self.assertEqual(guess_content_type('foo.txt'), None)
 
 
+@pytest.mark.parametrize(
+    'filename, system_type, expected_type',
+    [
+        # Browsers refuse to run JavaScript modules served as text/plain.
+        ('foo.js', 'text/plain', 'text/javascript'),
+        ('foo.mjs', 'text/plain', 'text/javascript'),
+        ('foo.min.js', 'text/plain', 'text/javascript'),
+        ('FOO.JS', 'text/plain', 'text/javascript'),
+        # Any other type configured on the system is respected.
+        ('foo.js', 'application/javascript', 'application/javascript'),
+        ('foo.js', 'application/x-custom', 'application/x-custom'),
+        ('foo.js', None, None),
+        # Other extensions are not affected.
+        ('foo.txt', 'text/plain', 'text/plain'),
+        ('js', 'text/plain', 'text/plain'),
+    ],
+)
+def test_guess_content_type_corrects_plain_text_javascript(
+    filename, system_type, expected_type
+):
+    with mock.patch('mimetypes.guess_type', return_value=(system_type, None)):
+        assert guess_content_type(filename) == expected_type
+
+
 class TestRelativePath(unittest.TestCase):
     def test_relpath_normal(self):
         self.assertEqual(

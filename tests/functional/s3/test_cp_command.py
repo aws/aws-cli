@@ -786,6 +786,17 @@ class TestCPCommand(BaseCPCommandTest):
         self.assertEqual(self.operations_called[0][0].name, 'PutObject')
         self.assertNotIn('MetadataDirective', self.operations_called[0][1])
 
+    def test_cp_corrects_plain_text_javascript(self):
+        full_path = self.files.create_file('foo.js', 'mycontent')
+        cmdline = f'{self.prefix} {full_path} s3://bucket/key.js'
+        self.parsed_responses = [
+            {'ETag': '"c8afdb36c52cf4727836669019e69222"'}
+        ]
+        with mock.patch('mimetypes.guess_type') as mock_guess_type:
+            mock_guess_type.return_value = ('text/plain', None)
+            self.run_cmd(cmdline, expected_rc=0)
+        self.assertEqual(self.last_kwargs['ContentType'], 'text/javascript')
+
     def test_cp_succeeds_with_mimetype_errors(self):
         full_path = self.files.create_file('foo.txt', 'mycontent')
         cmdline = '%s %s s3://bucket/key.txt' % (self.prefix, full_path)

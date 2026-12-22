@@ -30,6 +30,7 @@ from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.profiles import (
     ACCOUNT_ID_FORM,
     ROLE_NAME_FORM,
+    credentials_file_note,
     credentials_file_origin,
     is_role_pair,
     profile_config,
@@ -156,7 +157,7 @@ class CredentialDaemonConfigureSSO:
                 profile,
                 credential,
                 asked=asked,
-                origin=credentials_file_origin(self._session, profile),
+                origin=credentials_file_note(self._session, profile),
                 unpaired=is_sso_profile_without_role(
                     profile_config(self._session, profile)
                 ),

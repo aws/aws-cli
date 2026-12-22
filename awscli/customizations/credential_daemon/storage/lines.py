@@ -273,9 +273,11 @@ def daemon_setting_refusal(
     profile, credential, asked, origin, unpaired, fails
 ):
     """Why aws configure sso won't add SSO to ``profile``: after a no
-    (``asked``), with no pair yet (``unpaired``) or a non-SSO ``credential``."""
+    (``asked``), with no pair yet (``unpaired``) or a non-SSO ``credential``;
+    ``origin``: ``credentials_file_note``."""
     shown = _shown(profile)
-    used = f'{CREDENTIAL_DAEMON} ({_shown(credential)}){origin}'
+    named = _shown(credential) + (f', {origin}' if origin else '')
+    used = f'{CREDENTIAL_DAEMON} ({named})'
     if fails:
         head = (
             f"Profile '{shown}' would fail with this SSO sign-in, because its "
@@ -315,9 +317,9 @@ def kept_daemon_setting_warning(profile, credential, fails):
             f"warning: Profile '{shown}' will fail until you remove "
             f'{CREDENTIAL_DAEMON_KEY} or every setting that starts with sso_ '
             f'from it, because its credential in the {CREDENTIAL_DAEMON} '
-            f"({_shown(credential)}) isn't an SSO session. To use this SSO "
-            f'sign-in, remove {CREDENTIAL_DAEMON_KEY}, or run this command '
-            'again and choose to remove it.'
+            f"({_shown(credential)}) isn't an SSO session. To use the SSO "
+            f"sign-in, remove {CREDENTIAL_DAEMON_KEY} from profile '{shown}', "
+            'or run this command again and choose to remove it.'
         )
     return (
         f"warning: Profile '{shown}' still gets its credentials from the "

@@ -2956,9 +2956,9 @@ KEPT_DAEMON_SETTING_WARNING = (
 KEPT_DAEMON_SETTING_FAILS_WARNING = (
     "warning: Profile 'dev' will fail until you remove credential_daemon or "
     'every setting that starts with sso_ from it, because its credential in '
-    "the credential daemon (login.dev) isn't an SSO session. To use this SSO "
-    'sign-in, remove credential_daemon, or run this command again and choose '
-    'to remove it.\n'
+    "the credential daemon (login.dev) isn't an SSO session. To use the SSO "
+    "sign-in, remove credential_daemon from profile 'dev', or run this "
+    'command again and choose to remove it.\n'
 )
 
 

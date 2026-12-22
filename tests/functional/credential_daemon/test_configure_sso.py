@@ -789,7 +789,7 @@ class TestNamesWithABracket:
         path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
         assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL.replace(
             '(login.admin)',
-            f'(login.admin) (set by credential_daemon in {path} [admin])',
+            f'(login.admin, set by credential_daemon in {path} [admin])',
         )
 
     @pytest.mark.fake_only
@@ -1128,7 +1128,7 @@ class TestNotAskedReplace:
         path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
         assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL.replace(
             '(login.admin)',
-            f'(login.admin) (set by credential_daemon in {path} [admin])',
+            f'(login.admin, set by credential_daemon in {path} [admin])',
         )
         ask.assert_not_called()
         if profile is not None:

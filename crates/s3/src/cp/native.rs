@@ -596,7 +596,8 @@ fn recursive_request(
     }
 }
 fn link_policy(plan: &CopyPlan<'_>) -> transfer::LinkPolicy {
-    transfer::LinkPolicy::from_flag(plan.follow_symlinks, local_operand(plan))
+    let mode = localfs::invocation().policy().symlinks();
+    transfer::LinkPolicy::from_flag_and_mode(plan.follow_symlinks, mode, local_operand(plan))
 }
 fn io_failure(error: std::io::Error) -> CommandFailure {
     if error.kind() == std::io::ErrorKind::BrokenPipe {

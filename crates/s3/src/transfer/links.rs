@@ -1,4 +1,4 @@
-use localfs::LinkTest;
+use localfs::{LinkTest, SymlinkMode};
 use std::path::{Path, PathBuf};
 
 /// What a transfer does with the links it meets, upstream's `follow_symlinks`.
@@ -32,6 +32,15 @@ impl LinkPolicy {
                 root: crate::local_path::absolute_path(Path::new(""), operand),
             }
         }
+    }
+    /// The policy for `--follow-symlinks` and the invocation's
+    /// `AWS_CLI_FILE_SYMLINKS` mode.
+    ///
+    /// The flag binds to true when absent, so it cannot be told from an
+    /// explicit `--follow-symlinks`: only `skip` narrows a followed walk.
+    /// The other modes have no s3 behavior yet and leave the flag as it is.
+    pub fn from_flag_and_mode(follow_symlinks: bool, mode: SymlinkMode, operand: &Path) -> Self {
+        Self::from_flag(follow_symlinks && mode != SymlinkMode::Skip, operand)
     }
     /// Whether a walk drops the entry it listed at `path`, a symbolic link.
     pub fn drops(&self, path: &Path) -> bool {

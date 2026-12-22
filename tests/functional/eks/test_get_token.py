@@ -153,8 +153,36 @@ class TestGetTokenCommand(BaseAWSCommandParamsTest):
         )
 
     def test_url_with_arn(self):
-        cmd = 'eks get-token --cluster-name %s' % self.cluster_name
-        cmd += ' --role-arn %s' % self.role_arn
+        self.assert_assume_role_for_token()
+
+    def test_get_token_passes_external_id_to_assume_role(self):
+        self.assert_assume_role_for_token(external_id='-example-external-id')
+
+    def test_external_id_requires_role_arn(self):
+        _, stderr, _ = self.run_cmd(
+            'eks get-token --cluster-name MyCluster'
+            ' --external-id example-external-id',
+            expected_rc=252,
+        )
+        self.assertIn('--external-id requires --role-arn.', stderr)
+        self.assertEqual(self.operations_called, [])
+
+    def assert_assume_role_for_token(self, external_id=None):
+        cmd = [
+            'eks',
+            'get-token',
+            '--cluster-name',
+            self.cluster_name,
+            '--role-arn',
+            self.role_arn,
+        ]
+        expected_params = {
+            'RoleArn': self.role_arn,
+            'RoleSessionName': 'EKSGetTokenAuth',
+        }
+        if external_id is not None:
+            cmd.append(f'--external-id={external_id}')
+            expected_params['ExternalId'] = external_id
         self.parsed_responses = [
             {
                 "Credentials": {
@@ -167,10 +195,7 @@ class TestGetTokenCommand(BaseAWSCommandParamsTest):
         response = self.run_get_token(cmd)
         assume_role_call = self.operations_called[0]
         self.assertEqual(assume_role_call[0].name, 'AssumeRole')
-        self.assertEqual(
-            assume_role_call[1],
-            {'RoleArn': self.role_arn, 'RoleSessionName': 'EKSGetTokenAuth'},
-        )
+        self.assertEqual(assume_role_call[1], expected_params)
         self.assert_url_correct(response, has_session_token=True)
 
     def test_token_has_no_padding(self):

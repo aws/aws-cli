@@ -421,6 +421,22 @@ DELIBERATE.update(
         ),
     }
 )
+# The files sign-in's new [profile dev] or [default] section hides the
+# credential_daemon line from botocore; refusing it is the safe side.
+DELIBERATE.update(
+    {
+        ('sso_files_refusal', shape, name): (
+            'The pair goes in a new section botocore reads instead; '
+            'aws configure sso refuses the credential_daemon line left in '
+            'the file.',
+            f'keys.{name}',
+        )
+        for shape, name in (
+            ('daemon-setting-in-profile-default-only', 'default'),
+            ('daemon-setting-in-two-space-header', 'dev'),
+        )
+    }
+)
 _FIRST_BRACKET_NEW_NAME = (
     "On Python 3.9 botocore ends a header at its first ']', so it has no "
     "profile 'dev]x'; the new [profile dev]x] header repeats [profile dev] "
@@ -1306,7 +1322,10 @@ def test_sso_files_refusal_names_what_botocore_asks_for_with_the_pair(edge):
             flow = SSOStorageFlow(
                 edge.session(), storage=object(), sign_in=object()
             )
-            flow._write(ConfigSection(KINDS[PROFILE], name), SSO_PAIR)
+            # Under the header the files sign-in writes (own=True).
+            flow._write(
+                ConfigSection(KINDS[PROFILE], name), SSO_PAIR, own=True
+            )
             p.check(
                 'sso_files_refusal',
                 name,

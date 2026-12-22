@@ -604,6 +604,8 @@ class LinuxInstall:
         self._rolling_back = False
         try:
             credential_daemon = self._download_linux(release, tmp)
+            # A reload left pending by an earlier run doesn't make a working
+            # install look new.
             self._had_staged_install = self._runs_staged_copy()
             self._keep_temp_dir = True
             try:
@@ -780,24 +782,37 @@ class LinuxInstall:
         return result.stdout
 
     def _roll_back_failed_install(self, credential_daemon, error, tmp):
-        """Roll back a failed install if credsd.service runs our copy."""
+        """Roll back a failed install whose service doesn't run the staged
+        copy, unless the earlier install is kept; else report what's left."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
-        problem = None
-        if os.path.lexists(service):
-            problem = self._staging_problem()
-        if problem is not None:
+        exists = os.path.lexists(service)
+        problem = problem_besides_reload = None
+        if exists:
+            # One read: a second one that failed would keep an install that
+            # should roll back.
+            problem, problem_besides_reload = self._staging_problems()
+        if (
+            problem is not None
+            and self._had_staged_install
+            and problem_besides_reload is None
+        ):
+            # A rollback would uninstall the working install. tmp stays:
+            # systemd's drop-in view is stale until a reload.
+            report = self._earlier_install_report(tmp, problem)
+            self._kept_temp_dir_reported = True
+        elif problem is not None:
             report = self._roll_back_linux(credential_daemon, problem, tmp)
         else:
             # Nothing runs our copy.
             self._keep_temp_dir = False
-            report = self._installer_leftovers()
+            report = self._installer_leftovers(runs_staged_copy=exists)
         if not report:
             return
         if isinstance(error, ConfigurationError):
             raise ConfigurationError(f'{error}\n{report.rstrip()}') from error
         uni_print(report, sys.stderr)
 
-    def _installer_leftovers(self):
+    def _installer_leftovers(self, runs_staged_copy):
         """What a failed install left, with the command that removes it, or ''."""
         staged = os.path.join(self.host.root, _LINUX_STAGED_CREDENTIAL_DAEMON)
         staging = os.path.join(os.path.dirname(staged), _LINUX_STAGING)
@@ -807,13 +822,9 @@ class LinuxInstall:
         ]
         if not left:
             return ''
-        if self._had_staged_install and self._runs_staged_copy():
+        if self._had_staged_install and runs_staged_copy:
             # A failed reinstall: uninstalling would remove the earlier install.
-            return (
-                f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
-                f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
-                f'To try again, run: {sudo_command("install")}\n'
-            )
+            return self._earlier_install_report()
         lines = [
             f'{CREDENTIAL_DAEMON_PRODUCT} may be partly installed. Still there:\n'
         ]
@@ -821,10 +832,32 @@ class LinuxInstall:
         lines.append(f'To remove it, run: {sudo_command("uninstall")}\n')
         return ''.join(lines)
 
+    def _earlier_install_report(self, tmp=None, problem=None):
+        """What a failed reinstall left; with ``tmp``, the folder kept and
+        why (``problem``)."""
+        lines = [
+            f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
+            f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
+        ]
+        if tmp is not None:
+            lines.extend(
+                [
+                    f'{problem}. Kept on this machine: {tmp}\n',
+                    'A reboot or /tmp cleanup deletes it, and then anyone '
+                    f'can put a program at a path {_LINUX_SERVICE} may run.\n',
+                ]
+            )
+        lines.append(f'To try again, run: {sudo_command("install")}\n')
+        return ''.join(lines)
+
     def _runs_staged_copy(self):
-        """Whether credsd.service is there and runs the staged copy."""
+        """Whether credsd.service is there and runs the staged copy, though
+        systemd may not have reloaded it."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
-        return os.path.lexists(service) and self._staging_problem() is None
+        if not os.path.lexists(service):
+            return False
+        _, problem = self._staging_problems()
+        return problem is None
 
     def _roll_back_linux(self, credential_daemon, problem, tmp):
         """Undo an install whose service doesn't run the staged copy."""
@@ -867,58 +900,85 @@ class LinuxInstall:
         lines.extend(f'  {what}\n' for what in left)
         lines.extend(f'  ({error})\n' for error in errors)
         self._rolling_back = False
-        lines.append(self._kept_temp_dir_report(tmp))
+        lines.append(self._kept_temp_dir_report(tmp, units_left=True))
         self._kept_temp_dir_reported = True
         return ''.join(lines)
 
-    def _kept_temp_dir_report(self, tmp):
-        """What's left, and the commands that remove it."""
+    def _kept_temp_dir_report(self, tmp, units_left=False):
+        """What's left, and what uninstall removes; ``units_left`` after a
+        rollback that couldn't finish."""
         service, socket = (
             os.path.join(self.host.root, unit) for unit in _LINUX_UNITS
         )
         units = []
         # Not self._staging_problem(), which the caller may be inside of.
         if (
-            os.path.lexists(service)
-            and _service_staging_problem(service) is not None
-        ) or self._rolling_back:
+            (
+                os.path.lexists(service)
+                and _service_staging_problem(service) is not None
+            )
+            or self._rolling_back
+            or units_left
+        ):
             units = [
                 path for path in (socket, service) if os.path.lexists(path)
             ]
-        if self._rolling_back and units:
-            # Units stopped but still on disk: uninstall removes them and the
-            # folder, so it's the one command given.
-            return (
-                'The rollback was interrupted. '
-                f'{_LINUX_SOCKET} and {_LINUX_SERVICE} may be stopped and '
-                'disabled, but are still there. To remove them, run:\n'
-                f'  {sudo_command("uninstall")}\n'
-                f'Kept on this machine: {tmp}\n'
-                'If it\'s still there after that, remove it with:\n'
-                f'  sudo rm -r {shlex.quote(tmp)}\n'
+        if not units:
+            return f'Kept on this machine:\n  {tmp}\nUninstall doesn\'t remove it.\n'
+        # As check_uninstaller, which runs credsd's uninstaller when the
+        # staged copy is there. A fresh instance keeps uninstall's state out.
+        others = []
+        if not os.path.lexists(self._credential_daemon):
+            _, others = type(self)(self.host)._classify_units()
+        after = []
+        if others:
+            names = ' and '.join(
+                os.path.basename(path) for path, _, _ in others
+            )
+            one = len(others) == 1
+            after.append(
+                f'Uninstall can\'t show {names} {"is" if one else "are"} from '
+                f'this install, so it leaves {"it" if one else "them"} '
+                'and says so.\n'
+            )
+        # credsd's own uninstaller may remove the units before uninstall
+        # looks for the folder.
+        may_leave = (
+            f'Uninstall may leave {tmp}. Once the units are gone, nothing '
+            'runs from it.\n'
+        )
+        if self._rolling_back:
+            return ''.join(
+                [
+                    'The rollback was interrupted. '
+                    f'{_LINUX_SOCKET} and {_LINUX_SERVICE} may be stopped and '
+                    'disabled, but are still there. To remove them, run:\n'
+                    f'  {sudo_command("uninstall")}\n',
+                    f'Kept on this machine: {tmp}\n',
+                    *after,
+                    may_leave,
+                ]
             )
         lines = ['Kept on this machine:\n', f'  {tmp}\n']
         lines.extend(f'  {unit}\n' for unit in units)
-        commands = []
-        if units:
-            if self._runs_from(service, tmp):
-                lines.append(
-                    f'A reboot or /tmp cleanup deletes {tmp}, and then anyone '
-                    f'can put a program at the path {_LINUX_SERVICE} runs. '
-                    'Remove them now:\n'
-                )
-            else:
-                lines.append('Remove them with:\n')
-            names = ' '.join(os.path.basename(unit) for unit in units)
-            commands = [
-                f'sudo systemctl disable --now {names}',
-                'sudo rm ' + ' '.join(shlex.quote(unit) for unit in units),
-                'sudo systemctl daemon-reload',
-            ]
+        if self._runs_from(service, tmp):
+            lines.append(
+                f'A reboot or /tmp cleanup deletes {tmp}, and then anyone '
+                f'can put a program at the path {_LINUX_SERVICE} runs. '
+                'Remove them now:\n'
+            )
+            lines.extend(
+                [f'  {sudo_command("uninstall")}\n', *after, may_leave]
+            )
         else:
-            lines.append('Remove it with:\n')
-        commands.append(f'sudo rm -r {shlex.quote(tmp)}')
-        lines.extend(f'  {command}\n' for command in commands)
+            lines.extend(
+                [
+                    'Remove them with:\n',
+                    f'  {sudo_command("uninstall")}\n',
+                    *after,
+                    f'Uninstall leaves {tmp}.\n',
+                ]
+            )
         return ''.join(lines)
 
     def _runs_from(self, service, tmp):
@@ -991,16 +1051,34 @@ class LinuxInstall:
 
     def _staging_problem(self):
         """Why credsd.service doesn't run the staged copy, or None."""
+        problem, _ = self._staging_problems()
+        return problem
+
+    def _staging_problems(self):
+        """_staging_problem's answer, and its answer when a pending reload
+        doesn't count, from one systemctl show read."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
         # The file on disk too: systemd's view lags until a daemon-reload, so
         # a unit rewritten to run our copy could still show the staged one.
         problem = _service_staging_problem(service)
         if problem is not None:
-            return problem
+            return problem, problem
         shown = self._shown_service_properties()
+        return (
+            self._shown_staging_problem(shown),
+            self._shown_staging_problem(shown, allow_reload_pending=True),
+        )
+
+    def _shown_staging_problem(self, shown, allow_reload_pending=False):
+        """Why the shown credsd.service doesn't run the staged copy, or
+        None, as when ``shown`` is None (it couldn't be read)."""
         if shown is None:
             return None
-        if shown.get('NeedDaemonReload', [''])[-1] == 'yes':
+        service = os.path.join(self.host.root, _LINUX_UNITS[0])
+        if (
+            shown.get('NeedDaemonReload', [''])[-1] == 'yes'
+            and not allow_reload_pending
+        ):
             return f'systemd hasn\'t loaded the current {service}'
         fragment = shown.get('FragmentPath', [''])[-1]
         if fragment != service:

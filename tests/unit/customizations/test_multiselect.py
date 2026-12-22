@@ -31,6 +31,17 @@ def pipe_input():
         yield inp
 
 
+class _ShortOutput(DummyOutput):
+    def __init__(self):
+        self.written = []
+
+    def get_size(self):
+        return Size(rows=5, columns=40)
+
+    def write(self, data):
+        self.written.append(data)
+
+
 def _run(pipe_input, items, **kwargs):
     return multiselect_choice(
         '', items, pt_input=pipe_input, pt_output=DummyOutput(), **kwargs
@@ -100,18 +111,7 @@ def test_ctrl_c_raises_keyboard_interrupt(pipe_input):
         _run(pipe_input, ['a', 'b'])
 
 
-class _ShortOutput(DummyOutput):
-    def __init__(self):
-        self.written = []
-
-    def get_size(self):
-        return Size(rows=5, columns=40)
-
-    def write(self, data):
-        self.written.append(data)
-
-
-def test_list_taller_than_terminal_scrolls(pipe_input):
+def test_list_taller_than_terminal_does_not_show_window_too_small(pipe_input):
     items = [f'item {i}' for i in range(10)]
     output = _ShortOutput()
     pipe_input.send_text(DOWN * 9 + SPACE + ENTER)

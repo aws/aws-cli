@@ -37,7 +37,6 @@ from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.lines import keys_where
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
-    config_sections,
     credential_daemon_name,
     credentials_file_profile,
     profiles_naming_in_use,
@@ -45,6 +44,10 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     session_writable,
     sso_group,
     sso_session_profiles,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     ConfigSection,
@@ -859,9 +862,10 @@ def _profile_names(case):
 def test_config_sections_last_is_the_section_botocore_reads(edge):
     _skip_unreadable(edge, _unreadable(edge))
     raw = botocore_raw(edge.config_path)
+    snapshot = ConfigSnapshot({CONFIG_FILE: edge.config_path})
     with parity(edge.case, 'config_sections') as p:
         for kind, name in edge.case.targets:
-            found = config_sections(raw, KINDS[kind], name)
+            found = snapshot.locate(KINDS[kind], name)
             p.check(
                 'config_sections',
                 name,

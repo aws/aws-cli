@@ -7,14 +7,13 @@ import re
 from dataclasses import dataclass, replace
 
 from botocore.configloader import (
-    build_profile_map,
     load_config,
     raw_config_parse,
 )
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
-    get_credential_daemon_name,
+    credential_name_in_use,
     is_sso_profile,
     is_sso_profile_without_role,
 )
@@ -108,13 +107,10 @@ def credential_daemon_name(profile_name, loaded_config):
     if CREDENTIAL_DAEMON_KEY not in config:
         return CredentialDaemonSetting(present=False)
     try:
-        name = get_credential_daemon_name(profile_name, config)
-        # Run after the name, as the provider does.
-        uses_files = (
-            is_sso_profile(config)
-            and _sso_profile_config(profile_name, config, loaded_config)
-            is None
-        )
+        name = credential_name_in_use(profile_name, config)
+        if name is not None and is_sso_profile(config):
+            # Run after the name, as the provider does.
+            _sso_profile_config(profile_name, config, loaded_config)
     except InvalidConfigError as e:
         # Tools refuse the profile, so it names nothing a command can use.
         value = config[CREDENTIAL_DAEMON_KEY]
@@ -122,10 +118,6 @@ def credential_daemon_name(profile_name, loaded_config):
         return CredentialDaemonSetting(
             present=True, error=BrokenCredentialDaemonSetting(text, str(e))
         )
-    # Tools skip credential_daemon on an SSO profile with no account and
-    # no role.
-    if uses_files:
-        return CredentialDaemonSetting(present=True)
     return CredentialDaemonSetting(present=True, name=name)
 
 
@@ -242,18 +234,6 @@ def _broken_signer(profile_name, loaded_config, written=None):
 def _reads_token(config):
     # A profile with role_arn gets credentials through its source profile.
     return is_sso_profile_without_role(config) and 'role_arn' not in config
-
-
-def config_sections(config, kind, name):
-    """The section names in ``config`` that botocore reads as ``name``."""
-    key = (
-        'sso_sessions' if kind is ConfigSectionKind.SSO_SESSION else 'profiles'
-    )
-    return [
-        section
-        for section in config
-        if name in build_profile_map({section: {}})[key]
-    ]
 
 
 def _can_use_group_credential(config):

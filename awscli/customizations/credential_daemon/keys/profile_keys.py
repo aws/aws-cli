@@ -6,12 +6,10 @@ import enum
 import os
 from dataclasses import dataclass, field, replace
 
-from botocore.configloader import build_profile_map, raw_config_parse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     is_sso_profile_without_role,
 )
-from botocore.exceptions import ConfigNotFound
 
 from awscli.customizations.configure.writer import (
     ConfigFileWriter,
@@ -27,9 +25,13 @@ from awscli.customizations.credential_daemon.names import (
     tagged_credential_name,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    config_sections,
     credential_daemon_name,
     profile_or_default,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
+    CREDENTIALS_FILE,
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     ConfigSectionKind,
@@ -54,9 +56,6 @@ OTHER_SOURCE_KEYS = (
     'login_session',
 )
 _SSO_KEYS = ('sso_session', 'sso_start_url', 'sso_account_id', 'sso_role_name')
-
-CREDENTIALS_FILE = 'credentials_file'
-CONFIG_FILE = 'config_file'
 
 
 class NamedCredentialKind(enum.Enum):
@@ -318,10 +317,11 @@ def reread(facts):
 
 def _from_files(profile_name, files, paths, check_writer=True):
     # Use the settings as written: raw_config_parse expands them itself.
-    config = _sections(files[CONFIG_FILE])
-    credentials = _sections(files[CREDENTIALS_FILE])
-    headers = config_sections(config, ConfigSectionKind.PROFILE, profile_name)
-    loaded = build_profile_map(config)
+    snapshot = ConfigSnapshot(files)
+    config = snapshot.config
+    credentials = snapshot.credentials
+    headers = snapshot.locate(ConfigSectionKind.PROFILE, profile_name)
+    loaded = snapshot.config_profiles
     profiles = loaded['profiles']
     config_section = headers[0] if len(headers) == 1 else None
     facts = KeyFacts(
@@ -398,10 +398,3 @@ def _assumes_a_role(values):
 def _path(variable_value):
     # Variables, then ~, as raw_config_parse does; the writer doesn't expand.
     return os.path.expanduser(os.path.expandvars(variable_value))
-
-
-def _sections(path):
-    try:
-        return raw_config_parse(path)
-    except ConfigNotFound:
-        return {}

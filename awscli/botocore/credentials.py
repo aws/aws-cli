@@ -36,7 +36,7 @@ from botocore.credential_daemon.client import CredentialDaemonClient
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
-    get_credential_daemon_name,
+    credential_name_in_use,
     is_sso_profile,
     is_sso_profile_without_role,
 )
@@ -3499,25 +3499,17 @@ class CredentialDaemonProvider(CredentialProvider):
     def load(self):
         profiles = self._load_config().get('profiles', {})
         profile = profiles.get(self._profile_name, {})
-        name = get_credential_daemon_name(self._profile_name, profile)
+        # An SSO profile with no account and no role names none:
+        # SSOProvider skips it too.
+        name = credential_name_in_use(self._profile_name, profile)
         if name is None:
             return None
         account_id = None
         role_name = None
         if is_sso_profile(profile):
-            # For SSO one daemon credential serves the session, so the daemon
-            # needs the profile's account and role. A bearer-token profile,
-            # such as one for CodeCatalyst, has neither:
-            #   [profile ci]
-            #   sso_session = acme
-            #   credential_daemon = sso.acme
-            # It's skipped as SSOProvider skips it: the daemon has no role to
-            # get credentials for. Other missing settings raise its error.
-            sso_config = load_sso_profile_config(
-                self._load_config(), self._profile_name
-            )
-            if sso_config is None:
-                return None
+            # One daemon credential serves an SSO session, so the daemon needs
+            # the profile's account and role; missing ones raise as SSO does.
+            load_sso_profile_config(self._load_config(), self._profile_name)
             # Only an SSO profile sends its account and role, and only both
             # together. A login or keys profile ignores stray SSO settings.
             if (

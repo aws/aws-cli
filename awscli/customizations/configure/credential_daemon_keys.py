@@ -371,7 +371,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
 
     def _remove(self, facts, action, delete):
         where = keys_where(facts.files[delete.file], delete.section)
-        kept = self.why_keep(facts, action, delete)
+        kept = self._why_keep(facts, action, delete)
         if isinstance(kept, PairGone):
             _print_error(keys_left_error(where, kept.why))
             return 1
@@ -400,8 +400,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         )
         return 1
 
-    def why_keep(self, facts, action, delete):
-        """Hook: the reason to keep the keys ``delete`` names, or None; subclasses may reword it."""
+    def _why_keep(self, facts, action, delete):
         # Read the files again: the daemon setting must be where the session
         # reads it, and the keys to remove must be the ones the question named.
         try:

@@ -9,7 +9,6 @@ from urllib.parse import urlparse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     get_credential_daemon_name,
-    is_sso_profile_without_role,
 )
 from botocore.credential_daemon.text import (
     end_sentence,
@@ -26,12 +25,9 @@ from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     daemon_down_is_configuration_error,
 )
-from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.profiles import (
     ACCOUNT_ID_FORM,
     ROLE_NAME_FORM,
-    credentials_file_note,
-    credentials_file_origin,
     is_role_pair,
     profile_config,
     refuse_shadowed_write,
@@ -93,10 +89,17 @@ class CredentialDaemonConfigureSSO:
                     'sso_region': registration_args['sso_region'],
                 },
             }
+        written_profile = None
+        if profile_name is not None:
+            written_profile = (
+                profile_name,
+                _as_written(self._session, profile_name, registration_args),
+            )
         choice = self._flow.choose(
             profile_name if session_name is None else None,
             redirect_port=parsed_args.redirect_port,
             use_device_code=parsed_args.use_device_code,
+            written_profile=written_profile,
             adds_profile=True,
             configured_profile=profile_name,
             **group,
@@ -107,11 +110,7 @@ class CredentialDaemonConfigureSSO:
         if profile_name is not None:
             # With --profile, asked before the browser, reading the profile
             # as it will be written (_as_written).
-            preview = self._flow.with_profile(
-                choice,
-                profile_name,
-                _as_written(self._session, profile_name, registration_args),
-            )
+            preview = self._flow.with_profile(choice, *written_profile)
             self._confirm_daemon_setting_removal(preview, profile_name)
         # A write the credentials file would override is refused now.
         self._flow.plan(choice)
@@ -126,18 +125,16 @@ class CredentialDaemonConfigureSSO:
         self, choice, profile, before_sign_in=True
     ):
         replaces = choice.target.session_profiles.signer_replaces
-        if self._flow.asks_daemon_setting_removal(
-            choice, profile, replaces
-        ) and credentials_file_origin(self._session, profile):
-            # A yes can't remove a setting in the credentials file, and a
-            # no stops too, so it isn't asked.
-            raise self._daemon_setting_refusal(profile, replaces, asked=False)
+        # A profile named only now: after the browser.
+        self._flow.refuse_credentials_file_setting(profile, replaces)
         self._flow.confirm_daemon_setting_removal(
             choice, profile, replaces, before_sign_in=before_sign_in
         )
         # A no keeps the setting, and the SSO pair can't go next to it.
         if self._flow.keeps_daemon_setting(profile):
-            raise self._daemon_setting_refusal(profile, replaces, asked=True)
+            raise self._flow.daemon_setting_error(
+                profile, replaces, asked=True
+            )
 
     def refuse_daemon_setting(self, choice, profile_name):
         """With no ``choice`` (files, as before), refuse to write SSO to a
@@ -149,21 +146,9 @@ class CredentialDaemonConfigureSSO:
         except InvalidConfigError as e:
             raise ConfigurationError(str(e)) from e
         if name is not None:
-            raise self._daemon_setting_refusal(profile_name, name, asked=False)
-
-    def _daemon_setting_refusal(self, profile, credential, asked):
-        return ConfigurationError(
-            lines.daemon_setting_refusal(
-                profile,
-                credential,
-                asked=asked,
-                origin=credentials_file_note(self._session, profile),
-                unpaired=is_sso_profile_without_role(
-                    profile_config(self._session, profile)
-                ),
-                fails=self._flow.sign_in_backend.lists_other_kind(credential),
+            raise self._flow.daemon_setting_error(
+                profile_name, name, asked=False
             )
-        )
 
     def uses_daemon(self, choice):
         """Whether ``choice`` signs in through the credential daemon."""

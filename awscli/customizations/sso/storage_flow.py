@@ -7,7 +7,10 @@ import sys
 from dataclasses import dataclass, field, replace
 
 from botocore.configloader import raw_config_parse
-from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    is_sso_profile_without_role,
+)
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
@@ -39,6 +42,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     config_sections,
+    credentials_file_note,
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
@@ -371,9 +375,11 @@ class SSOStorageFlow:
         sso_session=None,
         redirect_port=None,
         use_device_code=False,
+        written_profile=None,
         **session_facts,
     ):
-        """The ``Choice`` for the sign-in, or None to sign in with files."""
+        """The ``Choice`` for the sign-in, or None to sign in with files;
+        ``written_profile``: configure sso's (name, values) for --profile."""
         if sso_session is not None and not session_writable(sso_session):
             return None
         named = sso_session is not None or 'start_url' in session_facts
@@ -407,6 +413,9 @@ class SSOStorageFlow:
             **session_facts,
         )
         target = decision.target
+        self._refuse_credentials_file_setting(
+            target, profile_name, written_profile, session_facts
+        )
         self.sign_in_backend.refuse_redirect_port(decision, port_refused)
         self.storage.print_port_note(decision, port_refused, redirect_port)
         if not port_refused:
@@ -427,25 +436,48 @@ class SSOStorageFlow:
         )
         return choice
 
+    def _refuse_credentials_file_setting(
+        self, target, profile_name, written_profile, session_facts
+    ):
+        if not session_facts.get('adds_profile'):
+            return
+        if written_profile is not None:
+            profile_name = written_profile[0]
+            target = with_new_profile(
+                target, self.session.full_config, *written_profile
+            )
+        self.refuse_credentials_file_setting(
+            profile_name, target.session_profiles.signer_replaces
+        )
+
+    def refuse_credentials_file_setting(self, profile, replaces):
+        """Refuse when the credentials file sets the ``replaces`` setting
+        of ``profile``: neither answer to the removal question can work."""
+        if replaces is not None and credentials_file_note(
+            self.session, profile
+        ):
+            raise self.daemon_setting_error(profile, replaces, asked=False)
+
+    def daemon_setting_error(self, profile, credential, asked):
+        """The error for keeping ``profile``'s ``credential``; ``asked``:
+        after a no."""
+        return ConfigurationError(
+            lines.daemon_setting_refusal(
+                profile,
+                credential,
+                asked=asked,
+                origin=credentials_file_note(self.session, profile),
+                unpaired=is_sso_profile_without_role(
+                    profile_config(self.session, profile)
+                ),
+                fails=self.sign_in_backend.lists_other_kind(credential),
+            )
+        )
+
     def confirm_daemon_setting_removal(
         self, choice, profile, replaces, before_sign_in=True
     ):
         """Asks once per profile whether to remove the credential ``replaces``."""
-        if not self.asks_daemon_setting_removal(choice, profile, replaces):
-            return
-        if choice.source in lines.FILES_CHANGED_LINES:
-            note = self.storage.storage_line(
-                choice, before_sign_in=before_sign_in
-            )
-            if note is not None:
-                self.storage.print_with_question(f'{note}\n')
-                self._files_note_printed = True
-        self._daemon_setting_answers[profile] = self.storage.confirm(
-            lines.remove_daemon_setting_question(profile, replaces)
-        )
-
-    def asks_daemon_setting_removal(self, choice, profile, replaces):
-        """Whether confirm_daemon_setting_removal would ask."""
         # Asked before the browser unless files were chosen or there's no terminal.
         if (
             replaces is None
@@ -453,10 +485,21 @@ class SSOStorageFlow:
             or choice.storage is not CredentialLocation.FILE
             or not self.storage.in_a_terminal()
         ):
-            return False
+            return
         if choice.source in lines.FILES_CHANGED_LINES:
-            return not lines.chose_files(choice.target)
-        return choice.source is StorageDecisionSource.DEFAULT
+            if lines.chose_files(choice.target):
+                return
+            note = self.storage.storage_line(
+                choice, before_sign_in=before_sign_in
+            )
+            if note is not None:
+                self.storage.print_with_question(f'{note}\n')
+                self._files_note_printed = True
+        elif choice.source is not StorageDecisionSource.DEFAULT:
+            return
+        self._daemon_setting_answers[profile] = self.storage.confirm(
+            lines.remove_daemon_setting_question(profile, replaces)
+        )
 
     def keeps_daemon_setting(self, profile):
         """Whether the customer said no to removing ``profile``'s setting."""

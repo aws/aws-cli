@@ -1135,6 +1135,47 @@ class TestNotAskedReplace:
             file_login.assert_not_called()
         assert read_config(aws_dir) == before
 
+    @pytest.mark.parametrize(
+        'how',
+        ['no terminal', 'saved file', 'variable', 'answer no', 'answer yes'],
+    )
+    def test_the_credentials_file_is_refused_on_every_path(
+        self, fake, aws_dir, browser, how
+    ):
+        saved = 'credential_storage = file\n' if how == 'saved file' else ''
+        write_config(
+            aws_dir, '[profile admin]\nregion = us-east-1\n', ACME, saved
+        )
+        (aws_dir / 'credentials').write_text(
+            '[admin]\ncredential_daemon = login.admin\n'
+        )
+        before = read_config(aws_dir)
+        ask = mock.Mock(return_value=how != 'answer no')
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake,
+                ask=ask,
+                profile='admin',
+                tty=how != 'no terminal',
+                environ=(
+                    {'AWS_CREDENTIAL_STORAGE': 'file'}
+                    if how == 'variable'
+                    else None
+                ),
+                sso_login=file_login,
+            )
+        path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
+        assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL.replace(
+            '(login.admin)',
+            f'(login.admin, set by credential_daemon in {path} [admin])',
+        )
+        ask.assert_not_called()
+        file_login.assert_not_called()
+        browser.assert_not_called()
+        assert fake.credential('sso.acme') is None
+        assert read_config(aws_dir) == before
+
     def test_a_typed_profile_is_asked_once_it_is_named(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1609,16 +1650,16 @@ class TestStopsAndFailures:
     def test_a_shadowed_profile_is_refused_before_the_browser(
         self, fake, aws_dir, browser
     ):
-        from awscli.customizations.credential_daemon.storage.profiles import (
-            ShadowedWriteError,
-        )
-
         write_config(aws_dir, ACME, 'credential_storage = daemon\n')
         (aws_dir / 'credentials').write_text(
             '[admin]\ncredential_daemon = login.admin\n'
         )
-        with pytest.raises(ShadowedWriteError):
+        with pytest.raises(ConfigurationError) as e:
             configure_sso(fake, profile='admin')
+        assert str(e.value).startswith(
+            "Profile 'admin' gets its credentials from the credential daemon "
+            '(login.admin, set by credential_daemon in '
+        )
         assert bootstraps(fake) == []
         browser.assert_not_called()
 

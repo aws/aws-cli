@@ -11,7 +11,6 @@ pub(crate) use text::repr;
 
 use std::collections::HashMap;
 use std::fmt;
-use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::Path;
 
@@ -105,10 +104,14 @@ impl Database {
     }
 
     fn add_file(&mut self, source: &Path) {
-        if self.failure.is_some() || !fs::metadata(source).is_ok_and(|m| m.is_file()) {
+        if self.failure.is_some() || !localfs::invocation().is_file(source) {
             return;
         }
-        let mut file = match File::open(source) {
+        let named = localfs::ReadOptions {
+            follow: localfs::Follow::Always,
+            ..localfs::ReadOptions::default()
+        };
+        let mut file = match localfs::invocation().open_read(source, named) {
             Ok(file) => file.take((MIME_TYPES_BYTES_MAX + 1) as u64),
             Err(error) => {
                 self.failure = Some(os_error(&error, Some(source)));

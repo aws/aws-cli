@@ -1707,6 +1707,28 @@ class TestSso:
                 }
             ]
 
+    def test_the_refusal_names_the_credentials_file_that_set_the_name(
+        self, fake, aws_dir
+    ):
+        # As for a missing credential: editing ~/.aws/config wouldn't
+        # change the name.
+        fake.seed('acme', kind=KIND_LOGIN)
+        write_config(
+            aws_dir,
+            self.SSO_CONFIG.replace('credential_daemon = acme\n', ''),
+            credentials="""
+                [admin]
+                credential_daemon = acme
+            """,
+        )
+        with pytest.raises(CredentialDaemonRoleSelectionUnsupportedError) as e:
+            cli_session(profile='admin').get_credentials()
+        assert str(e.value) == PAIR_REFUSED.replace(
+            'acme isn',
+            f"acme (set by credential_daemon in {aws_dir / 'credentials'} "
+            '[admin]) isn',
+        )
+
     def test_a_legacy_sso_profile_names_the_pair_too(self, fake, aws_dir):
         fake.seed('legacy', kind=KIND_LOGIN)
         write_config(aws_dir, TestErrorAdviceByKind.LEGACY_SSO_CONFIG)

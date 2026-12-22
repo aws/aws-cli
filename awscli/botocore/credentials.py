@@ -3602,11 +3602,12 @@ class CredentialDaemonFetcher:
                 role_name=self._role_name,
             )
         except CredentialDaemonError as e:
-            # Only a missing credential says where its name came from, so
-            # no other error reads the credentials file.
+            # Only the errors whose fix is the name say where it came from,
+            # so no other error reads the credentials file.
             origin = (
                 self._credential_origin()
                 if isinstance(e, CredentialDaemonCredentialNotFoundError)
+                or self._is_role_refusal(e)
                 else ''
             )
             advised = self._advised(self._explain(e, origin), origin)
@@ -3654,6 +3655,15 @@ class CredentialDaemonFetcher:
             f'{strip_control_characters(path)} [{self._shown_profile}])'
         )
 
+    def _is_role_refusal(self, error):
+        """Whether the credential daemon refused this SSO profile's account
+        and role."""
+        return (
+            isinstance(error, CredentialDaemonRequestRejectedError)
+            and error.code == 'ROLE_SELECTION_UNSUPPORTED'
+            and self._account_id is not None
+        )
+
     def _explain(self, error, origin):
         """Reword the errors a customer can fix, for this profile."""
         profile = self._shown_profile
@@ -3690,15 +3700,12 @@ class CredentialDaemonFetcher:
                 ),
                 **reply,
             )
-        if (
-            isinstance(error, CredentialDaemonRequestRejectedError)
-            and error.code == 'ROLE_SELECTION_UNSUPPORTED'
-            and self._account_id is not None
-        ):
+        if self._is_role_refusal(error):
             # Only an SSO credential has roles to pick from. The CLI doesn't
             # retry without the pair: the profile's settings disagree.
             return CredentialDaemonRoleSelectionUnsupportedError(
                 credential_name=self._credential_name,
+                credential_origin=origin,
                 profile=profile,
                 **reply,
             )

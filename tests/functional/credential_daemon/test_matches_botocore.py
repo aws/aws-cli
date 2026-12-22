@@ -661,25 +661,22 @@ _ONLY_REACHED_BY = (
             'wrapped-token-in-config',
         ),
     ),
-    *(
+    (
+        'profiles_naming',
+        'no profile points at a daemon credential',
         (
-            site,
-            'no profile points at a daemon credential',
-            (
-                'env-keys-and-aws-profile',
-                'env-keys-set',
-                'paths-with-env-var-daemon-setting-in-credentials',
-                'daemon-setting-in-both-files',
-                'daemon-setting-in-config',
-                'daemon-setting-in-credentials',
-                'daemon-setting-in-profile-default-only',
-                'daemon-setting-in-quoted-header',
-                'daemon-setting-in-two-space-header',
-                'daemon-setting-on-sso-profile',
-                'daemon-setting-upper-case-key',
-            ),
-        )
-        for site in ('profiles_naming_in_use', 'profiles_naming')
+            'env-keys-and-aws-profile',
+            'env-keys-set',
+            'paths-with-env-var-daemon-setting-in-credentials',
+            'daemon-setting-in-both-files',
+            'daemon-setting-in-config',
+            'daemon-setting-in-credentials',
+            'daemon-setting-in-profile-default-only',
+            'daemon-setting-in-quoted-header',
+            'daemon-setting-in-two-space-header',
+            'daemon-setting-on-sso-profile',
+            'daemon-setting-upper-case-key',
+        ),
     ),
     (
         'sso_group_members',
@@ -1311,7 +1308,9 @@ def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
     session = edge.session()
     profiles = outcome(lambda: session.full_config['profiles'])
     _skip_unreadable(edge, isinstance(profiles, Failed))
-    with parity(edge.case, 'profiles_naming_in_use', 'profiles_naming') as p:
+    # ProfileView.naming has no row: it filters by daemon_setting, which
+    # test_daemon_setting_names_the_credential_botocore_asks_for compares.
+    with parity(edge.case, 'profiles_naming') as p:
         for name in _profile_names(edge.case):
             target = _daemon_setting_answer(session, name)
             if not isinstance(target, str):
@@ -1324,12 +1323,6 @@ def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
                     botocore_resolves(edge.session(profile=other)), edge, other
                 )
                 == target
-            )
-            p.check(
-                'profiles_naming_in_use',
-                name,
-                ProfileView.of(session).naming(target, exclude={name}),
-                botocore,
             )
             p.check(
                 'profiles_naming',

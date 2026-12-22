@@ -146,3 +146,17 @@ def _loaded(profile):
             }
         },
     }
+
+
+def test_naming_lists_the_other_profiles_tools_read_the_name_from():
+    loaded = {
+        'profiles': {
+            'b': {'credential_daemon': 'keys.a'},
+            'a': {'credential_daemon': 'keys.a'},
+            'c': {'credential_daemon': 'keys.a'},
+            # The provider skips it, so it names nothing.
+            'ci': {'sso_session': 'acme', 'credential_daemon': 'keys.a'},
+            'other': {'credential_daemon': 'keys.other'},
+        },
+    }
+    assert ProfileView(loaded).naming('keys.a', exclude={'c'}) == ['a', 'b']

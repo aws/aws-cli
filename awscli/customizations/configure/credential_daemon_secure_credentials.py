@@ -17,9 +17,6 @@ from botocore.exceptions import (
 )
 
 from awscli.customizations.configure.credential_daemon_keys import TypedKeys
-from awscli.customizations.credential_daemon.advice import (
-    refused_keys_advice,
-)
 from awscli.customizations.credential_daemon.keys import apply, profile_keys
 from awscli.customizations.credential_daemon.keys.actions import keys_action
 from awscli.customizations.credential_daemon.keys.profile_keys import (
@@ -34,6 +31,7 @@ from awscli.customizations.credential_daemon.keys.store import (
 from awscli.customizations.credential_daemon.messages import (
     SECURE_KEYS_CHANGED_REASON,
     SECURE_NOTHING_MOVED,
+    SECURE_REFUSED_KEYS_ADVICE,
     UNEDITABLE_SECTION_REASON,
     SecureErrorCode,
     keys_error,
@@ -403,7 +401,7 @@ class KeysSecureCredentials(TypedKeys):
                 row.facts,
                 action,
                 row.typed,
-                check=self._read_back(row.profile, action.name),
+                check=self._read_back(action.name),
             )
         except UnicodeDecodeError as e:
             # A config file edited into bytes that aren't UTF-8 since the
@@ -434,14 +432,14 @@ class KeysSecureCredentials(TypedKeys):
         if _planned_from(now) != _planned_from(row.facts):
             raise _move_failed(SecureErrorCode.KEYS_CHANGED, row.profile)
 
-    def _read_back(self, profile, name):
+    def _read_back(self, name):
         # Unlike aws configure, the keys weren't just typed, and the
         # credential daemon doesn't check keys with AWS when it stores them.
         def check():
             try:
                 self.client().get_credentials(name)
             except CredentialDaemonError as e:
-                raise apply.CheckFailed(_read_back_error(e, profile)) from e
+                raise apply.CheckFailed(_read_back_error(e)) from e
 
         return check
 
@@ -564,7 +562,7 @@ def _planned_from(facts):
     )
 
 
-def _read_back_error(error, profile):
+def _read_back_error(error):
     """``error`` with the proxy or key advice its code calls for, if any."""
     reply = {
         'code': error.code,
@@ -578,7 +576,7 @@ def _read_back_error(error, profile):
     if isinstance(error, CredentialDaemonProviderRefusedError):
         # Not the sign-in advice other commands add: aws configure would
         # write the keys to the files, and this run already stored them.
-        return type(error)(advice=refused_keys_advice(profile), **reply)
+        return type(error)(advice=SECURE_REFUSED_KEYS_ADVICE, **reply)
     return error
 
 

@@ -180,8 +180,10 @@ class _Advice:
         row = self._listed_row()[1]
         if row is None or row.source != Source.IAM_USER:
             return None
+        profile = self._shown_profile
         return (
-            f'{refused_keys_advice(self._profile_name)} '
+            f"AWS refused the access keys for profile '{profile}'. Check "
+            'the access key ID and secret access key. '
             f'{sign_in_advice(self._profile_name, row, self._credential_name)}'
         )
 
@@ -239,15 +241,6 @@ def sign_in_advice(profile_name, row, credential_name):
             'to sign in again.'
         )
     return sign_in_again_advice(profile_name)
-
-
-def refused_keys_advice(profile_name):
-    """What to check when AWS refused ``profile_name``'s access keys."""
-    return (
-        'AWS refused the access keys for profile '
-        f"'{strip_control_characters(profile_name)}'. Check the access key "
-        'ID and secret access key.'
-    )
 
 
 def keys_advice(profile_name):

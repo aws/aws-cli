@@ -29,6 +29,7 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
 )
@@ -1184,6 +1185,9 @@ class SecureErrorCode(enum.Enum):
 
 
 SECURE_NOTHING_MOVED = 'Nothing was moved.'
+# The advice for keys AWS refused at the read-back; the line around it
+# names the profile and says what to check.
+SECURE_REFUSED_KEYS_ADVICE = 'AWS refused them.'
 SECURE_KEYS_CHANGED_REASON = (
     'the files changed while this command ran, and the profile uses the '
     'keys this command stored'
@@ -1419,6 +1423,14 @@ def _secure_read_back_failed(profile_name, error):
     if isinstance(error, DAEMON_UNAVAILABLE_ERRORS):
         return _secure_not_used(profile_name, daemon_down_message(error), None)
     why = end_sentence(strip_control_characters(str(error)))
+    if isinstance(error, CredentialDaemonProviderRefusedError):
+        # The keys this run stored are still in the files to check.
+        return _secure_not_used(
+            profile_name,
+            why,
+            'Check the access key ID and secret access key in the files, '
+            'then run this command again.',
+        )
     return _secure_not_used(profile_name, why)
 
 

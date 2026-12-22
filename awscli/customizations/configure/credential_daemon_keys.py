@@ -99,7 +99,6 @@ from awscli.customizations.credential_daemon.storage.lines import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
-    credential_daemon_name,
     profile_or_default,
     read_target,
     refuse_shadowed_write,
@@ -109,6 +108,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     parse_storage,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
@@ -541,8 +541,8 @@ class KeysSet:
         """Raise ``ConfigurationError`` when setting a key would need the daemon."""
         # One key can't make a pair to store, and a key in the files next
         # to credential_daemon would never be used.
-        daemon_setting = credential_daemon_name(
-            profile_name, self._session.full_config
+        daemon_setting = ProfileView.of(self._session).daemon_setting(
+            profile_name
         )
         if daemon_setting.error is not None:
             raise ConfigurationError(

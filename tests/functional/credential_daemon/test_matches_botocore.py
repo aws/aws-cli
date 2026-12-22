@@ -37,9 +37,7 @@ from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.lines import keys_where
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
-    credential_daemon_name,
     credentials_file_profile,
-    profiles_naming_in_use,
     refuse_shadowed_write,
     session_writable,
     sso_group,
@@ -55,6 +53,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     SessionGroup,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.login.credential_daemon import (
     SessionMove,
     _config_file_profile,
@@ -1234,7 +1233,7 @@ def test_login_session_removal_clears_what_botocore_reads(edge):
 
 def _daemon_setting_answer(session, name):
     try:
-        setting = credential_daemon_name(name, session.full_config)
+        setting = ProfileView.of(session).daemon_setting(name)
     except BotoCoreError as e:
         return Failed(e)
     if setting.error is not None:
@@ -1329,9 +1328,7 @@ def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
             p.check(
                 'profiles_naming_in_use',
                 name,
-                profiles_naming_in_use(
-                    session.full_config, target, exclude={name}
-                ),
+                ProfileView.of(session).naming(target, exclude={name}),
                 botocore,
             )
             p.check(

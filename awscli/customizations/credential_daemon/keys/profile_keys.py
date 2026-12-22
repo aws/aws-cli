@@ -25,7 +25,6 @@ from awscli.customizations.credential_daemon.names import (
     tagged_credential_name,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    credential_daemon_name,
     profile_or_default,
 )
 from awscli.customizations.credential_daemon.storage.snapshot import (
@@ -36,6 +35,7 @@ from awscli.customizations.credential_daemon.storage.snapshot import (
 from awscli.customizations.credential_daemon.storage.values import (
     ConfigSectionKind,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 
 ACCESS_KEY_ID_KEY = 'aws_access_key_id'
 SECRET_ACCESS_KEY_KEY = 'aws_secret_access_key'
@@ -140,7 +140,7 @@ class KeyFacts:
             'profiles': {self.profile: self.merged},
             'sso_sessions': self.sso_sessions,
         }
-        return credential_daemon_name(self.profile, loaded_config)
+        return ProfileView(loaded_config).daemon_setting(self.profile)
 
     @property
     def keys_name(self):

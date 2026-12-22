@@ -41,7 +41,7 @@ class StorageTarget:
     group: object = None
     # The profiles in that group (values.SSOSessionProfiles).
     session_profiles: object = None
-    # (profile, profiles.BrokenCredentialDaemonSetting) when tools refuse
+    # (profile, view.BrokenCredentialDaemonSetting) when tools refuse
     # the signing profile's credential_daemon; else None.
     broken_signer: object = None
     # credential_storage in the signing profile, which an SSO sign-in

@@ -4,26 +4,15 @@
 
 import os
 import re
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
-from botocore.configloader import (
-    load_config,
-    raw_config_parse,
-)
+from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
-    credential_name_in_use,
-    is_sso_profile,
     is_sso_profile_without_role,
 )
 from botocore.credential_daemon.text import strip_control_characters
-from botocore.credentials import load_sso_profile_config
-from botocore.exceptions import (
-    BotoCoreError,
-    ConfigNotFound,
-    InvalidConfigError,
-)
 from botocore.utils import SSO_ROLE_CONFIG_VARS
 
 from awscli.customizations.credential_daemon.storage.decide import (
@@ -48,6 +37,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     StorageQuestionKind,
     normalize,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import parse_sso_registration_scopes
 
@@ -82,71 +72,6 @@ def session_writable(name):
     """Whether the config writer can find ``[sso-session name]``."""
     # The writer finds a section by its header up to the first "]".
     return ']' not in name
-
-
-@dataclass(frozen=True)
-class BrokenCredentialDaemonSetting:
-    """A ``credential_daemon`` that tools refuse with a config error."""
-
-    text: object
-    message: str
-
-
-@dataclass(frozen=True)
-class CredentialDaemonSetting:
-    """A profile's ``credential_daemon``, as read by the provider."""
-
-    present: bool
-    name: str = None
-    error: BrokenCredentialDaemonSetting = None
-
-
-def credential_daemon_name(profile_name, loaded_config):
-    """The ``CredentialDaemonSetting`` for ``profile_name``."""
-    config = loaded_config.get('profiles', {}).get(profile_name, {})
-    if CREDENTIAL_DAEMON_KEY not in config:
-        return CredentialDaemonSetting(present=False)
-    try:
-        name = credential_name_in_use(profile_name, config)
-        if name is not None and is_sso_profile(config):
-            # Run after the name, as the provider does.
-            _sso_profile_config(profile_name, config, loaded_config)
-    except InvalidConfigError as e:
-        # Tools refuse the profile, so it names nothing a command can use.
-        value = config[CREDENTIAL_DAEMON_KEY]
-        text = value if isinstance(value, str) else None
-        return CredentialDaemonSetting(
-            present=True, error=BrokenCredentialDaemonSetting(text, str(e))
-        )
-    return CredentialDaemonSetting(present=True, name=name)
-
-
-def profiles_naming_in_use(loaded_config, name, exclude=()):
-    """The sorted profiles not in ``exclude`` whose ``credential_daemon``,
-    as tools read it, names ``name``."""
-    return sorted(
-        other
-        for other in loaded_config.get('profiles', {})
-        if other not in exclude
-        and credential_daemon_name(other, loaded_config).name == name
-    )
-
-
-def _sso_profile_config(profile_name, config, loaded_config):
-    try:
-        return load_sso_profile_config(loaded_config, profile_name)
-    except TypeError:
-        if isinstance(config.get('sso_session'), str):
-            raise
-        # An indented line after sso_session makes the value a dict.
-        shown = strip_control_characters(profile_name)
-        raise InvalidConfigError(
-            error_msg=(
-                f'The sso_session in profile "{shown}" is not a single '
-                f'value. Put the name on the same line, with no indented '
-                f'lines after it.'
-            )
-        )
 
 
 def sso_session_profiles(
@@ -184,7 +109,7 @@ def sso_session_profiles(
             ):
                 kept_on_files.append(name)
             continue
-        daemon_setting = credential_daemon_name(name, loaded_config)
+        daemon_setting = ProfileView(loaded_config).daemon_setting(name)
         if daemon_setting.error is not None:
             # Left out: tools refuse the profile.
             continue
@@ -227,7 +152,7 @@ def _broken_signer(profile_name, loaded_config, written=None):
     left_out = ']' in profile_name and profile_name != written
     if left_out and not _reads_token(config):
         return None
-    error = credential_daemon_name(profile_name, loaded_config).error
+    error = ProfileView(loaded_config).daemon_setting(profile_name).error
     return None if error is None else (profile_name, error)
 
 
@@ -479,22 +404,6 @@ def decide_profile(
         session, profile_name, environ, context, sso_session, **session_facts
     )
     return decide(target, context)
-
-
-def credential_daemon_name_in_use(profile_name, loaded_config):
-    """The credential the provider uses for ``profile_name``, or None."""
-    daemon_setting = credential_daemon_name(profile_name, loaded_config)
-    if daemon_setting.error is not None:
-        raise InvalidConfigError(error_msg=daemon_setting.error.message)
-    return daemon_setting.name
-
-
-def credential_daemon_wins(session, profile_name):
-    """Whether the provider gets ``profile_name``'s credentials from the daemon."""
-    return (
-        credential_daemon_name_in_use(profile_name, session.full_config)
-        is not None
-    )
 
 
 def expanded_path(session, variable):

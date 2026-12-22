@@ -40,8 +40,6 @@ from awscli.customizations.credential_daemon.storage.lines import (
     command_arg,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    credential_daemon_name_in_use,
-    credential_daemon_wins,
     profile_or_default,
     read_target,
 )
@@ -51,6 +49,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     parse_storage,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
@@ -132,7 +131,10 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         if target not in self._session.available_profiles:
             return
         try:
-            wins = credential_daemon_wins(self._session, target)
+            wins = (
+                ProfileView.of(self._session).daemon_name_in_use(target)
+                is not None
+            )
         except InvalidConfigError as e:
             # The provider refuses this profile, so keys written there
             # wouldn't be used either.
@@ -189,7 +191,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             'profiles': {profile: config},
             'sso_sessions': self._session.full_config.get('sso_sessions', {}),
         }
-        return credential_daemon_name_in_use(profile, loaded_config)
+        return ProfileView(loaded_config).daemon_name_in_use(profile)
 
     def _report_session(self, profile, name):
         """Say the MFA session started, with its expiry when known."""

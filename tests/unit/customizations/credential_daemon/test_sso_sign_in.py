@@ -26,7 +26,6 @@ from awscli.customizations.credential_daemon.storage.lines import (
     OLDER_SDKS_URL as URL,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    BrokenCredentialDaemonSetting,
     ShadowedWriteError,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -39,6 +38,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
+)
+from awscli.customizations.credential_daemon.storage.view import (
+    BrokenCredentialDaemonSetting,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import (

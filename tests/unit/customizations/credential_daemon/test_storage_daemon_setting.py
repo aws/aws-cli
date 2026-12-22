@@ -3,10 +3,10 @@
 
 import pytest
 
-from awscli.customizations.credential_daemon.storage.profiles import (
+from awscli.customizations.credential_daemon.storage.view import (
     BrokenCredentialDaemonSetting,
     CredentialDaemonSetting,
-    credential_daemon_name,
+    ProfileView,
 )
 
 ON_ACME = {
@@ -123,7 +123,7 @@ DAEMON_SETTINGS = [
 
 @pytest.mark.parametrize('config, daemon_setting, message', DAEMON_SETTINGS)
 def test_credential_daemon_name(config, daemon_setting, message):
-    read = credential_daemon_name('dev', _loaded(config))
+    read = ProfileView(_loaded(config)).daemon_setting('dev')
     if message is None:
         assert read == daemon_setting
         return

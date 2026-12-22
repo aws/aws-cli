@@ -10,14 +10,8 @@ from awscli.customizations.credential_daemon.storage.lines import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
-    ConfigSectionKind,
 )
-
-# Where full_config keeps each kind of section.
-_SECTIONS_BY_KIND = {
-    ConfigSectionKind.PROFILE: 'profiles',
-    ConfigSectionKind.SSO_SESSION: 'sso_sessions',
-}
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 
 
 def env_raw(environ=None):
@@ -32,7 +26,6 @@ def env_raw(environ=None):
 
 def raw_setting(session, section, environ=None):
     """``(env_raw, saved_raw, where)`` for ``section``."""
-    sections = session.full_config.get(_SECTIONS_BY_KIND[section.kind], {})
-    config = sections.get(section.name, {})
+    config = ProfileView.of(session).section_values(section)
     where = section_where(section)
     return env_raw(environ), config.get(CREDENTIAL_STORAGE), where

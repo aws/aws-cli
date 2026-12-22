@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+"""Run the test adequacy check (scripts/adequacy) for CI and local use.
+
+    python scripts/ci/run-test-adequacy                  # base origin/v2
+    python scripts/ci/run-test-adequacy --base upstream/v2
+    python scripts/ci/run-test-adequacy -- --format json # extra run.py args
+
+The tests a change adds or modifies under tests/unit and tests/functional
+must fail on the base source and pass on the head source. In GitHub
+Actions on a pull request the base defaults to ``origin/$GITHUB_BASE_REF``
+and the markdown report is appended to ``$GITHUB_STEP_SUMMARY``. The
+checkout needs the merge base (``fetch-depth: 0``).
+"""
+
+import argparse
+import os
+import sys
+from subprocess import call
+
+_dname = os.path.dirname
+
+REPO_ROOT = _dname(_dname(_dname(os.path.abspath(__file__))))
+
+
+def default_base():
+    base_ref = os.getenv('GITHUB_BASE_REF')
+    if base_ref:
+        return f'origin/{base_ref}'
+    return 'origin/v2'
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        '--base',
+        default=None,
+        help='Base ref (default origin/$GITHUB_BASE_REF or origin/v2).',
+    )
+    parser.add_argument(
+        '--head',
+        default=None,
+        help='Head ref (default: the working tree).',
+    )
+    argv = sys.argv[1:]
+    extra = []
+    if '--' in argv:
+        index = argv.index('--')
+        argv, extra = argv[:index], argv[index + 1 :]
+    args = parser.parse_args(argv)
+    cmd = [
+        sys.executable,
+        os.path.join(REPO_ROOT, 'scripts', 'adequacy', 'run.py'),
+        '--repo',
+        REPO_ROOT,
+        '--base',
+        args.base or default_base(),
+    ]
+    if args.head:
+        cmd += ['--head', args.head]
+    summary = os.getenv('GITHUB_STEP_SUMMARY')
+    if summary:
+        cmd += ['--summary-file', summary]
+    cmd += extra
+    print(f'Running {" ".join(cmd)}...', flush=True)
+    return call(cmd, cwd=REPO_ROOT)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

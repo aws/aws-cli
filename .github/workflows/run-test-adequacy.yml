@@ -1,0 +1,52 @@
+name: Run test adequacy
+
+# Fail-to-pass check (scripts/adequacy). Gating: when a pull request changes
+# shipped source under awscli/, the tests it adds or modifies under
+# tests/unit and tests/functional must include one that fails on the base
+# source and passes on the head source (tests of code that does not exist on
+# the base are excluded), and every changed test must pass on the head.
+# See scripts/adequacy/README.md.
+
+on:
+  pull_request:
+    branches-ignore: [ master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  adequacy:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+        # The check diffs against merge-base(origin/<base>, HEAD) and checks
+        # that commit out into a temporary worktree.
+        fetch-depth: 0
+    - name: Set up Python 3.14
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: "3.14"
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements-dev-lock.txt
+          requirements/download-deps/bootstrap-lock.txt
+    - name: Install dependencies
+      # Editable, so awscli/data/ac.index is generated in the checkout; the
+      # check copies it into the base tree. Each pytest run imports awscli
+      # from the tree under test via PYTHONPATH and verifies it did.
+      run: |
+        python -m pip install setuptools==78.1.1 packaging==24.1
+        python -m pip install --no-build-isolation -r requirements-dev-lock.txt
+        python -m pip install --no-build-isolation -r requirements/download-deps/bootstrap-lock.txt
+        python -m pip install --no-build-isolation -e .
+    - name: Run test adequacy
+      run: python scripts/ci/run-test-adequacy

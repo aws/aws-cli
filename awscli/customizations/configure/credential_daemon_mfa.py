@@ -40,14 +40,11 @@ from awscli.customizations.credential_daemon.storage.lines import (
     command_arg,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
     profile_or_default,
-    read_target,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    CREDENTIAL_STORAGE,
-    CREDENTIAL_STORAGE_ENV_VAR,
     CredentialLocation,
-    parse_storage,
 )
 from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import (
@@ -158,21 +155,14 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
     def _saves_daemon(self, target):
         """Whether ``target`` saves credential_storage = daemon, and
         AWS_CREDENTIAL_STORAGE doesn't say file."""
-        facts = read_target(self._session, target)
-        if facts.sso_without_role_key is not None:
+        decision = decide_profile(self._session, target)
+        if decision.target.sso_without_role_key is not None:
             # The daemon is never used for an SSO profile with no role.
             return False
-        if facts.saved_raw is None:
-            return False
-        saved = parse_storage(facts.saved_raw, CREDENTIAL_STORAGE)
-        if saved is not CredentialLocation.DAEMON:
+        if not decision.saved.says(CredentialLocation.DAEMON):
             return False
         # Only AWS_CREDENTIAL_STORAGE=file lets the keys in.
-        if facts.env_raw is None:
-            return True
-        return parse_storage(
-            facts.env_raw, CREDENTIAL_STORAGE_ENV_VAR
-        ) is not (CredentialLocation.FILE)
+        return not decision.env.says(CredentialLocation.FILE)
 
     def _env_keys_win(self):
         """Whether the provider uses AWS_ACCESS_KEY_ID before the profile."""

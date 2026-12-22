@@ -15,12 +15,15 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageDecision,
     StorageTarget,
     decide,
+    files_without_setting,
 )
 from awscli.customizations.credential_daemon.storage.setting import (
     env_raw,
+    env_setting,
     raw_setting,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    UNSET,
     ConfigSection,
     ConfigSectionKind,
     CredentialLocation,
@@ -28,6 +31,8 @@ from awscli.customizations.credential_daemon.storage.values import (
     StorageDecisionSource,
     StorageRefusal,
     StorageRefusalCode,
+    StorageSetting,
+    parse_setting,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -74,6 +79,23 @@ class TestParseStorage:
         )
 
 
+class TestParseSetting:
+    def test_none_is_unset(self):
+        assert parse_setting(None, 'X') is UNSET
+        assert not UNSET.says(CredentialLocation.FILE)
+
+    def test_a_value_keeps_what_it_names(self):
+        setting = parse_setting(' Daemon', 'X')
+        assert setting == StorageSetting(' Daemon', CredentialLocation.DAEMON)
+        assert setting.says(CredentialLocation.DAEMON)
+        assert not setting.says(CredentialLocation.FILE)
+
+    def test_an_invalid_value_keeps_its_refusal(self):
+        setting = parse_setting('yes', 'X')
+        assert setting.refusal == parse_storage('yes', 'X')
+        assert setting.storage is None
+
+
 class TestSettingReader:
     @pytest.mark.parametrize('value', [None, '', ' ', '\t\n'])
     def test_an_unset_or_blank_variable_is_none(self, value):
@@ -82,6 +104,13 @@ class TestSettingReader:
 
     def test_the_variable_is_kept_as_set(self):
         assert env_raw({'AWS_CREDENTIAL_STORAGE': ' Daemon '}) == ' Daemon '
+
+    def test_the_variable_parsed(self):
+        setting = env_setting({'AWS_CREDENTIAL_STORAGE': 'deamon'})
+        assert setting.refusal == parse_storage(
+            'deamon', 'AWS_CREDENTIAL_STORAGE'
+        )
+        assert env_setting({}) is UNSET
 
     def test_os_environ_by_default(self):
         with mock.patch.dict(
@@ -125,6 +154,25 @@ class TestDecide:
                 ('bogus', 'AWS_CREDENTIAL_STORAGE'),
             ),
         )
+
+    @pytest.mark.parametrize(
+        'env_raw, saved_raw',
+        [('file', 'daemon'), ('bogus', 'daemon'), (None, 'x'), (None, None)],
+    )
+    def test_the_decision_keeps_both_settings_parsed(self, env_raw, saved_raw):
+        # Both, whichever one decided.
+        decision = decide(target(env_raw=env_raw, saved_raw=saved_raw))
+        assert decision.env == parse_setting(env_raw, 'AWS_CREDENTIAL_STORAGE')
+        assert decision.saved == parse_setting(
+            saved_raw, 'credential_storage in profile "dev"'
+        )
+
+    def test_files_without_setting_keeps_both_settings_parsed(self):
+        decision = files_without_setting(
+            target(env_raw='daemon', saved_raw='daemon')
+        )
+        assert decision.env.says(CredentialLocation.DAEMON)
+        assert decision.saved.says(CredentialLocation.DAEMON)
 
     def test_the_saved_value_names_where_it_is(self):
         decision = decide(target(saved_raw='x'))

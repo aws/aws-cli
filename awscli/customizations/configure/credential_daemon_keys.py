@@ -104,9 +104,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_write,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    CREDENTIAL_STORAGE,
     CredentialLocation,
-    parse_storage,
 )
 from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
@@ -561,10 +559,7 @@ class KeysSet:
             return
         target = read_target(self._session, profile_name)
         decision = decide(target)
-        if daemon_setting.name is None and _hides_saved_daemon(
-            target, decision
-        ):
-            # decide() stops at an invalid variable before it reads the setting.
+        if daemon_setting.name is None and _hides_saved_daemon(decision):
             raise_if_refused(decision)
         if (
             daemon_setting.name is None
@@ -597,15 +592,14 @@ def _files_once_set(session, profile_name, name, value):
     return typed_from(CONFIGURE, {name: value}, facts.key_section).temporary
 
 
-def _hides_saved_daemon(target, decision):
+def _hides_saved_daemon(decision):
     # Whether an invalid AWS_CREDENTIAL_STORAGE refused ``decision`` for a
     # profile that saves credential_storage = daemon.
-    if decision.refusal is None or target.env_raw is None:
+    if decision.refusal is None or decision.env.raw is None:
         return False
-    if target.saved_raw is None or target.sso_without_role_key is not None:
+    if decision.target.sso_without_role_key is not None:
         return False
-    saved = parse_storage(target.saved_raw, CREDENTIAL_STORAGE)
-    return saved is CredentialLocation.DAEMON
+    return decision.saved.says(CredentialLocation.DAEMON)
 
 
 class Saved:

@@ -10,6 +10,7 @@ from awscli.customizations.credential_daemon.storage.lines import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
+    parse_setting,
 )
 from awscli.customizations.credential_daemon.storage.view import ProfileView
 
@@ -22,6 +23,11 @@ def env_raw(environ=None):
     if not value or not value.strip():
         return None
     return value
+
+
+def env_setting(environ=None):
+    """``AWS_CREDENTIAL_STORAGE`` parsed (``values.parse_setting``)."""
+    return parse_setting(env_raw(environ), CREDENTIAL_STORAGE_ENV_VAR)
 
 
 def raw_setting(session, section, environ=None):

@@ -34,11 +34,11 @@ from awscli.customizations.credential_daemon.names import (
     created_by_cli,
     is_cli_keys_row,
 )
-from awscli.customizations.credential_daemon.storage.setting import env_raw
+from awscli.customizations.credential_daemon.storage.setting import (
+    env_setting,
+)
 from awscli.customizations.credential_daemon.storage.values import (
-    CREDENTIAL_STORAGE_ENV_VAR,
     CredentialLocation,
-    parse_storage,
 )
 
 logger = logging.getLogger(__name__)
@@ -289,10 +289,4 @@ def sign_in_again_advice(profile_name):
 
 def _env_says_daemon():
     """Whether ``AWS_CREDENTIAL_STORAGE`` says daemon; an invalid value doesn't."""
-    raw = env_raw()
-    if raw is None:
-        return False
-    return (
-        parse_storage(raw, CREDENTIAL_STORAGE_ENV_VAR)
-        is CredentialLocation.DAEMON
-    )
+    return env_setting().says(CredentialLocation.DAEMON)

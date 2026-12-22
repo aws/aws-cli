@@ -1,3 +1,4 @@
+use localfs::LinkTest;
 use std::path::{Path, PathBuf};
 
 /// What a transfer does with the links it meets, upstream's `follow_symlinks`.
@@ -78,14 +79,7 @@ impl LinkPolicy {
 /// A path that cannot be examined is none. On Windows only a symbolic
 /// link's reparse tag counts, so a junction is no link.
 fn is_symlink(path: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        windows::reparse_tag(path) == Some(windows::IO_REPARSE_TAG_SYMLINK)
-    }
-    #[cfg(not(windows))]
-    {
-        std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink())
-    }
+    localfs::invocation().is_link(path, LinkTest::Symlink)
 }
 
 /// Whether `path` redirects elsewhere, as s3handler's `is_link` decides.
@@ -93,21 +87,11 @@ fn is_symlink(path: &Path) -> bool {
 /// A path that cannot be examined is none. On Windows that is a symbolic
 /// link or a junction, the redirect a process without privileges can make.
 fn is_link(path: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        matches!(
-            windows::reparse_tag(path),
-            Some(windows::IO_REPARSE_TAG_SYMLINK | windows::IO_REPARSE_TAG_MOUNT_POINT)
-        )
-    }
-    #[cfg(not(windows))]
-    {
-        std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink())
-    }
+    localfs::invocation().is_link(path, LinkTest::Redirect)
 }
 
 fn is_directory(path: &Path) -> bool {
-    std::fs::metadata(path).is_ok_and(|metadata| metadata.is_dir())
+    localfs::invocation().is_dir(path)
 }
 
 fn lies_below(root: &Path, destination: &Path) -> bool {
@@ -133,9 +117,6 @@ fn parents_below<'a>(root: &Path, destination: &'a Path) -> Vec<&'a Path> {
     }
     parents
 }
-
-#[cfg(windows)]
-mod windows;
 
 #[cfg(test)]
 mod tests;

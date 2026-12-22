@@ -54,6 +54,7 @@ from awscli.customizations.credential_daemon.keys.typed import (
 )
 from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
+    KEYS_GONE_REASON,
     UNEDITABLE_SECTION_REASON,
     KeysErrorCode,
     daemon_setting_not_read_reason,
@@ -67,6 +68,7 @@ from awscli.customizations.credential_daemon.messages import (
     keys_import_stopped,
     keys_import_temporary_move,
     keys_kept_error,
+    keys_left_error,
     keys_move_kept,
     keys_not_removed_error,
     keys_not_removed_from_daemon,
@@ -121,6 +123,16 @@ class TypedKeys(CredentialDaemonCommandSupport):
         super().__init__(session, client)
         self._storage = storage or CredentialStorage(session)
         self._writer = writer or ConfigFileWriter()
+
+    @property
+    def writer(self):
+        """The ConfigFileWriter every config and credentials write uses."""
+        return self._writer
+
+    @property
+    def storage(self):
+        """The CredentialStorage that decides, and asks, for this command."""
+        return self._storage
 
     def save(self, profile_name, typed, region):
         """Decide where the typed keys go before any file is written; None means files as before."""
@@ -258,7 +270,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def _after_store(self, facts, action, line):
         uni_print(f'{line}\n')
         if isinstance(action, Store):
-            return self._remove_old_keys(facts, action)
+            return self.remove_old_keys(facts, action)
         if action.users:
             _print_note((KeysNote.SHARED_WITH, (action.name, action.users)))
         for keep in action.removals.keeps:
@@ -348,7 +360,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
             daemon_setting.name is not None or daemon_setting.error is not None
         )
 
-    def _remove_old_keys(self, facts, action):
+    def remove_old_keys(self, facts, action):
+        """Remove the plaintext keys as ``action.removals`` plans; returns the exit code."""
         rc = 0
         if action.removals.delete is not None:
             rc = self._remove(facts, action, action.removals.delete)
@@ -359,6 +372,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def _remove(self, facts, action, delete):
         where = keys_where(facts.files[delete.file], delete.section)
         kept = self._why_keep(facts, action, delete)
+        if isinstance(kept, PairGone):
+            _print_error(keys_left_error(where, kept.why))
+            return 1
         if kept is not None:
             _print_error(keys_kept_error(where, kept))
             return 1
@@ -369,11 +385,20 @@ class TypedKeys(CredentialDaemonCommandSupport):
             OSError,
             UnicodeDecodeError,
         ) as e:
-            _print_error(keys_not_removed_error(where, _not_removed(e)))
-            return 1
+            return self.removal_failed(facts, delete, e)
         for note in (delete.note, *delete.also):
             uni_print(f'{keys_note(*note)}\n')
         return 0
+
+    def removal_failed(self, facts, delete, error):
+        """Hook: print why ``delete`` failed and return the exit code; subclasses may extend it."""
+        where = keys_where(facts.files[delete.file], delete.section)
+        _print_error(
+            keys_not_removed_error(
+                where, _not_removed(error), facts.files[delete.file]
+            )
+        )
+        return 1
 
     def _why_keep(self, facts, action, delete):
         # Read the files again: the daemon setting must be where the session
@@ -396,8 +421,32 @@ class TypedKeys(CredentialDaemonCommandSupport):
             facts.used_pair,
             facts.source_users,
         ):
-            return KEYS_CHANGED_REASON
+            why = self.keys_changed_reason(facts, now)
+            if not _pair_left(facts, now):
+                return PairGone(why)
+            return why
         return None
+
+    def keys_changed_reason(self, facts, now):
+        """Hook: why the keys stay when the files read ``now`` changed since
+        ``facts``; subclasses may reword it."""
+        if not _pair_left(facts, now):
+            return KEYS_GONE_REASON
+        return KEYS_CHANGED_REASON
+
+
+@dataclasses.dataclass(frozen=True)
+class PairGone:
+    """A reason to remove nothing: the pair left the file it was in."""
+
+    why: str
+
+
+def _pair_left(facts, now):
+    # Whether the profile still has a pair in the file the plan found it
+    # in: a pair deleted or moved to the other file leaves nothing to keep.
+    pair = now.used_pair
+    return pair is not None and pair.file == facts.used_pair.file
 
 
 def _config_section(facts):
@@ -438,15 +487,8 @@ def _not_in_files(facts, typed, keys):
             name in pair.values for name in profile_keys.TOKEN_KEYS
         )
     else:
-        # The session sends the first token in TOKEN_READ_ORDER, not always the new one.
-        sent = next(
-            (
-                pair.values[name]
-                for name in profile_keys.TOKEN_READ_ORDER
-                if name in pair.values
-            ),
-            None,
-        )
+        # The session sends the token botocore reads, not always the new one.
+        sent = pair.values.get(profile_keys.read_token_name(pair.values))
         token_left = sent != pair.values.get(SESSION_TOKEN_KEY)
     if token_left:
         return (

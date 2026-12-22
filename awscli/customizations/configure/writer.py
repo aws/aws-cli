@@ -147,6 +147,25 @@ class ConfigFileWriter:
         if check_permissions:
             warn_if_permissive(config_filename)
 
+    def updated_contents(self, new_values, config_filename):
+        """The text ``update_config`` would write for ``new_values``,
+        built in memory and never written."""
+        new_values = dict(new_values)
+        section_name = new_values.pop('__section__', 'default')
+        contents = []
+        if os.path.isfile(config_filename):
+            with open(config_filename) as f:
+                contents = f.readlines()
+        try:
+            self._update_section_contents(contents, section_name, new_values)
+        except SectionNotFoundError:
+            # As _write_new_section appends it.
+            if contents and not contents[-1].endswith('\n'):
+                contents.append('\n')
+            contents.append(f'[{section_name}]\n')
+            self._insert_new_values(len(contents) - 1, contents, new_values)
+        return ''.join(contents)
+
     def remove_options(
         self,
         names,

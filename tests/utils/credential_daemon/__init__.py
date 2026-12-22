@@ -16,6 +16,7 @@ from tests.utils.credential_daemon._protocol import (
     MAX_LINE_BYTES,
     NO_SESSION,
     PROTOCOL_VERSION,
+    SEED_REGION,
     SIGN_IN_REQUIRED,
     STATUSES,
     UNRECOGNIZED_KEY_PREFIX,

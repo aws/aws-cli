@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 from dataclasses import dataclass, field
 
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL,
+)
+
 # The credential daemon's state (input D).
 RUNNING = 'running'
 # Nothing at any socket, and no AWS_CREDENTIAL_DAEMON_SOCKET.
@@ -200,16 +204,17 @@ PREVIEW_LINE = (
 SESSION_QUESTION_TEXT = (
     'The credential daemon is installed on this machine. Store this '
     "profile's session there instead of in ~/.aws?\n"
-    "Tools built on older AWS SDKs won't be able to use this profile "
-    '(see docs for a workaround). [Y/n] '
+    "Older AWS SDKs can't use this profile: they don't read the credential "
+    f'daemon. For a workaround, see {OLDER_SDKS_URL} [Y/n] '
 )
 KEYS_QUESTION_TEXT = (
     'Store these keys in the credential daemon instead of '
     '~/.aws/credentials?\n'
-    'Programs will get temporary credentials, so some things stop working '
-    '(IAM calls without MFA, long presigned URLs).\n'
-    "Older AWS SDKs can't use this profile (see docs for a workaround). "
-    '[Y/n] '
+    'Programs will get temporary credentials instead of these keys, so IAM '
+    'calls without MFA fail and presigned URLs expire with the temporary '
+    'credentials.\n'
+    "Older AWS SDKs can't use this profile: they don't read the credential "
+    f'daemon. For a workaround, see {OLDER_SDKS_URL} [Y/n] '
 )
 KEYS_QUESTION_CUSTOM_FILE_TEXT = KEYS_QUESTION_TEXT.replace(
     '~/.aws/credentials', '~/work/aws-keys'

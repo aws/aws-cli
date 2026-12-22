@@ -31,6 +31,9 @@ from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL,
+)
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import StubbedSession, mock
 from tests.functional.credential_daemon.keys_helpers import assert_keys_stored
@@ -53,12 +56,13 @@ PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
 QUESTION_START = (
     'Store these keys in the credential daemon instead of '
     '~/.aws/credentials?\n'
-    'Programs will get temporary credentials, so some things stop working '
-    '(IAM calls without MFA, long presigned URLs).\n'
+    'Programs will get temporary credentials instead of these keys, so IAM '
+    'calls without MFA fail and presigned URLs expire with the temporary '
+    'credentials.\n'
 )
 QUESTION_END = (
-    "Older AWS SDKs can't use this profile (see docs for a workaround). "
-    '[Y/n] '
+    "Older AWS SDKs can't use this profile: they don't read the credential "
+    f'daemon. For a workaround, see {OLDER_SDKS_URL} [Y/n] '
 )
 REMOVAL_LINE = (
     'The keys for this profile in ~/.aws/credentials [dev] will be removed.\n'
@@ -731,8 +735,8 @@ class TestInterrupted:
         assert run.out == STORED
         assert run.err == PREVIEW_LINE + (
             "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
-            '[Errno 13] Permission denied. Remove them from that section '
-            'yourself.\n'
+            "~/.aws/credentials couldn't be written (Permission denied). "
+            'Remove them from that section yourself.\n'
         )
         assert_stored(fake)
         assert DAEMON_SETTING in read(home, 'config')
@@ -1371,6 +1375,19 @@ class TestOtherSources:
         assert NEW_SECRET in read(home, 'credentials')
         assert read(home, 'config') == config
 
+    def test_two_sections_with_the_keys_in_the_second(
+        self, fake, home, capsys
+    ):
+        config = (
+            f'[default]\nregion = us-west-2\n[profile default]\n{OLD_PAIR}'
+        )
+        write(home, 'config', config)
+        run = configure(fake, capsys, profile=None, answer=True, **new_pair())
+        assert run.rc == 0, run.err
+        assert run.question is None
+        assert fake.calls == []
+        assert NEW_SECRET in read(home, 'credentials')
+
     def test_an_sso_profile_without_a_role(self, fake, home, capsys):
         config = (
             '[profile dev]\nsso_session = acme\n'
@@ -1472,7 +1489,7 @@ class TestRemovalChecks:
         assert run.rc == 1
         assert run.out == STORED
         assert run.err == PREVIEW_LINE + (
-            'Kept the old keys in ~/.aws/credentials [dev]: '
+            'Kept the keys in ~/.aws/credentials [dev]: '
             '$HOME/.aws/config doesn\'t have credential_daemon = keys.dev '
             "for profile 'dev', so the profile still uses them.\n"
         )
@@ -1550,7 +1567,7 @@ class TestRemovalChecks:
         assert run.rc == 1
         assert run.out == STORED
         assert run.err == PREVIEW_LINE + (
-            'Kept the old keys in ~/.aws/credentials [dev]: the AWS CLI '
+            'Kept the keys in ~/.aws/credentials [dev]: the AWS CLI '
             "couldn't read the files again (Unable to parse config file: "
             f"{home / 'credentials'}).\n"
         )
@@ -1581,7 +1598,7 @@ class TestRemovalChecks:
         )
         assert run.out == STORED
         assert run.err == PREVIEW_LINE + (
-            'Kept the old keys in ~/.aws/config [default]: ~/.aws/config now '
+            'Kept the keys in ~/.aws/config [default]: ~/.aws/config now '
             "has two sections for profile 'default'.\n"
         )
         assert read(home, 'config') == (
@@ -1761,10 +1778,28 @@ class TestRemovalChecks:
         run = configure(fake, capsys, answer=answer, **new_pair())
         assert run.rc == 1
         assert run.err == PREVIEW_LINE + (
-            'Kept the old keys in ~/.aws/credentials [dev]: they changed '
+            'Kept the keys in ~/.aws/credentials [dev]: they changed '
             'while aws configure ran.\n'
         )
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+
+    def test_a_pair_deleted_during_the_question_isnt_said_kept(
+        self, fake, home, capsys
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+
+        def answer(question, default):
+            # The pair is deleted while the question waits.
+            (home / 'credentials').write_text('[dev]\n')
+            return True
+
+        run = configure(fake, capsys, answer=answer, **new_pair())
+        assert run.rc == 1
+        assert run.err == PREVIEW_LINE + (
+            'Left ~/.aws/credentials [dev] as it is: the keys there were '
+            'deleted or moved while aws configure ran.\n'
+        )
+        assert read(home, 'credentials') == '[dev]\n'
 
     def test_a_failed_removal_still_prints_the_notes_after_it(
         self, fake, home, capsys

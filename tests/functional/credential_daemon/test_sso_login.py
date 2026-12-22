@@ -39,6 +39,9 @@ from awscli.customizations.credential_daemon.names import (
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL as URL,
+)
 from awscli.customizations.credential_daemon.storage.presence import (
     unavailable_error,
 )
@@ -118,8 +121,9 @@ ACME_PAIRS = [
 ]
 QUESTION = (
     "Store sso-session 'acme' (profiles: 'dev', 'prod') in the credential "
-    "daemon instead of in ~/.aws?\nTools built on older AWS SDKs won't be "
-    'able to use these profiles (see docs for a workaround). [Y/n] '
+    "daemon instead of in ~/.aws?\nOlder AWS SDKs can't use these "
+    "profiles: they don't read the credential daemon. For a workaround, "
+    f'see {URL} [Y/n] '
 )
 DAEMON_LINE = 'Credentials are stored in the credential daemon.\n'
 PORT_80_NOTE = (
@@ -1419,14 +1423,13 @@ def legacy_reader_changed(profile):
 LEGACY_URL = 'https://acme.awsapps.com/start'
 LEGACY_QUESTION = (
     'Store the SSO sign-in for https://acme.awsapps.com/start (profiles: '
-    "'old', 'old2') in the credential daemon instead of in ~/.aws?\nTools "
-    "built on older AWS SDKs won't be able to use these profiles (see docs "
-    'for a workaround). [Y/n] '
+    "'old', 'old2') in the credential daemon instead of in ~/.aws?\n"
+    "Older AWS SDKs can't use these profiles: they don't read the "
+    f'credential daemon. For a workaround, see {URL} [Y/n] '
 )
 
 
 class TestLegacyGroups:
-
     def old_login(self, fake, **kwargs):
         return sso_login(fake, args=('--profile', 'old'), **kwargs)
 

@@ -22,6 +22,9 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageDecision,
     StorageTarget,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL as URL,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     BrokenCredentialDaemonSetting,
     ShadowedWriteError,
@@ -329,14 +332,14 @@ class TestLines:
         assert self.question() == (
             "Store sso-session 'acme' (profiles: 'dev', 'prod') in the "
             'credential daemon instead of in ~/.aws?\n'
-            "Tools built on older AWS SDKs won't be able to use these "
-            'profiles (see docs for a workaround). [Y/n] '
+            "Older AWS SDKs can't use these profiles: they don't read the "
+            f'credential daemon. For a workaround, see {URL} [Y/n] '
         )
 
     def test_the_question_for_one_profile(self):
         assert self.question(eligible=('dev',)).endswith(
-            "won't be able to use this profile (see docs for a workaround). "
-            '[Y/n] '
+            "Older AWS SDKs can't use this profile: they don't read the "
+            f'credential daemon. For a workaround, see {URL} [Y/n] '
         )
 
     def test_the_question_cuts_a_long_list_short(self):
@@ -348,8 +351,8 @@ class TestLines:
     def test_the_question_with_no_profile_to_list(self):
         assert self.question(eligible=()) == (
             "Store sso-session 'acme' in the credential daemon instead of in "
-            "~/.aws?\nTools built on older AWS SDKs won't be able to use its "
-            'profiles (see docs for a workaround). [Y/n] '
+            "~/.aws?\nOlder AWS SDKs can't use its profiles: they don't "
+            f'read the credential daemon. For a workaround, see {URL} [Y/n] '
         )
 
     @pytest.mark.parametrize(
@@ -364,8 +367,9 @@ class TestLines:
     ):
         assert self.question(eligible=eligible, adds_profile=True) == (
             f"Store sso-session 'acme' (profiles: {listed}) in the credential "
-            "daemon instead of in ~/.aws?\nTools built on older AWS SDKs "
-            f"won't be able to use {them} (see docs for a workaround). [Y/n] "
+            "daemon instead of in ~/.aws?\nOlder AWS SDKs can't use "
+            f"{them}: they don't read the credential daemon. For a "
+            f'workaround, see {URL} [Y/n] '
         )
 
     def test_other_kinds_keep_their_questions(self):

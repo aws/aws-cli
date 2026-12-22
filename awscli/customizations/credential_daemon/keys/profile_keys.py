@@ -42,7 +42,7 @@ MFA_SERIAL_KEY = 'mfa_serial'
 
 TOKEN_KEYS = (SESSION_TOKEN_KEY, 'aws_security_token')
 # The order botocore reads them in: the first one there is the token.
-TOKEN_READ_ORDER = ('aws_security_token', SESSION_TOKEN_KEY)
+_TOKEN_READ_ORDER = ('aws_security_token', SESSION_TOKEN_KEY)
 KEY_PIECES = (ACCESS_KEY_ID_KEY, SECRET_ACCESS_KEY_KEY, *TOKEN_KEYS)
 
 # Settings that make botocore skip the keys in the files.
@@ -105,6 +105,7 @@ class KeyFacts:
     config: dict = None
     credentials: dict = None
     config_headers: int = 0
+    config_key_headers: int = 0
     config_section: str = None
     files: dict = field(default_factory=dict)
     paths: dict = field(default_factory=dict)
@@ -275,11 +276,14 @@ class KeySection:
     @classmethod
     def of(cls, config):
         """The ``KeySection`` in one section's values."""
-        token = next(
-            (config[name] for name in TOKEN_READ_ORDER if name in config),
-            None,
-        )
+        name = read_token_name(config)
+        token = None if name is None else config[name]
         return cls(config.get(ACCESS_KEY_ID_KEY), token)
+
+
+def read_token_name(values):
+    """The token name botocore reads in ``values``, or None if there's none."""
+    return next((name for name in _TOKEN_READ_ORDER if name in values), None)
 
 
 def key_section(session, profile_name):
@@ -325,6 +329,12 @@ def _from_files(profile_name, files, paths, check_writer=True):
         config=profiles.get(profile_name),
         credentials=credentials.get(profile_name),
         config_headers=len(headers),
+        config_key_headers=sum(
+            1
+            for header in headers
+            if ACCESS_KEY_ID_KEY in config[header]
+            or SECRET_ACCESS_KEY_KEY in config[header]
+        ),
         config_section=config_section,
         files=files,
         paths=paths,
@@ -341,6 +351,9 @@ def _uneditable(facts):
     pair = facts.used_pair
     if pair is None:
         return frozenset()
+    if pair.section is None:
+        # Two config sections for the profile: no one section to edit.
+        return frozenset({pair.file})
     try:
         ConfigFileWriter().remove_options(
             pair.names,

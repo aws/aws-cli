@@ -6,13 +6,20 @@ from types import SimpleNamespace
 
 import pytest
 from botocore.credentials import CredentialDaemonProvider
-from botocore.exceptions import BotoCoreError, InvalidConfigError
+from botocore.exceptions import (
+    BotoCoreError,
+    InvalidConfigError,
+    PartialCredentialsError,
+)
 
 from awscli.customizations.configure.credential_daemon_keys import TypedKeys
 from awscli.customizations.configure.credential_daemon_mfa import (
     CredentialDaemonMFALogin,
 )
-from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.configure.writer import (
+    ConfigFileWriter,
+    OptionsNotRemovedError,
+)
 from awscli.customizations.credential_daemon.keys import (
     actions,
     apply,
@@ -23,7 +30,11 @@ from awscli.customizations.credential_daemon.keys.typed import (
     Typed,
     TypedKind,
 )
+from awscli.customizations.credential_daemon.secure_credentials import (
+    eligibility,
+)
 from awscli.customizations.credential_daemon.sessions import profiles_naming
+from awscli.customizations.credential_daemon.storage.lines import keys_where
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
     config_sections,
@@ -105,6 +116,17 @@ _OTHER_SOURCE_FIRST = (
     'botocore reads keys in ~/.aws/credentials before both, so it uses the '
     'keys; aws configure keeps them in the files and asks nothing'
 )
+_UNQUOTED_HEADER = (
+    "the write adds [profile it's] or [profile \"dev\"], quoting only "
+    "whitespace; botocore can't parse the first and reads the second as "
+    "dev, so the value lands in an existing dev's section (upstream writer "
+    'issue: aws configure set builds the same header)'
+)
+_KEYS_STORE_UNQUOTED_HEADER = (
+    _UNQUOTED_HEADER + '; secure-credentials refuses these names '
+    '(SECTION_UNREADABLE), but aws configure stores the keys and writes the '
+    'daemon setting there (not fixed here)'
+)
 
 # (site, shape, name): a difference from botocore, not fixed here. The
 # test xfails while it differs, and fails once it matches.
@@ -129,6 +151,25 @@ DIVERGES = {
     ),
     ('other_source', 'keys-and-login-session', 'dev'): _OTHER_SOURCE_FIRST,
 }
+# Names only ~/.aws/credentials has, which the config file's header for
+# them can't name.
+_UNQUOTED_NAMES = (
+    ('quote-in-name-keys-in-credentials', "it's"),
+    ('quoted-name-keys-in-credentials', '"dev"'),
+)
+DIVERGES.update(
+    {
+        (site, shape, name): _UNQUOTED_HEADER
+        for site in ('sso_flow_write', 'sso_flow_own_write', 'login_write')
+        for shape, name in _UNQUOTED_NAMES
+    }
+)
+DIVERGES.update(
+    {
+        ('keys_store', shape, name): _KEYS_STORE_UNQUOTED_HEADER
+        for shape, name in _UNQUOTED_NAMES
+    }
+)
 # aws configure sso's own profile and sso-session, and aws login's
 # profile, are written to the header the command builds, as upstream does.
 _CANONICAL_SHAPES = (
@@ -139,6 +180,13 @@ _CANONICAL_SHAPES = (
     ('space-before-bracket', 'dev'),
     ('profiles-prefix', 'dev'),
     ('keys-in-default-only-profile-default', 'default'),
+    ('keys-in-default-before-profile-default', 'default'),
+    ('keys-in-profile-default-after-default', 'default'),
+    ('keys-hidden-by-two-space-header', 'dev'),
+    ('keys-hidden-by-quoted-header', 'dev'),
+    ('two-sections-keys-in-credentials', 'default'),
+    ('lone-key-id-in-hidden-section', 'dev'),
+    ('lone-secret-in-hidden-section', 'dev'),
     ('daemon-setting-in-profile-default-only', 'default'),
     ('daemon-setting-in-two-space-header', 'dev'),
     ('login-session-in-profile-default', 'default'),
@@ -264,6 +312,107 @@ DELIBERATE = {
         },
     ),
 }
+_TWO_SECTIONS = (
+    'Two config sections for the profile: the session reads only the last, '
+    'so the command refuses (TWO_SECTIONS) rather than move or remove keys '
+    'from a section the customer may not mean.',
+    (('refused', 'two-sections'), None),
+)
+DELIBERATE.update(
+    {
+        ('secure_credentials_eligibility', shape, name): _TWO_SECTIONS
+        for shape, name in (
+            ('keys-in-default-before-profile-default', 'default'),
+            ('keys-hidden-by-two-space-header', 'dev'),
+            ('keys-hidden-by-quoted-header', 'dev'),
+            ('lone-key-id-in-hidden-section', 'dev'),
+            ('lone-secret-in-hidden-section', 'dev'),
+        )
+    }
+)
+DELIBERATE.update(
+    {
+        (
+            'secure_credentials_eligibility',
+            'keys-in-profile-default-after-default',
+            'default',
+        ): (
+            _TWO_SECTIONS[0] + ' The pair has no one section to remove it '
+            'from, so it is uneditable.',
+            (('refused', 'two-sections'), False),
+        ),
+        (
+            'secure_credentials_eligibility',
+            'two-sections-keys-in-credentials',
+            'default',
+        ): (
+            _TWO_SECTIONS[0] + " botocore takes the credentials file's "
+            'pair, but the daemon setting would go to one of the two.',
+            (('refused', 'two-sections'), True),
+        ),
+        ('secure_credentials_eligibility', 'secret-in-both-files', 'dev'): (
+            'botocore skips secrets with no key ID; the command names the '
+            "credentials file's section, which botocore reads first "
+            '(HALF_PAIR).',
+            (
+                (
+                    'partial',
+                    keys_where(profile_keys.CREDENTIALS_FILE, 'dev'),
+                    profile_keys.ACCESS_KEY_ID_KEY,
+                ),
+                None,
+            ),
+        ),
+        ('secure_credentials_eligibility', 'key-id-and-secret-split', 'dev'): (
+            'botocore stops at the key ID without its secret; the command '
+            'names every section with a piece (SPLIT_PAIR).',
+            (('refused', 'split-pair'), None),
+        ),
+        (
+            'secure_credentials_eligibility',
+            'secret-only-in-credentials',
+            'dev',
+        ): (
+            'botocore skips a secret with no key ID; the command names it, '
+            'so the customer fixes the half pair (HALF_PAIR).',
+            (
+                (
+                    'partial',
+                    keys_where(profile_keys.CREDENTIALS_FILE, 'dev'),
+                    profile_keys.ACCESS_KEY_ID_KEY,
+                ),
+                None,
+            ),
+        ),
+        ('secure_credentials_eligibility', 'nested-key-id', 'dev'): (
+            'botocore reads indented lines under an empty key as a nested '
+            "section, which isn't a key; the command refuses (NOT_ONE_VALUE).",
+            (('refused', 'not-one-value'), False),
+        ),
+        ('secure_credentials_eligibility', 'wrapped-key-id', 'dev'): (
+            'botocore reads an indented line under a key ID with a value as '
+            'more of that value; the command refuses rather than store a '
+            'two-line key (NOT_ONE_VALUE).',
+            (('refused', 'not-one-value'), False),
+        ),
+        ('secure_credentials_eligibility', 'wrapped-secret', 'dev'): (
+            'botocore reads an indented line under a secret with a value as '
+            'more of that value; the command refuses rather than store a '
+            'two-line secret (NOT_ONE_VALUE).',
+            (('refused', 'not-one-value'), False),
+        ),
+        ('secure_credentials_eligibility', 'nested-session-token', 'dev'): (
+            'botocore reads the nested token as a section; the command '
+            'refuses rather than store the pair without it (NOT_ONE_VALUE).',
+            (('refused', 'not-one-value'), False),
+        ),
+        ('secure_credentials_eligibility', 'empty-secret', 'dev'): (
+            'The credential daemon refuses an empty key, so the command '
+            'sends nothing (EMPTY_KEY).',
+            (('refused', 'empty-key'), True),
+        ),
+    }
+)
 _FIRST_BRACKET_NEW_NAME = (
     "On Python 3.9 botocore ends a header at its first ']', so it has no "
     "profile 'dev]x'; the new [profile dev]x] header repeats [profile dev] "
@@ -328,6 +477,13 @@ _UNREACHED_AT = (
             'default-then-profile-default',
             'double-quoted-name',
             'double-space',
+            'keys-hidden-by-quoted-header',
+            'keys-hidden-by-two-space-header',
+            'keys-in-default-before-profile-default',
+            'keys-in-profile-default-after-default',
+            'lone-key-id-in-hidden-section',
+            'lone-secret-in-hidden-section',
+            'two-sections-keys-in-credentials',
             'keys-and-credential-process-in-config',
             'keys-and-credential-process-in-credentials',
             'keys-and-login-session',
@@ -387,6 +543,18 @@ _UNREACHED_AT = (
         ('daemon-setting-and-role-arn-split',),
     ),
     (
+        'secure_credentials_eligibility',
+        'the pair goes to OTHER_SOURCE, which aws configure '
+        'secure-credentials keeps as it is (the other_source site '
+        'compares it)',
+        (
+            'keys-and-credential-process-in-config',
+            'keys-and-credential-process-in-credentials',
+            'keys-and-login-session',
+            'keys-and-role-arn',
+        ),
+    ),
+    (
         'sso_group_members',
         "the CLI groups no sso-session whose name has ']'",
         ('sso-session-name-with-bracket',),
@@ -408,6 +576,9 @@ _ONLY_REACHED_BY = (
             'credentials-crlf',
             'credentials-profile-prefix',
             'credentials-spaces-in-header',
+            'quote-in-name-keys-in-credentials',
+            'quoted-name-keys-in-credentials',
+            'empty-secret',
             'keys-and-credential-process-in-config',
             'keys-and-credential-process-in-credentials',
             'keys-and-login-session',
@@ -458,6 +629,8 @@ _ONLY_REACHED_BY = (
             'credentials-crlf',
             'credentials-profile-prefix',
             'credentials-spaces-in-header',
+            'quote-in-name-keys-in-credentials',
+            'quoted-name-keys-in-credentials',
             'keys-and-credential-process-in-config',
             'keys-and-credential-process-in-credentials',
             'keys-and-login-session',
@@ -467,6 +640,13 @@ _ONLY_REACHED_BY = (
             'keys-in-config',
             'keys-in-credentials',
             'keys-in-default-only-profile-default',
+            'keys-in-profile-default-after-default',
+            'two-sections-keys-in-credentials',
+            'nested-key-id',
+            'wrapped-key-id',
+            'wrapped-secret',
+            'nested-session-token',
+            'empty-secret',
             'paths-with-env-var',
             'security-token-first',
             'session-token-first',
@@ -528,6 +708,13 @@ for _site, _why, _shapes in _ONLY_REACHED_BY:
             _FIX[(_site, _case.id)] = (
                 f'add it to the {_site} shapes in _ONLY_REACHED_BY'
             )
+
+# The secure-credentials read-back runs only where keys' store writes the
+# daemon setting, so it compares no name where keys_store compares none.
+for (_site, _shape), _why in list(UNREACHED.items()):
+    if _site == 'keys_store':
+        UNREACHED[('secure_credentials_reads_back', _shape)] = _why
+        _FIX[('secure_credentials_reads_back', _shape)] = _FIX[(_site, _shape)]
 
 # Shapes botocore can't read: tests that write or name profiles skip them.
 UNREADABLE = {'bom', 'duplicate-header', 'duplicate-option'}
@@ -797,6 +984,47 @@ def test_keys_store_points_the_section_botocore_reads(edge):
                     lambda: botocore_section(edge.config_path, PROFILE, name)
                 ),
                 {**before, 'credential_daemon': action.name},
+            )
+
+
+# The refusals that say botocore wouldn't read the daemon setting back.
+_READ_BACK_REFUSALS = (
+    eligibility.Outcome.SECTION_UNREADABLE,
+    eligibility.Outcome.SETTING_UNREADABLE,
+)
+
+
+@edge_params(cases_with(PROFILE))
+def test_secure_credentials_moves_only_a_setting_botocore_reads_back(edge):
+    _skip_unreadable(edge, _files_unreadable(edge))
+    with parity(edge.case, 'secure_credentials_reads_back') as p:
+        for name in _profile_names(edge.case):
+            edge.reset()
+            facts = _facts(edge, name)
+            action = actions.keys_action(facts, NEW_PAIR, TO_DAEMON)
+            if not isinstance(action, actions.Store):
+                continue
+            moved = eligibility.outcome_of(facts, action)
+            if (
+                isinstance(moved, eligibility.Done)
+                and moved.outcome not in _READ_BACK_REFUSALS
+            ):
+                # Refused for another reason first.
+                continue
+            # The write the move would do, read back by botocore.
+            apply.store_then_set(
+                StoredKeys(), ConfigFileWriter(), facts, action, NEW_PAIR
+            )
+            read = outcome(
+                lambda: (
+                    botocore_section(edge.config_path, PROFILE, name) or {}
+                ).get('credential_daemon')
+            )
+            p.check(
+                'secure_credentials_reads_back',
+                name,
+                isinstance(moved, eligibility.KeysMove),
+                read == action.name,
             )
 
 
@@ -1110,13 +1338,155 @@ def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
             )
 
 
+# Asked nothing and set to the credential daemon, so only the files
+# decide (secure-credentials' decide_profile answer).
+_SECURE_DECISION = SimpleNamespace(
+    refusal=None, source=None, storage=CredentialLocation.DAEMON
+)
+_SECURE_FILE = {
+    'shared-credentials-file': profile_keys.CREDENTIALS_FILE,
+    'config-file': profile_keys.CONFIG_FILE,
+}
+
+
+def _secure_answer(facts, checked):
+    # What check_files says about the files' keys: the pair it hands on,
+    # the half pair it names, or its refusal.
+    if isinstance(checked, eligibility.Listed):
+        pair = facts.used_pair
+        if pair is None:
+            # Only a daemon setting: nothing in the files to move.
+            return None
+        key_id = pair.values[profile_keys.ACCESS_KEY_ID_KEY]
+        return ('moves', keys_where(pair.file, pair.section), key_id)
+    if checked.outcome is eligibility.Outcome.HALF_PAIR:
+        _, where, missing = checked.args
+        # The section the line names, by file setting, not shown path.
+        (at,) = (
+            at
+            for at in facts.unused_pieces
+            if eligibility.where(facts, at) == where
+        )
+        return ('partial', keys_where(at.file, at.section), missing)
+    if checked.outcome in (
+        eligibility.Outcome.NO_PROFILE,
+        eligibility.Outcome.NO_KEYS,
+        eligibility.Outcome.BROKEN_POINTER,
+    ):
+        return None
+    return ('refused', checked.outcome.value)
+
+
+def _botocore_secure_answer(edge, session, name):
+    # The keys botocore's chain takes from the files, or where it stops.
+    with answered_daemon_fetch([]):
+        try:
+            credentials = session.get_credentials()
+        except PartialCredentialsError as e:
+            file = _SECURE_FILE[e.kwargs['provider']]
+            where = _botocore_where(edge, file, name)
+            return ('partial', where, e.kwargs['cred_var'])
+        except (BotoCoreError, OSError):
+            return None
+    if credentials is None or credentials.method not in _SECURE_FILE:
+        return None
+    file = _SECURE_FILE[credentials.method]
+    key_id = credentials.get_frozen_credentials().access_key
+    return ('moves', _botocore_where(edge, file, name), key_id)
+
+
+def _botocore_where(edge, file, name):
+    return keys_where(file, _botocore_section_name(edge, file, name))
+
+
+def _editable(facts):
+    pair = facts.used_pair
+    if pair is None:
+        return None
+    return pair.file not in facts.uneditable
+
+
+def _botocore_section_name(edge, file, name):
+    # The header botocore reads the profile's keys from in ``file``.
+    if file == profile_keys.CONFIG_FILE:
+        return botocore_header(botocore_raw(edge.config_path), PROFILE, name)
+    return name
+
+
+def _botocore_editable(edge, facts, name):
+    # Whether removing the pair from the section botocore reads it from
+    # leaves botocore reading none of it there.
+    pair = facts.used_pair
+    if pair is None:
+        return None
+    path = facts.paths[pair.file]
+    section = _botocore_section_name(edge, pair.file, name)
+    try:
+        ConfigFileWriter().remove_options(
+            pair.names, section, path, remove_empty_section=True
+        )
+    except (OptionsNotRemovedError, OSError, UnicodeDecodeError):
+        return False
+    if pair.file == profile_keys.CONFIG_FILE:
+        after = outcome(lambda: botocore_section(path, PROFILE, name))
+    else:
+        after = outcome(lambda: botocore_credentials_section(path, name))
+    if isinstance(after, Failed):
+        return False
+    return not any(key in (after or {}) for key in pair.names)
+
+
+@edge_params(cases_with(PROFILE))
+def test_secure_credentials_check_files_takes_the_pair_botocore_uses(edge):
+    with parity(edge.case, 'secure_credentials_eligibility') as p:
+        for name in _profile_names(edge.case):
+            edge.reset()
+            session = edge.session()
+            facts = outcome(lambda: _facts(edge, name))
+            if isinstance(facts, Failed):
+                # The command stops before any profile (FILES_UNREADABLE).
+                p.check(
+                    'secure_credentials_eligibility',
+                    name,
+                    facts,
+                    _resolved_failure(
+                        botocore_resolves(edge.session(profile=name))
+                    ),
+                )
+                continue
+            checked = eligibility.check_files(
+                facts,
+                _SECURE_DECISION,
+                known=name in session.available_profiles,
+                named=True,
+            )
+            if (
+                isinstance(checked, eligibility.Listed)
+                and facts.used_pair is not None
+                and facts.other_source is not None
+            ):
+                # The command keeps such keys (OTHER_SOURCE, after the
+                # daemon's list); the other_source site compares it.
+                continue
+            ours = (_secure_answer(facts, checked), _editable(facts))
+            botocore = (
+                _botocore_secure_answer(
+                    edge, edge.session(profile=name), name
+                ),
+                _botocore_editable(edge, facts, name),
+            )
+            p.check('secure_credentials_eligibility', name, ours, botocore)
+
+
 @edge_params(cases_with(PROFILE))
 def test_key_removal_leaves_botocore_without_the_pair(edge):
     with parity(edge.case, 'key_removal') as p:
         for name in _profile_names(edge.case):
             edge.reset()
             facts = outcome(lambda: _facts(edge, name))
-            if isinstance(facts, Failed):
+            if isinstance(facts, Failed) or facts.config_headers > 1:
+                # Two config sections: aws configure writes the files as
+                # before (actions.files_as_before) and removes nothing.
                 continue
             step = deletion.plan(facts).delete
             if step is None:

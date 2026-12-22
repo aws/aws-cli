@@ -16,6 +16,11 @@ from botocore.exceptions import (
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon import messages
+from awscli.customizations.credential_daemon.keys.store import (
+    ApprovalNeeded,
+    NameTaken,
+    StoreFailed,
+)
 from awscli.customizations.credential_daemon.messages import (
     LINK_REMOVE_COMMAND,
     NO_SOCKET_HINT,
@@ -445,3 +450,76 @@ def test_confirm_delete_leftover_quotes_a_profile_name_with_a_space(capsys):
     assert f'aws logout --profile {quoted} to sign out' in (
         capsys.readouterr().err
     )
+
+
+class TestSecureKeysError:
+    @pytest.mark.parametrize('error_type', [NameTaken, ApprovalNeeded])
+    def test_a_name_taken_says_to_rename_the_profile(self, error_type):
+        assert messages.secure_keys_error(error_type('keys.ci'), 'ci') == (
+            "Profile 'ci' would store its keys as 'keys.ci', but the "
+            'credential daemon already has a credential with that name. '
+            'Rename the profile, then run this command again.'
+        )
+
+    def test_a_refused_store_doesnt_mention_another_name(self):
+        error = StoreFailed('keys.ci', Exception('Refused (PROVIDER_REFUSED)'))
+        assert messages.secure_keys_error(error, 'ci') == (
+            'Refused (PROVIDER_REFUSED).'
+        )
+
+
+class TestSecureError:
+    @pytest.mark.parametrize(
+        'code,args',
+        [
+            (messages.SecureErrorCode.TWO_SECTIONS, ('~/.aws/config', 'ci')),
+            (
+                messages.SecureErrorCode.NAME_IN_USE,
+                ('ci', 'keys.ci', ('other',), True),
+            ),
+            (messages.SecureErrorCode.NO_TERMINAL, ()),
+        ],
+    )
+    def test_nothing_was_moved_comes_last(self, code, args):
+        text = messages.secure_error(code, *args)
+        assert text.endswith('. Nothing was moved.')
+        assert text.count('Nothing was moved.') == 1
+        assert 'Nothing was moved' not in messages.secure_error(
+            code, *args, nothing_moved=False
+        )
+
+    def test_a_profile_is_named_first(self):
+        assert messages.secure_error(
+            messages.SecureErrorCode.TWO_SECTIONS, '~/.aws/config', 'ci'
+        ).startswith("Profile 'ci' has two sections in ~/.aws/config.")
+
+    def test_daemon_down_with_another_error_shows_its_text(self):
+        text = messages.secure_error(
+            messages.SecureErrorCode.DAEMON_DOWN, ValueError('bad reply')
+        )
+        assert text == 'bad reply. Nothing was moved.'
+
+    def test_a_read_error_without_a_file_names_no_file(self):
+        text = messages.secure_error(
+            messages.SecureErrorCode.FILES_UNREADABLE, OSError(5, 'I/O error')
+        )
+        assert text == '[Errno 5] I/O error. Nothing was moved.'
+
+    def test_stored_keys_arent_said_to_be_not_moved(self):
+        text = messages.secure_error(
+            messages.SecureErrorCode.READ_BACK_FAILED, 'ci', Exception('x')
+        )
+        assert 'Nothing was moved' not in text
+
+
+class TestFileErrorText:
+    def test_an_os_error_shows_its_reason(self):
+        error = OSError(13, 'Permission denied', '/home/me/.aws/config')
+        assert messages.file_error_text('~/.aws/config', error, 'read') == (
+            "~/.aws/config couldn't be read (Permission denied)."
+        )
+
+    def test_another_error_is_one_sentence(self):
+        assert messages.file_error_text('x', ValueError('bad'), 'written') == (
+            'bad.'
+        )

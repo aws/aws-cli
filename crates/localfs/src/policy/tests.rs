@@ -142,3 +142,9 @@ fn path_kinds_know_their_direction() {
     assert!(PathKind::InputFile.is_input() && PathKind::InputAny.is_input());
     assert!(!PathKind::OutputFile.is_input() && !PathKind::OutputDir.is_input());
 }
+
+#[test]
+fn the_default_constant_is_the_default_policy() {
+    assert_eq!(FileSystemPolicy::DEFAULT, FileSystemPolicy::default());
+    assert_eq!(crate::LocalFs::DEFAULT, crate::LocalFs::default());
+}

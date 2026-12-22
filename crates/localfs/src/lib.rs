@@ -11,15 +11,17 @@
 //!   [`LocalFs::open_read`] and [`LocalFs::open_write`] for files,
 //!   [`LocalFs::traversal`] and [`LocalFs::walk`] for folders,
 //!   [`LocalFs::for_native`] before a path reaches the CRT or a child.
-//! - [`LocalFs::bootstrap`] is the policy for code that runs before
+//! - [`LocalFs::from_environment`] is the policy for code that runs before
 //!   command options are parsed (config and credential files): the
-//!   environment alone ([`SYMLINKS_ENV_VAR`]).
+//!   environment alone ([`SYMLINKS_ENV_VAR`]). The binary [`install`]s it,
+//!   and code without a seam to receive it reads it with [`invocation`].
 //!
 //! Operations return [`std::io::Error`] unchanged from the operating
 //! system, so call sites keep their exact error mapping; a policy refusal
 //! is an `io::Error` carrying a [`PolicyViolation`] ([`violation`]).
 mod error;
 mod fs;
+mod global;
 mod lock;
 mod native;
 mod path;
@@ -35,6 +37,7 @@ mod testing;
 
 pub use error::{PolicyViolation, ViolationKind, violation};
 pub use fs::{LinkQuery, LinkTest, LocalFs, SymlinkArgs};
+pub use global::{install, invocation};
 pub use lock::{FileLock, LockOptions};
 pub use native::NativeUse;
 pub use path::{

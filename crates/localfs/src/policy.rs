@@ -194,6 +194,19 @@ pub struct Overrides {
 }
 
 impl FileSystemPolicy {
+    /// The default policy, as a constant.
+    pub const DEFAULT: Self = Self {
+        symlinks: SymlinkMode::Follow,
+        link_at_write_target: LinkAtWriteTarget::WriteThrough,
+        root: None,
+        allow_special_files: AllowSpecial(true),
+        atomic_writes: None,
+        skip_reporting: SkipReporting::Silent,
+        read_only: false,
+        allowed_roots: Vec::new(),
+        internal_roots: Vec::new(),
+        locked: BTreeSet::new(),
+    };
     /// The bootstrap policy: what the environment alone says.
     ///
     /// For code that runs before command options are parsed: config and

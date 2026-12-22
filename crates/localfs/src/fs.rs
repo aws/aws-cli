@@ -40,6 +40,10 @@ pub struct SymlinkArgs {
 }
 
 impl LocalFs {
+    /// The default policy, as a constant.
+    pub const DEFAULT: Self = Self {
+        policy: FileSystemPolicy::DEFAULT,
+    };
     pub fn new(policy: FileSystemPolicy) -> Self {
         Self { policy }
     }
@@ -47,7 +51,9 @@ impl LocalFs {
     ///
     /// # Errors
     /// The environment names no symlink mode.
-    pub fn bootstrap(var: impl Fn(&str) -> Option<OsString>) -> Result<Self, PolicyViolation> {
+    pub fn from_environment(
+        var: impl Fn(&str) -> Option<OsString>,
+    ) -> Result<Self, PolicyViolation> {
         FileSystemPolicy::from_environment(var).map(Self::new)
     }
     pub fn policy(&self) -> &FileSystemPolicy {

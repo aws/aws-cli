@@ -1,0 +1,39 @@
+name: Run changelog check
+
+# Checks that a pull request adds a well-formed changelog entry
+# (scripts/ci/run-changelog-check). Gating.
+
+on:
+  pull_request:
+    branches-ignore: [ master ]
+    # labeled/unlabeled: opt-out labels such as no-changelog re-run it.
+    types: [ opened, synchronize, reopened, labeled, unlabeled ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changelog-check:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+        # The check diffs against merge-base(origin/<base>, HEAD).
+        fetch-depth: 0
+    - name: Set up Python 3.14
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: "3.14"
+    - name: Run changelog check
+      env:
+        # Comma-separated PR labels, for opt-outs such as no-changelog.
+        CHANGELOG_CHECK_PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+      run: python scripts/ci/run-changelog-check

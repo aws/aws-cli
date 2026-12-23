@@ -274,6 +274,34 @@ def test_configure_mcp_new_file(tmp_path):
     )
 
 
+@pytest.mark.parametrize('contents', ['', ' \t\r\n '])
+def test_configure_mcp_empty_file(tmp_path, contents):
+    (tmp_path / '.test-agent').mkdir()
+    agent = make_config(tmp_path, mcp_config_path='mcp.json').detect()
+    mcp_path = tmp_path / '.test-agent' / 'mcp.json'
+    mcp_path.write_text(contents)
+
+    action, path = agent.configure_mcp_server()
+
+    assert action is McpConfigureAction.CONFIGURED
+    assert path == str(mcp_path)
+    data = json.loads(mcp_path.read_text())
+    assert 'aws-mcp' in data['mcpServers']
+
+
+def test_configure_mcp_malformed_file_is_preserved(tmp_path):
+    (tmp_path / '.test-agent').mkdir()
+    agent = make_config(tmp_path, mcp_config_path='mcp.json').detect()
+    mcp_path = tmp_path / '.test-agent' / 'mcp.json'
+    contents = '{invalid json'
+    mcp_path.write_text(contents)
+
+    with pytest.raises(json.JSONDecodeError):
+        agent.configure_mcp_server()
+
+    assert mcp_path.read_text() == contents
+
+
 def test_configure_mcp_already_configured(tmp_path):
     (tmp_path / '.test-agent').mkdir()
     agent = make_config(tmp_path, mcp_config_path='mcp.json').detect()

@@ -317,7 +317,10 @@ class DetectedAgent:
         if not os.path.exists(path):
             return {}
         with open(path, encoding='utf-8') as f:
-            return json.load(f)
+            contents = f.read()
+        if not contents.strip():
+            return {}
+        return json.loads(contents)
 
     @staticmethod
     def _write_mcp_config(path, config):

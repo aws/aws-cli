@@ -7,7 +7,10 @@ import sys
 from dataclasses import dataclass, field, replace
 
 from botocore.configloader import raw_config_parse
-from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    is_sso_profile_without_role,
+)
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
@@ -39,6 +42,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     config_sections,
+    credentials_file_note,
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
@@ -193,9 +197,12 @@ def replace_credential(flow, choice, writes):
         choice.profile
     ):
         # A no: nothing is written and dev keeps its credential.
+        replaces = session_profiles.signer_replaces
         writes.warnings.append(
             lines.kept_daemon_setting_warning(
-                choice.profile, session_profiles.signer_replaces
+                choice.profile,
+                replaces,
+                fails=flow.sign_in_backend.lists_other_kind(replaces),
             )
         )
         return None
@@ -368,9 +375,12 @@ class SSOStorageFlow:
         sso_session=None,
         redirect_port=None,
         use_device_code=False,
+        written_profile=None,
+        configure_sso=False,
         **session_facts,
     ):
-        """The ``Choice`` for the sign-in, or None to sign in with files."""
+        """The ``Choice`` for the sign-in, or None to sign in with files;
+        ``written_profile``: configure sso's (name, values) for --profile."""
         if sso_session is not None and not session_writable(sso_session):
             return None
         named = sso_session is not None or 'start_url' in session_facts
@@ -404,6 +414,9 @@ class SSOStorageFlow:
             **session_facts,
         )
         target = decision.target
+        self._refuse_credentials_file_setting(
+            target, profile_name, written_profile, configure_sso
+        )
         self.sign_in_backend.refuse_redirect_port(decision, port_refused)
         self.storage.print_port_note(decision, port_refused, redirect_port)
         if not port_refused:
@@ -423,6 +436,52 @@ class SSOStorageFlow:
             choice, choice.profile, target.session_profiles.signer_replaces
         )
         return choice
+
+    def _refuse_credentials_file_setting(
+        self, target, profile_name, written_profile, configure_sso
+    ):
+        if written_profile is not None:
+            profile_name = written_profile[0]
+            target = with_new_profile(
+                target, self.session.full_config, *written_profile
+            )
+        elif configure_sso:
+            # Named after the browser, and checked then.
+            return
+        self.refuse_credentials_file_setting(
+            profile_or_default(profile_name),
+            target.session_profiles.signer_replaces,
+            configure_sso=configure_sso,
+        )
+
+    def refuse_credentials_file_setting(
+        self, profile, replaces, configure_sso
+    ):
+        """Refuse when the credentials file sets the ``replaces`` setting
+        of ``profile``, which a sign-in can't remove from there."""
+        if replaces is not None and credentials_file_note(
+            self.session, profile
+        ):
+            raise self.daemon_setting_error(
+                profile, replaces, asked=False, configure_sso=configure_sso
+            )
+
+    def daemon_setting_error(self, profile, credential, asked, configure_sso):
+        """The error for keeping ``profile``'s ``credential``; ``asked``:
+        after a no."""
+        return ConfigurationError(
+            lines.daemon_setting_refusal(
+                profile,
+                credential,
+                asked=asked,
+                origin=credentials_file_note(self.session, profile),
+                unpaired=is_sso_profile_without_role(
+                    profile_config(self.session, profile)
+                ),
+                fails=self.sign_in_backend.lists_other_kind(credential),
+                configure_sso=configure_sso,
+            )
+        )
 
     def confirm_daemon_setting_removal(
         self, choice, profile, replaces, before_sign_in=True

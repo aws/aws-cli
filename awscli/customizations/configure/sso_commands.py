@@ -400,6 +400,9 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
             self._sso_session_prompter.sso_session_config,
             self._original_profile_name,
         )
+        credential_daemon.refuse_daemon_setting(
+            choice, self._original_profile_name
+        )
         # Signs out a credential this run made if it stops before finish.
         with credential_daemon.unclaimed_credential_guard():
             if credential_daemon.uses_daemon(choice):
@@ -448,6 +451,7 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
             exit_code = 0
             write_failed = False
             if choice is None:
+                credential_daemon.refuse_daemon_setting(choice, profile_name)
                 self._write_new_config(profile_name)
             else:
                 # The command's two writes join the plan, which finish writes.

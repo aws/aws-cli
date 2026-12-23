@@ -547,6 +547,12 @@ def credentials_file_profile(session, profile_name):
 
 def credentials_file_origin(session, profile_name):
     """A note naming the credentials file when it sets credential_daemon, else ''."""
+    note = credentials_file_note(session, profile_name)
+    return f' ({note})' if note else ''
+
+
+def credentials_file_note(session, profile_name):
+    """``credentials_file_origin`` without its parentheses."""
     if CREDENTIAL_DAEMON_KEY not in credentials_file_profile(
         session, profile_name
     ):
@@ -555,7 +561,7 @@ def credentials_file_origin(session, profile_name):
         session.get_config_variable('credentials_file')
     )
     shown = strip_control_characters(profile_name)
-    return f' (set by {CREDENTIAL_DAEMON_KEY} in {path} [{shown}])'
+    return f'set by {CREDENTIAL_DAEMON_KEY} in {path} [{shown}]'
 
 
 def refuse_shadowed_write(session, profile_name, new_values):

@@ -1066,6 +1066,25 @@ class CredentialDaemonIdentityMismatchError(
     approval."""
 
 
+class CredentialDaemonRoleSelectionUnsupportedError(
+    CredentialDaemonRequestRejectedError
+):
+    """The credential daemon refused an SSO profile's account and role for a
+    credential that isn't an SSO session (``ROLE_SELECTION_UNSUPPORTED``)."""
+
+    fmt = (
+        "Profile '{profile}' sets sso_account_id and sso_role_name, but "
+        "credential_daemon = {credential_name}{credential_origin} isn't an "
+        "SSO session. Remove every setting that starts with sso_ from the "
+        "profile, or point credential_daemon at an SSO session.{daemon_said} "
+        "({code})"
+    )
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('credential_origin', '')
+        super().__init__(**kwargs)
+
+
 class CredentialDaemonApprovalRequiredError(
     CredentialDaemonRequestRejectedError
 ):

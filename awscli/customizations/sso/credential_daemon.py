@@ -235,6 +235,17 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             )
         return row
 
+    def lists_other_kind(self, name):
+        """Whether the daemon lists credential ``name`` as one that isn't an
+        SSO session; False if it can't list."""
+        if not self.runs_here():
+            return False
+        try:
+            row = find_credential_row(self.client().list_credentials(), name)
+        except CredentialDaemonError:
+            return False
+        return row is not None and not is_cli_sso_row(row)
+
     def allowed_roles(
         self, session_profiles, extra_pairs=(), before_pick=False
     ):

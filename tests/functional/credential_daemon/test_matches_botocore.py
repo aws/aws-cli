@@ -16,6 +16,9 @@ from awscli.customizations.configure.credential_daemon_keys import TypedKeys
 from awscli.customizations.configure.credential_daemon_mfa import (
     CredentialDaemonMFALogin,
 )
+from awscli.customizations.configure.credential_daemon_sso import (
+    credential_daemon_with_pair,
+)
 from awscli.customizations.configure.writer import (
     ConfigFileWriter,
     OptionsNotRemovedError,
@@ -269,6 +272,11 @@ if HEADER_TO_LAST_BRACKET:
     DIVERGES[
         ('sso_flow_own_write', 'sso-session-bracket-decoy-first', 'acme')
     ] = _WRITER_FIRST_BRACKET
+    # The pair is written by upstream's writer, as the files sign-in does.
+    for _shape in ('bracket-in-name', 'sso-member-name-with-bracket'):
+        DIVERGES[('sso_files_refusal', _shape, 'dev]x')] = (
+            _WRITER_FIRST_BRACKET
+        )
     DIVERGES[
         ('sso_flow_own_write', 'sso-session-bracket-decoy-first', 'acme]x')
     ] = _WRITER_FIRST_BRACKET
@@ -413,6 +421,22 @@ DELIBERATE.update(
         ),
     }
 )
+# The files sign-in's new [profile dev] or [default] section hides the
+# credential_daemon line from botocore; refusing it is the safe side.
+DELIBERATE.update(
+    {
+        ('sso_files_refusal', shape, name): (
+            'The pair goes in a new section botocore reads instead; '
+            'aws configure sso refuses the credential_daemon line left in '
+            'the file.',
+            f'keys.{name}',
+        )
+        for shape, name in (
+            ('daemon-setting-in-profile-default-only', 'default'),
+            ('daemon-setting-in-two-space-header', 'dev'),
+        )
+    }
+)
 _FIRST_BRACKET_NEW_NAME = (
     "On Python 3.9 botocore ends a header at its first ']', so it has no "
     "profile 'dev]x'; the new [profile dev]x] header repeats [profile dev] "
@@ -430,6 +454,10 @@ if not HEADER_TO_LAST_BRACKET:
                 _FIRST_BRACKET_NEW_NAME
             ),
             ('sso_flow_own_write', 'bracket-in-name', 'dev]x'): (
+                _FIRST_BRACKET_NEW_NAME
+            ),
+            # The files sign-in's pair write, not the refusal.
+            ('sso_files_refusal', 'bracket-in-name', 'dev]x'): (
                 _FIRST_BRACKET_NEW_NAME
             ),
         }
@@ -1267,6 +1295,42 @@ def test_daemon_setting_names_the_credential_botocore_asks_for(edge):
                 name,
                 ours,
                 _botocore_daemon_setting(resolved, edge, name),
+            )
+
+
+SSO_PAIR = {'sso_account_id': '111111111111', 'sso_role_name': 'Files'}
+
+
+def _botocore_with_pair(edge, name, ours):
+    resolved = botocore_resolves(edge.session(profile=name))
+    if isinstance(ours, Failed) and ours.kind != 'InvalidConfigError':
+        return _resolved_failure(resolved)
+    return _botocore_daemon_setting(resolved, edge, name)
+
+
+@edge_params(cases_with(PROFILE))
+def test_sso_files_refusal_names_what_botocore_asks_for_with_the_pair(edge):
+    # aws configure sso refuses with files when the pair would go next to
+    # the credential_daemon botocore then asks for.
+    _skip_unreadable(edge, _files_unreadable(edge))
+    with parity(edge.case, 'sso_files_refusal') as p:
+        for name in _profile_names(edge.case):
+            edge.reset()
+            ours = outcome(
+                lambda: credential_daemon_with_pair(edge.session(), name)
+            )
+            flow = SSOStorageFlow(
+                edge.session(), storage=object(), sign_in=object()
+            )
+            # Under the header the files sign-in writes (own=True).
+            flow._write(
+                ConfigSection(KINDS[PROFILE], name), SSO_PAIR, own=True
+            )
+            p.check(
+                'sso_files_refusal',
+                name,
+                ours,
+                outcome(lambda: _botocore_with_pair(edge, name, ours)),
             )
 
 

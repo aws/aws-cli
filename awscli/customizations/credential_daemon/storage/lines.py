@@ -269,9 +269,62 @@ def chose_files(target):
     return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
 
 
-def kept_daemon_setting_warning(profile, credential):
-    """The warning that ``profile`` still uses ``credential`` after a no."""
+def daemon_setting_refusal(
+    profile, credential, asked, origin, unpaired, fails, configure_sso
+):
+    """Why aws configure sso (``configure_sso``) or aws sso login stops: after
+    a no (``asked``), with no pair yet (``unpaired``) or a non-SSO one."""
     shown = _shown(profile)
+    named = _shown(credential) + (f', {origin}' if origin else '')
+    used = f'{CREDENTIAL_DAEMON} ({named})'
+    if fails:
+        head = (
+            f"Profile '{shown}' would fail with this SSO sign-in, because its "
+            f"credential in the {used} isn't an SSO session"
+        )
+    elif unpaired:
+        head = (
+            f"Profile '{shown}' would get its credentials from the {used} "
+            "once this sign-in's account and role are added"
+        )
+    else:
+        start = 'still gets' if asked else 'gets'
+        head = f"Profile '{shown}' {start} its credentials from the {used}"
+    if asked:
+        fix = (
+            'run this command again and choose to remove '
+            f'{CREDENTIAL_DAEMON_KEY}'
+        )
+    else:
+        fix = (
+            f"remove {CREDENTIAL_DAEMON_KEY} from profile '{shown}' and run "
+            'this command again'
+        )
+    if not configure_sso:
+        return (
+            f"{head}, so aws sso login didn't sign in. Nothing was changed. "
+            f'To use the SSO sign-in, {fix}, or sign in with another profile.'
+        )
+    return (
+        f"{head}, so aws configure sso didn't add this SSO sign-in to it. No "
+        f'profile was changed. To use the SSO sign-in, {fix}, or use another '
+        'profile name.'
+    )
+
+
+def kept_daemon_setting_warning(profile, credential, fails):
+    """The warning that ``profile`` keeps ``credential`` after a no;
+    ``fails``: ``credential`` isn't an SSO session, so the profile fails."""
+    shown = _shown(profile)
+    if fails:
+        return (
+            f"warning: Profile '{shown}' will fail until you remove "
+            f'{CREDENTIAL_DAEMON_KEY} or every setting that starts with sso_ '
+            f'from it, because its credential in the {CREDENTIAL_DAEMON} '
+            f"({_shown(credential)}) isn't an SSO session. To use the SSO "
+            f"sign-in, remove {CREDENTIAL_DAEMON_KEY} from profile '{shown}', "
+            'or run this command again and choose to remove it.'
+        )
     return (
         f"warning: Profile '{shown}' still gets its credentials from the "
         f'{CREDENTIAL_DAEMON} ({_shown(credential)}), not from this SSO '

@@ -6,7 +6,10 @@ import sys
 from collections import namedtuple
 from urllib.parse import urlparse
 
-from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    get_credential_daemon_name,
+)
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
@@ -15,6 +18,7 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonProtocolError,
     CredentialDaemonReauthRequiredError,
+    InvalidConfigError,
 )
 
 from awscli.customizations.credential_daemon.messages import (
@@ -85,10 +89,18 @@ class CredentialDaemonConfigureSSO:
                     'sso_region': registration_args['sso_region'],
                 },
             }
+        written_profile = None
+        if profile_name is not None:
+            written_profile = (
+                profile_name,
+                _as_written(self._session, profile_name, registration_args),
+            )
         choice = self._flow.choose(
             profile_name if session_name is None else None,
             redirect_port=parsed_args.redirect_port,
             use_device_code=parsed_args.use_device_code,
+            written_profile=written_profile,
+            configure_sso=True,
             adds_profile=True,
             configured_profile=profile_name,
             **group,
@@ -99,16 +111,8 @@ class CredentialDaemonConfigureSSO:
         if profile_name is not None:
             # With --profile, asked before the browser, reading the profile
             # as it will be written (_as_written).
-            preview = self._flow.with_profile(
-                choice,
-                profile_name,
-                _as_written(self._session, profile_name, registration_args),
-            )
-            self._flow.confirm_daemon_setting_removal(
-                preview,
-                profile_name,
-                preview.target.session_profiles.signer_replaces,
-            )
+            preview = self._flow.with_profile(choice, *written_profile)
+            self._confirm_daemon_setting_removal(preview, profile_name)
         # A write the credentials file would override is refused now.
         self._flow.plan(choice)
         if profile_name is not None:
@@ -117,6 +121,36 @@ class CredentialDaemonConfigureSSO:
                 self._session, profile_name, _profile_keys(choice)
             )
         return choice
+
+    def _confirm_daemon_setting_removal(
+        self, choice, profile, before_sign_in=True
+    ):
+        replaces = choice.target.session_profiles.signer_replaces
+        self._flow.refuse_credentials_file_setting(
+            profile, replaces, configure_sso=True
+        )
+        self._flow.confirm_daemon_setting_removal(
+            choice, profile, replaces, before_sign_in=before_sign_in
+        )
+        # A no keeps the setting, and the SSO pair can't go next to it.
+        if self._flow.keeps_daemon_setting(profile):
+            raise self._flow.daemon_setting_error(
+                profile, replaces, asked=True, configure_sso=True
+            )
+
+    def refuse_daemon_setting(self, choice, profile_name):
+        """With no ``choice`` (files, as before), refuse to write SSO to a
+        profile with a credential_daemon."""
+        if choice is not None:
+            return
+        try:
+            name = credential_daemon_with_pair(self._session, profile_name)
+        except InvalidConfigError as e:
+            raise ConfigurationError(str(e)) from e
+        if name is not None:
+            raise self._flow.daemon_setting_error(
+                profile_name, name, asked=False, configure_sso=True
+            )
 
     def uses_daemon(self, choice):
         """Whether ``choice`` signs in through the credential daemon."""
@@ -213,11 +247,8 @@ class CredentialDaemonConfigureSSO:
         choice = self._flow.with_profile(choice, name, profile_values)
         # A profile named only now is asked now; --profile's was asked in
         # choose.
-        self._flow.confirm_daemon_setting_removal(
-            choice,
-            name,
-            choice.target.session_profiles.signer_replaces,
-            before_sign_in=False,
+        self._confirm_daemon_setting_removal(
+            choice, name, before_sign_in=False
         )
         # Added first, in the files order, unless a planner moves one last;
         # the plan's values go over them.
@@ -507,6 +538,18 @@ _PROBLEMS = {
 }
 
 
+def credential_daemon_with_pair(session, profile_name):
+    """The credential_daemon tools use for ``profile_name`` once the SSO
+    pair is written, or None; botocore's error if they refuse it."""
+    config = dict(profile_config(session, profile_name))
+    config['sso_account_id'], config['sso_role_name'] = _STAND_IN_PAIR
+    return get_credential_daemon_name(profile_name, config)
+
+
+# Any valid pair: only whether the profile has one matters.
+_STAND_IN_PAIR = ('000000000000', 'not-picked-yet')
+
+
 def _as_written(session, profile_name, registration_args):
     """The keys that decide whether the sign-in replaces the profile's
     credential_daemon, with a stand-in account and role if none yet."""
@@ -521,7 +564,7 @@ def _as_written(session, profile_name, registration_args):
     current = profile_config(session, profile_name)
     pair = (current.get('sso_account_id'), current.get('sso_role_name'))
     if not is_role_pair(pair):
-        pair = ('000000000000', 'not-picked-yet')
+        pair = _STAND_IN_PAIR
     values['sso_account_id'], values['sso_role_name'] = pair
     return values
 

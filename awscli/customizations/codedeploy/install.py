@@ -11,8 +11,8 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-import errno
 import os
+import stat
 import sys
 
 from awscli.customizations.codedeploy.utils import (
@@ -25,6 +25,19 @@ from awscli.customizations.commands import BasicCommand
 # Open the config file in binary mode on Windows so its contents are
 # written byte-for-byte, without newline translation.
 _O_BINARY = getattr(os, 'O_BINARY', 0)
+
+
+def _create_posix_config_dir(config_dir):
+    """Create ``config_dir`` and its parent, or tighten them if they exist.
+
+    Neither may be writable by group or others, who could otherwise move the
+    configuration file aside and put their own in its place.
+    """
+    for path in (os.path.dirname(config_dir), config_dir):
+        os.makedirs(path, 0o755, exist_ok=True)
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+        if mode & 0o022:
+            os.chmod(path, mode & ~0o022)
 
 
 class Install(BasicCommand):
@@ -115,11 +128,9 @@ class Install(BasicCommand):
         sys.stdout.write(
             'Creating the on-premises instance configuration file... '
         )
-        try:
-            os.makedirs(params.system.CONFIG_DIR)
-        except OSError as e:
-            if e.errno != errno.EEXIST:
-                raise e
+        # On Windows, create_config_file creates and restricts the directory.
+        if not params.system.RECREATE_CONFIG_FILE:
+            _create_posix_config_dir(params.system.CONFIG_DIR)
         # On Windows the file is always replaced, even when it is already the
         # installed config, so it never keeps an ACL it had before.
         if (
@@ -144,6 +155,10 @@ class Install(BasicCommand):
                 if not params.system.RECREATE_CONFIG_FILE:
                     os.chmod(params.system.CONFIG_PATH, 0o600)
                 f.write(contents)
+        else:
+            # The installed config is already in place and is not rewritten,
+            # so tighten the mode it has now.
+            os.chmod(params.system.CONFIG_PATH, 0o600)
         sys.stdout.write('DONE\n')
 
     def _install_agent(self, params):

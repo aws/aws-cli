@@ -10,8 +10,6 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import shlex
-
 import botocore.client
 
 from awscli.autocomplete import parser
@@ -194,37 +192,58 @@ class TestServerSideAutocompleter(unittest.TestCase):
             ],
         )
 
-    def test_quotes_results_containing_shell_metacharacters(self):
-        malicious_name = 'a1 --endpoint-url https://example.com'
+    def test_completes_values_made_of_literal_characters(self):
+        names = [
+            'a1',
+            'A-1_b.2',
+            '/aws/lambda/fn',
+            '.hidden',
+            '_private',
+            'arn:aws:iam::123456789012:policy/a1',
+            'a=b+c@d',
+        ]
         self.mock_client.list_policies.return_value = {
-            'Policies': [
-                {'PolicyName': malicious_name},
-                {'PolicyName': 'a2'},
-            ],
+            'Policies': [{'PolicyName': name} for name in names],
         }
-        parsed = self.parser.parse(
-            'aws iam delete-user-policy --policy-name a'
-        )
+        parsed = self.parser.parse('aws iam delete-user-policy --policy-name ')
         results = self.completer.complete(parsed)
         self.assertEqual(
-            results,
-            [
-                CompletionResult(shlex.quote(malicious_name), -1),
-                CompletionResult('a2', -1),
-            ],
+            results, [CompletionResult(name, 0) for name in names]
         )
-        # The quoted value must round-trip to a single argument.
-        self.assertEqual(shlex.split(results[0].name), [malicious_name])
 
-    def test_prefix_matches_against_unquoted_value(self):
+    def test_skips_results_that_would_need_quoting(self):
+        names = [
+            'a1 a2',
+            'a1\ta2',
+            'a1\na2',
+            'a1\r',
+            'a1;a2',
+            'a1$a2',
+            'a1`a2',
+            "a1'a2",
+            'a1"a2',
+            'a1\u2019a2',
+            'a1,a2',
+            'a1*',
+            'a1!a2',
+            '~a1',
+            '=a1',
+            '@a1',
+            '+a1',
+            'a1==a2',
+            'a1=a2:=a3',
+            'a1\\a2',
+            'caf\u00e9',
+            'a1\x1ba2',
+            '',
+            'a1',
+        ]
         self.mock_client.list_policies.return_value = {
-            'Policies': [{'PolicyName': 'my policy'}],
+            'Policies': [{'PolicyName': name} for name in names],
         }
-        parsed = self.parser.parse(
-            'aws iam delete-user-policy --policy-name my'
-        )
+        parsed = self.parser.parse('aws iam delete-user-policy --policy-name ')
         results = self.completer.complete(parsed)
-        self.assertEqual(results, [CompletionResult("'my policy'", -2)])
+        self.assertEqual(results, [CompletionResult('a1', 0)])
 
     def test_skips_results_that_would_be_parsed_as_options(self):
         self.mock_client.list_policies.return_value = {
@@ -242,18 +261,18 @@ class TestServerSideAutocompleter(unittest.TestCase):
     def test_skips_results_that_would_be_loaded_as_files(self):
         self.mock_client.list_policies.return_value = {
             'Policies': [
-                {'PolicyName': 'file://~/.aws/credentials'},
-                {'PolicyName': 'fileb://~/.aws/credentials'},
-                {'PolicyName': 'a file://x'},
+                {'PolicyName': 'file://a1'},
+                {'PolicyName': 'fileb://a1'},
+                {'PolicyName': 'a1file://a2'},
             ],
         }
         parsed = self.parser.parse('aws iam delete-user-policy --policy-name ')
         results = self.completer.complete(parsed)
-        self.assertEqual(results, [CompletionResult("'a file://x'", 0)])
+        self.assertEqual(results, [CompletionResult('a1file://a2', 0)])
 
-    def test_unsafe_prefixes_cover_all_paramfile_prefixes(self):
+    def test_local_file_prefixes_cover_all_paramfile_prefixes(self):
         for prefix in LOCAL_PREFIX_MAP:
-            self.assertIn(prefix, servercomp._UNSAFE_VALUE_PREFIXES)
+            self.assertIn(prefix, servercomp._LOCAL_FILE_PREFIXES)
 
     def test_returns_empty_list_on_client_error(self):
         self.mock_client.list_policies.side_effect = Exception(

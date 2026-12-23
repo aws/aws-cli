@@ -444,16 +444,22 @@ def _apply_request_trailer_checksum(request):
     headers["X-Amz-Trailer"] = location_name
 
     content_length = determine_content_length(body)
+    if content_length is None and "Content-Length" in headers:
+        # determine_content_length() cannot resolve the length of non-seekable
+        # bodies, but the caller may have set Content-Length explicitly. Reuse
+        # that value for X-Amz-Decoded-Content-Length before the header is
+        # removed for chunked transfer encoding.
+        content_length = int(headers["Content-Length"])
     if content_length is not None:
         # Send the decoded content length if we can determine it. Some
         # services such as S3 may require the decoded content length
         headers["X-Amz-Decoded-Content-Length"] = str(content_length)
 
-        if "Content-Length" in headers:
-            del headers["Content-Length"]
-            logger.debug(
-                "Removing the Content-Length header since 'chunked' is specified for Transfer-Encoding."
-            )
+    if "Content-Length" in headers:
+        del headers["Content-Length"]
+        logger.debug(
+            "Removing the Content-Length header since 'chunked' is specified for Transfer-Encoding."
+        )
 
     if isinstance(body, (bytes, bytearray)):
         body = io.BytesIO(body)

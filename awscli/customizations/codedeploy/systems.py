@@ -163,6 +163,11 @@ def _get_windows_user_sid():
         close_handle(token)
 
 
+def _get_windows_reparse_tag(path):
+    """Return the reparse tag of ``path``, or 0 if it is not a link."""
+    return os.lstat(path).st_reparse_tag
+
+
 def _create_windows_directory(path, sddl):
     """Create the directory ``path`` with the descriptor in ``sddl``.
 
@@ -473,7 +478,7 @@ class Windows(System):
         """Raise RuntimeError unless a trusted account controls ``path``."""
         # A directory the user controls could point somewhere else, and
         # the new ACL would be applied there instead.
-        if os.lstat(path).st_reparse_tag != 0:
+        if _get_windows_reparse_tag(path) != 0:
             raise RuntimeError(
                 f'{path} is a link to another location. Remove it, '
                 'then run install again.'

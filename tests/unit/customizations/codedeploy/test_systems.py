@@ -145,9 +145,8 @@ class TestWindows(unittest.TestCase):
         owners = owners or {}
         patchers = {
             'makedirs': mock.patch(module + 'os.makedirs'),
-            'lstat': mock.patch(
-                module + 'os.lstat',
-                return_value=mock.Mock(st_reparse_tag=reparse_tag),
+            'reparse_tag': mock.patch(
+                module + '_get_windows_reparse_tag', return_value=reparse_tag
             ),
             'owner': mock.patch(
                 module + '_get_windows_owner_sid',

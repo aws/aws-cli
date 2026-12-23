@@ -15,7 +15,7 @@
 import dataclasses
 import enum
 import os
-from typing import Optional, Tuple
+from typing import Optional
 
 
 class SymlinkMode(enum.Enum):
@@ -109,10 +109,18 @@ class FileSystemPolicy:
     atomic_writes: Optional[bool] = None
     skip_reporting: SkipReporting = SkipReporting.SILENT
     read_only: bool = False
-    allowed_roots: Tuple[str, ...] = ()
+    allowed_roots: tuple[str, ...] = ()
     # Folders of files the CLI ships (service models, CLI data). They
     # are readable under any containment policy and never writable.
-    internal_roots: Tuple[str, ...] = ()
+    internal_roots: tuple[str, ...] = ()
+    # Whether walks treat a Windows junction as a link. CPython does
+    # not (``os.path.islink``, ``DirEntry.is_symlink()`` and ``os.walk``
+    # see an ordinary folder), and neither did the CLI, so the default
+    # policy and the pre-existing ``--no-follow-symlinks`` flag leave it
+    # off. A mode chosen with ``AWS_CLI_FILE_SYMLINKS`` or ``--symlinks``
+    # (other than ``follow``) turns it on, so the opt-in modes judge
+    # junctions as they judge symlinks. No effect off Windows.
+    junctions_are_links: bool = False
     # Names of fields a sandbox has fixed; ``narrow`` may only tighten them.
     locked: frozenset = frozenset()
 
@@ -160,6 +168,8 @@ def _is_tightening(name, current, new):
         return bool(new) or not current
     if name == 'allow_special_files':
         return not new or not current
+    if name == 'junctions_are_links':
+        return bool(new) or not current
     if name == 'allowed_roots':
         if not current:
             return True

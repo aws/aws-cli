@@ -98,7 +98,8 @@ class Entry:
     :class:`Traversal`.
 
     ``is_dir`` follows links (like ``DirEntry.is_dir()``); ``is_link``
-    is true for symlinks and, on Windows, junctions. ``skip_reason`` is
+    is true for symlinks and, when the policy's ``junctions_are_links``
+    is set, Windows junctions. ``skip_reason`` is
     ``None`` for entries the policy keeps; for skipped entries (returned
     only by ``Traversal.children(include_skipped=True)``) it says why,
     with ``skip_kind`` the :class:`SkipKind`.
@@ -192,9 +193,12 @@ def _fspath(path):
 class LocalFS:
     """File access for one CLI invocation: a policy plus local primitives."""
 
-    def __init__(self, policy=None, stderr=None):
+    def __init__(self, policy=None, stderr=None, is_junction=None):
         self.policy = policy or FileSystemPolicy()
         self._stderr = stderr
+        # The Windows junction test; injectable so tests can model
+        # junctions on any platform.
+        self._is_junction = is_junction or _is_junction
 
     # ------------------------------------------------------------------
     # Policy plumbing
@@ -203,7 +207,11 @@ class LocalFS:
         """Return a ``LocalFS`` whose policy has ``overrides`` applied."""
         if not overrides:
             return self
-        return LocalFS(self.policy.narrow(**overrides), stderr=self._stderr)
+        return LocalFS(
+            self.policy.narrow(**overrides),
+            stderr=self._stderr,
+            is_junction=self._is_junction,
+        )
 
     def with_command_args(self, parsed_args, report_explicit=True):
         """Apply a command's shared symlink options to the policy.
@@ -213,12 +221,18 @@ class LocalFS:
         ``--no-follow-symlinks`` means ``skip``. When ``report_explicit``
         is set, choosing any mode other than ``follow`` switches silent
         skip reporting to warn.
+
+        ``--symlinks MODE`` (other than ``follow``) also makes walks
+        treat Windows junctions as links. ``--no-follow-symlinks`` does
+        not, so it leaves out exactly the links it always did.
         """
         overrides = {}
         mode = getattr(parsed_args, 'symlinks', None)
         follow = getattr(parsed_args, 'follow_symlinks', None)
         if mode is not None:
             overrides['symlinks'] = SymlinkMode(mode)
+            if overrides['symlinks'] is not SymlinkMode.FOLLOW:
+                overrides['junctions_are_links'] = True
         elif follow is False:
             overrides['symlinks'] = SymlinkMode.SKIP
         elif follow is True:
@@ -374,7 +388,7 @@ class LocalFS:
     def _link_decision(self, path, root, mode=None, current_dir=None):
         # Returns (reason, kind); (None, None) keeps the entry.
         path = _fspath(path)
-        if not self.is_link(path, junctions=True):
+        if not self.is_link(path, junctions=self.policy.junctions_are_links):
             return None, None
         reason, kind = self._mode_decision(path, root, mode)
         if (
@@ -1354,14 +1368,13 @@ class LocalFS:
     def is_dir(path):
         return os.path.isdir(_fspath(path))
 
-    @staticmethod
-    def is_link(path, junctions=False):
+    def is_link(self, path, junctions=False):
         """``os.path.islink``; with ``junctions``, also true for a Windows
         junction (on every Python version)."""
         p = _fspath(path)
         if os.path.islink(p):
             return True
-        return junctions and _is_junction(p)
+        return junctions and self._is_junction(p)
 
     @staticmethod
     def stat(path, follow=True):
@@ -1461,6 +1474,9 @@ class Traversal:
             return []
         fs = self.fs
         follow_all = self.mode is SymlinkMode.FOLLOW
+        # Junctions count as links only when the policy says so; v2 (and
+        # os.walk) treated them as ordinary folders.
+        junctions = fs.policy.junctions_are_links
         result = []
         for de in listing:
             name = de.name
@@ -1486,7 +1502,7 @@ class Traversal:
                 is_symlink = de.is_symlink()
             except OSError:
                 is_symlink = False
-            is_link = is_symlink or (_IS_WINDOWS and _is_junction(full))
+            is_link = is_symlink or (junctions and fs._is_junction(full))
             reason = kind = None
             if is_link and not follow_all:
                 # Non-links are always kept, and follow mode keeps every
@@ -1528,7 +1544,7 @@ class Traversal:
                     if _SEP_IS_SLASH
                     else rel.replace('/', os.sep),
                     path=full,
-                    is_link=is_symlink,
+                    is_link=is_link,
                     is_dir=is_dir,
                     name=name,
                     skip_reason=reason,

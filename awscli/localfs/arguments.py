@@ -55,6 +55,10 @@ def _environment_policy(mode):
     overrides = {'internal_roots': default_internal_roots()}
     if mode:
         overrides['symlinks'] = SymlinkMode(mode)
+        if overrides['symlinks'] is not SymlinkMode.FOLLOW:
+            # An opt-in mode judges junctions as links (see
+            # FileSystemPolicy.junctions_are_links).
+            overrides['junctions_are_links'] = True
     return FileSystemPolicy(**overrides)
 
 

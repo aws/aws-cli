@@ -52,7 +52,7 @@ class TestReadLikeOpen:
             LocalFS().open_read('d')
         with pytest.raises(OSError) as builtin:
             open('d', 'rb')
-        assert type(ours.value) is type(builtin.value)
+        assert type(ours.value) is type(builtin.value)  # noqa: E721
         assert str(ours.value) == str(builtin.value)
 
     def test_missing_file_names_path_as_given(self, tmp_path, monkeypatch):
@@ -198,6 +198,33 @@ class TestTempDirCleanup:
             with fs.temp_dir(ignore_cleanup_errors=True) as d:
                 pass
         os.rmdir(d)
+
+    @posix_only
+    @pytest.mark.parametrize('clean', ['temp_dir', 'remove_tree'])
+    def test_link_target_keeps_its_mode(self, tmp_path, clean):
+        # A link in a read-only folder makes unlink fail first; the retry
+        # must not chmod the link's target outside the tree.
+        victim = tmp_path / 'victim.txt'
+        victim.write_text('x')
+        os.chmod(victim, 0o644)
+
+        def plant(d):
+            sub = os.path.join(d, 'ro')
+            os.mkdir(sub)
+            os.symlink(str(victim), os.path.join(sub, 'link'))
+            os.chmod(sub, 0o500)
+
+        fs = LocalFS()
+        if clean == 'temp_dir':
+            with fs.temp_dir(dir=str(tmp_path)) as d:
+                plant(d)
+        else:
+            d = str(tmp_path / 'tree')
+            os.mkdir(d)
+            plant(d)
+            fs.remove_tree(d, clear_readonly=True)
+        assert not os.path.exists(d)
+        assert stat.S_IMODE(os.stat(victim).st_mode) == 0o644
 
     @posix_only
     def test_remove_tree_clear_readonly(self, tmp_path):

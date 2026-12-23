@@ -1626,11 +1626,15 @@ def _rmtree(path, *, ignore_errors=False, clear_readonly=False):
         return
 
     def resetperms(p):
-        try:
-            os.chflags(p, 0)
-        except (AttributeError, OSError):
-            pass
-        os.chmod(p, 0o700)
+        # Never through a link: a link inside the tree must not change
+        # its target's mode or flags (CPython's fix for CVE-2023-6597).
+        chflags = getattr(os, 'chflags', None)
+        if chflags is not None:
+            try:
+                _dont_follow_symlinks(chflags, p, 0)
+            except OSError:
+                pass
+        _dont_follow_symlinks(os.chmod, p, 0o700)
 
     def handle(func, p, exc):
         if isinstance(exc, PermissionError):
@@ -1662,6 +1666,17 @@ def _rmtree(path, *, ignore_errors=False, clear_readonly=False):
     except OSError:
         if not ignore_errors:
             raise
+
+
+def _dont_follow_symlinks(func, path, *args):
+    # As tempfile._dont_follow_symlinks: use follow_symlinks=False where
+    # the platform has it, and otherwise leave links alone. Windows
+    # before Python 3.13 has no follow_symlinks for chmod, but its chmod
+    # sets the attributes of the link itself, so it is called as is.
+    if func in os.supports_follow_symlinks:
+        func(path, *args, follow_symlinks=False)
+    elif _IS_WINDOWS or not os.path.islink(path):
+        func(path, *args)
 
 
 if _IS_WINDOWS:

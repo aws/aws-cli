@@ -4,7 +4,7 @@ The following ``disassociate-transit-gateway-multicast-domain`` example disassoc
 
     aws ec2 disassociate-transit-gateway-multicast-domain \
         --transit-gateway-attachment-id tgw-attach-070e571cd1EXAMPLE \
-        --subnet-id subnet-000de86e3bEXAMPLE \
+        --subnet-ids subnet-000de86e3bEXAMPLE \
         --transit-gateway-multicast-domain-id tgw-mcast-domain-0c4905cef7EXAMPLE
 
 Output::
@@ -24,4 +24,4 @@ Output::
         }
     }
 
-For more information, see `Multicast domains <https://docs.aws.amazon.com/vpc/latest/tgw/multicast-domains-about.html>`__ in the *Transit Gateways Guide*'.
+For more information, see `Multicast domains <https://docs.aws.amazon.com/vpc/latest/tgw/multicast-domains-about.html>`__ in the *Transit Gateways Guide*.

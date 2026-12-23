@@ -203,13 +203,15 @@ class TestSigner(BaseSignerTest):
         ):
             self.signer.sign('operation_name', self.request)
 
-        self.emitter.emit_until_response.assert_called_with(
-            'choose-signer.service_name.operation_name',
-            signing_name='signing_name',
-            region_name='region_name',
-            signature_version='v4',
-            context={'foo': 'bar'},
+        call = self.emitter.emit_until_response.call_args
+        self.assertEqual(
+            call.args[0], 'choose-signer.service_name.operation_name'
         )
+        self.assertEqual(call.kwargs['signing_name'], 'signing_name')
+        self.assertEqual(call.kwargs['region_name'], 'region_name')
+        self.assertEqual(call.kwargs['signature_version'], 'v4')
+        self.assertIs(call.kwargs['context'], self.request.context)
+        self.assertEqual(call.kwargs['context']['foo'], 'bar')
 
     def test_generate_url_choose_signer_override(self):
         request_dict = {
@@ -586,6 +588,87 @@ class TestSigner(BaseSignerTest):
                     'operation_name', self.request, signing_type='presign-post'
                 )
 
+    def test_sign_records_signing_access_key(self):
+        auth = mock.Mock()
+        auth.credentials = self.fixed_credentials
+        auth_cls = mock.Mock(return_value=auth)
+
+        with mock.patch.dict(botocore.auth.AUTH_TYPE_MAPS, {'v4': auth_cls}):
+            self.signer.sign('operation_name', self.request)
+
+        self.assertEqual(self.request.context['signing_access_key'], 'key')
+
+    def test_sign_does_not_record_signing_access_key_without_credentials(
+        self,
+    ):
+        auth = mock.Mock(spec=["add_auth"])
+        auth_cls = mock.Mock(
+            REQUIRES_REGION=False,
+            REQUIRES_TOKEN=False,
+            return_value=auth,
+        )
+        self.emitter.emit_until_response.return_value = (None, 'custom')
+
+        with mock.patch.dict(
+            botocore.auth.AUTH_TYPE_MAPS, {'custom': auth_cls}
+        ):
+            self.signer.sign('operation_name', self.request)
+
+        self.assertNotIn('signing_access_key', self.request.context)
+
+    def test_sign_does_not_record_signing_access_key_for_request_credentials(
+        self,
+    ):
+        auth = mock.Mock()
+        auth.credentials = ReadOnlyCredentials(
+            'request-key', 'request-secret', None
+        )
+        auth_cls = mock.Mock(return_value=auth)
+        self.request.context = {
+            'signing': {
+                'request_credentials': Credentials(
+                    'request-key', 'request-secret', None
+                )
+            }
+        }
+
+        with mock.patch.dict(botocore.auth.AUTH_TYPE_MAPS, {'v4': auth_cls}):
+            self.signer.sign('operation_name', self.request)
+
+        self.assertNotIn('signing_access_key', self.request.context)
+
+    def test_sign_does_not_record_signing_access_key_for_identity_cache(
+        self,
+    ):
+        auth = mock.Mock(spec=["add_auth", "credentials"])
+        auth.credentials = ReadOnlyCredentials(
+            'cache-key', 'cache-secret', None
+        )
+        auth_cls = mock.Mock(
+            REQUIRES_REGION=False,
+            REQUIRES_TOKEN=False,
+            REQUIRES_IDENTITY_CACHE=True,
+            return_value=auth,
+        )
+        cache = mock.Mock()
+        cache.get_credentials.return_value = Credentials(
+            'cache-key', 'cache-secret', None
+        )
+        self.request.context = {
+            'signing': {
+                'identity_cache': cache,
+                'cache_key': 'bucket-name',
+            }
+        }
+        self.emitter.emit_until_response.return_value = (None, 'custom')
+
+        with mock.patch.dict(
+            botocore.auth.AUTH_TYPE_MAPS, {'custom': auth_cls}
+        ):
+            self.signer.sign('operation_name', self.request)
+
+        self.assertNotIn('signing_access_key', self.request.context)
+
 
 class TestCloudfrontSigner(BaseSignerTest):
     def setUp(self):
@@ -624,6 +707,34 @@ class TestCloudfrontSigner(BaseSignerTest):
             ]
         }
         self.assertEqual(json.loads(policy), expected)
+        # The order is kept stable so that signed URLs are unchanged.
+        self.assertEqual(
+            policy,
+            '{"Statement":[{"Resource":"foo","Condition":{'
+            '"DateLessThan":{"AWS:EpochTime":1451606400},'
+            '"IpAddress":{"AWS:SourceIp":"12.34.56.78/9"},'
+            '"DateGreaterThan":{"AWS:EpochTime":1448928000}}}]}',
+        )
+
+    def test_url_b64encode(self):
+        # CloudFront's base64 variant replaces '+' with '-', '=' with '_'
+        # and '/' with '~'.
+        vectors = [
+            (bytes([251, 255, 254]), b'-~~-'),
+            (bytes([251, 255]), b'-~8_'),
+            (bytes([61, 43, 47]), b'PSsv'),
+        ]
+        for data, expected in vectors:
+            with self.subTest(data=list(data)):
+                self.assertEqual(self.signer._url_b64encode(data), expected)
+
+    def test_build_policy_escapes_resource(self):
+        policy = self.signer.build_policy(
+            'foo","Resource":"*', datetime.datetime(2016, 1, 1)
+        )
+        statement = json.loads(policy)['Statement']
+        self.assertEqual(len(statement), 1)
+        self.assertEqual(statement[0]['Resource'], 'foo","Resource":"*')
 
     def test_generate_presign_url_with_expire_time(self):
         signed_url = self.signer.generate_presigned_url(
@@ -633,6 +744,20 @@ class TestCloudfrontSigner(BaseSignerTest):
         expected = (
             'http://test.com/foo.txt?Expires=1451606400&Signature=c2lnbmVk'
             '&Key-Pair-Id=MY_KEY_ID'
+        )
+        assert_url_equal(signed_url, expected)
+
+    def test_generate_presign_url_with_hash_algorithm(self):
+        signer = CloudFrontSigner(
+            "MY_KEY_ID", lambda message: b'signed', hash_algorithm='SHA256'
+        )
+        signed_url = signer.generate_presigned_url(
+            'http://test.com/foo.txt',
+            date_less_than=datetime.datetime(2016, 1, 1),
+        )
+        expected = (
+            'http://test.com/foo.txt?Expires=1451606400&Signature=c2lnbmVk'
+            '&Key-Pair-Id=MY_KEY_ID&Hash-Algorithm=SHA256'
         )
         assert_url_equal(signed_url, expected)
 
@@ -656,6 +781,79 @@ class TestCloudfrontSigner(BaseSignerTest):
             '&Signature=c2lnbmVk&Key-Pair-Id=MY_KEY_ID'
         )
         assert_url_equal(signed_url, expected)
+
+    def test_generate_presign_url_requires_one_of_date_or_policy(self):
+        with self.assertRaises(ValueError):
+            self.signer.generate_presigned_url('http://test.com/foo.txt')
+        with self.assertRaises(ValueError):
+            self.signer.generate_presigned_url(
+                'http://test.com/foo.txt',
+                date_less_than=datetime.datetime(2016, 1, 1),
+                policy='{}',
+            )
+
+    def test_generate_signed_cookies_with_expire_time(self):
+        cookies = self.signer.generate_signed_cookies(
+            'http://test.com/foo.txt',
+            date_less_than=datetime.datetime(2016, 1, 1),
+        )
+        self.assertEqual(
+            cookies,
+            {
+                'CloudFront-Expires': '1451606400',
+                'CloudFront-Signature': 'c2lnbmVk',
+                'CloudFront-Key-Pair-Id': 'MY_KEY_ID',
+            },
+        )
+
+    def test_generate_signed_cookies_with_custom_policy(self):
+        policy = self.signer.build_policy(
+            'http://test.com/*', datetime.datetime(2016, 1, 1)
+        )
+        cookies = self.signer.generate_signed_cookies(
+            'http://test.com/*', policy=policy
+        )
+        self.assertEqual(
+            cookies,
+            {
+                'CloudFront-Policy': (
+                    'eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cDovL3Rlc3Q'
+                    'uY29tLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7Ik'
+                    'FXUzpFcG9jaFRpbWUiOjE0NTE2MDY0MDB9fX1dfQ__'
+                ),
+                'CloudFront-Signature': 'c2lnbmVk',
+                'CloudFront-Key-Pair-Id': 'MY_KEY_ID',
+            },
+        )
+
+    def test_generate_signed_cookies_with_hash_algorithm(self):
+        signer = CloudFrontSigner(
+            "MY_KEY_ID", lambda message: b'signed', hash_algorithm='SHA256'
+        )
+        cookies = signer.generate_signed_cookies(
+            'http://test.com/foo.txt',
+            date_less_than=datetime.datetime(2016, 1, 1),
+        )
+        self.assertEqual(cookies['CloudFront-Hash-Algorithm'], 'SHA256')
+
+    def test_generate_signed_cookies_signs_the_policy(self):
+        signed_messages = []
+
+        def signer(message):
+            signed_messages.append(message)
+            return b'signed'
+
+        policy = self.signer.build_policy(
+            'http://test.com/*', datetime.datetime(2016, 1, 1)
+        )
+        CloudFrontSigner('MY_KEY_ID', signer).generate_signed_cookies(
+            'http://test.com/*', policy=policy
+        )
+        self.assertEqual(signed_messages, [policy.encode('utf8')])
+
+    def test_generate_signed_cookies_requires_one_of_date_or_policy(self):
+        with self.assertRaises(ValueError):
+            self.signer.generate_signed_cookies('http://test.com/foo.txt')
 
 
 class TestS3PostPresigner(BaseSignerTest):

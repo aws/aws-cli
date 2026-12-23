@@ -26,36 +26,62 @@ based API used by botocore.
 
 import logging
 import random
+import time
 
 from botocore.exceptions import (
     ConnectionError,
-    ConnectTimeoutError,
     HTTPClientError,
-    ReadTimeoutError,
 )
 from botocore.retries import quota, special
 from botocore.retries.base import BaseRetryableChecker, BaseRetryBackoff
+from botocore.utils import INVALID_CREDENTIAL_ERROR_CODES
 
 DEFAULT_MAX_ATTEMPTS = 3
+_SERVICE_MAX_ATTEMPTS = {
+    'dynamodb': 4,
+    'dynamodb-streams': 4,
+}
 logger = logging.getLogger(__name__)
 
 
-def register_retry_handler(client, max_attempts=DEFAULT_MAX_ATTEMPTS):
-    retry_quota = RetryQuotaChecker(quota.RetryQuota())
-
+def register_retry_handler(client, max_attempts=None):
     service_id = client.meta.service_model.service_id
     service_event_name = service_id.hyphenize()
-    client.meta.events.register(
-        f'after-call.{service_event_name}', retry_quota.release_retry_quota
-    )
+    retry_event_adapter = RetryEventAdapter()
 
+    if max_attempts is None:
+        max_attempts = _SERVICE_MAX_ATTEMPTS.get(
+            service_event_name, DEFAULT_MAX_ATTEMPTS
+        )
+    # The ``max`` token of the ``amz-sdk-request`` header is otherwise
+    # only populated once a retry is attempted, so it's missing from
+    # the initial attempt.  Seeding it here ensures that it's present
+    # on every attempt. This handler runs before ``add_retry_headers``
+    # because the emitter invokes more specific events first, and
+    # ``add_retry_headers`` is registered on the generic
+    # ``request-created``.
+    client.meta.events.register(
+        f'request-created.{service_event_name}',
+        MaxAttemptsSeeder(max_attempts).seed_max_attempts,
+        unique_id=f'seed-max-attempts-{service_event_name}',
+    )
+    throttling_detector = ThrottlingErrorDetector(retry_event_adapter)
+    retry_quota = RetryQuotaChecker(quota.RetryQuota(), throttling_detector)
     handler = RetryHandler(
         retry_policy=RetryPolicy(
             retry_checker=StandardRetryConditions(max_attempts=max_attempts),
-            retry_backoff=ExponentialBackoff(),
+            retry_backoff=ExponentialBackoff(
+                service_name=service_event_name,
+                throttling_detector=throttling_detector,
+            ),
         ),
-        retry_event_adapter=RetryEventAdapter(),
+        retry_event_adapter=retry_event_adapter,
         retry_quota=retry_quota,
+        service_name=service_event_name,
+    )
+
+    client.meta.events.register(
+        f'after-call.{service_event_name}', retry_quota.release_retry_quota
     )
 
     unique_id = f'retry-config-{service_event_name}'
@@ -67,6 +93,30 @@ def register_retry_handler(client, max_attempts=DEFAULT_MAX_ATTEMPTS):
     return handler
 
 
+class MaxAttemptsSeeder:
+    """Adds the resolved max attempts to the retries context.
+
+    The ``max`` value is otherwise only added to the retries context by
+    ``MaxAttemptsChecker`` when a retry is evaluated, which means it's
+    absent from the initial attempt's ``amz-sdk-request`` header.
+
+    """
+
+    def __init__(self, max_attempts):
+        self._max_attempts = max_attempts
+
+    def seed_max_attempts(self, request, **kwargs):
+        # The endpoint creates the retries context, with the invocation id,
+        # before it emits ``request-created``. A request that has no context
+        # did not come from the endpoint (for example one a test built and
+        # emitted itself), so leave it alone rather than create a partial
+        # context that ``add_retry_headers`` cannot complete.
+        retries_context = request.context.get('retries')
+        if retries_context is None:
+            return
+        retries_context['max'] = self._max_attempts
+
+
 class RetryHandler:
     """Bridge between botocore's event system and this module.
 
@@ -74,10 +124,29 @@ class RetryHandler:
     as an event handler.
     """
 
-    def __init__(self, retry_policy, retry_event_adapter, retry_quota):
+    # Temporary hard-coded list of long-polling operations. This will be
+    # replaced by the aws.api#longPoll modeled trait once it is available
+    # in service models.
+    _LONG_POLLING_OPERATIONS = {
+        'sqs': {'ReceiveMessage'},
+        'sfn': {'GetActivityTask'},
+        'swf': {'PollForActivityTask', 'PollForDecisionTask'},
+        'kinesis': {'ReceiveQueueRecords', 'ReceiveDeadLetterQueueRecords'},
+    }
+
+    def __init__(
+        self,
+        retry_policy,
+        retry_event_adapter,
+        retry_quota,
+        service_name=None,
+        sleep=time.sleep,
+    ):
         self._retry_policy = retry_policy
         self._retry_event_adapter = retry_event_adapter
         self._retry_quota = retry_quota
+        self._service_name = service_name
+        self._sleep = sleep
 
     def needs_retry(self, **kwargs):
         """Connect as a handler to the needs-retry event."""
@@ -93,6 +162,22 @@ class RetryHandler:
                     retry_delay,
                 )
             else:
+                if self._is_long_polling_operation(context):
+                    polling_delay = self._retry_policy.compute_retry_delay(
+                        context
+                    )
+                    self._sleep(polling_delay)
+                    logger.debug(
+                        "Retry needed but retry quota reached, "
+                        "not retrying request."
+                    )
+                    self._retry_event_adapter.adapt_retry_response_from_context(
+                        context
+                    )
+                    # Return False (non-None) to prevent any later needs-retry
+                    # handler from returning a delay that would cause
+                    # _needs_retry in endpoint.py to sleep again.
+                    return False
                 logger.debug(
                     "Retry needed but retry quota reached, "
                     "not retrying request."
@@ -101,6 +186,17 @@ class RetryHandler:
             logger.debug("Not retrying request.")
         self._retry_event_adapter.adapt_retry_response_from_context(context)
         return retry_delay
+
+    def _is_long_polling_operation(self, context):
+        # TODO: Replace this hard-coded list with a model check once
+        # aws.api#longPoll trait is available in service models.
+        if self._service_name is None or context.operation_model is None:
+            return False
+        operations = self._LONG_POLLING_OPERATIONS.get(self._service_name)
+        return (
+            operations is not None
+            and context.operation_model.name in operations
+        )
 
 
 class RetryEventAdapter:
@@ -252,11 +348,31 @@ class RetryPolicy:
 class ExponentialBackoff(BaseRetryBackoff):
     _BASE = 2
     _MAX_BACKOFF = 20
+    _RETRY_AFTER_HEADER = 'x-amz-retry-after'
+    _RETRY_AFTER_MAX_ADDITIONAL = 5  # seconds
 
-    def __init__(self, max_backoff=20, random=random.random):
+    _DEFAULT_BACKOFF_CONFIG = {
+        'throttling_base_scale': 1,
+        'non_throttling_base_scale': 0.05,
+    }
+
+    _SERVICE_BACKOFF_CONFIG = {
+        'dynamodb': {'non_throttling_base_scale': 0.025},
+        'dynamodb-streams': {'non_throttling_base_scale': 0.025},
+    }
+
+    def __init__(
+        self,
+        max_backoff=20,
+        random=random.random,
+        service_name=None,
+        throttling_detector=None,
+    ):
         self._base = self._BASE
         self._max_backoff = max_backoff
         self._random = random
+        self._service_name = service_name
+        self._throttling_detector = throttling_detector
 
     def delay_amount(self, context):
         """Calculates delay based on exponential backoff.
@@ -264,18 +380,71 @@ class ExponentialBackoff(BaseRetryBackoff):
         This class implements truncated binary exponential backoff
         with jitter::
 
-            t_i = min(rand(0, 1) * 2 ** attempt, MAX_BACKOFF)
+            t_i = rand(0, 1) * min(base_scale * 2 ** i, MAX_BACKOFF)
 
-        where ``i`` is the request attempt (0 based).
+        where ``i`` is the request attempt (0 based) and ``base_scale``
+        is 1 second for throttling errors and 50 milliseconds otherwise
+        (25 milliseconds for DynamoDB and DynamoDB Streams).
+
+        If the response carries an ``x-amz-retry-after`` header, the
+        delay is raised to that value, capped at ``t_i + 5`` seconds.
 
         """
         # The context.attempt_number is a 1-based value, but we have
         # to calculate the delay based on i based a 0-based value.  We
-        # want the first delay to just be ``rand(0, 1)``.
-        return min(
-            self._random() * (self._base ** (context.attempt_number - 1)),
+        # want the first delay to just be ``rand(0, 1) * base_scale``.
+        t_i = self._random() * min(
+            self._get_base_scale(context)
+            * (self._base ** (context.attempt_number - 1)),
             self._max_backoff,
         )
+
+        # Check for x-amz-retry-after header
+        retry_after = self._get_retry_after_delay(context)
+        if retry_after is not None:
+            # min is 't_i', max is 't_i + 5'
+            return max(
+                t_i,
+                min(retry_after, self._RETRY_AFTER_MAX_ADDITIONAL + t_i),
+            )
+
+        return t_i
+
+    def _get_base_scale(self, context):
+        if (
+            self._throttling_detector
+            and self._throttling_detector.is_throttling_error_from_context(
+                context
+            )
+        ):
+            return self._DEFAULT_BACKOFF_CONFIG['throttling_base_scale']
+        if self._service_name in self._SERVICE_BACKOFF_CONFIG:
+            return self._SERVICE_BACKOFF_CONFIG[self._service_name][
+                'non_throttling_base_scale'
+            ]
+        return self._DEFAULT_BACKOFF_CONFIG['non_throttling_base_scale']
+
+    def _get_retry_after_delay(self, context):
+        if context.http_response is None:
+            return None
+        retry_after_ms = context.http_response.headers.get(
+            self._RETRY_AFTER_HEADER
+        )
+        if retry_after_ms is None:
+            return None
+        try:
+            value = int(retry_after_ms) / 1000.0
+            if value < 0:
+                raise ValueError("Negative retry-after value")
+            return value
+        except (ValueError, OverflowError) as e:
+            logger.debug(
+                "Invalid %s header value: %s, ignoring. Error: %s",
+                self._RETRY_AFTER_HEADER,
+                retry_after_ms,
+                e,
+            )
+            return None
 
 
 class MaxAttemptsChecker(BaseRetryableChecker):
@@ -284,6 +453,11 @@ class MaxAttemptsChecker(BaseRetryableChecker):
 
     def is_retryable(self, context):
         under_max_attempts = context.attempt_number < self._max_attempts
+        retries_context = context.request_context.get('retries')
+        if retries_context:
+            retries_context['max'] = max(
+                retries_context.get('max', 0), self._max_attempts
+            )
         if not under_max_attempts:
             logger.debug("Max attempts of %s reached.", self._max_attempts)
             context.add_retry_metadata(MaxAttemptsReached=True)
@@ -365,6 +539,49 @@ class ThrottledRetryableChecker(BaseRetryableChecker):
         return context.get_error_code() in self._throttled_error_codes
 
 
+class ThrottlingStatusCodeChecker(BaseRetryableChecker):
+    """Check if the HTTP status code indicates a throttled request.
+
+    This covers responses whose error code matches none of the
+    operation's modeled errors, such as a 429 with an empty body or an
+    unknown error code.  If the error code matches a modeled error, the
+    model decides whether or not the error is retryable, so this checker
+    does not apply.
+
+    """
+
+    _THROTTLING_STATUS_CODES = [429]
+
+    def __init__(self, throttling_status_codes=None):
+        if throttling_status_codes is None:
+            throttling_status_codes = self._THROTTLING_STATUS_CODES[:]
+        self._throttling_status_codes = throttling_status_codes
+        self._modeled_error_detector = ModeledRetryErrorDetector()
+
+    def is_retryable(self, context):
+        if context.http_response is None:
+            return False
+        if (
+            context.http_response.status_code
+            not in self._throttling_status_codes
+        ):
+            return False
+        return not self._modeled_error_detector.is_modeled_error(context)
+
+
+class InvalidCredentialRetryableChecker(BaseRetryableChecker):
+    def is_retryable(self, context):
+        error_code = context.get_error_code()
+        if error_code not in INVALID_CREDENTIAL_ERROR_CODES:
+            return False
+        operation_model = context.operation_model
+        if operation_model is None:
+            return True
+        # A modeled error may refer to a token in the request rather
+        # than signing credentials, so skip the credential retry rule.
+        return operation_model.shape_for_error_code(error_code) is None
+
+
 class ModeledRetryableChecker(BaseRetryableChecker):
     """Check if an error has been modeled as retryable."""
 
@@ -404,30 +621,56 @@ class ModeledRetryErrorDetector:
             return
         for shape in op_model.error_shapes:
             if shape.metadata.get('retryable') is not None:
-                # Check if this error code matches the shape.  This can
-                # be either by name or by a modeled error code.
-                error_code_to_check = (
-                    shape.metadata.get('error', {}).get('code') or shape.name
-                )
-                if error_code == error_code_to_check:
+                if self._matches_error_code(shape, error_code):
                     if shape.metadata['retryable'].get('throttling'):
                         return self.THROTTLING_ERROR
                     return self.TRANSIENT_ERROR
+
+    def is_modeled_error(self, context):
+        """Check whether the error code matches one of the operation's
+        modeled errors, no matter whether that error is marked as retryable.
+
+        """
+        error_code = context.get_error_code()
+        if error_code is None:
+            return False
+        op_model = context.operation_model
+        if op_model is None or not op_model.error_shapes:
+            return False
+        return any(
+            self._matches_error_code(shape, error_code)
+            for shape in op_model.error_shapes
+        )
+
+    def _matches_error_code(self, shape, error_code):
+        # An error code matches a shape either by the shape name or by a
+        # modeled error code.
+        error_code_to_check = (
+            shape.metadata.get('error', {}).get('code') or shape.name
+        )
+        return error_code == error_code_to_check
 
 
 class ThrottlingErrorDetector:
     def __init__(self, retry_event_adapter):
         self._modeled_error_detector = ModeledRetryErrorDetector()
         self._fixed_error_code_detector = ThrottledRetryableChecker()
+        self._status_code_detector = ThrottlingStatusCodeChecker()
         self._retry_event_adapter = retry_event_adapter
 
     # This expects the kwargs from needs-retry to be passed through.
     def is_throttling_error(self, **kwargs):
         context = self._retry_event_adapter.create_retry_context(**kwargs)
+        return self.is_throttling_error_from_context(context)
+
+    def is_throttling_error_from_context(self, context):
         if self._fixed_error_code_detector.is_retryable(context):
             return True
         error_type = self._modeled_error_detector.detect_error_type(context)
-        return error_type == self._modeled_error_detector.THROTTLING_ERROR
+        if error_type is not None:
+            return error_type == self._modeled_error_detector.THROTTLING_ERROR
+        # The status code only applies to errors the model doesn't cover.
+        return self._status_code_detector.is_retryable(context)
 
 
 class StandardRetryConditions(BaseRetryableChecker):
@@ -435,7 +678,9 @@ class StandardRetryConditions(BaseRetryableChecker):
 
     Specifically:
 
-        not max_attempts and (transient or throttled or modeled_retry)
+        not max_attempts and (
+            transient or throttled or throttling_status or modeled_retry
+        )
 
     """
 
@@ -447,6 +692,8 @@ class StandardRetryConditions(BaseRetryableChecker):
             [
                 TransientRetryableChecker(),
                 ThrottledRetryableChecker(),
+                ThrottlingStatusCodeChecker(),
+                InvalidCredentialRetryableChecker(),
                 ModeledRetryableChecker(),
                 OrRetryChecker(
                     [
@@ -472,10 +719,9 @@ class OrRetryChecker(BaseRetryableChecker):
 
 
 class RetryQuotaChecker:
-    _RETRY_COST = 5
+    _RETRY_COST = 14
     _NO_RETRY_INCREMENT = 1
-    _TIMEOUT_RETRY_REQUEST = 10
-    _TIMEOUT_EXCEPTIONS = (ConnectTimeoutError, ReadTimeoutError)
+    _THROTTLING_RETRY_COST = 5
 
     # Implementation note:  We're not making this a BaseRetryableChecker
     # because this isn't just a check if we can retry.  This also changes
@@ -483,14 +729,15 @@ class RetryQuotaChecker:
     # a BaseRetryableChecker implies you can call .is_retryable(context)
     # as many times as you want and not affect anything.
 
-    def __init__(self, quota):
+    def __init__(self, quota, throttling_detector=None):
         self._quota = quota
+        self._throttling_detector = throttling_detector
         # This tracks the last amount
         self._last_amount_acquired = None
 
     def acquire_retry_quota(self, context):
-        if self._is_timeout_error(context):
-            capacity_amount = self._TIMEOUT_RETRY_REQUEST
+        if self._is_throttling_error(context):
+            capacity_amount = self._THROTTLING_RETRY_COST
         else:
             capacity_amount = self._RETRY_COST
         success = self._quota.acquire(capacity_amount)
@@ -503,8 +750,12 @@ class RetryQuotaChecker:
         context.add_retry_metadata(RetryQuotaReached=True)
         return False
 
-    def _is_timeout_error(self, context):
-        return isinstance(context.caught_exception, self._TIMEOUT_EXCEPTIONS)
+    def _is_throttling_error(self, context):
+        if self._throttling_detector is None:
+            return False
+        return self._throttling_detector.is_throttling_error_from_context(
+            context
+        )
 
     # This is intended to be hooked up to ``after-call``.
     def release_retry_quota(self, context, http_response, **kwargs):

@@ -13,6 +13,49 @@
     "uid":"marketplace-reporting-2018-05-10"
   },
   "operations":{
+    "CreateDataSubscription":{
+      "name":"CreateDataSubscription",
+      "http":{
+        "method":"POST",
+        "requestUri":"/createDataSubscription",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateDataSubscriptionInput"},
+      "output":{"shape":"CreateDataSubscriptionOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"KmsKeyAccessException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"IdempotentParameterMismatchException"},
+        {"shape":"S3AccessException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
+        {"shape":"UnauthorizedException"}
+      ],
+      "documentation":"<p>Creates a data subscription that delivers a seller dataset to an S3 bucket in the caller's AWS account on a schedule. The delivery destination is validated before the subscription is created: the service performs a test write to the bucket as its delivery principal using the supplied KMS key. Subscriptions are immutable; delete and recreate to change one.</p>"
+    },
+    "DeleteDataSubscription":{
+      "name":"DeleteDataSubscription",
+      "http":{
+        "method":"POST",
+        "requestUri":"/deleteDataSubscription",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteDataSubscriptionInput"},
+      "output":{"shape":"DeleteDataSubscriptionOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UnauthorizedException"}
+      ],
+      "documentation":"<p>Deletes a data subscription owned by the calling account. Delivery stops immediately; data already delivered stays in the caller's bucket. Deleting an already-deleted subscription succeeds.</p>",
+      "idempotent":true
+    },
     "GetBuyerDashboard":{
       "name":"GetBuyerDashboard",
       "http":{
@@ -28,7 +71,105 @@
         {"shape":"BadRequestException"},
         {"shape":"UnauthorizedException"}
       ],
-      "documentation":"<p>Generates an embedding URL for an Amazon QuickSight dashboard for an anonymous user.</p> <note> <p>This API is available only to Amazon Web Services Organization management accounts or delegated administrators registered for the procurement insights (<code>procurement-insights.marketplace.amazonaws.com</code>) feature.</p> </note> <p>The following rules apply to a generated URL:</p> <ul> <li> <p>It contains a temporary bearer token, valid for 5 minutes after it is generated. Once redeemed within that period, it cannot be re-used again.</p> </li> <li> <p>It has a session lifetime of one hour. The 5-minute validity period runs separately from the session lifetime.</p> </li> </ul>"
+      "documentation":"<p>Generates an embedding URL for an Amazon QuickSight dashboard for an anonymous user.</p> <note> <p>This API is available only to Amazon Web Services Organization management accounts or delegated administrators registered for the procurement insights (<code>procurement-insights.marketplace.amazonaws.com</code>) feature.</p> </note> <p>The following rules apply to a generated URL:</p> <ul> <li> <p>It contains a temporary bearer token, valid for 5 minutes after it is generated. Once redeemed within that period, it cannot be re-used again.</p> </li> <li> <p>It has a session lifetime of one hour. The 5-minute validity period runs separately from the session lifetime.</p> </li> </ul>",
+      "readonly":true
+    },
+    "GetDataSubscription":{
+      "name":"GetDataSubscription",
+      "http":{
+        "method":"POST",
+        "requestUri":"/getDataSubscription",
+        "responseCode":200
+      },
+      "input":{"shape":"GetDataSubscriptionInput"},
+      "output":{"shape":"GetDataSubscriptionOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UnauthorizedException"}
+      ],
+      "documentation":"<p>Returns the full details of a data subscription owned by the calling account, including its delivery status and how far delivery has progressed.</p>",
+      "readonly":true
+    },
+    "ListDataSubscriptions":{
+      "name":"ListDataSubscriptions",
+      "http":{
+        "method":"POST",
+        "requestUri":"/listDataSubscriptions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListDataSubscriptionsInput"},
+      "output":{"shape":"ListDataSubscriptionsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UnauthorizedException"}
+      ],
+      "documentation":"<p>Lists the data subscriptions owned by the calling account. Deleted subscriptions are not listed; use GetDataSubscription to retrieve a deleted subscription by its ARN.</p>",
+      "readonly":true
+    },
+    "ListTagsForResource":{
+      "name":"ListTagsForResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/listTagsForResource",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTagsForResourceInput"},
+      "output":{"shape":"ListTagsForResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UnauthorizedException"}
+      ],
+      "documentation":"<p>Lists the tags on a data subscription owned by the calling account.</p>",
+      "readonly":true
+    },
+    "TagResource":{
+      "name":"TagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/tagResource",
+        "responseCode":200
+      },
+      "input":{"shape":"TagResourceInput"},
+      "output":{"shape":"TagResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UnauthorizedException"}
+      ],
+      "documentation":"<p>Adds or overwrites tags on a data subscription owned by the calling account.</p>"
+    },
+    "UntagResource":{
+      "name":"UntagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/untagResource",
+        "responseCode":200
+      },
+      "input":{"shape":"UntagResourceInput"},
+      "output":{"shape":"UntagResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UnauthorizedException"}
+      ],
+      "documentation":"<p>Removes the named tag keys from a data subscription owned by the calling account.</p>"
     }
   },
   "shapes":{
@@ -56,11 +197,137 @@
       },
       "exception":true
     },
+    "ClientToken":{
+      "type":"string",
+      "documentation":"<p>A unique, case-sensitive idempotency token.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[\\x21-\\x7E]+"
+    },
+    "ConflictException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>An active data subscription with the same dataset, delivery method, and destination already exists for the caller.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "CreateDataSubscriptionInput":{
+      "type":"structure",
+      "required":[
+        "datasetIdentifier",
+        "deliveryMethod",
+        "s3Arn",
+        "kmsKeyArn"
+      ],
+      "members":{
+        "datasetIdentifier":{
+          "shape":"SellerDatasetIdentifier",
+          "documentation":"<p>The ARN of the seller dataset to subscribe to. The account in the ARN must be the calling account.</p>"
+        },
+        "deliveryMethod":{
+          "shape":"DeliveryMethod",
+          "documentation":"<p>How the dataset is delivered.</p>"
+        },
+        "s3Arn":{
+          "shape":"S3BucketArn",
+          "documentation":"<p>The ARN of the S3 bucket in the caller's account that receives deliveries.</p>"
+        },
+        "kmsKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The ARN of the caller-owned KMS key used to encrypt delivered objects.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that ensures the idempotency of the request. Reusing a token within 24 hours with the same parameters returns the original subscription; reusing it with different parameters is rejected.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>Tags to apply to the new subscription. Up to 50 tags; key length 1-128, value length 0-256; keys beginning with the reserved <code>aws:</code> prefix are rejected.</p>"
+        }
+      }
+    },
+    "CreateDataSubscriptionOutput":{
+      "type":"structure",
+      "required":["dataSubscriptionIdentifier"],
+      "members":{
+        "dataSubscriptionIdentifier":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the created data subscription.</p>"
+        }
+      }
+    },
     "DashboardIdentifier":{
       "type":"string",
       "max":1023,
       "min":1,
       "pattern":"arn:aws:aws-marketplace::[0-9]{12}:AWSMarketplace/ReportingData/(Agreement_V1/Dashboard/AgreementSummary_V1|BillingEvent_V1/Dashboard/CostAnalysis_V1)"
+    },
+    "DataSubscriptionIdentifier":{
+      "type":"string",
+      "documentation":"<p>The ARN of a data subscription.</p>",
+      "max":1023,
+      "min":1,
+      "pattern":"arn:aws:aws-marketplace::[0-9]{12}:AWSMarketplace/ReportingData/(BillingEvent_V1|Agreement_V1|TaxItem_V1|Usage_V1|Marketing_V1)/DataSubscription/ds-[0-9a-z]{15}"
+    },
+    "DataSubscriptionSummary":{
+      "type":"structure",
+      "required":[
+        "dataSubscriptionIdentifier",
+        "datasetIdentifier"
+      ],
+      "members":{
+        "dataSubscriptionIdentifier":{"shape":"DataSubscriptionIdentifier"},
+        "datasetIdentifier":{"shape":"SellerDatasetIdentifier"}
+      },
+      "documentation":"<p>A summary of a data subscription.</p>"
+    },
+    "DataSubscriptionSummaryList":{
+      "type":"list",
+      "member":{"shape":"DataSubscriptionSummary"},
+      "max":100,
+      "min":0
+    },
+    "DeleteDataSubscriptionInput":{
+      "type":"structure",
+      "required":["dataSubscriptionIdentifier"],
+      "members":{
+        "dataSubscriptionIdentifier":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription to delete.</p>"
+        }
+      }
+    },
+    "DeleteDataSubscriptionOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeliveryMethod":{
+      "type":"string",
+      "documentation":"<p>How a dataset is delivered. Only S3 is available at launch.</p>",
+      "enum":["S3"]
+    },
+    "DeliveryStatus":{
+      "type":"string",
+      "documentation":"<p>The lifecycle state of a data subscription.</p>",
+      "enum":[
+        "Initiated",
+        "Pending",
+        "Created",
+        "Create_Failed",
+        "Deleted",
+        "Delete_Failed"
+      ]
+    },
+    "DeliveryStatusMessage":{
+      "type":"string",
+      "documentation":"<p>Additional detail about a delivery status.</p>",
+      "max":2048,
+      "min":0
     },
     "EmbeddingDomain":{
       "type":"string",
@@ -113,6 +380,67 @@
         }
       }
     },
+    "GetDataSubscriptionInput":{
+      "type":"structure",
+      "required":["dataSubscriptionIdentifier"],
+      "members":{
+        "dataSubscriptionIdentifier":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription.</p>"
+        }
+      }
+    },
+    "GetDataSubscriptionOutput":{
+      "type":"structure",
+      "required":[
+        "dataSubscriptionIdentifier",
+        "datasetIdentifier",
+        "deliveryMethod",
+        "s3Arn",
+        "kmsKeyArn",
+        "createTimestamp",
+        "deliveryStatus"
+      ],
+      "members":{
+        "dataSubscriptionIdentifier":{"shape":"DataSubscriptionIdentifier"},
+        "datasetIdentifier":{"shape":"SellerDatasetIdentifier"},
+        "deliveryMethod":{"shape":"DeliveryMethod"},
+        "s3Arn":{"shape":"S3BucketArn"},
+        "kmsKeyArn":{"shape":"KmsKeyArn"},
+        "createTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the subscription was created.</p>"
+        },
+        "deliveryCompleteness":{
+          "shape":"Timestamp",
+          "documentation":"<p>The extract date through which data has been delivered. Absent until the first successful delivery.</p>"
+        },
+        "deliveryStatus":{
+          "shape":"DeliveryStatus",
+          "documentation":"<p>The lifecycle state of the subscription.</p>"
+        },
+        "deliveryStatusMessage":{
+          "shape":"DeliveryStatusMessage",
+          "documentation":"<p>Additional detail about the delivery status, when available.</p>"
+        },
+        "deleteTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the subscription was deleted. Present only on deleted subscriptions.</p>"
+        }
+      }
+    },
+    "IdempotentParameterMismatchException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The supplied clientToken was used on a prior successful request with different parameters.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
     "InternalServerException":{
       "type":"structure",
       "members":{
@@ -123,7 +451,194 @@
       "exception":true,
       "fault":true
     },
+    "KmsKeyAccessException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The KMS key is not usable by the delivery principal for the destination bucket. Check the key policy.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "KmsKeyArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of a KMS key.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws[a-zA-Z-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[a-zA-Z0-9-]+"
+    },
+    "ListDataSubscriptionsInput":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"ListDataSubscriptionsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of subscriptions to return per page.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>Opaque pagination token from a previous response.</p>"
+        }
+      }
+    },
+    "ListDataSubscriptionsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListDataSubscriptionsOutput":{
+      "type":"structure",
+      "required":["dataSubscriptions"],
+      "members":{
+        "dataSubscriptions":{
+          "shape":"DataSubscriptionSummaryList",
+          "documentation":"<p>The data subscriptions owned by the calling account, one summary per subscription. Empty when the account has no active subscriptions.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>Opaque pagination token to fetch the next page. Absent when no more results exist.</p>"
+        }
+      }
+    },
+    "ListTagsForResourceInput":{
+      "type":"structure",
+      "required":["resourceArn"],
+      "members":{
+        "resourceArn":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription.</p>"
+        }
+      }
+    },
+    "ListTagsForResourceOutput":{
+      "type":"structure",
+      "required":["tags"],
+      "members":{
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the subscription.</p>"
+        }
+      }
+    },
+    "NextToken":{
+      "type":"string",
+      "documentation":"<p>An opaque pagination token.</p>",
+      "max":4096,
+      "min":1
+    },
+    "ResourceNotFoundException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The requested data subscription does not exist or is not owned by the calling account.</p>",
+      "error":{
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "S3AccessException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The destination S3 bucket is not accessible to the delivery principal. Check the bucket policy and ownership.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "S3BucketArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an S3 bucket.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws[a-zA-Z-]*:s3:::[a-z0-9][a-z0-9.\\-]{1,61}[a-z0-9]"
+    },
+    "SellerDatasetIdentifier":{
+      "type":"string",
+      "documentation":"<p>The ARN of a seller dataset.</p>",
+      "max":1023,
+      "min":1,
+      "pattern":"arn:aws:aws-marketplace::[0-9]{12}:AWSMarketplace/ReportingData/(BillingEvent_V1/Dataset/(BilledRevenue_V1|CollectionsAndDisbursements_V1)|Agreement_V1/Dataset/AgreementsAndRenewals_V1|TaxItem_V1/Dataset/Tax_V1|Usage_V1/Dataset/Usage_V1|Marketing_V1/Dataset/(CustomerAgreements_V1|ListingPerformance_V1|SearchPerformance_V1|BuyWithAws_V1))"
+    },
+    "ServiceQuotaExceededException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>Creating the data subscription would exceed the per-dataset subscription quota for the caller.</p>",
+      "error":{
+        "httpStatusCode":402,
+        "senderFault":true
+      },
+      "exception":true
+    },
     "String":{"type":"string"},
+    "TagKey":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "TagKeyList":{
+      "type":"list",
+      "member":{"shape":"TagKey"},
+      "documentation":"<p>Tag keys to remove on UntagResource.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagMap":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "documentation":"<p>A map of tag keys to tag values. Up to 50 entries; key length 1-128, value length 0-256. Keys beginning with the reserved <code>aws:</code> prefix are rejected on write (enforced by the backend).</p>",
+      "max":50,
+      "min":0
+    },
+    "TagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "tags"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription to tag.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add or overwrite. Up to 50 tags; key length 1-128, value length 0-256; keys beginning with the reserved <code>aws:</code> prefix are rejected.</p>"
+        }
+      }
+    },
+    "TagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "TagValue":{
+      "type":"string",
+      "max":256,
+      "min":0
+    },
+    "ThrottlingException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The request was throttled. Retry with exponential backoff.</p>",
+      "error":{
+        "httpStatusCode":429,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "Timestamp":{"type":"timestamp"},
     "UnauthorizedException":{
       "type":"structure",
       "members":{
@@ -135,6 +650,27 @@
         "senderFault":true
       },
       "exception":true
+    },
+    "UntagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "tagKeys"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription to untag.</p>"
+        },
+        "tagKeys":{
+          "shape":"TagKeyList",
+          "documentation":"<p>The tag keys to remove.</p>"
+        }
+      }
+    },
+    "UntagResourceOutput":{
+      "type":"structure",
+      "members":{}
     }
   },
   "documentation":"<p>The Amazon Web Services Marketplace <code>GetBuyerDashboard</code> API enables you to get a procurement insights dashboard programmatically. The API gets the agreement and cost analysis dashboards with data for all of the Amazon Web Services accounts in your Amazon Web Services Organization. </p> <p>To use the Amazon Web Services Marketplace Reporting API, you must complete the following prerequisites:</p> <ul> <li> <p>Enable all features for your organization. For more information, see <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">Enabling all features for an organization with Organizations</a>, in the <i>Organizations User Guide</i>.</p> </li> <li> <p>Call the service as the Organizations management account or an account registered as a delegated administrator for the procurement insights service.</p> <p>For more information about management accounts, see <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_tutorials_basic.html\">Tutorial: Creating and configuring an organization</a> and <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs-manage_accounts_management.html\">Managing the management account with Organizations</a>, both in the <i>Organizations User Guide</i>.</p> <p>For more information about delegated administrators, see <a href=\"https://docs.aws.amazon.com/marketplace/latest/buyerguide/management-delegates.html\">Using delegated administrators</a>, in the <i>Amazon Web Services Marketplace Buyer Guide</i>.</p> </li> <li> <p>Create an IAM policy that enables the <code>aws-marketplace:GetBuyerDashboard</code> and <code>organizations:DescribeOrganization</code> permissions. In addition, the management account requires the <code>organizations:EnableAWSServiceAccess</code> and <code>iam:CreateServiceLinkedRole</code> permissions to create. For more information about creating the policy, see <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html\">Policies and permissions in Identity and Access Management</a>, in the <i>IAM User Guide</i>.</p> <note> <p>Access can be shared only by registering the desired linked account as a delegated administrator. That requires <code>organizations:RegisterDelegatedAdministrator</code> <code>organizations:ListDelegatedAdministrators</code> and <code>organizations:DeregisterDelegatedAdministrator</code> permissions.</p> </note> </li> <li> <p>Use the Amazon Web Services Marketplace console to create the <code>AWSServiceRoleForProcurementInsightsPolicy</code> service-linked role. The role enables Amazon Web Services Marketplace procurement visibility integration. The management account requires an IAM policy with the <code>organizations:EnableAWSServiceAccess</code> and <code>iam:CreateServiceLinkedRole</code> permissions to create the service-linked role and enable the service access. For more information, see <a href=\"https://docs.aws.amazon.com/marketplace/latest/buyerguide/orgs-access-slr.html\">Granting access to Organizations</a> and <a href=\"https://docs.aws.amazon.com/marketplace/latest/buyerguide/buyer-service-linked-role-procurement.html\">Service-linked role to share procurement data</a> in the <i>Amazon Web Services Marketplace Buyer Guide</i>.</p> </li> <li> <p>After creating the service-linked role, you must enable trusted access that grants Amazon Web Services Marketplace permission to access data from your Organizations. For more information, see <a href=\"https://docs.aws.amazon.com/marketplace/latest/buyerguide/orgs-access-slr.html\">Granting access to Organizations</a> in the <i>Amazon Web Services Marketplace Buyer Guide</i>.</p> </li> </ul>"

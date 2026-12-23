@@ -2,8 +2,8 @@
 
 The following ``describe-db-log-files`` example retrieves details about the log files for the specified DB instance. ::
 
-    aws rds describe-db-log-files -\
-        -db-instance-identifier test-instance
+    aws rds describe-db-log-files \
+        --db-instance-identifier test-instance
 
 Output::
 
@@ -41,3 +41,5 @@ Output::
             }
         ]
     }
+
+For more information, see `Viewing and listing database log files <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Procedural.Viewing.html>`__ in the *Amazon RDS User Guide*.

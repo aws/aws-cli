@@ -11,10 +11,12 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import datetime
+import hmac
 import json
 import logging
 import os
 import socket
+import threading
 import time
 import webbrowser
 from functools import partial
@@ -35,12 +37,27 @@ from botocore.utils import (
 from awscli import __version__ as awscli_version
 from awscli.customizations.assumerole import CACHE_DIR as AWS_CREDS_CACHE_DIR
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.exceptions import (
+    ConfigurationError,
+    ParamValidationError,
+)
 from awscli.customizations.utils import uni_print
 
 LOG = logging.getLogger(__name__)
 
 SSO_TOKEN_DIR = os.path.expanduser(os.path.join('~', '.aws', 'sso', 'cache'))
+
+REDIRECT_PORT_ARG = {
+    'name': 'redirect-port',
+    'cli_type_name': 'integer',
+    'help_text': (
+        'The localhost port to use for the Authorization Code '
+        'callback server. When omitted, a random available port is '
+        'selected. This option is ignored when the login flow does not '
+        'use a callback server.'
+    ),
+    'required': False,
+}
 
 LOGIN_ARGS = [
     {
@@ -61,7 +78,18 @@ LOGIN_ARGS = [
             'instead of the Authorization Code flow.'
         ),
     },
+    REDIRECT_PORT_ARG,
 ]
+
+
+def validate_redirect_port(redirect_port):
+    if redirect_port is None:
+        return
+    if redirect_port < 1 or redirect_port > 65535:
+        raise ParamValidationError(
+            'Invalid value for --redirect-port. '
+            'Value must be between 1 and 65535.'
+        )
 
 
 def _serialize_utc_timestamp(obj):
@@ -85,6 +113,8 @@ def do_sso_login(
     registration_scopes=None,
     session_name=None,
     use_device_code=False,
+    resolved_start_url=None,
+    redirect_port=None,
 ):
     if token_cache is None:
         token_cache = JSONFileCache(SSO_TOKEN_DIR, dumps_func=_sso_json_dumps)
@@ -100,7 +130,7 @@ def do_sso_login(
             sso_region=sso_region,
             client_creator=session.create_client,
             parsed_globals=parsed_globals,
-            auth_code_fetcher=AuthCodeFetcher(),
+            auth_code_fetcher=AuthCodeFetcher(redirect_port=redirect_port),
             cache=token_cache,
             on_pending_authorization=on_pending_authorization,
         )
@@ -118,6 +148,7 @@ def do_sso_login(
         session_name=session_name,
         force_refresh=force_refresh,
         registration_scopes=registration_scopes,
+        resolved_start_url=resolved_start_url,
     )
 
 
@@ -197,12 +228,18 @@ class OpenBrowserHandler(BaseAuthorizationhandler):
                 f'request, open the following URL:\n'
                 f'\n{verificationUri}\n'
             )
-        else:
+        elif cross_device_flag:
             opening_msg = (
                 f'Attempting to open your default browser. '
                 f'If the browser does not open, open the following URL.\n'
                 f'If you are unable to open the URL on this device, '
                 f'run this command again with the \'{cross_device_flag}\' option.\n'
+                f'\n{verificationUri}\n\n'
+            )
+        else:  # the caller has no cross-device option to suggest
+            opening_msg = (
+                f'Attempting to open your default browser. '
+                f'If the browser does not open, open the following URL.\n'
                 f'\n{verificationUri}\n\n'
             )
 
@@ -227,38 +264,78 @@ class AuthCodeFetcher:
     _REQUEST_TIMEOUT = 10
     # How long we wait overall for the callback
     _OVERALL_TIMEOUT = 60 * 10
+    # The path of the redirect URI that the callback is expected on
+    _REDIRECT_PATH = '/oauth/callback'
 
-    def __init__(self):
+    def __init__(self, redirect_port=None):
         self._auth_code = None
         self._state = None
+        self._error = None
         self._is_done = False
 
         # We do this so that the request handler can have a reference to this
         # AuthCodeFetcher so that it can pass back the state and auth code
         try:
             handler = partial(OAuthCallbackHandler, self)
-            self.http_server = HTTPServer(('', 0), handler)
+            server_port = 0 if redirect_port is None else redirect_port
+            self.http_server = _QuietHTTPServer(
+                ('127.0.0.1', server_port), handler
+            )
             self.http_server.timeout = self._REQUEST_TIMEOUT
         except OSError as e:
             raise AuthCodeFetcherError(error_msg=e)
 
     def redirect_uri_without_port(self):
-        return 'http://127.0.0.1/oauth/callback'
+        return f'http://127.0.0.1{self._REDIRECT_PATH}'
 
     def redirect_uri_with_port(self):
         return (
-            f'http://127.0.0.1:{self.http_server.server_port}/oauth/callback'
+            f'http://127.0.0.1:{self.http_server.server_port}'
+            f'{self._REDIRECT_PATH}'
         )
 
-    def get_auth_code_and_state(self):
+    @property
+    def error(self):
+        """The error the authorization server redirected back with, as a
+        dict with ``error`` and ``error_description`` keys, or None. Only
+        recorded when waiting with an ``expected_state``.
+        """
+        if self._error is None:
+            return None
+        return dict(self._error)
+
+    @property
+    def overall_timeout(self):
+        """How many seconds get_auth_code_and_state waits for the callback."""
+        return self._OVERALL_TIMEOUT
+
+    def get_auth_code_and_state(self, expected_state=None):
         """Blocks until the expected redirect request with either the
         authorization code/state or and error is handled
+
+        When ``expected_state`` (a string) is given, only a GET on the
+        redirect URI's path whose ``state`` matches it ends the wait, and
+        each connection gets at most ``_REQUEST_TIMEOUT`` in total, and no
+        more than the wait has left, so that no client can hold the wait
+        past ``_OVERALL_TIMEOUT``. Anything else is rejected and the wait
+        continues.
         """
-        LOG.debug(f'Waiting for auth code at {self.redirect_uri_with_port()}')
         start = time.time()
-        while (
-            not self._is_done and time.time() < start + self._OVERALL_TIMEOUT
-        ):
+        deadline = start + self._OVERALL_TIMEOUT
+        if expected_state is not None:
+            self.http_server.RequestHandlerClass = partial(
+                _DeadlineOAuthCallbackHandler,
+                self,
+                expected_state=expected_state,
+                deadline=deadline,
+            )
+        LOG.debug(f'Waiting for auth code at {self.redirect_uri_with_port()}')
+        while not self._is_done and time.time() < deadline:
+            if expected_state is not None:
+                # Wait for a connection no longer than the wait has left
+                self.http_server.timeout = max(
+                    0, min(self._REQUEST_TIMEOUT, deadline - time.time())
+                )
             self.http_server.handle_request()
         self.http_server.server_close()
 
@@ -272,15 +349,43 @@ class AuthCodeFetcher:
         self._state = state
         self._is_done = True
 
+    def set_error_and_state(self, error, error_description, state):
+        self._error = {
+            'error': error,
+            'error_description': error_description,
+        }
+        self.set_auth_code_and_state(None, state)
+
+
+class _QuietHTTPServer(HTTPServer):
+    def handle_error(self, request, client_address):
+        # The default prints a traceback to stderr, e.g. when the browser
+        # disconnects before reading the page.
+        LOG.debug('Auth callback request failed', exc_info=True)
+
 
 class OAuthCallbackHandler(BaseHTTPRequestHandler):
     """HTTP handler to handle OAuth callback requests, extracting
     the auth code and state parameters, and displaying a page directing
     the user to return to the CLI.
+
+    When ``expected_state`` is given, any local process or web page can
+    reach the callback server, so only a GET on the redirect URI's path with
+    the expected state is acted on. Everything else gets an error response
+    and the wait continues.
     """
 
-    def __init__(self, auth_code_fetcher, *args, **kwargs):
+    def __init__(
+        self, auth_code_fetcher, *args, expected_state=None, **kwargs
+    ):
         self._auth_code_fetcher = auth_code_fetcher
+        self._expected_state = None
+        if expected_state is not None:
+            self._expected_state = expected_state.encode('utf-8')
+            # StreamRequestHandler.setup() applies this to the connection,
+            # so a client that never sends its request can't hold up the
+            # server
+            self.timeout = auth_code_fetcher._REQUEST_TIMEOUT
         super().__init__(*args, **kwargs)
 
     def log_message(self, format, *args):
@@ -293,13 +398,11 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
         return f'AWS CLI/{awscli_version}'
 
     def do_GET(self):
-        self.send_response(200)
-        self.end_headers()
-        with open(
-            os.path.join(os.path.dirname(__file__), 'index.html'),
-            'rb',
-        ) as file:
-            self.wfile.write(file.read())
+        if self._expected_state is not None:
+            self._handle_strict_callback()
+            return
+
+        self._send_index_page()
 
         query_params = parse_qs(urlparse(self.path).query)
 
@@ -313,6 +416,129 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
                 query_params['code'][0],
                 query_params['state'][0],
             )
+
+    def _handle_strict_callback(self):
+        parsed_url = urlparse(self.path)
+        if parsed_url.path != self._auth_code_fetcher._REDIRECT_PATH:
+            self._send_text(404, 'Not found.')
+            return
+
+        query_params = parse_qs(parsed_url.query)
+        state = query_params.get('state', [None])[0]
+        if state is None or not hmac.compare_digest(
+            state.encode('utf-8'), self._expected_state
+        ):
+            self._send_text(
+                400,
+                'This request does not belong to the sign-in in progress. '
+                'Return to the terminal and use the URL it displayed.',
+            )
+            return
+
+        if 'error' in query_params:
+            self._auth_code_fetcher.set_error_and_state(
+                query_params['error'][0],
+                query_params.get('error_description', [None])[0],
+                state,
+            )
+        elif 'code' in query_params:
+            self._auth_code_fetcher.set_auth_code_and_state(
+                query_params['code'][0],
+                state,
+            )
+        else:
+            self._send_text(
+                400,
+                'The request has neither an authorization code nor an error.',
+            )
+            return
+
+        # The page shows the error from the query string, if there is one
+        self._send_index_page()
+
+    def _send_index_page(self):
+        self.send_response(200)
+        self.end_headers()
+        with open(
+            os.path.join(os.path.dirname(__file__), 'index.html'),
+            'rb',
+        ) as file:
+            self.wfile.write(file.read())
+
+    def _send_text(self, status, text):
+        LOG.debug(f'Rejected OAuth callback request with HTTP {status}')
+        body = f'{text}\n'.encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'text/plain; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+# The shortest per-read timeout a strict callback connection gets, in seconds
+_MIN_READ_TIMEOUT = 0.01
+
+
+class _DeadlineOAuthCallbackHandler(OAuthCallbackHandler):
+    """The ``expected_state`` handler, with a limit on each connection's
+    total time.
+
+    The per-read timeout alone would let a client that sends a byte at a time
+    keep the connection, and the wait, going indefinitely. The connection is
+    shut down once it has had ``_REQUEST_TIMEOUT`` in total, or whatever is
+    left before ``deadline`` if that is less.
+    """
+
+    def __init__(self, auth_code_fetcher, *args, deadline, **kwargs):
+        self._time_allowed = max(
+            0, min(auth_code_fetcher._REQUEST_TIMEOUT, deadline - time.time())
+        )
+        self._cut_off_lock = threading.Lock()
+        self._finished = False
+        self._cut_off = False
+        self._cut_off_timer = None
+        super().__init__(auth_code_fetcher, *args, **kwargs)
+
+    def setup(self):
+        # Cap the per-read timeout by the allowance too, in case shutting the
+        # socket down does not end a blocked read. A timeout of 0 would make
+        # the socket non-blocking, hence the floor.
+        self.timeout = max(_MIN_READ_TIMEOUT, self._time_allowed)
+        super().setup()
+        self._cut_off_timer = threading.Timer(
+            self._time_allowed, self._cut_off_connection
+        )
+        self._cut_off_timer.daemon = True
+        self._cut_off_timer.start()
+
+    def _cut_off_connection(self):
+        # Runs on the timer's thread. Shutting the socket down ends a read
+        # or write that is blocked on it.
+        with self._cut_off_lock:
+            if self._finished:
+                return
+            self._cut_off = True
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def handle(self):
+        try:
+            super().handle()
+        except OSError:
+            # Reading from or writing to a connection that was cut off
+            if not self._cut_off:
+                raise
+        if self._cut_off:
+            LOG.debug('Closed an OAuth callback connection that took too long')
+
+    def finish(self):
+        with self._cut_off_lock:
+            self._finished = True
+        if self._cut_off_timer is not None:
+            self._cut_off_timer.cancel()
+        super().finish()
 
 
 class InvalidSSOConfigError(ConfigurationError):

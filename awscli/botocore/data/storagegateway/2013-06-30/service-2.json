@@ -1246,7 +1246,7 @@
         {"shape":"InvalidGatewayRequestException"},
         {"shape":"InternalServerError"}
       ],
-      "documentation":"<p>Updates the gateway virtual machine (VM) software. The request immediately triggers the software update.</p> <note> <p>When you make this request, you get a <code>200 OK</code> success response immediately. However, it might take some time for the update to complete. You can call <a>DescribeGatewayInformation</a> to verify the gateway is in the <code>STATE_RUNNING</code> state.</p> </note> <important> <p>A software update forces a system restart of your gateway. You can minimize the chance of any disruption to your applications by increasing your iSCSI Initiators' timeouts. For more information about increasing iSCSI Initiator timeouts for Windows and Linux, see <a href=\"https://docs.aws.amazon.com/storagegateway/latest/userguide/ConfiguringiSCSIClientInitiatorWindowsClient.html#CustomizeWindowsiSCSISettings\">Customizing your Windows iSCSI settings</a> and <a href=\"https://docs.aws.amazon.com/storagegateway/latest/userguide/ConfiguringiSCSIClientInitiatorRedHatClient.html#CustomizeLinuxiSCSISettings\">Customizing your Linux iSCSI settings</a>, respectively.</p> </important>"
+      "documentation":"<p>Updates the gateway virtual machine (VM) software. The request immediately triggers the software update. By default, the gateway updates to the latest software version that is available to it. To update the gateway to a specific software version that was already made available to it instead, specify <code>TargetSoftwareVersion</code>. You can't specify <code>TargetSoftwareVersion</code> for Amazon FSx File Gateway.</p> <p>For information about the software versions for each gateway type, see the release notes in the <a href=\"https://docs.aws.amazon.com/filegateway/latest/files3/release-notes.html\">Amazon S3 File Gateway User Guide</a>, the <a href=\"https://docs.aws.amazon.com/storagegateway/latest/vgw/release-notes.html\">Volume Gateway User Guide</a>, or the <a href=\"https://docs.aws.amazon.com/storagegateway/latest/tgw/release-notes.html\">Tape Gateway User Guide</a>.</p> <note> <p>When you make this request, you get a <code>200 OK</code> success response immediately. However, it might take some time for the update to complete. You can call <a>DescribeGatewayInformation</a> to verify the gateway is in the <code>STATE_RUNNING</code> state.</p> </note> <important> <p>A software update forces a system restart of your gateway. You can minimize the chance of any disruption to your applications by increasing your iSCSI Initiators' timeouts. For more information about increasing iSCSI Initiator timeouts for Windows and Linux, see <a href=\"https://docs.aws.amazon.com/storagegateway/latest/userguide/ConfiguringiSCSIClientInitiatorWindowsClient.html#CustomizeWindowsiSCSISettings\">Customizing your Windows iSCSI settings</a> and <a href=\"https://docs.aws.amazon.com/storagegateway/latest/userguide/ConfiguringiSCSIClientInitiatorRedHatClient.html#CustomizeLinuxiSCSISettings\">Customizing your Linux iSCSI settings</a>, respectively.</p> </important>"
     },
     "UpdateMaintenanceStartTime":{
       "name":"UpdateMaintenanceStartTime",
@@ -1303,6 +1303,20 @@
         {"shape":"InternalServerError"}
       ],
       "documentation":"<p>Controls whether the shares on an S3 File Gateway are visible in a net view or browse list. The operation is only supported for S3 File Gateways.</p>"
+    },
+    "UpdateSMBLdapsSettings":{
+      "name":"UpdateSMBLdapsSettings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateSMBLdapsSettingsInput"},
+      "output":{"shape":"UpdateSMBLdapsSettingsOutput"},
+      "errors":[
+        {"shape":"InvalidGatewayRequestException"},
+        {"shape":"InternalServerError"}
+      ],
+      "documentation":"<p>Sets the transport that an Amazon S3 file gateway uses to communicate with your Active Directory domain controllers, and optionally sets the certificate authority (CA) certificates that the gateway trusts for LDAPS. With <code>LDAPS</code>, the gateway sends LDAP traffic to the domain controller over TCP port 636 and no longer needs port 389. It checks that each domain controller's certificate chains to a CA certificate in the bundle and contains the domain controller's fully qualified domain name (FQDN). It doesn't check whether a certificate has been revoked. To stop trusting a CA, replace the bundle with one that doesn't contain it. This action is only supported for Amazon S3 file gateways.</p> <p>You can call this operation before or after the gateway joins the domain. If your network blocks port 389, set <code>LDAPS</code> before you join the gateway to the domain. A join over LDAP needs port 389. Applying a change doesn't require you to join the gateway to the domain again.</p> <p>On a joined gateway, setting <code>LDAPS</code> or switching from <code>LDAPS</code> to <code>LDAP</code> briefly restarts the gateway service that looks up Active Directory users and groups. Existing SMB connections stay open.</p> <p> <code>UpdateSMBLdapsSettings</code> doesn't test the connection to your domain controllers. If the bundle doesn't contain the CA that issued their certificates, the call succeeds, but the gateway can't look up Active Directory users and groups over LDAPS, and a later <code>JoinDomain</code> fails.</p> <p>The CA certificate bundle is replace-only. If you specify <code>LdapsCaCertificateBundle</code>, it replaces the bundle that the gateway stores. If you omit it, the gateway keeps the stored bundle. Switching the transport to <code>LDAP</code> keeps the stored bundle, so you can switch back to <code>LDAPS</code> later without supplying it again. The gateway reuses the stored bundle as it is and doesn't check whether its certificates have expired. To rotate CA certificates, first specify a bundle that contains both the old and the new CA certificates. After all your domain controllers use certificates from the new CA, specify a bundle that contains only the new CA certificates.</p> <note> <p>Supply the certificates of the root CA and of every intermediate CA that issued your domain controllers' certificates, not a domain controller's own certificate. If a domain controller uses a self-signed certificate, supply that certificate. If your domain controller certificates were issued by AWS Private CA, use the <code>Certificate</code> value and, if it is present, the <code>CertificateChain</code> value that the <code>GetCertificateAuthorityCertificate</code> operation returns. Don't use a domain controller certificate that <code>GetCertificate</code> returns. LDAPS stops working when that certificate is renewed.</p> </note> <p>This operation can return the following <code>errorCode</code> values in a <a>StorageGatewayError</a>:</p> <ul> <li> <p> <code>LdapsCertificateInvalid</code>: The bundle isn't in PEM format, contains no certificate or more than 10 certificates, contains a certificate that can't be parsed, or contains a private key or another block that isn't a certificate. Nothing is changed.</p> </li> <li> <p> <code>LdapsCertificateExpired</code>: At least one certificate in the bundle has expired. Nothing is changed.</p> </li> <li> <p> <code>LdapsCertificateNotFound</code>: You specified <code>LDAPS</code>, but the request has no bundle and the gateway has none stored. Nothing is changed.</p> </li> <li> <p> <code>OutdatedGateway</code> or <code>NotSupported</code>: The gateway software version doesn't support LDAPS. Update the gateway software. Nothing is changed.</p> </li> </ul> <p>If the call fails with an <code>InternalServerError</code>, the change might be partly applied. Call <code>UpdateSMBLdapsSettings</code> again with the same parameters.</p> <note> <p>For information about the network ports that LDAPS requires, see <a href=\"https://docs.aws.amazon.com/filegateway/latest/files3/smb-ldaps.html\">Use LDAPS with Active Directory</a> in the <i>Amazon S3 File Gateway User Guide</i>.</p> </note>"
     },
     "UpdateSMBLocalGroups":{
       "name":"UpdateSMBLocalGroups",
@@ -2124,7 +2138,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
         },
         "Tags":{
           "shape":"Tags",
@@ -2178,7 +2192,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
+          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
         },
         "Role":{
           "shape":"Role",
@@ -2286,7 +2300,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
+          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
         },
         "Role":{
           "shape":"Role",
@@ -2500,7 +2514,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
         },
         "Tags":{
           "shape":"Tags",
@@ -2591,7 +2605,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
         },
         "PoolId":{
           "shape":"PoolId",
@@ -2654,7 +2668,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value can only be set when <code>KMSEncrypted</code> is <code>true</code>. Optional.</p>"
         },
         "PoolId":{
           "shape":"PoolId",
@@ -3342,6 +3356,10 @@
         "SMBLocalGroups":{
           "shape":"SMBLocalGroups",
           "documentation":"<p>A list of Active Directory users and groups that have special permissions for SMB file shares on the gateway.</p>"
+        },
+        "SMBLdapsSettings":{
+          "shape":"SMBLdapsSettings",
+          "documentation":"<p>The transport that is set for the gateway's communication with your Active Directory domain controllers, and details of the certificates in the certificate authority (CA) certificate bundle that the gateway stores for LDAPS. Only supported for Amazon S3 File Gateways.</p>"
         }
       }
     },
@@ -3830,6 +3848,9 @@
         "LunAlreadyAllocated ",
         "LunInvalid",
         "JoinDomainInProgress",
+        "LdapsCertificateExpired",
+        "LdapsCertificateInvalid",
+        "LdapsCertificateNotFound",
         "MaximumContentLengthExceeded",
         "MaximumTapeCartridgeCountExceeded",
         "MaximumVolumeCountExceeded",
@@ -4311,7 +4332,7 @@
     },
     "KMSKey":{
       "type":"string",
-      "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>",
+      "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>",
       "max":2048,
       "min":7,
       "pattern":"(^arn:(aws(|-cn|-us-gov|-iso[A-Za-z0-9_-]*|-eusc)):kms:([a-zA-Z0-9-]+):([0-9]+):(key|alias)/(\\S+)$)|(^alias/(\\S+)$)"
@@ -4320,6 +4341,19 @@
       "type":"string",
       "max":25,
       "min":1
+    },
+    "LdapTransport":{
+      "type":"string",
+      "enum":[
+        "LDAP",
+        "LDAPS"
+      ]
+    },
+    "LdapsCaCertificateBundle":{
+      "type":"string",
+      "max":32768,
+      "min":1,
+      "sensitive":true
     },
     "ListAutomaticTapeCreationPoliciesInput":{
       "type":"structure",
@@ -5189,6 +5223,53 @@
       "pattern":"^[ -~]+$",
       "sensitive":true
     },
+    "SMBLdapsCertificateInfo":{
+      "type":"structure",
+      "members":{
+        "CommonName":{
+          "shape":"SMBLdapsCertificateName",
+          "documentation":"<p>The common name (CN) of the certificate subject, or the full subject distinguished name if the subject has no CN.</p>"
+        },
+        "Issuer":{
+          "shape":"SMBLdapsCertificateName",
+          "documentation":"<p>The common name (CN) of the certificate issuer, or the full issuer distinguished name if the issuer has no CN.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Time",
+          "documentation":"<p>The date and time when the certificate expires.</p>"
+        },
+        "ImportedAt":{
+          "shape":"Time",
+          "documentation":"<p>The date and time when the gateway accepted the bundle that contains this certificate. All certificates in one bundle have the same value.</p>"
+        }
+      },
+      "documentation":"<p>Contains the common name, issuer, and expiry of one certificate in the bundle that the gateway stores for LDAPS, and when the gateway accepted that bundle.</p>"
+    },
+    "SMBLdapsCertificateInfoList":{
+      "type":"list",
+      "member":{"shape":"SMBLdapsCertificateInfo"},
+      "max":10,
+      "min":0
+    },
+    "SMBLdapsCertificateName":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "SMBLdapsSettings":{
+      "type":"structure",
+      "members":{
+        "Transport":{
+          "shape":"LdapTransport",
+          "documentation":"<p>The transport set by your last successful <code>UpdateSMBLdapsSettings</code> call: <code>LDAP</code> or <code>LDAPS</code>. It's <code>LDAP</code> if you have never set the transport.</p>"
+        },
+        "Certificates":{
+          "shape":"SMBLdapsCertificateInfoList",
+          "documentation":"<p>One entry for each certificate in the bundle that the gateway stores. This field is absent if the gateway has no stored bundle, or if <code>DescribeSMBSettings</code> can't reach the gateway. The certificate contents are never returned.</p>"
+        }
+      },
+      "documentation":"<p>Describes how an Amazon S3 file gateway communicates with your Active Directory domain controllers, as configured by <code>UpdateSMBLdapsSettings</code>.</p>"
+    },
     "SMBLocalGroups":{
       "type":"structure",
       "members":{
@@ -5340,7 +5421,7 @@
         "FileShareARN":{"shape":"FileShareARN"},
         "Role":{
           "shape":"Role",
-          "documentation":"<p>The ARN of the IAM role used when saving the cache report to Amazon S3.</p>"
+          "documentation":"<p>The ARN of the IAM role used when saving the cache report to Amazon S3.</p> <note> <p>The IAM role you specify must have the following permissions to write objects and stop multipart uploads to the report bucket:</p> <ul> <li> <p> <code>s3:PutObject</code> </p> </li> <li> <p> <code>s3:AbortMultipartUpload</code> </p> </li> </ul> <p>The role must also allow the <code>storagegateway.amazonaws.com</code> service to assume the role using the <code>sts:AssumeRole</code> action.</p> </note>"
         },
         "LocationARN":{
           "shape":"LocationARN",
@@ -5352,7 +5433,7 @@
         },
         "VPCEndpointDNSName":{
           "shape":"DNSHostName",
-          "documentation":"<p>The DNS name of the VPC endpoint associated with the Amazon S3 where you want to save the cache report. Optional.</p>"
+          "documentation":"<p>The DNS name of the VPC endpoint associated with the Amazon S3 bucket where you want to save the cache report. Optional.</p> <note> <p>If your file share uses a VPC endpoint to connect to Amazon S3 for normal operations, we recommend using the same VPC in your <code>StartCacheReport</code> request. Cache report creation will fail if the gateway can't connect to the Amazon S3 bucket for any reason, including invalid VPC configuration.</p> </note>"
         },
         "InclusionFilters":{
           "shape":"CacheReportFilterList",
@@ -5761,6 +5842,12 @@
       "min":1,
       "pattern":"^[-\\.;a-z0-9]+$"
     },
+    "TargetSoftwareVersion":{
+      "type":"string",
+      "max":32,
+      "min":5,
+      "pattern":"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
     "Time":{"type":"timestamp"},
     "TimeoutInSeconds":{
       "type":"integer",
@@ -5938,14 +6025,22 @@
       "type":"structure",
       "required":["GatewayARN"],
       "members":{
-        "GatewayARN":{"shape":"GatewayARN"}
+        "GatewayARN":{"shape":"GatewayARN"},
+        "TargetSoftwareVersion":{
+          "shape":"TargetSoftwareVersion",
+          "documentation":"<p>The available software version that you want to update the gateway to.</p>"
+        }
       },
       "documentation":"<p>A JSON object containing the Amazon Resource Name (ARN) of the gateway to update.</p>"
     },
     "UpdateGatewaySoftwareNowOutput":{
       "type":"structure",
       "members":{
-        "GatewayARN":{"shape":"GatewayARN"}
+        "GatewayARN":{"shape":"GatewayARN"},
+        "TargetSoftwareVersion":{
+          "shape":"TargetSoftwareVersion",
+          "documentation":"<p>The available software version that you want to update the gateway to.</p>"
+        }
       },
       "documentation":"<p>A JSON object containing the Amazon Resource Name (ARN) of the gateway that was updated.</p>"
     },
@@ -6004,7 +6099,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
+          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
         },
         "NFSFileShareDefaults":{
           "shape":"NFSFileShareDefaults",
@@ -6087,7 +6182,7 @@
         },
         "KMSKey":{
           "shape":"KMSKey",
-          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric customer master key (CMK) used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric CMKs. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
+          "documentation":"<p>Optional. The Amazon Resource Name (ARN) of a symmetric KMS key used for Amazon S3 server-side encryption. Storage Gateway does not support asymmetric KMS keys. This value must be set if <code>KMSEncrypted</code> is <code>true</code>, or if <code>EncryptionType</code> is <code>SseKms</code> or <code>DsseKms</code>.</p>"
         },
         "DefaultStorageClass":{
           "shape":"StorageClass",
@@ -6184,6 +6279,36 @@
       "type":"structure",
       "members":{
         "GatewayARN":{"shape":"GatewayARN"}
+      }
+    },
+    "UpdateSMBLdapsSettingsInput":{
+      "type":"structure",
+      "required":[
+        "GatewayARN",
+        "Transport"
+      ],
+      "members":{
+        "GatewayARN":{
+          "shape":"GatewayARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the gateway. Use the <a>ListGateways</a> operation to return a list of gateways for your account and Amazon Web Services Region.</p>"
+        },
+        "Transport":{
+          "shape":"LdapTransport",
+          "documentation":"<p>The transport that the gateway uses to communicate with your Active Directory domain controllers. This parameter has no default, so specify it in every call, including a call that only replaces the bundle.</p> <p>Valid values:</p> <ul> <li> <p> <code>LDAP</code>: The gateway uses LDAP on TCP and UDP port 389.</p> </li> <li> <p> <code>LDAPS</code>: The gateway uses LDAP over TLS on TCP port 636 and validates the domain controller certificate against the CA certificates in the stored bundle and the domain controller's FQDN. A bundle must be included in the request or already stored on the gateway.</p> </li> </ul>"
+        },
+        "LdapsCaCertificateBundle":{
+          "shape":"LdapsCaCertificateBundle",
+          "documentation":"<p>The CA certificates that the gateway trusts when it connects to your domain controllers over LDAPS. If you omit this parameter, the gateway keeps the bundle that it stores. Specify 1 to 10 X.509 certificates in one string of up to 32,768 characters, each as its own PEM certificate block starting on a new line. If the certificate bundle has more than 10 certificates, the request fails with <code>LdapsCertificateInvalid</code>.</p> <p>If you specify this parameter, it replaces the stored bundle. If you specify it with <code>LDAP</code>, the gateway validates and stores it for a later switch to <code>LDAPS</code>. You can't delete a stored bundle. The gateway ignores it while the transport is <code>LDAP</code>.</p> <p>Specify CA certificates, not a domain controller's own certificate, unless the domain controller uses a self-signed certificate. Don't include a private key.</p>"
+        }
+      }
+    },
+    "UpdateSMBLdapsSettingsOutput":{
+      "type":"structure",
+      "members":{
+        "GatewayARN":{
+          "shape":"GatewayARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the gateway that you updated.</p>"
+        }
       }
     },
     "UpdateSMBLocalGroupsInput":{

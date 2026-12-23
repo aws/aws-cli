@@ -2,8 +2,8 @@
 
 The following ``describe-directories`` example displays details about the specified directory. ::
 
-     aws ds describe-directories \
-        --directory-id d-a1b2c3d4e5
+    aws ds describe-directories \
+        --directory-ids d-a1b2c3d4e5
 
 Output::
 
@@ -48,3 +48,5 @@ Output::
             }
         ]
     }
+
+For more information, see `Viewing AWS Managed Microsoft AD directory information <https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_view_directory_info.html>`__ in the *AWS Directory Service Administration Guide*.

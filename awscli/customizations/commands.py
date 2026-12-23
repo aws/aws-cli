@@ -7,12 +7,17 @@ from botocore.compat import OrderedDict
 from botocore.validate import validate_parameters
 
 import awscli
-from awscli.argparser import ArgTableArgParser, SubCommandArgParser
+from awscli.argparser import (
+    ArgTableArgParser,
+    SubCommandArgParser,
+    format_unknown_options_error,
+    get_option_suggestion_candidates,
+)
 from awscli.argprocess import unpack_argument, unpack_cli_arg
 from awscli.arguments import CustomArgument, create_argument_model_from_schema
 from awscli.bcdoc import docevents
 from awscli.clidocs import OperationDocumentEventHandler
-from awscli.commands import CLICommand
+from awscli.commands import CLICommand, call_command, help_requested
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.help import HelpCommand
 from awscli.schema import SchemaTransformer
@@ -49,6 +54,8 @@ class BasicCommand(CLICommand):
 
     """
 
+    # __call__ renders this command's help when --help is given.
+    _HANDLES_HELP_FLAG = True
     # This is the name of your command, so if you want to
     # create an 'aws mycommand ...' command, the NAME would be
     # 'mycommand'
@@ -150,9 +157,16 @@ class BasicCommand(CLICommand):
         )
         if maybe_parsed_subcommand is not None:
             new_args, subcommand_name = maybe_parsed_subcommand
-            return self._subcommand_table[subcommand_name](
-                new_args, parsed_globals
+            return call_command(
+                self._subcommand_table[subcommand_name],
+                new_args,
+                parsed_globals,
             )
+        if help_requested(parsed_globals):
+            # Show help without parsing this command's arguments, so
+            # missing or invalid values can't prevent it and the
+            # command never runs.
+            return self._display_help([], parsed_globals)
         parser = ArgTableArgParser(self.arg_table, self.subcommand_table)
         parsed_args, remaining = parser.parse_known_args(args)
 
@@ -202,7 +216,12 @@ class BasicCommand(CLICommand):
             # function for this top level command.
             if remaining:
                 raise ParamValidationError(
-                    f"Unknown options: {','.join(remaining)}"
+                    format_unknown_options_error(
+                        remaining,
+                        get_option_suggestion_candidates(
+                            self.arg_table, self._session
+                        ),
+                    )
                 )
             rc = self._run_main(parsed_args, parsed_globals)
             if rc is None:
@@ -461,7 +480,14 @@ class BasicDocHandler(OperationDocumentEventHandler):
                 option_str = f"{argument.cli_name} <value> [<value>...]"
             else:
                 option_str = f'{argument.cli_name} <value>'
-            if not (argument.required or argument.positional_arg):
+            # Honor _DOCUMENT_AS_REQUIRED like the parent handler in
+            # clidocs.py does, so a flag documented as [required] under
+            # OPTIONS is not also shown as optional in the synopsis.
+            if not (
+                argument.required
+                or argument.positional_arg
+                or getattr(argument, '_DOCUMENT_AS_REQUIRED', False)
+            ):
                 option_str = f'[{option_str}]'
             doc.writeln(f'{option_str}')
 

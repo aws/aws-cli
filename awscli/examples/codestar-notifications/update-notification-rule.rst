@@ -9,25 +9,21 @@ The following ``update-notification-rule`` example updates a notification rule n
 Contents of ``update.json``::
 
     {
+        "Arn": "arn:aws:codestar-notifications:us-west-2:123456789012:notificationrule/dc82df7a-EXAMPLE",
         "Name": "MyUpdatedNotificationRule",
         "EventTypeIds": [
             "codecommit-repository-branches-and-tags-created"
         ],
-        "Resource": "arn:aws:codecommit:us-east-1:123456789012:MyDemoRepo",
         "Targets": [
             {
                 "TargetType": "SNS",
-                "TargetAddress": "arn:aws:sns:us-east-1:123456789012:MyNotificationTopic"
+                "TargetAddress": "arn:aws:sns:us-west-2:123456789012:MyNotificationTopic"
             }
         ],
         "Status": "ENABLED",
         "DetailType": "FULL"
     }
 
-Output::
-
-    {
-        "Arn": "arn:aws:codestar-notifications:us-east-1:123456789012:notificationrule/dc82df7a-EXAMPLE"
-    }
+This command produces no output.
 
 For more information, see `Edit a notification rule <https://docs.aws.amazon.com/dtconsole/latest/userguide/notification-rule-edit.html>`__ in the *AWS Developer Tools Console User Guide*.

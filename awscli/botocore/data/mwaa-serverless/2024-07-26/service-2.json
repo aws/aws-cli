@@ -15,6 +15,24 @@
     "uid":"mwaa-serverless-2024-07-26"
   },
   "operations":{
+    "CreateAirflowUiUrl":{
+      "name":"CreateAirflowUiUrl",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateAirflowUiUrlRequest"},
+      "output":{"shape":"CreateAirflowUiUrlResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServerException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Creates a launch URL that opens the Apache Airflow UI for your workflows in Amazon Managed Workflows for Apache Airflow Serverless. The UI shows the workflows in your account in the current AWS Region. To start a UI session, open the URL in a browser before it expires.</p> <p>The UI runs with the permissions of the IAM identity that you use to call this operation. You see only the workflows, workflow runs, and logs that the identity can read, and you can start a workflow run only if the identity has permission to start one.</p> <p>The UI session uses the caller's permissions. The session works only from the network address that opened the URL. It ends at <code>SessionExpiresAt</code> or when you sign out from the UI.</p>"
+    },
     "CreateWorkflow":{
       "name":"CreateWorkflow",
       "http":{
@@ -51,7 +69,7 @@
         {"shape":"InternalServerException"},
         {"shape":"OperationTimeoutException"}
       ],
-      "documentation":"<p>Deletes a workflow and all its versions. This operation permanently removes the workflow and cannot be undone. Amazon Managed Workflows for Apache Airflow Serverless ensures that all associated resources are properly cleaned up, including stopping any running executions, removing scheduled triggers, and cleaning up execution history. The deletion process respects the multi-tenant isolation boundaries and ensures that no residual data or configurations remain that could affect other customers or workflows.</p>",
+      "documentation":"<p>Deletes a workflow. By default, this operation deletes the workflow and all of its versions. To delete only a specific version, provide the <code>WorkflowVersion</code> parameter. This operation is permanent and can't be undone.</p>",
       "idempotent":true
     },
     "GetTaskInstance":{
@@ -310,6 +328,23 @@
       "documentation":"<p>You do not have sufficient permission to perform this action.</p>",
       "exception":true
     },
+    "AuthorizedUrlString":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "sensitive":true
+    },
+    "Code":{
+      "type":"structure",
+      "members":{
+        "S3Location":{
+          "shape":"S3Location",
+          "documentation":"<p>The Amazon S3 location of the code artifacts that your workflow tasks use during execution.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the Amazon S3 location of code artifacts that workflows use during execution.</p>",
+      "union":true
+    },
     "ConflictException":{
       "type":"structure",
       "required":[
@@ -331,6 +366,46 @@
       "documentation":"<p>You cannot create a resource that already exists, or the resource is in a state that prevents the requested operation.</p>",
       "exception":true
     },
+    "CreateAirflowUiUrlRequest":{
+      "type":"structure",
+      "members":{
+        "ExpiresInSeconds":{
+          "shape":"ExpiresInSecondsInteger",
+          "documentation":"<p>Specifies the number of seconds that the launch URL stays valid. This value limits only the time to open the URL, not the length of the UI session. The default is 300.</p>"
+        },
+        "SessionDurationInSeconds":{
+          "shape":"SessionDurationInSecondsInteger",
+          "documentation":"<p>Specifies the number of seconds that the UI session lasts, starting from when you call this operation. The default is 43200 (12 hours).</p>"
+        }
+      }
+    },
+    "CreateAirflowUiUrlResponse":{
+      "type":"structure",
+      "required":[
+        "AuthorizedUrl",
+        "SessionId",
+        "UrlExpiresAt",
+        "SessionExpiresAt"
+      ],
+      "members":{
+        "AuthorizedUrl":{
+          "shape":"AuthorizedUrlString",
+          "documentation":"<p>The launch URL that opens the Airflow UI. Open it in a browser before <code>UrlExpiresAt</code>. The UI session uses the permissions of the identity that called this operation.</p>"
+        },
+        "SessionId":{
+          "shape":"SessionIdString",
+          "documentation":"<p>The URL starts a UI session that has this identifier.</p>"
+        },
+        "UrlExpiresAt":{
+          "shape":"TimestampValue",
+          "documentation":"<p>The launch URL stops being valid at this time. The value is in ISO 8601 date-time format.</p>"
+        },
+        "SessionExpiresAt":{
+          "shape":"TimestampValue",
+          "documentation":"<p>The UI session ends at this time. The value is in ISO 8601 date-time format. After this time, create a new URL to open the UI again.</p>"
+        }
+      }
+    },
     "CreateWorkflowRequest":{
       "type":"structure",
       "required":[
@@ -351,6 +426,10 @@
         "DefinitionS3Location":{
           "shape":"DefinitionS3Location",
           "documentation":"<p>The Amazon S3 location where the workflow definition file is stored. This must point to a valid YAML file that defines the workflow structure using supported Amazon Web Services operators and tasks. Amazon Managed Workflows for Apache Airflow Serverless takes a snapshot of the definition at creation time, so subsequent changes to the Amazon S3 object will not affect the workflow unless you create a new version. In your YAML definition, include task dependencies, scheduling information, and operator configurations that are compatible with the Amazon Managed Workflows for Apache Airflow Serverless execution environment.</p>"
+        },
+        "Code":{
+          "shape":"Code",
+          "documentation":"<p>The location of code artifacts in Amazon S3 for the workflow. The service copies the code from this location at the time of the request.</p>"
         },
         "RoleArn":{
           "shape":"RoleARN",
@@ -376,6 +455,10 @@
           "shape":"NetworkConfiguration",
           "documentation":"<p>Network configuration for the workflow execution environment, including VPC security groups and subnets for secure network access. When specified, Amazon Managed Workflows for Apache Airflow Serverless deploys ECS worker tasks in your customer VPC to provide secure connectivity to your resources. If not specified, tasks run in the service's default worker VPC with network isolation from other customers. This configuration enables secure access to VPC-only resources like RDS databases or private endpoints.</p>"
         },
+        "Environment":{
+          "shape":"Environment",
+          "documentation":"<p>The environment variables to set for tasks in the workflow. If you don't specify this parameter, the workflow has no environment variables.</p>"
+        },
         "Tags":{
           "shape":"Tags",
           "documentation":"<p>A map of tags to assign to the workflow resource. Tags are key-value pairs that are used for resource organization and cost allocation.</p>"
@@ -383,6 +466,10 @@
         "TriggerMode":{
           "shape":"GenericString",
           "documentation":"<p>The trigger mode for the workflow execution.</p>"
+        },
+        "OnBehalfOf":{
+          "shape":"OnBehalfOfIdentity",
+          "documentation":"<p>Specifies whether scheduled runs of the workflow carry your identity context in addition to the execution role. Identity context is information about your user identity that Amazon Web Services propagates with your credentials, for example when you sign in through IAM Identity Center. Specify one of the following values:</p> <ul> <li> <p> <code>EXECUTION_ROLE</code> – If you specify this value, scheduled runs use only the execution role that you specify in <code>RoleArn</code>. This is the default value.</p> </li> <li> <p> <code>ORIGIN_IDENTITY</code> – If you specify this value, scheduled runs use the execution role that you specify in <code>RoleArn</code>, with your identity context attached. To use this value, the workflow definition must include a schedule. The credentials that you sign the request with must also include identity context.</p> </li> </ul> <p>If you don't specify this parameter, scheduled runs use <code>EXECUTION_ROLE</code>.</p>"
         }
       }
     },
@@ -437,7 +524,7 @@
         },
         "VersionId":{
           "shape":"String",
-          "documentation":"<p>Optional. The version ID of the workflow definition file in Amazon S3. If not specified, the latest version is used.</p>"
+          "documentation":"<p>Optional. The version ID of the workflow definition file in Amazon S3. If you don't specify a version, we use the latest version.</p>"
         }
       },
       "documentation":"<p>Specifies the Amazon S3 location of a workflow definition file. This structure contains the bucket name, object key, and optional version ID for the workflow definition. Amazon Managed Workflows for Apache Airflow Serverless takes a snapshot of the definition file at the time of workflow creation or update, ensuring that the workflow behavior remains consistent even if the source file is modified. The definition must be a valid YAML file that uses supported Amazon Web Services operators and Amazon Managed Workflows for Apache Airflow Serverless syntax.</p>"
@@ -507,11 +594,46 @@
       "type":"integer",
       "box":true
     },
+    "Environment":{
+      "type":"structure",
+      "members":{
+        "Variables":{
+          "shape":"EnvironmentVariablesMap",
+          "documentation":"<p>A map of environment variable names to values. Your workflow tasks use these variables while they run. You can specify up to 50 environment variables. Each name must be between 1 and 128 characters, start with a letter, and contain only letters, numbers, and underscores. Each value can be up to 255 characters.</p> <p>Names that start with <code>AWS_</code> or <code>AIRFLOW__</code> are reserved. You can use the following Apache Airflow secrets backend settings, which are exceptions:</p> <ul> <li> <p> <code>AIRFLOW__WORKERS__SECRETS_BACKEND</code> – The secrets backend class that workers use.</p> </li> <li> <p> <code>AIRFLOW__WORKERS__SECRETS_BACKEND_KWARGS</code> – The keyword arguments for the secrets backend, as a JSON string.</p> </li> <li> <p> <code>AIRFLOW__WORKERS__SECRETS_BACKEND_KWARG__*</code> – Names with this prefix, for additional secrets backend configuration.</p> </li> </ul> <p>If you set <code>EncryptionConfiguration</code> to use a customer managed AWS KMS key, we encrypt the environment variables with that key. Otherwise, we store them with default encryption at rest.</p>"
+        }
+      },
+      "documentation":"<p>Contains the environment variables that tasks in a workflow use during execution.</p>"
+    },
+    "EnvironmentVariableKey":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[a-zA-Z][a-zA-Z0-9_]*"
+    },
+    "EnvironmentVariableValue":{
+      "type":"string",
+      "max":255,
+      "min":0,
+      "sensitive":true
+    },
+    "EnvironmentVariablesMap":{
+      "type":"map",
+      "key":{"shape":"EnvironmentVariableKey"},
+      "value":{"shape":"EnvironmentVariableValue"},
+      "max":50,
+      "min":0
+    },
     "ErrorMessage":{
       "type":"string",
       "max":2048,
       "min":1,
       "pattern":".*"
+    },
+    "ExpiresInSecondsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":300,
+      "min":5
     },
     "GenericMap":{
       "type":"map",
@@ -678,9 +800,17 @@
           "shape":"DefinitionS3Location",
           "documentation":"<p>The Amazon S3 location of the workflow definition file.</p>"
         },
+        "Code":{
+          "shape":"Code",
+          "documentation":"<p>The Amazon S3 location of the code artifacts provided during workflow creation or update.</p>"
+        },
+        "CodeSnapshottedAt":{
+          "shape":"TimestampValue",
+          "documentation":"<p>The time at which the code artifacts were copied for this workflow, in ISO 8601 date-time format.</p>"
+        },
         "ScheduleConfiguration":{
           "shape":"ScheduleConfiguration",
-          "documentation":"<p>The schedule configuration for the workflow, including cron expressions for automated execution. Amazon Managed Workflows for Apache Airflow Serverless uses EventBridge Scheduler for cost-effective, timezone-aware scheduling. When a workflow includes schedule information in its YAML definition, the service automatically configures the appropriate triggers for automated execution. Only one version of a workflow can have an active schedule at any given time.</p>"
+          "documentation":"<p>The schedule configuration for the workflow. Only one version of a workflow can have an active schedule at any given time.</p>"
         },
         "RoleArn":{
           "shape":"RoleARN",
@@ -690,6 +820,10 @@
           "shape":"NetworkConfiguration",
           "documentation":"<p>The network configuration for the workflow execution environment.</p>"
         },
+        "Environment":{
+          "shape":"Environment",
+          "documentation":"<p>The environment variables that tasks in the workflow use during execution.</p>"
+        },
         "TriggerMode":{
           "shape":"GenericString",
           "documentation":"<p>The trigger mode for the workflow execution.</p>"
@@ -697,6 +831,14 @@
         "WorkflowDefinition":{
           "shape":"GenericString",
           "documentation":"<p>The workflow definition content.</p>"
+        },
+        "OnBehalfOf":{
+          "shape":"OnBehalfOfDetails",
+          "documentation":"<p>Details about the identity context that scheduled runs of the workflow carry in addition to the execution role. Amazon Managed Workflows for Apache Airflow Serverless returns this field only when the workflow has <code>OnBehalfOf</code> set to <code>ORIGIN_IDENTITY</code>.</p>"
+        },
+        "IdentityContextStatus":{
+          "shape":"IdentityContextStatus",
+          "documentation":"<p>The status of the identity context that scheduled runs of the workflow carry. Amazon Managed Workflows for Apache Airflow Serverless returns this field only when the workflow has <code>OnBehalfOf</code> set to <code>ORIGIN_IDENTITY</code>.</p>"
         }
       }
     },
@@ -743,6 +885,10 @@
         "RunDetail":{
           "shape":"WorkflowRunDetail",
           "documentation":"<p>Detailed information about the workflow run execution, including timing, status, and task instances.</p>"
+        },
+        "OnBehalfOf":{
+          "shape":"OnBehalfOfDetails",
+          "documentation":"<p>Details about the identity context that the workflow run carries in addition to the execution role. Amazon Managed Workflows for Apache Airflow Serverless returns this field only for runs that execute with identity context, such as scheduled runs of a workflow that has <code>OnBehalfOf</code> set to <code>ORIGIN_IDENTITY</code>. A run that you start with credentials that include identity context can also return this field, whatever the <code>OnBehalfOf</code> value of the workflow is.</p>"
         }
       }
     },
@@ -757,6 +903,31 @@
       "max":128,
       "min":1,
       "pattern":"[\\x21-\\x7E]+"
+    },
+    "IdentityContextStatus":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"IdentityContextStatusValue",
+          "documentation":"<p>The identity context has one of the following statuses:</p> <ul> <li> <p> <code>ACTIVE</code> – Scheduled runs can carry the identity context.</p> </li> <li> <p> <code>EXPIRED</code> – Scheduled runs can't carry the identity context, and they fail until you update the workflow with <code>OnBehalfOf</code> set to <code>ORIGIN_IDENTITY</code> again. Sign the update request with credentials that include the identity context that you want scheduled runs to carry.</p> </li> </ul>"
+        },
+        "Reason":{
+          "shape":"String",
+          "documentation":"<p>This message explains why <code>Status</code> is <code>EXPIRED</code>, for example because the identity context reached its maximum lifetime or was revoked. Amazon Managed Workflows for Apache Airflow Serverless returns this field only when <code>Status</code> is <code>EXPIRED</code>.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"TimestampValue",
+          "documentation":"<p>This value is the latest time that scheduled runs can carry the identity context, in ISO 8601 date-time format. Amazon Managed Workflows for Apache Airflow Serverless can't renew the identity context past this time. For IAM Identity Center users, the background session duration that you configure sets this limit. To extend it, update the workflow with <code>OnBehalfOf</code> set to <code>ORIGIN_IDENTITY</code> again.</p>"
+        }
+      },
+      "documentation":"<p>Describes whether scheduled runs of a workflow version can still carry the identity context from the request that created that version. Amazon Managed Workflows for Apache Airflow Serverless returns this information only for workflows that have <code>OnBehalfOf</code> set to <code>ORIGIN_IDENTITY</code>.</p>"
+    },
+    "IdentityContextStatusValue":{
+      "type":"string",
+      "enum":[
+        "ACTIVE",
+        "EXPIRED"
+      ]
     },
     "Integer":{
       "type":"integer",
@@ -992,6 +1163,31 @@
       "value":{"shape":"Document"},
       "sensitive":true
     },
+    "OnBehalfOfDetails":{
+      "type":"structure",
+      "members":{
+        "Subject":{
+          "shape":"OnBehalfOfPrincipalString",
+          "documentation":"<p>The display identifier from the identity context that the workflow or workflow run carries, such as an email address or user ID.</p>"
+        }
+      },
+      "documentation":"<p>Describes the identity context that a workflow or workflow run carries in addition to the execution role. For a workflow, Amazon Managed Workflows for Apache Airflow Serverless returns this information only when the workflow has <code>OnBehalfOf</code> set to <code>ORIGIN_IDENTITY</code>. For a workflow run, Amazon Managed Workflows for Apache Airflow Serverless returns this information only when the run executes with identity context, whatever the <code>OnBehalfOf</code> value of the workflow is.</p>"
+    },
+    "OnBehalfOfIdentity":{
+      "type":"string",
+      "documentation":"<p>Specifies whether scheduled runs of a workflow carry identity context in addition to the execution role.</p>",
+      "enum":[
+        "EXECUTION_ROLE",
+        "ORIGIN_IDENTITY"
+      ]
+    },
+    "OnBehalfOfPrincipalString":{
+      "type":"string",
+      "documentation":"<p>Display-safe identifier of the identity that scheduled runs execute as. May be an email or user id, so it is marked sensitive.</p>",
+      "max":2048,
+      "min":1,
+      "sensitive":true
+    },
     "OperationTimeoutException":{
       "type":"structure",
       "members":{
@@ -1057,15 +1253,52 @@
         "SCHEDULED"
       ]
     },
+    "S3Location":{
+      "type":"structure",
+      "required":[
+        "Bucket",
+        "ObjectKey"
+      ],
+      "members":{
+        "Bucket":{
+          "shape":"S3LocationBucketString",
+          "documentation":"<p>The name of the Amazon S3 bucket.</p>"
+        },
+        "ObjectKey":{
+          "shape":"S3LocationObjectKeyString",
+          "documentation":"<p>The key of the code artifact within the Amazon S3 bucket.</p>"
+        },
+        "VersionId":{
+          "shape":"S3LocationVersionIdString",
+          "documentation":"<p>Specifies the version ID of the object in Amazon S3. If you don't specify a version, we use the latest version.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the Amazon S3 location of code artifacts that workflows use during execution.</p>"
+    },
+    "S3LocationBucketString":{
+      "type":"string",
+      "max":63,
+      "min":3
+    },
+    "S3LocationObjectKeyString":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "S3LocationVersionIdString":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
     "ScheduleConfiguration":{
       "type":"structure",
       "members":{
         "CronExpression":{
           "shape":"String",
-          "documentation":"<p>A cron expression that defines when the workflow is automatically executed. Uses standard cron syntax.</p>"
+          "documentation":"<p>The schedule expression that determines when the workflow runs, as specified in the <code>schedule</code> parameter of the workflow's YAML definition. You can specify one of the following types of schedule expressions:</p> <ul> <li> <p>Apache Airflow cron expression – Five fields, such as <code>0 12 1 * *</code>.</p> </li> <li> <p>Apache Airflow schedule preset – <code>@hourly</code>, <code>@daily</code>, <code>@weekly</code>, <code>@monthly</code>, <code>@yearly</code>, or <code>@annually</code>.</p> </li> <li> <p>EventBridge Scheduler rate expression – For example, <code>rate(5 minutes)</code>. Supported units are minutes, hours, and days.</p> </li> <li> <p>EventBridge Scheduler cron expression – Six fields, such as <code>cron(0 12 * * ? *)</code>.</p> </li> </ul> <p>In a cron expression, specify either a day-of-month or a day-of-week, not both.</p>"
         }
       },
-      "documentation":"<p>The configuration to use to schedule automated workflow execution using cron expressions. Amazon Managed Workflows for Apache Airflow Serverless integrates with EventBridge Scheduler to provide cost-effective, timezone-aware scheduling capabilities. The service supports both time-based and event-based scheduling (event-based scheduling available post-GA). When a workflow definition includes scheduling information, Amazon Managed Workflows for Apache Airflow Serverless automatically configures the appropriate triggers and ensures only one version of a workflow has an active schedule at any time.</p>"
+      "documentation":"<p>Contains the configuration used to schedule automated workflow execution. Only one version of a workflow can have an active schedule at any time.</p>"
     },
     "SecurityGroupIds":{
       "type":"list",
@@ -1108,6 +1341,19 @@
       "documentation":"<p>The request exceeds the service quota for Amazon Managed Workflows for Apache Airflow Serverless resources. This can occur when you attempt to create more workflows than allowed, exceed concurrent workflow run limits, or surpass task execution limits. Amazon Managed Workflows for Apache Airflow Serverless implements admission control using DynamoDB-based counters to manage resource utilization across the multi-tenant environment. Contact Amazon Web Services Support to request quota increases if you need higher limits for your use case.</p>",
       "exception":true
     },
+    "SessionDurationInSecondsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":43200,
+      "min":1
+    },
+    "SessionIdString":{
+      "type":"string",
+      "max":32,
+      "min":32,
+      "pattern":"[a-z0-9]{32}",
+      "sensitive":true
+    },
     "StartWorkflowRunRequest":{
       "type":"structure",
       "required":["WorkflowArn"],
@@ -1127,7 +1373,7 @@
         },
         "WorkflowVersion":{
           "shape":"VersionId",
-          "documentation":"<p>Optional. The specific version of the workflow to execute. If not specified, the latest version is used.</p>"
+          "documentation":"<p>Optional. The specific version of the workflow to execute. If you don't specify a version, we use the latest version.</p>"
         }
       }
     },
@@ -1240,7 +1486,7 @@
       "type":"string",
       "max":1011,
       "min":1,
-      "pattern":"arn:aws(?:-(?:cn|us-gov|iso|iso-b|iso-e|iso-f))?:airflow-serverless:([a-z]{2}-[a-z]+-[0-9]{1}):([0-9]{12}):workflow/([a-zA-Z0-9][a-zA-Z0-9\\.\\-_]{0,254}-[a-zA-Z0-9]{10})"
+      "pattern":"arn:aws(?:-(?:cn|us-gov|iso|iso-b|iso-e|iso-f))?:airflow-serverless:([a-z]{2}-(?:[a-z]+-)+[0-9]{1}):([0-9]{12}):workflow/([a-zA-Z0-9][a-zA-Z0-9\\.\\-_]{0,254}-[a-zA-Z0-9]{10})"
     },
     "Tags":{
       "type":"map",
@@ -1377,6 +1623,10 @@
           "shape":"DefinitionS3Location",
           "documentation":"<p>The Amazon S3 location where the updated workflow definition file is stored.</p>"
         },
+        "Code":{
+          "shape":"Code",
+          "documentation":"<p>The location of code artifacts in Amazon S3 for the updated workflow. The service copies the code from this location at the time of the request.</p>"
+        },
         "RoleArn":{
           "shape":"RoleARN",
           "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that Amazon Managed Workflows for Apache Airflow Serverless assumes when it executes the updated workflow.</p>"
@@ -1397,9 +1647,17 @@
           "shape":"NetworkConfiguration",
           "documentation":"<p>Updated network configuration for the workflow execution environment.</p>"
         },
+        "Environment":{
+          "shape":"Environment",
+          "documentation":"<p>The environment variables to set for tasks in the workflow.</p> <important> <p>The variables that you specify replace all existing environment variables for the workflow. If you don't specify this parameter, the workflow has no environment variables. To keep existing environment variables, include them in the request.</p> </important>"
+        },
         "TriggerMode":{
           "shape":"GenericString",
           "documentation":"<p>The trigger mode for the workflow execution.</p>"
+        },
+        "OnBehalfOf":{
+          "shape":"OnBehalfOfIdentity",
+          "documentation":"<p>Specifies whether scheduled runs of the new workflow version carry your identity context in addition to the execution role. Identity context is information about your user identity that Amazon Web Services propagates with your credentials, for example when you sign in through IAM Identity Center. Specify one of the following values:</p> <ul> <li> <p> <code>EXECUTION_ROLE</code> – If you specify this value, scheduled runs use only the execution role that you specify in <code>RoleArn</code>.</p> </li> <li> <p> <code>ORIGIN_IDENTITY</code> – If you specify this value, scheduled runs use the execution role that you specify in <code>RoleArn</code>, with your identity context attached. To use this value, the workflow definition must include a schedule. The credentials that you sign the request with must also include identity context.</p> </li> </ul> <important> <p>If you don't specify this parameter, the new workflow version uses <code>EXECUTION_ROLE</code>, and its scheduled runs no longer carry your identity context. To keep your identity context attached to scheduled runs, specify <code>ORIGIN_IDENTITY</code> again. Scheduled runs of the new version then carry the identity context from your update request.</p> </important>"
         }
       }
     },
@@ -1490,7 +1748,7 @@
       "type":"string",
       "max":2048,
       "min":1,
-      "pattern":"arn:aws(?:-(?:cn|us-gov|iso|iso-b|iso-e|iso-f))?:airflow-serverless:([a-z]{2}-[a-z]+-[0-9]{1}):([0-9]{12}):workflow/([a-zA-Z0-9][a-zA-Z0-9\\.\\-_]{0,254}-[a-zA-Z0-9]{10})"
+      "pattern":"arn:aws(?:-(?:cn|us-gov|iso|iso-b|iso-e|iso-f))?:airflow-serverless:([a-z]{2}-(?:[a-z]+-)+[0-9]{1}):([0-9]{12}):workflow/([a-zA-Z0-9][a-zA-Z0-9\\.\\-_]{0,254}-[a-zA-Z0-9]{10})"
     },
     "WorkflowRunDetail":{
       "type":"structure",

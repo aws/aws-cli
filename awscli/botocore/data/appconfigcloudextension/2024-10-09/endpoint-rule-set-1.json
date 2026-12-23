@@ -1,0 +1,40 @@
+{
+    "version": "1.0",
+    "parameters": {
+        "Endpoint": {
+            "builtIn": "SDK::Endpoint",
+            "required": false,
+            "documentation": "The extension's endpoint on the Cloud Extensions runtime, including its path, such as http://localhost:5333/appconfig.",
+            "type": "String"
+        }
+    },
+    "rules": [
+        {
+            "documentation": "Use the endpoint the caller set.",
+            "conditions": [
+                {
+                    "fn": "isSet",
+                    "argv": [
+                        {
+                            "ref": "Endpoint"
+                        }
+                    ]
+                }
+            ],
+            "endpoint": {
+                "url": {
+                    "ref": "Endpoint"
+                }
+            },
+            "type": "endpoint"
+        },
+        {
+            "documentation": "Otherwise call the runtime on this host, on its default port.",
+            "conditions": [],
+            "endpoint": {
+                "url": "http://localhost:5333/appconfig"
+            },
+            "type": "endpoint"
+        }
+    ]
+}

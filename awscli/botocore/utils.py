@@ -25,6 +25,7 @@ import re
 import secrets
 import socket
 import string
+import threading
 import time
 import uuid
 import warnings
@@ -78,6 +79,8 @@ from botocore.exceptions import (
     UnsupportedS3ControlArnError,
     UnsupportedS3ControlConfigurationError,
 )
+from botocore.service_module_names import SERVICE_MODULE_NAMES
+from botocore.useragent import register_feature_id
 from dateutil.tz import tzutc
 from urllib3.exceptions import LocationParseError
 
@@ -96,6 +99,9 @@ RETRYABLE_HTTP_ERRORS = (
     EndpointConnectionError,
     ConnectionClosedError,
     ConnectTimeoutError,
+)
+INVALID_CREDENTIAL_ERROR_CODES = frozenset(
+    ('ExpiredToken', 'ExpiredTokenException')
 )
 S3_ACCELERATE_WHITELIST = ['dualstack']
 
@@ -167,6 +173,18 @@ def ensure_boolean(val):
         return False
 
 
+def get_parsed_error_code(parsed_response):
+    """Return the error code from a parsed response, or ``None``.
+
+    Some operations model an ``Error`` output member that isn't the error
+    structure (e.g. a string), so anything but a dict is ignored.
+    """
+    error = (parsed_response or {}).get('Error')
+    if not isinstance(error, dict):
+        return None
+    return error.get('Code')
+
+
 def resolve_imds_endpoint_mode(session):
     """Resolving IMDS endpoint mode to either IPv6 or IPv4.
 
@@ -216,20 +234,33 @@ def has_header(header_name, headers):
         return header_name.lower() in [key.lower() for key in headers.keys()]
 
 
+_TABLED_MODULE_NAMES = frozenset(SERVICE_MODULE_NAMES.values())
+
+
 def get_service_module_name(service_model):
     """Returns the module name for a service
 
-    This is the value used in both the documentation and client class name
+    This is the value used in both the documentation and client class name.
+
+    The name is taken from ``SERVICE_MODULE_NAMES`` when the ``serviceId``
+    has an entry there, otherwise derived from the ``serviceId`` itself.
+
+    :raises ValueError: if the derived name is already used by an entry in
+        ``SERVICE_MODULE_NAMES``.
     """
-    name = service_model.metadata.get(
-        'serviceAbbreviation',
-        service_model.metadata.get(
-            'serviceFullName', service_model.service_name
-        ),
-    )
-    name = name.replace('Amazon', '')
-    name = name.replace('AWS', '')
-    name = re.sub(r'\W+', '', name)
+    service_id = service_model.metadata.get('serviceId')
+    if service_id is None:
+        return service_model.service_name
+    if service_id in SERVICE_MODULE_NAMES:
+        return SERVICE_MODULE_NAMES[service_id]
+    name = re.sub(r'\W+', '', service_id)
+    if name in _TABLED_MODULE_NAMES:
+        raise ValueError(
+            f'serviceId {service_id!r} derives the module name {name!r}, '
+            f'which is already used by another service in '
+            f'SERVICE_MODULE_NAMES. Record a different name for '
+            f'{service_id!r} in that table.'
+        )
     return name
 
 
@@ -327,6 +358,18 @@ class _RetriesExceededError(Exception):
     """Internal exception used when the number of retries are exceeded."""
 
     pass
+
+
+class _IMDSCredentialsUnavailable(dict):
+    """The result when IMDS returns no credentials, with the reason why.
+
+    It behaves like an empty dict, so existing checks for missing credentials
+    still work. A failed refresh uses the reason in the warning it logs.
+    """
+
+    def __init__(self, reason):
+        super().__init__()
+        self.reason = reason
 
 
 class BadIMDSRequestError(Exception):
@@ -466,6 +509,7 @@ class IMDSFetcher:
         if token is not None:
             headers['x-aws-ec2-metadata-token'] = token
         self._add_user_agent(headers)
+        last_failure = None
         for i in range(self._num_attempts):
             try:
                 request = botocore.awsrequest.AWSRequest(
@@ -474,6 +518,9 @@ class IMDSFetcher:
                 response = self._session.send(request.prepare())
                 if not retry_func(response):
                     return response
+                last_failure = f'HTTP {response.status_code}'
+                if response.status_code == 200:
+                    last_failure += ' with an empty or invalid body'
             except RETRYABLE_HTTP_ERRORS as e:
                 logger.debug(
                     "Caught retryable HTTP exception while making metadata "
@@ -482,7 +529,11 @@ class IMDSFetcher:
                     e,
                     exc_info=True,
                 )
-        raise self._RETRIES_EXCEEDED_ERROR_CLS()
+                last_failure = str(e)
+        error = self._RETRIES_EXCEEDED_ERROR_CLS()
+        # Attach the last failure so callers can report why the request failed.
+        error.last_failure = last_failure
+        raise error
 
     def _add_user_agent(self, headers):
         if self._user_agent is not None:
@@ -536,6 +587,17 @@ class InstanceMetadataFetcher(IMDSFetcher):
     ]
 
     def retrieve_iam_role_credentials(self):
+        # Extends expiry so callers using this fetcher directly keep static
+        # stability during IMDS outages. InstanceMetadataProvider calls
+        # _retrieve_iam_role_credentials instead, since its credentials
+        # already provide static stability.
+        credentials = self._retrieve_iam_role_credentials()
+        if not credentials:
+            return {}
+        self._evaluate_expiration(credentials)
+        return credentials
+
+    def _retrieve_iam_role_credentials(self):
         try:
             token = self._fetch_metadata_token()
             role_name = self._get_iam_role(token)
@@ -548,7 +610,6 @@ class InstanceMetadataFetcher(IMDSFetcher):
                     'token': credentials['Token'],
                     'expiry_time': credentials['Expiration'],
                 }
-                self._evaluate_expiration(credentials)
                 return credentials
             else:
                 # IMDS can return a 200 response that has a JSON formatted
@@ -565,16 +626,32 @@ class InstanceMetadataFetcher(IMDSFetcher):
                         'credentials: %s.',
                         credentials,
                     )
-                return {}
-        except self._RETRIES_EXCEEDED_ERROR_CLS:
+                    return _IMDSCredentialsUnavailable(
+                        f"IMDS returned {credentials['Code']}: "
+                        f"{credentials['Message']}"
+                    )
+                missing = [
+                    field
+                    for field in self._REQUIRED_CREDENTIAL_FIELDS
+                    if field not in credentials
+                ]
+                return _IMDSCredentialsUnavailable(
+                    f"IMDS response did not contain: {', '.join(missing)}"
+                )
+        except self._RETRIES_EXCEEDED_ERROR_CLS as e:
             logger.debug(
                 "Max number of attempts exceeded (%s) when "
                 "attempting to retrieve data from metadata service.",
                 self._num_attempts,
             )
+            reason = f'IMDS request failed after {self._num_attempts} attempts'
+            last_failure = getattr(e, 'last_failure', None)
+            if last_failure:
+                reason += f', last failure: {last_failure}'
+            return _IMDSCredentialsUnavailable(reason)
         except BadIMDSRequestError as e:
             logger.debug("Bad IMDS request: %s", e.request)
-        return {}
+            return _IMDSCredentialsUnavailable('IMDS rejected the request')
 
     def _get_iam_role(self, token=None):
         return self._get_request(
@@ -1483,10 +1560,15 @@ class S3ExpressIdentityCache(IdentityCache):
     def __init__(self, client, credential_cls):
         self._client = client
         self._credential_cls = credential_cls
+        self._lock = threading.Lock()
 
     @functools.lru_cache(maxsize=100)
-    def get_credentials(self, bucket):
+    def _get_credentials_cached(self, bucket):
         return super().get_credentials(bucket=bucket)
+
+    def get_credentials(self, bucket):
+        with self._lock:
+            return self._get_credentials_cached(bucket)
 
     def build_refresh_callback(self, bucket):
         def refresher():
@@ -1576,7 +1658,7 @@ class S3RegionRedirectorv2:
     """
 
     def __init__(self, endpoint_bridge, client, cache=None):
-        self._cache = cache or {}
+        self._cache = {} if cache is None else cache
         self._client = weakref.proxy(client)
 
     def register(self, event_emitter=None):
@@ -1616,48 +1698,13 @@ class S3RegionRedirectorv2:
             )
             return
 
-        error = response[1].get('Error', {})
-        error_code = error.get('Code')
-        response_metadata = response[1].get('ResponseMetadata', {})
-
-        # We have to account for 400 responses because
-        # if we sign a Head* request with the wrong region,
-        # we'll get a 400 Bad Request but we won't get a
-        # body saying it's an "AuthorizationHeaderMalformed".
-        is_special_head_object = (
-            error_code in ('301', '400') and operation.name == 'HeadObject'
-        )
-        is_special_head_bucket = (
-            error_code in ('301', '400')
-            and operation.name == 'HeadBucket'
-            and 'x-amz-bucket-region'
-            in response_metadata.get('HTTPHeaders', {})
-        )
-        is_wrong_signing_region = (
-            error_code == 'AuthorizationHeaderMalformed' and 'Region' in error
-        )
-        is_redirect_status = response[0] is not None and response[
-            0
-        ].status_code in (301, 302, 307)
-        is_permanent_redirect = error_code == 'PermanentRedirect'
-        is_opt_in_region_redirect = (
-            error_code == 'IllegalLocationConstraintException'
-            and operation.name != 'CreateBucket'
-        )
-        if not any(
-            [
-                is_special_head_object,
-                is_wrong_signing_region,
-                is_permanent_redirect,
-                is_special_head_bucket,
-                is_redirect_status,
-                is_opt_in_region_redirect,
-            ]
-        ):
+        bucket = redirect_ctx.get('bucket')
+        if bucket is None:
+            return
+        if not self.is_redirect_response(response, operation):
             return
 
-        bucket = request_dict['context']['s3_redirect']['bucket']
-        client_region = request_dict['context'].get('client_region')
+        client_region = request_dict.get('context', {}).get('client_region')
         new_region = self.get_bucket_region(bucket, response)
 
         if new_region is None:
@@ -1699,8 +1746,59 @@ class S3RegionRedirectorv2:
                 **signing_context,
             }
 
+        register_feature_id('S3_REDIRECT')
+
         # Return 0 so it doesn't wait to retry
         return 0
+
+    def get_redirect_region(self, bucket, response, operation):
+        """Return the region a response redirects a bucket to, if any."""
+        if bucket is None or ArnParser.is_arn(bucket):
+            return None
+        if not self.is_redirect_response(response, operation):
+            return None
+        return self.get_bucket_region(bucket, response)
+
+    def is_redirect_response(self, response, operation):
+        """Return whether a response says the bucket is in another region."""
+        error = response[1].get('Error', {})
+        error_code = error.get('Code')
+        response_metadata = response[1].get('ResponseMetadata', {})
+
+        # We have to account for 400 responses because
+        # if we sign a Head* request with the wrong region,
+        # we'll get a 400 Bad Request but we won't get a
+        # body saying it's an "AuthorizationHeaderMalformed".
+        is_special_head_object = (
+            error_code in ('301', '400') and operation.name == 'HeadObject'
+        )
+        is_special_head_bucket = (
+            error_code in ('301', '400')
+            and operation.name == 'HeadBucket'
+            and 'x-amz-bucket-region'
+            in response_metadata.get('HTTPHeaders', {})
+        )
+        is_wrong_signing_region = (
+            error_code == 'AuthorizationHeaderMalformed' and 'Region' in error
+        )
+        is_redirect_status = response[0] is not None and response[
+            0
+        ].status_code in (301, 302, 307)
+        is_permanent_redirect = error_code == 'PermanentRedirect'
+        is_opt_in_region_redirect = (
+            error_code == 'IllegalLocationConstraintException'
+            and operation.name != 'CreateBucket'
+        )
+        return any(
+            [
+                is_special_head_object,
+                is_wrong_signing_region,
+                is_permanent_redirect,
+                is_special_head_bucket,
+                is_redirect_status,
+                is_opt_in_region_redirect,
+            ]
+        )
 
     def get_bucket_region(self, bucket, response):
         """
@@ -1752,6 +1850,7 @@ class S3RegionRedirectorv2:
         if bucket is not None and bucket in self._cache:
             new_region = self._cache.get(bucket)
             builtins['AWS::Region'] = new_region
+            register_feature_id('S3_REDIRECT')
 
     def annotate_request_context(self, params, context, **kwargs):
         """Store the bucket name in context for later use when redirecting.
@@ -3411,13 +3510,22 @@ class SSOTokenFetcher(BaseSSOTokenFetcher):
             authorization['interval'] = response['interval']
         return authorization
 
-    def _poll_for_token(self, start_url, session_name, registration_scopes):
+    def _poll_for_token(
+        self,
+        start_url,
+        session_name,
+        registration_scopes,
+        resolved_start_url=None,
+    ):
+        resolved_start_url = resolved_start_url or start_url
         registration = self._registration(
             start_url,
             session_name,
             registration_scopes,
         )
-        authorization = self._authorize_client(start_url, registration)
+        authorization = self._authorize_client(
+            resolved_start_url, registration
+        )
 
         interval = authorization.get('interval', self._DEFAULT_INTERVAL)
 
@@ -3491,7 +3599,9 @@ class SSOTokenFetcher(BaseSSOTokenFetcher):
         force_refresh,
         registration_scopes,
         session_name,
+        resolved_start_url=None,
     ):
+        resolved_start_url = resolved_start_url or start_url
         cache_key = self._token_cache_key(start_url, session_name)
         # Only obey the token cache if we are not forcing a refresh.
         if not force_refresh and cache_key in self._cache:
@@ -3504,6 +3614,7 @@ class SSOTokenFetcher(BaseSSOTokenFetcher):
             start_url,
             session_name,
             registration_scopes,
+            resolved_start_url=resolved_start_url,
         )
         self._cache[cache_key] = token
         return token
@@ -3514,12 +3625,14 @@ class SSOTokenFetcher(BaseSSOTokenFetcher):
         force_refresh=False,
         registration_scopes=None,
         session_name=None,
+        resolved_start_url=None,
     ):
         return self._token(
             start_url,
             force_refresh,
             registration_scopes,
             session_name,
+            resolved_start_url=resolved_start_url,
         )
 
 
@@ -3590,7 +3703,9 @@ class SSOTokenFetcherAuth(BaseSSOTokenFetcher):
         session_name,
         scopes,
         force_refresh=False,
+        resolved_start_url=None,
     ):
+        resolved_start_url = resolved_start_url or start_url
         cache_key = self._registration_cache_key(
             start_url,
             session_name,
@@ -3607,7 +3722,7 @@ class SSOTokenFetcherAuth(BaseSSOTokenFetcher):
             session_name,
             scopes,
             self._auth_code_fetcher.redirect_uri_without_port(),
-            start_url,
+            resolved_start_url,
         )
         self._cache[cache_key] = registration
         return registration
@@ -3664,11 +3779,19 @@ class SSOTokenFetcherAuth(BaseSSOTokenFetcher):
             f'&code_challenge={self.code_challenge[:-1]}'  # trim final '='
         )
 
-    def _get_new_token(self, start_url, session_name, registration_scopes):
+    def _get_new_token(
+        self,
+        start_url,
+        session_name,
+        registration_scopes,
+        resolved_start_url=None,
+    ):
+        resolved_start_url = resolved_start_url or start_url
         registration = self._registration(
             start_url,
             session_name,
             registration_scopes,
+            resolved_start_url=resolved_start_url,
         )
 
         expected_state = uuid.uuid4()
@@ -3689,7 +3812,9 @@ class SSOTokenFetcherAuth(BaseSSOTokenFetcher):
         # Open/display the link, then block until the redirect uri is hit and
         # the auth code is retrieved
         self._on_pending_authorization(**authorization_args)
-        auth_code, state = self._auth_code_fetcher.get_auth_code_and_state()
+        auth_code, state = self._auth_code_fetcher.get_auth_code_and_state(
+            expected_state=str(expected_state)
+        )
 
         if auth_code is None:
             raise AuthorizationCodeLoadError(
@@ -3738,7 +3863,9 @@ class SSOTokenFetcherAuth(BaseSSOTokenFetcher):
         force_refresh=False,
         registration_scopes=None,
         session_name=None,
+        resolved_start_url=None,
     ):
+        resolved_start_url = resolved_start_url or start_url
         cache_key = self._token_cache_key(start_url, session_name)
         # Only obey the token cache if we are not forcing a refresh.
         if not force_refresh and cache_key in self._cache:
@@ -3747,7 +3874,10 @@ class SSOTokenFetcherAuth(BaseSSOTokenFetcher):
                 return token
 
         token = self._get_new_token(
-            start_url, session_name, registration_scopes
+            start_url,
+            session_name,
+            registration_scopes,
+            resolved_start_url=resolved_start_url,
         )
         self._cache[cache_key] = token
         return token
@@ -3779,8 +3909,17 @@ class SSOTokenLoader:
             error_msg = f'Token for {name} does not exist'
             raise SSOTokenLoadError(error_msg=error_msg)
 
-        token = self._cache[cache_key]
-        if 'accessToken' not in token or 'expiresAt' not in token:
+        try:
+            # The cache raises KeyError when the file isn't valid JSON. Reading
+            # and parsing the expiration fails on a malformed token.
+            token = self._cache[cache_key]
+            expires_at = token['expiresAt']
+            if not isinstance(expires_at, datetime.datetime):
+                dateutil.parser.parse(expires_at)
+            valid = 'accessToken' in token
+        except (KeyError, TypeError, ValueError, OverflowError):
+            valid = False
+        if not valid:
             error_msg = f'Token for {start_url} is invalid'
             raise SSOTokenLoadError(error_msg=error_msg)
         return token
@@ -3951,7 +4090,7 @@ class JSONFileCache:
                 f"JSON serializable: {value}"
             )
         if not os.path.isdir(self._working_dir):
-            os.makedirs(self._working_dir)
+            os.makedirs(self._working_dir, exist_ok=True)
         with os.fdopen(
             os.open(full_key, os.O_WRONLY | os.O_CREAT, 0o600), 'w'
         ) as f:
@@ -4101,8 +4240,6 @@ CLIENT_NAME_TO_HYPHENIZED_SERVICE_ID_OVERRIDES = {
     'globalaccelerator': 'global-accelerator',
     'iot-data': 'iot-data-plane',
     'iot-jobs-data': 'iot-jobs-data-plane',
-    'iotevents-data': 'iot-events-data',
-    'iotevents': 'iot-events',
     'iotwireless': 'iot-wireless',
     'kinesisanalytics': 'kinesis-analytics',
     'kinesisanalyticsv2': 'kinesis-analytics-v2',

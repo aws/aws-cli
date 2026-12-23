@@ -4,7 +4,7 @@ import os
 import xml.etree.ElementTree as ET
 
 from docutils import nodes
-from sphinx.locale import admonitionlabels
+from sphinx.locale import _, admonitionlabels
 from sphinx.writers.html import HTMLTranslator as SphinxHTMLTranslator
 
 from pygments.style import Style
@@ -18,6 +18,10 @@ def setup(app):
     app.connect('build-finished', create_sitemap)
     app.sitemap_links = []
     app.set_translator('html', HTMLTranslator)
+    return {
+        'parallel_read_safe': True,
+        'parallel_write_safe': True,
+    }
 
 
 def add_html_link(app, pagename, templatename, context, doctree):
@@ -27,11 +31,37 @@ def add_html_link(app, pagename, templatename, context, doctree):
         app.sitemap_links.append(base_url + pagename + ".html")
 
 
+def _get_sitemap_links(app):
+    """Returns the sitemap links, including pages written by parallel workers
+
+    With parallel writes (``sphinx-build -j``), source documents are written
+    in worker processes, so their ``html-page-context`` events never reach
+    ``app.sitemap_links`` in the main process. Only pages written by the main
+    process (e.g. genindex, search, 404) are collected there, so fill in the
+    rest from the environment's list of documents.
+
+    Links are ordered the way a serial build writes pages: source documents
+    in sorted order, followed by any additional pages.
+    """
+    base_url = app.config['html_theme_options'].get('base_url', '')
+    links = [
+        base_url + docname + ".html" for docname in sorted(app.env.found_docs)
+    ]
+    seen = set(links)
+    for link in app.sitemap_links:
+        if link not in seen:
+            links.append(link)
+            seen.add(link)
+    return links
+
+
 def create_sitemap(app, exception):
     """Generates the sitemap.xml from the collected HTML page links"""
     if (not app.config['html_theme_options'].get('base_url', '') or
-           exception is not None or
-           not app.sitemap_links):
+           exception is not None):
+        return
+    sitemap_links = _get_sitemap_links(app)
+    if not sitemap_links:
         return
 
     filename = app.outdir + "/sitemap.xml"
@@ -40,7 +70,7 @@ def create_sitemap(app, exception):
     root = ET.Element("urlset")
     root.set("xmlns", "http://www.sitemaps.org/schemas/sitemap/0.9")
 
-    for link in app.sitemap_links:
+    for link in sitemap_links:
         url = ET.SubElement(root, "url")
         ET.SubElement(url, "loc").text = link
 
@@ -52,6 +82,61 @@ def html_theme_path():
 
 
 class HTMLTranslator(SphinxHTMLTranslator):
+    def visit_title(self, node):
+        start = len(self.body)
+        super().visit_title(node)
+        if self._has_heading_permalink(node):
+            # Wrap the heading so the permalink can be placed after it
+            # rather than inside it. A permalink inside heading markup
+            # becomes part of the heading for screen readers.
+            # A table-of-contents backlink closes just before its heading.
+            close_heading = self.context[-1].removeprefix('</a>')
+            level = close_heading.strip()[2:-1]
+            self.body.insert(
+                start,
+                f'<div class="heading-wrapper heading-wrapper-{level}">',
+            )
+
+    def depart_title(self, node):
+        if not self._has_heading_permalink(node):
+            super().depart_title(node)
+            return
+        self.body.append(self.context.pop().rstrip('\n'))
+        self.add_permalink_ref(node.parent, _('Permalink to this heading'))
+        self.body.append('</div>\n')
+
+    def _has_heading_permalink(self, node):
+        return (
+            isinstance(node.parent, nodes.section)
+            and self.config.html_permalinks
+            and self.builder.add_permalinks
+            and bool(node.parent.get('ids'))
+            and self.context[-1].startswith(('</h', '</a></h'))
+        )
+
+    def add_permalink_ref(self, node, title):
+        """Gives each permalink an accessible name naming its target
+
+        The default permalink is announced by its icon (e.g. "pilcrow"),
+        which does not describe where the link goes.
+        """
+        if not (
+            node['ids']
+            and self.config.html_permalinks
+            and self.builder.add_permalinks
+        ):
+            return
+        target_title = node.next_node(nodes.title)
+        if target_title is not None:
+            title = f'{title}: {target_title.astext()}'
+        label = self.attval(title)
+        self.body.append(
+            f'<a class="headerlink" href="#{node["ids"][0]}" '
+            f'title="{label}" aria-label="{label}">'
+            f'<span aria-hidden="true">'
+            f'{self.config.html_permalinks_icon}</span></a>'
+        )
+
     def visit_admonition(self, node, name=''):
         """Uses the h3 tag for admonition titles instead of the p tag"""
         self.body.append(self.starttag(

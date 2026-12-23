@@ -106,6 +106,18 @@ ARGUMENT_RENAMES = {
     'glue.get-unfiltered-partition-metadata.region': 'resource-region',
     'glue.get-unfiltered-partitions-metadata.region': 'resource-region',
     'glue.get-unfiltered-table-metadata.region': 'resource-region',
+    'agent-toolkit.*.name': 'skill-name',
+    'agent-toolkit.search-skills.query': 'search-query',
+    'opensearchmemory.search-memories.query': 'search-query',
+    'opensearchmemory.search-events.query': 'search-query',
+    'rtbfabric.get-available-module-version.version': 'module-version',
+    'context.execute-sql.query': 'sql-query',
+    'context.search-agent-context.query': 'search-query',
+    'context.get-ontology.version': 'ontology-version',
+    'context.get-curation-policy.version': 'curation-policy-version',
+    'customer-profiles.create-domain-replica-definition.region': 'replica-region',
+    'customer-profiles.get-domain-replica-definition.region': 'replica-region',
+    'customer-profiles.update-domain-replica-definition.region': 'replica-region',
 }
 
 # Same format as ARGUMENT_RENAMES, but instead of renaming the arguments,
@@ -124,13 +136,13 @@ def register_arg_renames(cli):
     for original, new_name in ARGUMENT_RENAMES.items():
         event_portion, original_arg_name = original.rsplit('.', 1)
         cli.register(
-            'building-argument-table.%s' % event_portion,
+            f'building-argument-table.{event_portion}',
             rename_arg(original_arg_name, new_name),
         )
     for original, new_name in HIDDEN_ALIASES.items():
         event_portion, original_arg_name = original.rsplit('.', 1)
         cli.register(
-            'building-argument-table.%s' % event_portion,
+            f'building-argument-table.{event_portion}',
             hidden_alias(original_arg_name, new_name),
         )
 

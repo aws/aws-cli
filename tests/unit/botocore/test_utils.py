@@ -16,6 +16,9 @@ import datetime
 import hashlib
 import io
 import operator
+import os
+import shutil
+import tempfile
 from contextlib import contextmanager
 from sys import getrefcount
 from unittest.mock import Mock
@@ -64,6 +67,7 @@ from botocore.utils import (
     InstanceMetadataFetcher,
     InvalidArnException,
     InvalidRegionError,
+    JSONFileCache,
     S3ArnParamHandler,
     S3EndpointSetter,
     S3RegionRedirectorv2,
@@ -80,6 +84,7 @@ from botocore.utils import (
     ensure_boolean,
     fix_s3_host,
     get_encoding_from_headers,
+    get_parsed_error_code,
     get_service_module_name,
     get_token_from_environment,
     has_header,
@@ -133,6 +138,24 @@ class TestEnsureBoolean(unittest.TestCase):
 
     def test_invalid_type_false(self):
         self.assertEqual(ensure_boolean({'foo': 'bar'}), False)
+
+
+class TestGetParsedErrorCode(unittest.TestCase):
+    def test_error_structure(self):
+        parsed = {'Error': {'Code': 'ExpiredToken', 'Message': 'expired'}}
+        self.assertEqual(get_parsed_error_code(parsed), 'ExpiredToken')
+
+    def test_error_structure_without_code(self):
+        self.assertIsNone(get_parsed_error_code({'Error': {}}))
+
+    def test_no_error_member(self):
+        self.assertIsNone(get_parsed_error_code({'Status': 'FINISHED'}))
+
+    def test_non_structure_error_member(self):
+        self.assertIsNone(get_parsed_error_code({'Error': 'string member'}))
+
+    def test_none_parsed_response(self):
+        self.assertIsNone(get_parsed_error_code(None))
 
 
 class TestResolveIMDSEndpointMode(unittest.TestCase):
@@ -303,6 +326,14 @@ class TestTransformName(unittest.TestCase):
             'associate-whatsapp-business-account',
         )
         self.assertEqual(
+            xform_name('CreateWhatsAppDataset', '-'),
+            'create-whatsapp-dataset',
+        )
+        self.assertEqual(
+            xform_name('CreateWhatsAppFlow', '-'),
+            'create-whatsapp-flow',
+        )
+        self.assertEqual(
             xform_name('CreateWhatsAppMessageTemplate', '-'),
             'create-whatsapp-message-template',
         )
@@ -315,12 +346,24 @@ class TestTransformName(unittest.TestCase):
             'create-whatsapp-message-template-media',
         )
         self.assertEqual(
+            xform_name('DeleteWhatsAppFlow', '-'),
+            'delete-whatsapp-flow',
+        )
+        self.assertEqual(
             xform_name('DeleteWhatsAppMessageMedia', '-'),
             'delete-whatsapp-message-media',
         )
         self.assertEqual(
             xform_name('DeleteWhatsAppMessageTemplate', '-'),
             'delete-whatsapp-message-template',
+        )
+        self.assertEqual(
+            xform_name('DeleteWhatsAppUsername', '-'),
+            'delete-whatsapp-username',
+        )
+        self.assertEqual(
+            xform_name('DeprecateWhatsAppFlow', '-'),
+            'deprecate-whatsapp-flow',
         )
         self.assertEqual(
             xform_name('DisassociateWhatsAppBusinessAccount', '-'),
@@ -335,6 +378,14 @@ class TestTransformName(unittest.TestCase):
             'get-linked-whatsapp-business-account-phone-number',
         )
         self.assertEqual(
+            xform_name('GetWhatsAppFlow', '-'),
+            'get-whatsapp-flow',
+        )
+        self.assertEqual(
+            xform_name('GetWhatsAppFlowPreview', '-'),
+            'get-whatsapp-flow-preview',
+        )
+        self.assertEqual(
             xform_name('GetWhatsAppMessageMedia', '-'),
             'get-whatsapp-message-media',
         )
@@ -347,6 +398,14 @@ class TestTransformName(unittest.TestCase):
             'list-linked-whatsapp-business-accounts',
         )
         self.assertEqual(
+            xform_name('ListWhatsAppFlowAssets', '-'),
+            'list-whatsapp-flow-assets',
+        )
+        self.assertEqual(
+            xform_name('ListWhatsAppFlows', '-'),
+            'list-whatsapp-flows',
+        )
+        self.assertEqual(
             xform_name('ListWhatsAppMessageTemplates', '-'),
             'list-whatsapp-message-templates',
         )
@@ -355,19 +414,59 @@ class TestTransformName(unittest.TestCase):
             'list-whatsapp-template-library',
         )
         self.assertEqual(
+            xform_name('ListWhatsAppUsernameSuggestions', '-'),
+            'list-whatsapp-username-suggestions',
+        )
+        self.assertEqual(
             xform_name('PostWhatsAppMessageMedia', '-'),
             'post-whatsapp-message-media',
+        )
+        self.assertEqual(
+            xform_name('GetWhatsAppCallPermission', '-'),
+            'get-whatsapp-call-permission',
+        )
+        self.assertEqual(
+            xform_name('PublishWhatsAppFlow', '-'),
+            'publish-whatsapp-flow',
         )
         self.assertEqual(
             xform_name('PutWhatsAppBusinessAccountEventDestinations', '-'),
             'put-whatsapp-business-account-event-destinations',
         )
         self.assertEqual(
+            xform_name('SendWhatsAppConversionEvent', '-'),
+            'send-whatsapp-conversion-event',
+        )
+        self.assertEqual(
             xform_name('SendWhatsAppMessage', '-'), 'send-whatsapp-message'
+        )
+        self.assertEqual(
+            xform_name('SendWhatsAppCallEvent', '-'),
+            'send-whatsapp-call-event',
+        )
+        self.assertEqual(
+            xform_name('UpdateOTelEnrichment', '-'),
+            'update-otel-enrichment',
+        )
+        self.assertEqual(
+            xform_name('UpdateWhatsAppFlow', '-'),
+            'update-whatsapp-flow',
+        )
+        self.assertEqual(
+            xform_name('UpdateWhatsAppFlowAssets', '-'),
+            'update-whatsapp-flow-assets',
+        )
+        self.assertEqual(
+            xform_name('UpdateLinkedWhatsAppBusinessAccountPhoneNumber', '-'),
+            'update-linked-whatsapp-business-account-phone-number',
         )
         self.assertEqual(
             xform_name('UpdateWhatsAppMessageTemplate', '-'),
             'update-whatsapp-message-template',
+        )
+        self.assertEqual(
+            xform_name('UpdateWhatsAppUsername', '-'),
+            'update-whatsapp-username',
         )
 
     def test_special_case_ends_with_s(self):
@@ -1370,7 +1469,9 @@ class TestGetServiceModuleName(unittest.TestCase):
     def setUp(self):
         self.service_description = {
             'metadata': {
+                'serviceId': 'My Service',
                 'serviceFullName': 'AWS MyService',
+                'serviceAbbreviation': 'Abbreviation',
                 'apiVersion': '2014-01-01',
                 'endpointPrefix': 'myservice',
                 'signatureVersion': 'v4',
@@ -1383,39 +1484,64 @@ class TestGetServiceModuleName(unittest.TestCase):
             self.service_description, 'myservice'
         )
 
-    def test_default(self):
+    def test_derived_from_service_id(self):
         self.assertEqual(
             get_service_module_name(self.service_model), 'MyService'
         )
 
-    def test_client_name_with_amazon(self):
+    def test_service_id_spaces_are_removed(self):
+        self.service_description['metadata']['serviceId'] = 'My Big Service'
+        self.assertEqual(
+            get_service_module_name(self.service_model), 'MyBigService'
+        )
+
+    def test_service_id_casing_is_preserved(self):
+        self.service_description['metadata']['serviceId'] = 'API Gateway'
+        self.assertEqual(
+            get_service_module_name(self.service_model), 'APIGateway'
+        )
+
+    def test_docgen_ids_are_not_read(self):
         self.service_description['metadata']['serviceFullName'] = (
-            'Amazon MyService'
+            'Amazon Renamed'
         )
+        self.service_description['metadata']['serviceAbbreviation'] = 'Renamed'
         self.assertEqual(
             get_service_module_name(self.service_model), 'MyService'
         )
 
-    def test_client_name_using_abreviation(self):
-        self.service_description['metadata']['serviceAbbreviation'] = (
-            'Abbreviation'
-        )
+    def test_table_wins_over_derivation(self):
+        # 'Transcribe' shipped as TranscribeService before the table
+        # existed and must keep that name.
+        self.service_description['metadata']['serviceId'] = 'Transcribe'
         self.assertEqual(
-            get_service_module_name(self.service_model), 'Abbreviation'
+            get_service_module_name(self.service_model),
+            'TranscribeService',
         )
 
-    def test_client_name_with_non_alphabet_characters(self):
-        self.service_description['metadata']['serviceFullName'] = (
-            'Amazon My-Service'
-        )
+    def test_table_key_is_exact(self):
+        self.service_description['metadata']['serviceId'] = 'transcribe'
         self.assertEqual(
-            get_service_module_name(self.service_model), 'MyService'
+            get_service_module_name(self.service_model), 'transcribe'
         )
 
-    def test_client_name_with_no_full_name_or_abbreviation(self):
-        del self.service_description['metadata']['serviceFullName']
+    def test_no_service_id_falls_back_to_service_name(self):
+        del self.service_description['metadata']['serviceId']
         self.assertEqual(
             get_service_module_name(self.service_model), 'myservice'
+        )
+
+    def test_derived_name_colliding_with_tabled_name_raises(self):
+        # 'Medical Imaging' is tabled as HealthImaging. A new service whose
+        # serviceId derives the same name must fail rather than share it.
+        self.service_description['metadata']['serviceId'] = 'Health Imaging'
+        with self.assertRaisesRegex(ValueError, 'HealthImaging'):
+            get_service_module_name(self.service_model)
+
+    def test_tabled_service_does_not_collide_with_itself(self):
+        self.service_description['metadata']['serviceId'] = 'Medical Imaging'
+        self.assertEqual(
+            get_service_module_name(self.service_model), 'HealthImaging'
         )
 
 
@@ -1790,6 +1916,26 @@ class TestS3RegionRedirector(unittest.TestCase):
         )
         self.assertIsNone(redirect_response)
         self.assertEqual(request_dict, {})
+
+    def test_does_not_redirect_without_bucket(self):
+        request_dict = {
+            'url': 'https://s3.us-west-2.amazonaws.com',
+            'context': {},
+        }
+        response = (
+            None,
+            {
+                'Error': {'Code': 'PermanentRedirect'},
+                'ResponseMetadata': {'HTTPHeaders': {}},
+            },
+        )
+
+        redirect_response = self.redirector.redirect_from_error(
+            request_dict, response, self.operation
+        )
+
+        self.assertIsNone(redirect_response)
+        self.client.head_bucket.assert_not_called()
 
     def test_does_not_redirect_if_region_cannot_be_found(self):
         request_dict = {
@@ -2978,8 +3124,8 @@ class TestInstanceMetadataFetcher(unittest.TestCase):
         ).retrieve_iam_role_credentials()
 
         self.assertEqual(self._send.call_count, 3)
-        for call in self._send.calls:
-            self.assertTrue(call[0][0].headers['User-Agent'], user_agent)
+        for call in self._send.call_args_list:
+            self.assertEqual(call[0][0].headers['User-Agent'], user_agent)
 
     def test_non_200_response_for_role_name_is_retried(self):
         # Response for role name that have a non 200 status code should
@@ -3005,6 +3151,54 @@ class TestInstanceMetadataFetcher(unittest.TestCase):
             num_attempts=2
         ).retrieve_iam_role_credentials()
         self.assertEqual(result, self._expected_creds)
+
+    def test_failed_credentials_request_keeps_last_failure(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        self.add_imds_response(status_code=500, body=b'IMDS unavailable')
+        self.add_imds_response(status_code=500, body=b'IMDS unavailable')
+        fetcher = InstanceMetadataFetcher(num_attempts=2)
+
+        result = fetcher._retrieve_iam_role_credentials()
+
+        self.assertEqual(result, {})
+        self.assertIn('last failure: HTTP 500', result.reason)
+        self.assertNotIn('IMDS unavailable', result.reason)
+
+    def test_error_response_keeps_code_and_message(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        self.add_get_credentials_imds_response(
+            {'Code': 'AssumeRoleUnauthorizedAccess', 'Message': 'Denied'}
+        )
+
+        result = InstanceMetadataFetcher()._retrieve_iam_role_credentials()
+
+        self.assertEqual(
+            result.reason, 'IMDS returned AssumeRoleUnauthorizedAccess: Denied'
+        )
+
+    def test_incomplete_response_names_fields_without_values(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        creds = dict(self._creds)
+        del creds['Token']
+        self.add_get_credentials_imds_response(creds)
+
+        result = InstanceMetadataFetcher()._retrieve_iam_role_credentials()
+
+        self.assertEqual(result.reason, 'IMDS response did not contain: Token')
+        self.assertNotIn(creds['SecretAccessKey'], result.reason)
+
+    def test_public_retrieve_returns_plain_dict_when_empty(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        self.add_get_credentials_imds_response({'Code': 'X', 'Message': 'Y'})
+
+        result = InstanceMetadataFetcher().retrieve_iam_role_credentials()
+
+        self.assertIs(type(result), dict)
+        self.assertEqual(result, {})
 
     def test_empty_response_for_role_name_is_retried(self):
         # Response for role name that have a non 200 status code should
@@ -3329,6 +3523,45 @@ class TestInstanceMetadataFetcher(unittest.TestCase):
         results = fetcher.retrieve_iam_role_credentials()
         assert results['expiry_time'] == bad_datetime
 
+    @FreezeTime(module=botocore.utils.datetime, date=DATE)
+    def test_retrieve_without_extension_returns_near_expiry_credentials(self):
+        current_time = self._get_datetime()
+        expiration_time = self._get_datetime(
+            dt=current_time, offset=datetime.timedelta(seconds=14 * 60)
+        )
+
+        creds = self._get_default_creds(
+            {"Expiration": expiration_time.strftime(DT_FORMAT)}
+        )
+        expected_data = self._convert_creds_to_imds_fetcher(creds)
+
+        self._add_default_imds_response(200, creds)
+
+        fetcher = InstanceMetadataFetcher()
+        result = fetcher._retrieve_iam_role_credentials()
+        assert result == expected_data
+
+    @FreezeTime(module=botocore.utils.datetime, date=DATE)
+    def test_retrieve_without_extension_returns_expired_credentials(self):
+        current_time = self._get_datetime()
+        expiration_time = self._get_datetime(
+            dt=current_time,
+            offset=datetime.timedelta(seconds=14 * 60),
+            offset_func=operator.sub,
+        )
+        assert current_time > expiration_time
+
+        creds = self._get_default_creds(
+            {"Expiration": expiration_time.strftime(DT_FORMAT)}
+        )
+        expected_data = self._convert_creds_to_imds_fetcher(creds)
+
+        self._add_default_imds_response(200, creds)
+
+        fetcher = InstanceMetadataFetcher()
+        result = fetcher._retrieve_iam_role_credentials()
+        assert result == expected_data
+
 
 class TestSSOTokenFetcher(unittest.TestCase):
     def setUp(self):
@@ -3466,6 +3699,26 @@ class TestSSOTokenFetcher(unittest.TestCase):
             'registrationExpiresAt': expected_client_id['expiresAt'],
         }
         self.assertEqual(self.cache[self.token_cache_key], expected_token)
+
+    def test_fetch_token_with_session_name_writes_cache_by_session_name(self):
+        session_cache_key = 'd033e22ae348aeb5660fc2140aec35850c4da997'
+        self.register_expected_params['clientName'] = 'botocore-client-admin'
+        self._add_basic_device_auth_flow_responses()
+
+        with self.stubber:
+            token = self.sso_token_fetcher.fetch_token(
+                self.start_url, session_name='admin'
+            )
+        self.assertEqual(token.get('accessToken'), 'foo.token.string')
+        self.stubber.assert_no_pending_responses()
+        self.assertEqual(self.cache[session_cache_key], token)
+        self.assertNotIn(self.token_cache_key, self.cache)
+        # The registration is cached under its own key, not the start url key.
+        registration_cache_key = '6c3e9adb2ef585febfde34a5e6e90cf2774c6636'
+        self.assertEqual(
+            self.cache[registration_cache_key]['clientId'], 'foo-client-id'
+        )
+        self.assertNotIn(self.client_id_key, self.cache)
 
     def test_fetch_token_respects_cached_client_id(self):
         expected_client_id = {
@@ -3681,6 +3934,40 @@ class TestSSOTokenLoader(unittest.TestCase):
         self.cache[self.cache_key] = {}
         with self.assertRaises(SSOTokenLoadError):
             self.loader(self.start_url)
+
+    def test_malformed_cached_token_raises_load_error(self):
+        malformed = {
+            'not a dict': ['accessToken'],
+            'expiration not a string': {
+                'accessToken': self.access_token,
+                'expiresAt': 123,
+            },
+            'expiration not a timestamp': {
+                'accessToken': self.access_token,
+                'expiresAt': 'soon',
+            },
+        }
+        for case, token in malformed.items():
+            with self.subTest(case=case):
+                self.cache[self.cache_key] = token
+                with self.assertRaises(SSOTokenLoadError):
+                    self.loader(self.start_url)
+
+    def test_cached_token_that_is_not_valid_json_raises_load_error(self):
+        tempdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tempdir)
+        cache = JSONFileCache(tempdir)
+        with open(os.path.join(tempdir, f'{self.cache_key}.json'), 'w') as f:
+            f.write('{not json')
+        with self.assertRaises(SSOTokenLoadError):
+            SSOTokenLoader(cache=cache)(self.start_url)
+
+    def test_can_load_token_with_datetime_expiration(self):
+        self.cached_token['expiresAt'] = datetime.datetime(
+            2002, 10, 18, tzinfo=tzutc()
+        )
+        self.cache[self.cache_key] = self.cached_token
+        self.assertEqual(self.loader(self.start_url), self.cached_token)
 
     def test_can_save_token(self):
         self.loader.save_token(self.start_url, self.cached_token)

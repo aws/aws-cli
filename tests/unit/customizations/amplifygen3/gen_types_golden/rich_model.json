@@ -1,0 +1,372 @@
+{
+ "columns": [
+  {
+   "default_value": "now()",
+   "format": "a_t2",
+   "id": "2.email",
+   "identity_generation": "ALWAYS",
+   "is_identity": true,
+   "is_nullable": false,
+   "is_updatable": true,
+   "name": "email",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "a_t2",
+   "table_id": 2
+  },
+  {
+   "default_value": null,
+   "format": "numeric",
+   "id": "2.organization_membership_role",
+   "identity_generation": null,
+   "is_identity": false,
+   "is_nullable": false,
+   "is_updatable": false,
+   "name": "organization_membership_role",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "a_t2",
+   "table_id": 2
+  },
+  {
+   "default_value": "now()",
+   "format": "record",
+   "id": "3.apo's",
+   "identity_generation": "ALWAYS",
+   "is_identity": true,
+   "is_nullable": true,
+   "is_updatable": false,
+   "name": "apo's",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "apo's_t3",
+   "table_id": 3
+  },
+  {
+   "default_value": null,
+   "format": "comp_1004",
+   "id": "3.name",
+   "identity_generation": null,
+   "is_identity": false,
+   "is_nullable": true,
+   "is_updatable": true,
+   "name": "name",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "apo's_t3",
+   "table_id": 3
+  },
+  {
+   "default_value": "now()",
+   "format": "record",
+   "id": "4.a48",
+   "identity_generation": "BY DEFAULT",
+   "is_identity": false,
+   "is_nullable": true,
+   "is_updatable": false,
+   "name": "a48",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "email_t4",
+   "table_id": 4
+  },
+  {
+   "default_value": null,
+   "format": "void",
+   "id": "4.organization_membership_role",
+   "identity_generation": null,
+   "is_identity": false,
+   "is_nullable": true,
+   "is_updatable": true,
+   "name": "organization_membership_role",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "email_t4",
+   "table_id": 4
+  },
+  {
+   "default_value": null,
+   "format": "numeric",
+   "id": "5.café",
+   "identity_generation": "BY DEFAULT",
+   "is_identity": false,
+   "is_nullable": true,
+   "is_updatable": true,
+   "name": "café",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "apo's_v5",
+   "table_id": 5
+  },
+  {
+   "default_value": "now()",
+   "format": "record",
+   "id": "5.id",
+   "identity_generation": "ALWAYS",
+   "is_identity": false,
+   "is_nullable": true,
+   "is_updatable": true,
+   "name": "id",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "apo's_v5",
+   "table_id": 5
+  },
+  {
+   "default_value": "now()",
+   "format": "enum_1001",
+   "id": "5.quote\"d",
+   "identity_generation": "BY DEFAULT",
+   "is_identity": false,
+   "is_nullable": false,
+   "is_updatable": false,
+   "name": "quote\"d",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "apo's_v5",
+   "table_id": 5
+  },
+  {
+   "default_value": "now()",
+   "format": "record",
+   "id": "5.has space",
+   "identity_generation": "ALWAYS",
+   "is_identity": true,
+   "is_nullable": false,
+   "is_updatable": false,
+   "name": "has space",
+   "ordinal_position": 1,
+   "schema": "public",
+   "table": "apo's_v5",
+   "table_id": 5
+  }
+ ],
+ "functions": [
+  {
+   "args": [],
+   "argument_types": "",
+   "id": 7001,
+   "is_set_returning_function": true,
+   "name": "search",
+   "prorows": 1,
+   "return_type": "x",
+   "return_type_id": 23,
+   "return_type_relation_id": 4,
+   "schema": "public"
+  }
+ ],
+ "relationships": [
+  {
+   "columns": [
+    "id"
+   ],
+   "foreign_key_name": "quote\"d22_fkey",
+   "is_one_to_one": false,
+   "referenced_columns": [
+    "is-dashed",
+    "email",
+    "name"
+   ],
+   "referenced_relation": "email_t4",
+   "referenced_schema": "public",
+   "relation": "apo's_t3",
+   "schema": "public"
+  },
+  {
+   "columns": [
+    "123",
+    "id",
+    "id"
+   ],
+   "foreign_key_name": "very_long_column_name_that_goes_on_fkey",
+   "is_one_to_one": false,
+   "referenced_columns": [
+    "email77",
+    "tags",
+    "is-dashed"
+   ],
+   "referenced_relation": "email_t4",
+   "referenced_schema": "public",
+   "relation": "email_t4",
+   "schema": "public"
+  },
+  {
+   "columns": [
+    "a9"
+   ],
+   "foreign_key_name": "is-dashed_fkey",
+   "is_one_to_one": false,
+   "referenced_columns": [
+    "is-dashed",
+    "123"
+   ],
+   "referenced_relation": "a_t2",
+   "referenced_schema": "public",
+   "relation": "email_t4",
+   "schema": "public"
+  }
+ ],
+ "schemas": [
+  {
+   "id": 0,
+   "name": "public",
+   "owner": "postgres"
+  }
+ ],
+ "tables": [
+  {
+   "id": 2,
+   "name": "a_t2",
+   "schema": "public"
+  },
+  {
+   "id": 3,
+   "name": "apo's_t3",
+   "schema": "public"
+  },
+  {
+   "id": 4,
+   "name": "email_t4",
+   "schema": "public"
+  }
+ ],
+ "types": [
+  {
+   "attributes": [],
+   "enums": [],
+   "format": "text",
+   "id": 25,
+   "name": "text",
+   "schema": "pg_catalog",
+   "type_relation_id": null
+  },
+  {
+   "attributes": [],
+   "enums": [],
+   "format": "int4",
+   "id": 23,
+   "name": "int4",
+   "schema": "pg_catalog",
+   "type_relation_id": null
+  },
+  {
+   "attributes": [],
+   "enums": [],
+   "format": "int8",
+   "id": 20,
+   "name": "int8",
+   "schema": "pg_catalog",
+   "type_relation_id": null
+  },
+  {
+   "attributes": [],
+   "enums": [],
+   "format": "jsonb",
+   "id": 3802,
+   "name": "jsonb",
+   "schema": "pg_catalog",
+   "type_relation_id": null
+  },
+  {
+   "attributes": [],
+   "enums": [
+    "漢字テキスト0"
+   ],
+   "format": "enum_1001",
+   "id": 1001,
+   "name": "enum_1001",
+   "schema": "public",
+   "type_relation_id": null
+  },
+  {
+   "attributes": [],
+   "enums": [
+    "a0",
+    "漢字テキスト1",
+    "漢字テキスト2",
+    "AWAY_FROM_KEYBOARD_FOR_A_LONG_TIME3",
+    "b\"c4"
+   ],
+   "format": "enum_1002",
+   "id": 1002,
+   "name": "enum_1002",
+   "schema": "public",
+   "type_relation_id": null
+  },
+  {
+   "attributes": [
+    {
+     "name": "café",
+     "type_id": 23
+    },
+    {
+     "name": "café",
+     "type_id": 20
+    },
+    {
+     "name": "x",
+     "type_id": 20
+    },
+    {
+     "name": "x",
+     "type_id": 25
+    }
+   ],
+   "enums": [],
+   "format": "comp_1003",
+   "id": 1003,
+   "name": "comp_1003",
+   "schema": "public",
+   "type_relation_id": 99
+  },
+  {
+   "attributes": [
+    {
+     "name": "x",
+     "type_id": 23
+    }
+   ],
+   "enums": [],
+   "format": "comp_1004",
+   "id": 1004,
+   "name": "comp_1004",
+   "schema": "public",
+   "type_relation_id": 99
+  },
+  {
+   "attributes": [],
+   "enums": [],
+   "format": "a_t2",
+   "id": 50002,
+   "name": "a_t2",
+   "schema": "public",
+   "type_relation_id": 2
+  },
+  {
+   "attributes": [],
+   "enums": [],
+   "format": "apo's_t3",
+   "id": 50003,
+   "name": "apo's_t3",
+   "schema": "public",
+   "type_relation_id": 3
+  },
+  {
+   "attributes": [],
+   "enums": [],
+   "format": "email_t4",
+   "id": 50004,
+   "name": "email_t4",
+   "schema": "public",
+   "type_relation_id": 4
+  }
+ ],
+ "views": [
+  {
+   "id": 5,
+   "is_updatable": true,
+   "name": "apo's_v5",
+   "schema": "public"
+  }
+ ]
+}

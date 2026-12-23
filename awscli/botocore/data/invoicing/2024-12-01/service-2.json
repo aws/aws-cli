@@ -47,7 +47,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>This creates a new invoice unit with the provided definition.</p>"
+      "documentation":"<p>This creates a new invoice unit with the provided definition.</p>",
+      "idempotent":true
     },
     "CreateProcurementPortalPreference":{
       "name":"CreateProcurementPortalPreference",
@@ -65,7 +66,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Creates a procurement portal preference configuration for e-invoice delivery and purchase order retrieval. This preference defines how invoices are delivered to a procurement portal and how purchase orders are retrieved.</p>",
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Creates a procurement portal preference configuration for e-invoice delivery and purchase order retrieval. This preference defines how invoices are delivered to a procurement portal and how purchase orders are retrieved.</p> <p>A <code>CUSTOM</code> preference doesn't connect to a procurement portal. When Amazon Web Services issues an e-invoice that matches the preference, Amazon Web Services sends an <code>Einvoice Issued</code> event to the default Amazon EventBridge event bus in your account in the US East (N. Virginia) Region. A <code>CUSTOM</code> preference supports e-invoice delivery only. Some required members don't apply to <code>CUSTOM</code> and take placeholder values, as described for each member. A <code>CUSTOM</code> preference doesn't support Marketplace PunchOut. If you set <code>MarketplacePunchOutEnabled</code> to <code>true</code> or specify <code>MarketplacePunchOutPreference</code>, the request fails with a <code>ValidationException</code>.</p>",
       "idempotent":true
     },
     "DeleteInvoiceUnit":{
@@ -83,7 +84,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>This deletes an invoice unit with the provided invoice unit ARN. </p>"
+      "documentation":"<p>This deletes an invoice unit with the provided invoice unit ARN. </p>",
+      "idempotent":true
     },
     "DeleteProcurementPortalPreference":{
       "name":"DeleteProcurementPortalPreference",
@@ -95,13 +97,33 @@
       "output":{"shape":"DeleteProcurementPortalPreferenceResponse"},
       "errors":[
         {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
         {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
         {"shape":"ServiceQuotaExceededException"},
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Deletes an existing procurement portal preference. This action cannot be undone. Active e-invoice delivery and PO retrieval configurations will be terminated.</p>"
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Deletes an existing procurement portal preference. This action cannot be undone. Active e-invoice delivery and PO retrieval configurations will be terminated.</p>",
+      "idempotent":true
+    },
+    "GetEinvoiceDocument":{
+      "name":"GetEinvoiceDocument",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetEinvoiceDocumentRequest"},
+      "output":{"shape":"GetEinvoiceDocumentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Returns one of your e-invoices as a document in a standard e-invoicing format. You can import the document into procurement or accounts payable systems that accept Universal Business Language (UBL) 2.1 or Commerce eXtensible Markup Language (cXML) 1.2. These systems can then process your Amazon Web Services invoices without manual data entry.</p> <p>You can get only the e-invoices that belong to the Amazon Web Services account that makes the request. If the e-invoice doesn't exist or belongs to another account, you receive a <code>ResourceNotFoundException</code>. E-invoices for billing periods that start before January 1, 2024 (UTC) aren't supported, and you receive a <code>ValidationException</code>.</p>",
+      "readonly":true
     },
     "GetInvoicePDF":{
       "name":"GetInvoicePDF",
@@ -156,7 +178,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Retrieves the details of a specific procurement portal preference configuration.</p>"
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Retrieves the details of a specific procurement portal preference configuration.</p>"
     },
     "ListInvoiceSummaries":{
       "name":"ListInvoiceSummaries",
@@ -208,7 +230,42 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Retrieves a list of procurement portal preferences associated with the Amazon Web Services account.</p>"
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Retrieves a list of procurement portal preferences associated with the Amazon Web Services account.</p>"
+    },
+    "ListProcurementPortalSuppliers":{
+      "name":"ListProcurementPortalSuppliers",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListProcurementPortalSuppliersRequest"},
+      "output":{"shape":"ListProcurementPortalSuppliersResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the allowlisted suppliers for a specified procurement portal, including supplier identifiers and associated metadata. Use this operation to select a supplier identifier for every portal except Coupa. For faster, more reliable responses, use pagination.</p>",
+      "readonly":true
+    },
+    "ListProcurementPortals":{
+      "name":"ListProcurementPortals",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListProcurementPortalsRequest"},
+      "output":{"shape":"ListProcurementPortalsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the Amazon Web Services-supported procurement portals for e-invoice delivery and purchase order retrieval. Each entry includes the portal identifier, name, and default feature configurations, which define the supported document and attachment types. For faster, more reliable responses, use pagination.</p>",
+      "readonly":true
     },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
@@ -245,7 +302,26 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Updates an existing procurement portal preference configuration. This operation can modify settings for e-invoice delivery and purchase order retrieval.</p>"
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Updates an existing procurement portal preference configuration. This operation can modify settings for e-invoice delivery and purchase order retrieval.</p>",
+      "idempotent":true
+    },
+    "SendProcurementPortalValidation":{
+      "name":"SendProcurementPortalValidation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SendProcurementPortalValidationRequest"},
+      "output":{"shape":"SendProcurementPortalValidationResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Sends a validation request for a procurement portal preference. This operation initiates the validation process by issuing a validation code that confirms ownership and connectivity of the configured procurement portal endpoint. Use <code>VerifyProcurementPortalValidation</code> to submit the received code and complete validation.</p>",
+      "idempotent":true
     },
     "TagResource":{
       "name":"TagResource",
@@ -297,7 +373,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>You can update the invoice unit configuration at any time, and Amazon Web Services will use the latest configuration at the end of the month.</p>"
+      "documentation":"<p>You can update the invoice unit configuration at any time, and Amazon Web Services will use the latest configuration at the end of the month.</p>",
+      "idempotent":true
     },
     "UpdateProcurementPortalPreferenceStatus":{
       "name":"UpdateProcurementPortalPreferenceStatus",
@@ -316,7 +393,26 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Updates the status of a procurement portal preference, including the activation state of e-invoice delivery and purchase order retrieval features.</p>"
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Updates the status of a procurement portal preference, including the activation state of e-invoice delivery and purchase order retrieval features.</p>",
+      "idempotent":true
+    },
+    "VerifyProcurementPortalValidation":{
+      "name":"VerifyProcurementPortalValidation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"VerifyProcurementPortalValidationRequest"},
+      "output":{"shape":"VerifyProcurementPortalValidationResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p> <i> <b>This feature API is subject to changing at any time. For more information, see the <a href=\"https://aws.amazon.com/service-terms/\">Amazon Web Services Service Terms</a> (Betas and Previews).</b> </i> </p> <p>Submits a validation code to complete the validation of a procurement portal preference. Use this operation after calling <code>SendProcurementPortalValidation</code> to confirm ownership and connectivity of the configured procurement portal endpoint.</p>",
+      "idempotent":true
     }
   },
   "shapes":{
@@ -396,6 +492,25 @@
         }
       }
     },
+    "BillSourceAccountList":{
+      "type":"list",
+      "member":{"shape":"AccountIdString"}
+    },
+    "BillType":{
+      "type":"string",
+      "enum":[
+        "ANNIVERSARY",
+        "PURCHASE",
+        "REFUND"
+      ]
+    },
+    "BillingEntity":{
+      "type":"string",
+      "enum":[
+        "AWS",
+        "AWS_MARKETPLACE"
+      ]
+    },
     "BillingPeriod":{
       "type":"structure",
       "required":[
@@ -464,7 +579,13 @@
       "type":"list",
       "member":{"shape":"Contact"},
       "max":1,
-      "min":1
+      "min":0
+    },
+    "CountryCode":{
+      "type":"string",
+      "max":2,
+      "min":2,
+      "pattern":"[A-Z]{2}"
     },
     "CreateInvoiceUnitRequest":{
       "type":"structure",
@@ -497,6 +618,11 @@
         "ResourceTags":{
           "shape":"ResourceTagList",
           "documentation":"<p> The tag structure that contains a tag key and value. </p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p> A unique, case-sensitive identifier that you provide to ensure idempotency of the request. </p>",
+          "idempotencyToken":true
         }
       }
     },
@@ -518,46 +644,49 @@
         "SupplierDomain",
         "SupplierIdentifier",
         "EinvoiceDeliveryEnabled",
-        "PurchaseOrderRetrievalEnabled",
-        "Contacts"
+        "PurchaseOrderRetrievalEnabled"
       ],
       "members":{
         "ProcurementPortalName":{
           "shape":"ProcurementPortalName",
-          "documentation":"<p>The name of the procurement portal.</p>"
+          "documentation":"<p>The name of the procurement portal. Valid values:</p> <ul> <li> <p> <code>SAP_BUSINESS_NETWORK</code>: Deliver e-invoices to SAP Business Network.</p> </li> <li> <p> <code>COUPA</code>: Deliver e-invoices to Coupa.</p> </li> <li> <p> <code>CUSTOM</code>: Receive an Amazon EventBridge event for each matching e-invoice instead of delivering e-invoices to a procurement portal. After you create the preference, Amazon Web Services sends one test event with the e-invoice ID <code>TEST-EINVOICE</code>.</p> </li> </ul>"
         },
         "BuyerDomain":{
           "shape":"BuyerDomain",
-          "documentation":"<p>The domain identifier for the buyer in the procurement portal.</p>"
+          "documentation":"<p>The domain identifier for the buyer in the procurement portal. For a <code>CUSTOM</code> preference, this is a placeholder. Set it to <code>NetworkID</code>.</p>"
         },
         "BuyerIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the buyer in the procurement portal. </p>"
+          "documentation":"<p>The unique identifier for the buyer in the procurement portal. For a <code>CUSTOM</code> preference, specify a label of your choice, without spaces.</p>"
+        },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The production email address that receives customer invoices for Zip.</p>"
         },
         "SupplierDomain":{
           "shape":"SupplierDomain",
-          "documentation":"<p>The domain identifier for the supplier in the procurement portal.</p>"
+          "documentation":"<p>The domain identifier for the supplier in the procurement portal. For a <code>CUSTOM</code> preference, this is a placeholder. Set it to <code>NetworkID</code>.</p>"
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the procurement portal.</p>"
+          "documentation":"<p>Specifies the supplier identifier in the procurement portal. The value depends on the portal:</p> <ul> <li> <p>For Coupa, specify a free-form value.</p> </li> <li> <p>For <code>CUSTOM</code>, this is a placeholder. Set it to <code>AWS</code>.</p> </li> <li> <p>For all other portals, call <code>ListProcurementPortals</code> to get the portal identifier, and then call <code>ListProcurementPortalSuppliers</code>. Use the exact <code>SupplierIdentifier</code> that the operation returns for the appropriate environment.</p> </li> </ul>"
         },
         "Selector":{"shape":"ProcurementPortalPreferenceSelector"},
         "ProcurementPortalSharedSecret":{
           "shape":"SensitiveBasicStringWithoutSpace",
-          "documentation":"<p>The shared secret or authentication credential used to establish secure communication with the procurement portal. This value must be encrypted at rest.</p>"
+          "documentation":"<p>The shared secret or authentication credential used to establish secure communication with the procurement portal. This value must be encrypted at rest. Not supported for a <code>CUSTOM</code> preference.</p>"
         },
         "ProcurementPortalInstanceEndpoint":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The endpoint URL where e-invoices will be delivered to the procurement portal. Must be a valid HTTPS URL.</p>"
+          "documentation":"<p>The endpoint URL where e-invoices will be delivered to the procurement portal. Must be a valid HTTPS URL. Not supported for a <code>CUSTOM</code> preference.</p>"
         },
         "TestEnvPreference":{
           "shape":"TestEnvPreferenceInput",
-          "documentation":"<p>Configuration settings for the test environment of the procurement portal. Includes test credentials and endpoints that are used for validation before production deployment.</p>"
+          "documentation":"<p>Configuration settings for the test environment of the procurement portal. Includes test credentials and endpoints that are used for validation before production deployment. Not supported for a <code>CUSTOM</code> preference.</p>"
         },
         "EinvoiceDeliveryEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether e-invoice delivery is enabled for this procurement portal preference. Set to true to enable e-invoice delivery, false to disable.</p>"
+          "documentation":"<p>Indicates whether e-invoice delivery is enabled for this procurement portal preference. Set to true to enable e-invoice delivery, false to disable. A <code>CUSTOM</code> preference sends events only when this is <code>true</code>.</p>"
         },
         "EinvoiceDeliveryPreference":{
           "shape":"EinvoiceDeliveryPreference",
@@ -565,11 +694,19 @@
         },
         "PurchaseOrderRetrievalEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether purchase order retrieval is enabled for this procurement portal preference. Set to true to enable PO retrieval, false to disable.</p>"
+          "documentation":"<p>Indicates whether purchase order retrieval is enabled for this procurement portal preference. Set to true to enable PO retrieval, false to disable. Must be <code>false</code> for a <code>CUSTOM</code> preference.</p>"
+        },
+        "MarketplacePunchOutEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether Amazon Web Services Marketplace PunchOut is enabled for this procurement portal connection. The default value is false.</p>"
+        },
+        "MarketplacePunchOutPreference":{
+          "shape":"MarketplacePunchOutPreference",
+          "documentation":"<p>The configuration for Amazon Web Services Marketplace PunchOut. This member is required for Coupa when <code>MarketplacePunchOutEnabled</code> is <code>true</code>.</p>"
         },
         "Contacts":{
           "shape":"Contacts",
-          "documentation":"<p>List of contact information for portal administrators and technical contacts responsible for the e-invoice integration.</p>"
+          "documentation":"<p>List of contact information for portal administrators and technical contacts responsible for the e-invoice integration. Specify exactly one contact when <code>EinvoiceDeliveryEnabled</code> or <code>PurchaseOrderRetrievalEnabled</code> is <code>true</code>, for every procurement portal except <code>CUSTOM</code>. For a <code>CUSTOM</code> preference, omit this member.</p>"
         },
         "ResourceTags":{
           "shape":"ResourceTagList",
@@ -640,6 +777,11 @@
         "InvoiceUnitArn":{
           "shape":"InvoiceUnitArnString",
           "documentation":"<p> The ARN to identify an invoice unit. This information can't be modified or deleted. </p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p> A unique, case-sensitive identifier that you provide to ensure idempotency of the request. </p>",
+          "idempotencyToken":true
         }
       }
     },
@@ -659,6 +801,11 @@
         "ProcurementPortalPreferenceArn":{
           "shape":"ProcurementPortalPreferenceArnString",
           "documentation":"<p>The Amazon Resource Name (ARN) of the procurement portal preference to delete.</p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure idempotency of the request.</p>",
+          "idempotencyToken":true
         }
       }
     },
@@ -714,6 +861,20 @@
       "type":"list",
       "member":{"shape":"DiscountsBreakdownAmount"}
     },
+    "DocumentContent":{
+      "type":"string",
+      "max":10485760,
+      "min":1,
+      "sensitive":true
+    },
+    "DocumentFormat":{
+      "type":"string",
+      "documentation":"<p>The standard format of an e-invoice document.</p>",
+      "enum":[
+        "UBL_2_1",
+        "CXML_1_2"
+      ]
+    },
     "EinvoiceDeliveryAttachmentType":{
       "type":"string",
       "enum":[
@@ -753,23 +914,23 @@
       "members":{
         "EinvoiceDeliveryDocumentTypes":{
           "shape":"EinvoiceDeliveryDocumentTypes",
-          "documentation":"<p>The types of e-invoice documents to be delivered.</p>"
+          "documentation":"<p>The types of e-invoice documents to be delivered. A <code>CUSTOM</code> preference doesn't support <code>AWS_REQUEST_FOR_PAYMENT</code>.</p>"
         },
         "EinvoiceDeliveryAttachmentTypes":{
           "shape":"EinvoiceDeliveryAttachmentTypes",
-          "documentation":"<p>The types of attachments to include with the e-invoice delivery.</p>"
+          "documentation":"<p>The types of attachments to include with the e-invoice delivery. Not supported for a <code>CUSTOM</code> preference.</p>"
         },
         "Protocol":{
           "shape":"Protocol",
-          "documentation":"<p>The communication protocol to use for e-invoice delivery.</p>"
+          "documentation":"<p>The communication protocol to use for e-invoice delivery. The value depends on the portal:</p> <ul> <li> <p>For Zip, use Universal Business Language (<code>UBL</code>).</p> </li> <li> <p>For <code>CUSTOM</code>, this is a placeholder. Set it to <code>CXML</code>.</p> </li> <li> <p>For all other procurement portals, use commerce eXtensible Markup Language (cXML).</p> </li> </ul>"
         },
         "PurchaseOrderDataSources":{
           "shape":"PurchaseOrderDataSources",
-          "documentation":"<p>The sources of purchase order data to use for e-invoice generation and delivery.</p>"
+          "documentation":"<p>The sources of purchase order data to use for e-invoice generation and delivery. A <code>CUSTOM</code> preference doesn't support an entry for <code>AWS_REQUEST_FOR_PAYMENT</code>.</p>"
         },
         "ConnectionTestingMethod":{
           "shape":"ConnectionTestingMethod",
-          "documentation":"<p>The method to use for testing the connection to the procurement portal.</p>"
+          "documentation":"<p>The method to use for testing the connection to the procurement portal. For a <code>CUSTOM</code> preference, this is a placeholder. Set it to <code>PROD_ENV_DOLLAR_TEST</code>; <code>TEST_ENV_REPLAY_TEST</code> isn't supported. Amazon Web Services sends one test event with the e-invoice ID <code>TEST-EINVOICE</code> instead.</p>"
         },
         "EinvoiceDeliveryActivationDate":{
           "shape":"Timestamp",
@@ -778,11 +939,25 @@
       },
       "documentation":"<p>Specifies the preferences for e-invoice delivery, including document types, attachment types, and customization settings.</p>"
     },
+    "EinvoiceDeliveryStatus":{
+      "type":"string",
+      "enum":[
+        "DELIVERED",
+        "NOT_DELIVERED"
+      ]
+    },
+    "EinvoiceIdString":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"\\S+"
+    },
     "EmailString":{
       "type":"string",
       "max":1024,
       "min":1,
-      "pattern":"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}"
+      "pattern":"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}",
+      "sensitive":true
     },
     "Entity":{
       "type":"structure",
@@ -790,9 +965,23 @@
         "InvoicingEntity":{
           "shape":"BasicString",
           "documentation":"<p>The name of the entity that issues the Amazon Web Services invoice.</p>"
+        },
+        "BillingEntity":{
+          "shape":"BillingEntity",
+          "documentation":"<p>Helps you identify whether your invoices are for Amazon Web Services Marketplace or for purchases of other Amazon Web Services services.</p>"
         }
       },
       "documentation":"<p>The organization name providing Amazon Web Services services.</p>"
+    },
+    "FeatureConfigurations":{
+      "type":"structure",
+      "members":{
+        "InvoiceConfiguration":{
+          "shape":"InvoiceConfiguration",
+          "documentation":"<p>The invoice configuration settings for the procurement portal.</p>"
+        }
+      },
+      "documentation":"<p>Contains the default feature configuration settings for a procurement portal.</p>"
     },
     "FeesBreakdown":{
       "type":"structure",
@@ -847,10 +1036,49 @@
         },
         "BillSourceAccounts":{
           "shape":"AccountIdList",
-          "documentation":"<p> A list of Amazon Web Services account account IDs used to filter invoice units. These are payer accounts from other Organizations that have delegated their billing responsibility to the receiver account through the billing transfer feature. </p>"
+          "documentation":"<p> A list of Amazon Web Services account IDs used to filter invoice units. These are payer accounts from other Organizations that have delegated their billing responsibility to the receiver account through the billing transfer feature. </p>"
         }
       },
       "documentation":"<p>An optional input to the list API. If multiple filters are specified, the returned list will be a configuration that match all of the provided filters. Supported filter types are <code>InvoiceReceivers</code>, <code>Names</code>, and <code>Accounts</code>. </p>"
+    },
+    "GetEinvoiceDocumentRequest":{
+      "type":"structure",
+      "required":[
+        "EinvoiceId",
+        "DocumentFormat"
+      ],
+      "members":{
+        "EinvoiceId":{
+          "shape":"EinvoiceIdString",
+          "documentation":"<p>The ID of the e-invoice to get the document for.</p>"
+        },
+        "DocumentFormat":{
+          "shape":"DocumentFormat",
+          "documentation":"<p>The standard format to return the e-invoice document in.</p>"
+        }
+      }
+    },
+    "GetEinvoiceDocumentResponse":{
+      "type":"structure",
+      "required":[
+        "EinvoiceId",
+        "DocumentFormat",
+        "Document"
+      ],
+      "members":{
+        "EinvoiceId":{
+          "shape":"EinvoiceIdString",
+          "documentation":"<p>The ID of the e-invoice that the document was generated for.</p>"
+        },
+        "DocumentFormat":{
+          "shape":"DocumentFormat",
+          "documentation":"<p>The standard format that the document was generated in.</p>"
+        },
+        "Document":{
+          "shape":"DocumentContent",
+          "documentation":"<p>The e-invoice document, as an XML string in the requested format.</p>"
+        }
+      }
     },
     "GetInvoicePDFRequest":{
       "type":"structure",
@@ -953,6 +1181,20 @@
       "exception":true,
       "fault":true
     },
+    "InvoiceConfiguration":{
+      "type":"structure",
+      "members":{
+        "DocumentTypes":{
+          "shape":"EinvoiceDeliveryDocumentTypes",
+          "documentation":"<p>The e-invoice document types supported by the procurement portal.</p>"
+        },
+        "AttachmentTypes":{
+          "shape":"EinvoiceDeliveryAttachmentTypes",
+          "documentation":"<p>The attachment types supported by the procurement portal for e-invoice delivery.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the supported document types and attachment types for invoice delivery to a procurement portal.</p>"
+    },
     "InvoiceCurrencyAmount":{
       "type":"structure",
       "members":{
@@ -978,6 +1220,13 @@
         }
       },
       "documentation":"<p> The amount charged after taxes, in the preferred currency. </p>"
+    },
+    "InvoiceFrequency":{
+      "type":"string",
+      "enum":[
+        "ONE_TIME",
+        "RECURRING"
+      ]
     },
     "InvoicePDF":{
       "type":"structure",
@@ -1049,6 +1298,10 @@
         "InvoicingEntity":{
           "shape":"BasicString",
           "documentation":"<p>The name of the entity that issues the Amazon Web Services invoice.</p>"
+        },
+        "ReceiverRole":{
+          "shape":"ReceiverRole",
+          "documentation":"<p>The role of the invoice receiver to filter by.</p> <note> <p>When <code>ReceiverRole</code> is specified:</p> <ul> <li> <p>Data is available starting <code>2025-06-01</code>. Queries for periods before <code>2025-06-01</code> return a validation error.</p> </li> <li> <p> <code>TimeInterval</code> supports a time interval of up to 5 years. Without <code>ReceiverRole</code>, <code>TimeInterval</code> is limited to one month.</p> </li> </ul> </note>"
         }
       },
       "documentation":"<p> Filters for your invoice summaries. </p>"
@@ -1096,6 +1349,18 @@
           "shape":"Timestamp",
           "documentation":"<p> The invoice due date. </p>"
         },
+        "BillSourceAccounts":{
+          "shape":"BillSourceAccountList",
+          "documentation":"<p> The list of Amazon Web Services account IDs that are the bill source of the invoice. Currently, only a single bill source account is returned.</p>"
+        },
+        "BillSourceAccountsTotalCount":{
+          "shape":"Integer",
+          "documentation":"<p> The total number of accounts that are the bill source of the invoice. </p>"
+        },
+        "ReceiverRole":{
+          "shape":"ReceiverRole",
+          "documentation":"<p>The role of the invoice receiver.</p>"
+        },
         "Entity":{
           "shape":"Entity",
           "documentation":"<p>The organization name providing Amazon Web Services services.</p>"
@@ -1104,9 +1369,21 @@
           "shape":"BillingPeriod",
           "documentation":"<p> The billing period of the invoice-related document. </p>"
         },
+        "InvoiceFrequency":{
+          "shape":"InvoiceFrequency",
+          "documentation":"<p> The frequency of the invoice. </p>"
+        },
+        "BillType":{
+          "shape":"BillType",
+          "documentation":"<p> The type of the bill. </p>"
+        },
         "InvoiceType":{
           "shape":"InvoiceType",
           "documentation":"<p> The type of invoice. </p>"
+        },
+        "CommercialInvoiceId":{
+          "shape":"BasicString",
+          "documentation":"<p> The commercial invoice ID. This is only applicable for tax invoices and identifies the associated commercial invoice. </p>"
         },
         "OriginalInvoiceId":{
           "shape":"BasicString",
@@ -1115,6 +1392,14 @@
         "PurchaseOrderNumber":{
           "shape":"BasicString",
           "documentation":"<p> The purchase order number associated to the invoice.</p>"
+        },
+        "EinvoiceDeliveryStatus":{
+          "shape":"EinvoiceDeliveryStatus",
+          "documentation":"<p> The e-invoice delivery status. </p>"
+        },
+        "TaxAuthorityStatus":{
+          "shape":"TaxAuthorityStatus",
+          "documentation":"<p> The current status of an invoice as reported to the tax authority. This captures scenarios where an invoice may be cancelled after issuance. </p>"
         },
         "BaseCurrencyAmount":{
           "shape":"InvoiceCurrencyAmount",
@@ -1135,7 +1420,10 @@
       "type":"string",
       "enum":[
         "INVOICE",
-        "CREDIT_MEMO"
+        "CREDIT_MEMO",
+        "PAYMENT_RECEIPT",
+        "SETTLEMENT_STATEMENT",
+        "SETTLEMENT_STATEMENT_CREDIT"
       ]
     },
     "InvoiceUnit":{
@@ -1204,7 +1492,7 @@
         },
         "BillSourceAccounts":{
           "shape":"RuleAccountIdList",
-          "documentation":"<p> A list of Amazon Web Services account account IDs that have delegated their billing responsibility to the receiver account through transfer billing. Unlike linked accounts, these bill source accounts can be payer accounts from other organizations that have authorized billing transfer to this account. </p>"
+          "documentation":"<p> A list of Amazon Web Services account IDs that have delegated their billing responsibility to the receiver account through transfer billing. Unlike linked accounts, these bill source accounts can be payer accounts from other organizations that have authorized billing transfer to this account. </p>"
         }
       },
       "documentation":"<p> This is used to categorize the invoice unit. Values are Amazon Web Services account IDs. Currently, the only supported rule is <code>LINKED_ACCOUNT</code>. </p>"
@@ -1228,7 +1516,7 @@
         },
         "NextToken":{
           "shape":"NextTokenString",
-          "documentation":"<p>The token to retrieve the next set of results. Amazon Web Services provides the token when the response from a previous call has more results than the maximum page size.</p>"
+          "documentation":"<p>The token for the next set of results. (You received this token from a previous call.)</p>"
         },
         "MaxResults":{
           "shape":"InvoiceSummariesMaxResults",
@@ -1253,7 +1541,7 @@
         },
         "NextToken":{
           "shape":"NextTokenString",
-          "documentation":"<p>The token to retrieve the next set of results. Amazon Web Services provides the token when the response from a previous call has more results than the maximum page size.</p>"
+          "documentation":"<p>The token to use to retrieve the next set of results, or null if there are no more results.</p>"
         }
       }
     },
@@ -1317,6 +1605,65 @@
         }
       }
     },
+    "ListProcurementPortalSuppliersRequest":{
+      "type":"structure",
+      "required":["PortalIdentifier"],
+      "members":{
+        "PortalIdentifier":{
+          "shape":"ProcurementPortalIdString",
+          "documentation":"<p>The unique identifier of the procurement portal for which to list suppliers. Use the <code>PortalIdentifier</code> value returned by <code>ListProcurementPortals</code>.</p>"
+        },
+        "NextToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>The token for the next set of results. You received this token from a previous call.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in a single call. To retrieve the remaining results, make another call with the returned NextToken value. Default is 100.</p>"
+        }
+      }
+    },
+    "ListProcurementPortalSuppliersResponse":{
+      "type":"structure",
+      "required":["ProcurementPortalSuppliers"],
+      "members":{
+        "ProcurementPortalSuppliers":{
+          "shape":"ProcurementPortalSuppliers",
+          "documentation":"<p>The list of suppliers configured for the specified procurement portal.</p>"
+        },
+        "NextToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>The token to use to retrieve the next set of results, or null if there are no more results.</p>"
+        }
+      }
+    },
+    "ListProcurementPortalsRequest":{
+      "type":"structure",
+      "members":{
+        "NextToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>The token for the next set of results. You received this token from a previous call.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in a single call. To retrieve the remaining results, make another call with the returned NextToken value. Default is 100.</p>"
+        }
+      }
+    },
+    "ListProcurementPortalsResponse":{
+      "type":"structure",
+      "required":["ProcurementPortals"],
+      "members":{
+        "ProcurementPortals":{
+          "shape":"ProcurementPortals",
+          "documentation":"<p>The list of procurement portals available for configuration.</p>"
+        },
+        "NextToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>The token to use to retrieve the next set of results, or null if there are no more results.</p>"
+        }
+      }
+    },
     "ListTagsForResourceRequest":{
       "type":"structure",
       "required":["ResourceArn"],
@@ -1339,6 +1686,16 @@
     "Long":{
       "type":"long",
       "box":true
+    },
+    "MarketplacePunchOutPreference":{
+      "type":"structure",
+      "members":{
+        "ApprovalRequestRedirectUrl":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>The URL that buyers are redirected to for approval requests in the procurement portal. This is only supported for Coupa. When provided together with the procurement portal instance endpoint, its host must match the host of that endpoint.</p>"
+        }
+      },
+      "documentation":"<p>Represents the Amazon Web Services Marketplace PunchOut configuration for a procurement portal preference.</p>"
     },
     "MaxResults":{
       "type":"integer",
@@ -1363,11 +1720,52 @@
       "min":1,
       "pattern":"[\\S\\s]*"
     },
+    "ProcurementPortal":{
+      "type":"structure",
+      "required":[
+        "PortalIdentifier",
+        "PortalName"
+      ],
+      "members":{
+        "PortalIdentifier":{
+          "shape":"ProcurementPortalIdString",
+          "documentation":"<p>The unique identifier of the procurement portal.</p>"
+        },
+        "PortalName":{
+          "shape":"ProcurementPortalName",
+          "documentation":"<p>The name of the procurement portal.</p>"
+        },
+        "PortalDisplayName":{
+          "shape":"BasicString",
+          "documentation":"<p>The display name of the procurement portal.</p>"
+        },
+        "DefaultFeatureConfigurations":{
+          "shape":"FeatureConfigurations",
+          "documentation":"<p>The default feature configurations for the procurement portal.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata for a procurement portal, including the portal identifier, name, and default feature configurations.</p>"
+    },
+    "ProcurementPortalEnv":{
+      "type":"string",
+      "documentation":"<p>The environment of a procurement portal supplier. <code>PROD</code> indicates the production environment. <code>TEST</code> indicates the sandbox or test environment.</p>",
+      "enum":[
+        "PROD",
+        "TEST"
+      ]
+    },
+    "ProcurementPortalIdString":{
+      "type":"string",
+      "min":1
+    },
     "ProcurementPortalName":{
       "type":"string",
       "enum":[
         "SAP_BUSINESS_NETWORK",
-        "COUPA"
+        "COUPA",
+        "JAGGAER",
+        "ZIP",
+        "CUSTOM"
       ]
     },
     "ProcurementPortalPreference":{
@@ -1407,13 +1805,17 @@
           "shape":"BasicStringWithoutSpace",
           "documentation":"<p>The unique identifier for the buyer in the procurement portal.</p>"
         },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The production email address that receives customer invoices for Zip.</p>"
+        },
         "SupplierDomain":{
           "shape":"SupplierDomain",
           "documentation":"<p>The domain identifier for the supplier in the procurement portal.</p>"
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the procurement portal.</p>"
+          "documentation":"<p>The supplier identifier in the procurement portal.</p>"
         },
         "Selector":{"shape":"ProcurementPortalPreferenceSelector"},
         "ProcurementPortalSharedSecret":{
@@ -1438,15 +1840,23 @@
         },
         "EinvoiceDeliveryPreference":{
           "shape":"EinvoiceDeliveryPreference",
-          "documentation":"<p>The configuration settings that specify how e-invoices are delivered to the procurement portal.</p>"
+          "documentation":"<p>The e-invoice delivery configuration including document types, attachment types, and customization settings.</p>"
         },
         "PurchaseOrderRetrievalEnabled":{
           "shape":"Boolean",
           "documentation":"<p>Indicates whether purchase order retrieval is enabled for this procurement portal preference.</p>"
         },
+        "MarketplacePunchOutEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether Amazon Web Services Marketplace PunchOut is enabled for this procurement portal preference. Defaults to <code>false</code>.</p>"
+        },
+        "MarketplacePunchOutPreference":{
+          "shape":"MarketplacePunchOutPreference",
+          "documentation":"<p>The Amazon Web Services Marketplace PunchOut configuration for this procurement portal preference. This is present when <code>MarketplacePunchOutEnabled</code> is <code>true</code>.</p>"
+        },
         "Contacts":{
           "shape":"Contacts",
-          "documentation":"<p>List of contact information for portal administrators and technical contacts.</p>"
+          "documentation":"<p>List of contact information for portal administrators and technical contacts. This list is empty for a <code>CUSTOM</code> preference.</p>"
         },
         "EinvoiceDeliveryPreferenceStatus":{
           "shape":"ProcurementPortalPreferenceStatus",
@@ -1503,6 +1913,7 @@
       "type":"string",
       "enum":[
         "PENDING_VERIFICATION",
+        "VALIDATED",
         "TEST_INITIALIZED",
         "TEST_INITIALIZATION_FAILED",
         "TEST_FAILED",
@@ -1557,7 +1968,7 @@
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the procurement portal.</p>"
+          "documentation":"<p>The supplier identifier in the procurement portal.</p>"
         },
         "Selector":{"shape":"ProcurementPortalPreferenceSelector"},
         "EinvoiceDeliveryEnabled":{
@@ -1567,6 +1978,10 @@
         "PurchaseOrderRetrievalEnabled":{
           "shape":"Boolean",
           "documentation":"<p>Indicates whether purchase order retrieval is enabled for this procurement portal preference.</p>"
+        },
+        "MarketplacePunchOutEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether Amazon Web Services Marketplace PunchOut is enabled for this procurement portal preference. Defaults to <code>false</code>.</p>"
         },
         "EinvoiceDeliveryPreferenceStatus":{
           "shape":"ProcurementPortalPreferenceStatus",
@@ -1599,13 +2014,47 @@
       },
       "documentation":"<p>Provides a summary of a procurement portal preference, including key identifiers and status information.</p>"
     },
+    "ProcurementPortalSupplier":{
+      "type":"structure",
+      "required":["SupplierIdentifier"],
+      "members":{
+        "SupplierIdentifier":{
+          "shape":"SupplierIdString",
+          "documentation":"<p>The allowlisted supplier identifier in the procurement portal. Use this exact value as the <code>SupplierIdentifier</code> when you create the procurement portal preference.</p>"
+        },
+        "SellerOfRecord":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>The Amazon Web Services seller of record associated with the supplier—the Amazon Web Services legal entity that issues invoices for the account (for example, <code>AWS_INC</code> or <code>AWS_EUROPE</code>).</p>"
+        },
+        "CountryCode":{
+          "shape":"CountryCode",
+          "documentation":"<p>The two-letter ISO 3166-1 alpha-2 country code associated with the supplier.</p>"
+        },
+        "Environment":{
+          "shape":"ProcurementPortalEnv",
+          "documentation":"<p>The environment identifier for the supplier in the procurement portal. PROD for production env, or TEST for sandbox/test env.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata for a supplier configured within a procurement portal.</p>"
+    },
+    "ProcurementPortalSuppliers":{
+      "type":"list",
+      "member":{"shape":"ProcurementPortalSupplier"}
+    },
+    "ProcurementPortals":{
+      "type":"list",
+      "member":{"shape":"ProcurementPortal"}
+    },
     "ProfileList":{
       "type":"list",
       "member":{"shape":"InvoiceProfile"}
     },
     "Protocol":{
       "type":"string",
-      "enum":["CXML"]
+      "enum":[
+        "CXML",
+        "UBL"
+      ]
     },
     "PurchaseOrderDataSource":{
       "type":"structure",
@@ -1637,8 +2086,7 @@
       "required":[
         "ProcurementPortalPreferenceArn",
         "EinvoiceDeliveryEnabled",
-        "PurchaseOrderRetrievalEnabled",
-        "Contacts"
+        "PurchaseOrderRetrievalEnabled"
       ],
       "members":{
         "ProcurementPortalPreferenceArn":{
@@ -1648,15 +2096,15 @@
         "Selector":{"shape":"ProcurementPortalPreferenceSelector"},
         "ProcurementPortalSharedSecret":{
           "shape":"SensitiveBasicStringWithoutSpace",
-          "documentation":"<p>The updated shared secret or authentication credential for the procurement portal. This value must be encrypted at rest.</p>"
+          "documentation":"<p>The updated shared secret or authentication credential for the procurement portal. This value must be encrypted at rest. Not supported for a <code>CUSTOM</code> preference.</p>"
         },
         "ProcurementPortalInstanceEndpoint":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The updated endpoint URL where e-invoices will be delivered to the procurement portal. Must be a valid HTTPS URL.</p>"
+          "documentation":"<p>The updated endpoint URL where e-invoices will be delivered to the procurement portal. Must be a valid HTTPS URL. Not supported for a <code>CUSTOM</code> preference.</p>"
         },
         "TestEnvPreference":{
           "shape":"TestEnvPreferenceInput",
-          "documentation":"<p>Updated configuration settings for the test environment of the procurement portal.</p>"
+          "documentation":"<p>Updated configuration settings for the test environment of the procurement portal. Not supported for a <code>CUSTOM</code> preference.</p>"
         },
         "EinvoiceDeliveryEnabled":{
           "shape":"Boolean",
@@ -1668,11 +2116,24 @@
         },
         "PurchaseOrderRetrievalEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Updated flag indicating whether purchase order retrieval is enabled for this procurement portal preference.</p>"
+          "documentation":"<p>Updated flag indicating whether purchase order retrieval is enabled for this procurement portal preference. Must be <code>false</code> for a <code>CUSTOM</code> preference.</p>"
+        },
+        "MarketplacePunchOutEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether Amazon Web Services Marketplace PunchOut is enabled for this connection. The default value is false.</p>"
+        },
+        "MarketplacePunchOutPreference":{
+          "shape":"MarketplacePunchOutPreference",
+          "documentation":"<p>The configuration for Amazon Web Services Marketplace PunchOut. This member is required for Coupa when <code>MarketplacePunchOutEnabled</code> is <code>true</code>.</p>"
         },
         "Contacts":{
           "shape":"Contacts",
-          "documentation":"<p>Updated list of contact information for portal administrators and technical contacts.</p>"
+          "documentation":"<p>Updated list of contact information for portal administrators and technical contacts. Specify exactly one contact when <code>EinvoiceDeliveryEnabled</code> or <code>PurchaseOrderRetrievalEnabled</code> is <code>true</code>, for every procurement portal except <code>CUSTOM</code>. For a <code>CUSTOM</code> preference, omit this member.</p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure idempotency of the request.</p>",
+          "idempotencyToken":true
         }
       }
     },
@@ -1728,6 +2189,14 @@
       },
       "documentation":"<p> The details of the address associated with the receiver. </p>",
       "sensitive":true
+    },
+    "ReceiverRole":{
+      "type":"string",
+      "enum":[
+        "SELLER",
+        "RESELLER",
+        "BUYER"
+      ]
     },
     "ResourceNotFoundException":{
       "type":"structure",
@@ -1793,6 +2262,31 @@
       "max":100,
       "min":0
     },
+    "SendProcurementPortalValidationRequest":{
+      "type":"structure",
+      "required":["ProcurementPortalPreferenceArn"],
+      "members":{
+        "ProcurementPortalPreferenceArn":{
+          "shape":"ProcurementPortalPreferenceArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the procurement portal preference to validate.</p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure idempotency of the request.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "SendProcurementPortalValidationResponse":{
+      "type":"structure",
+      "required":["ProcurementPortalPreferenceArn"],
+      "members":{
+        "ProcurementPortalPreferenceArn":{
+          "shape":"ProcurementPortalPreferenceArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the procurement portal preference for which the validation request was sent.</p>"
+        }
+      }
+    },
     "SensitiveBasicStringWithoutSpace":{
       "type":"string",
       "max":1024,
@@ -1818,6 +2312,14 @@
     "SupplementalDocument":{
       "type":"structure",
       "members":{
+        "DocumentType":{
+          "shape":"SupplementalDocumentType",
+          "documentation":"<p>The type of supplemental document.</p>"
+        },
+        "DocumentId":{
+          "shape":"StringWithoutNewLine",
+          "documentation":"<p>The ID of the supplemental document.</p>"
+        },
         "DocumentUrl":{
           "shape":"StringWithoutNewLine",
           "documentation":"<p>The pre-signed URL to download invoice supplemental document.</p>"
@@ -1829,6 +2331,15 @@
       },
       "documentation":"<p>Supplemental document associated with the invoice.</p>"
     },
+    "SupplementalDocumentType":{
+      "type":"string",
+      "enum":[
+        "GOVERNMENT_INVOICE",
+        "TAX_E_INVOICE",
+        "PAYMENT_RECEIPT",
+        "SUPPLEMENT"
+      ]
+    },
     "SupplementalDocuments":{
       "type":"list",
       "member":{"shape":"SupplementalDocument"}
@@ -1836,6 +2347,10 @@
     "SupplierDomain":{
       "type":"string",
       "enum":["NetworkID"]
+    },
+    "SupplierIdString":{
+      "type":"string",
+      "min":1
     },
     "TagResourceRequest":{
       "type":"structure",
@@ -1863,6 +2378,13 @@
       "max":2048,
       "min":20,
       "pattern":"arn:aws[-a-z0-9]*:(invoicing)::[0-9]{12}:[-a-zA-Z0-9/:_]+"
+    },
+    "TaxAuthorityStatus":{
+      "type":"string",
+      "enum":[
+        "ISSUED",
+        "CANCELLED"
+      ]
     },
     "TaxInheritanceDisabledFlag":{"type":"boolean"},
     "TaxesBreakdown":{
@@ -1924,7 +2446,7 @@
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the test environment of the procurement portal.</p>"
+          "documentation":"<p>Specifies the supplier identifier in the test environment of the procurement portal.</p>"
         },
         "ProcurementPortalSharedSecret":{
           "shape":"BasicStringWithoutSpace",
@@ -1937,6 +2459,10 @@
         "PurchaseOrderRetrievalEndpoint":{
           "shape":"BasicStringWithoutSpace",
           "documentation":"<p>The endpoint URL used for retrieving purchase orders in the test environment.</p>"
+        },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The test environment email address that receives customer invoices for Zip.</p>"
         }
       },
       "documentation":"<p>Contains configuration settings for testing the procurement portal integration in a non-production environment.</p>"
@@ -1964,7 +2490,7 @@
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier to use for the supplier in the test environment.</p>"
+          "documentation":"<p>Specifies the supplier identifier in the test environment. The value depends on the portal:</p> <ul> <li> <p>For Coupa, specify a free-form value.</p> </li> <li> <p>For all other portals, use the exact <code>SupplierIdentifier</code> that <code>ListProcurementPortalSuppliers</code> returns for the test environment.</p> </li> </ul>"
         },
         "ProcurementPortalSharedSecret":{
           "shape":"BasicStringWithoutSpace",
@@ -1973,6 +2499,10 @@
         "ProcurementPortalInstanceEndpoint":{
           "shape":"BasicStringWithoutSpace",
           "documentation":"<p>The endpoint URL where e-invoices will be delivered in the test environment.</p>"
+        },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The test environment email address that receives customer invoices for Zip.</p>"
         }
       },
       "documentation":"<p>Input parameters for configuring test environment preferences for a procurement portal.</p>"
@@ -2027,6 +2557,11 @@
         "Rule":{
           "shape":"InvoiceUnitRule",
           "documentation":"<p>The <code>InvoiceUnitRule</code> object used to update invoice units. </p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p> A unique, case-sensitive identifier that you provide to ensure idempotency of the request. </p>",
+          "idempotencyToken":true
         }
       }
     },
@@ -2062,6 +2597,11 @@
         "PurchaseOrderRetrievalPreferenceStatusReason":{
           "shape":"BasicString",
           "documentation":"<p>The reason for the purchase order retrieval preference status update, providing context for the change.</p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure idempotency of the request.</p>",
+          "idempotencyToken":true
         }
       }
     },
@@ -2136,6 +2676,38 @@
         "other"
       ]
     },
+    "VerifyProcurementPortalValidationRequest":{
+      "type":"structure",
+      "required":[
+        "ProcurementPortalPreferenceArn",
+        "Code"
+      ],
+      "members":{
+        "ProcurementPortalPreferenceArn":{
+          "shape":"ProcurementPortalPreferenceArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the procurement portal preference to validate.</p>"
+        },
+        "Code":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>The validation code received from the procurement portal in response to a previous <code>SendProcurementPortalValidation</code> request.</p>"
+        },
+        "ClientToken":{
+          "shape":"BasicStringWithoutSpace",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure idempotency of the request.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "VerifyProcurementPortalValidationResponse":{
+      "type":"structure",
+      "required":["ProcurementPortalPreferenceArn"],
+      "members":{
+        "ProcurementPortalPreferenceArn":{
+          "shape":"ProcurementPortalPreferenceArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the procurement portal preference for which validation was completed.</p>"
+        }
+      }
+    },
     "Year":{
       "type":"integer",
       "box":true,
@@ -2143,5 +2715,5 @@
       "min":2005
     }
   },
-  "documentation":"<p> <b>Amazon Web Services Invoice Configuration</b> </p> <p>You can use Amazon Web Services Invoice Configuration APIs to programmatically create, update, delete, get, and list invoice units. You can also programmatically fetch the information of the invoice receiver. For example, business legal name, address, and invoicing contacts. </p> <p>You can use Amazon Web Services Invoice Configuration to receive separate Amazon Web Services invoices based your organizational needs. By using Amazon Web Services Invoice Configuration, you can configure invoice units that are groups of Amazon Web Services accounts that represent your business entities, and receive separate invoices for each business entity. You can also assign a unique member or payer account as the invoice receiver for each invoice unit. As you create new accounts within your Organizations using Amazon Web Services Invoice Configuration APIs, you can automate the creation of new invoice units and subsequently automate the addition of new accounts to your invoice units.</p> <p> <b>Amazon Web Services Procurement Portal Preferences</b> </p> <p>You can use Amazon Web Services Procurement Portal Preferences APIs to programmatically create, update, delete, get, and list procurement portal connections and e-invoice delivery settings. You can also programmatically fetch and modify the status of procurement portal configurations. For example, SAP Business Network or Coupa connections, configure e-invoice delivery and purchase order retrieval features.</p> <p>You can use Amazon Web Services Procurement Portal Preferences to connect e-invoice delivery to your procurement portals based on your organizational needs. By using Amazon Web Services Procurement Portal Preferences, you can configure connections to SAP Business Network and Coupa procurement portals that retrieve purchase orders and deliver Amazon Web Services invoices on the same day they are generated. You can also set up testing environments to validate invoice delivery without affecting live transactions, and manage contact information for portal setup and support. </p> <p>Administrative users should understand that billing read-only policies will show all procurement portal connection details. Review your IAM policies to ensure appropriate access controls are in place for procurement portal preferences.</p> <p> <b>Amazon Web Services Invoice Management</b> </p> <p>You can use Amazon Web Services Invoice Management APIs to programmatically list invoice summaries and get invoice documents. You can also programmatically fetch invoice documents with S3 pre-signed URLs.</p> <p>You can use Amazon Web Services Invoice Management to access invoice information based on your organizational needs. By using Amazon Web Services Invoice Management, you can retrieve paginated lists of invoice summaries that include invoice metadata such as invoice IDs, amounts, and currencies without downloading documents. You can also download invoice documents in PDF format using S3 pre-signed URLs with built-in expiration. As you manage invoices across your organization using Amazon Web Services Invoice Management APIs, you can create invoice retrieval processes and integrate invoice data into your financial systems.</p> <p>Service endpoint</p> <p>You can use the following endpoints for Amazon Web Services Invoice Configuration, Amazon Web Services Procurement Portal Preferences, and Amazon Web Services Invoice Management:</p> <ul> <li> <p> <code>https://invoicing.us-east-1.api.aws</code> </p> </li> </ul>"
+  "documentation":"<p> <b>Amazon Web Services Invoice Configuration</b> </p> <p>You can use Amazon Web Services Invoice Configuration APIs to programmatically create, update, delete, get, and list invoice units. You can also programmatically fetch the information of the invoice receiver. For example, business legal name, address, and invoicing contacts. </p> <p>You can use Amazon Web Services Invoice Configuration to receive separate Amazon Web Services invoices based your organizational needs. By using Amazon Web Services Invoice Configuration, you can configure invoice units that are groups of Amazon Web Services accounts that represent your business entities, and receive separate invoices for each business entity. You can also assign a unique member or payer account as the invoice receiver for each invoice unit. As you create new accounts within your Organizations using Amazon Web Services Invoice Configuration APIs, you can automate the creation of new invoice units and subsequently automate the addition of new accounts to your invoice units.</p> <p> <b>Amazon Web Services Procurement Portal Preferences</b> </p> <p>You can use Amazon Web Services Procurement Portal Preferences APIs to programmatically create, update, delete, get, and list procurement portal connections and e-invoice delivery settings. You can also programmatically fetch and modify the status of procurement portal configurations. For example, SAP Business Network or Coupa connections, configure e-invoice delivery and purchase order retrieval features.</p> <p>You can use Amazon Web Services Procurement Portal Preferences to connect e-invoice delivery to your procurement portals based on your organizational needs. By using Amazon Web Services Procurement Portal Preferences, you can configure connections to SAP Business Network and Coupa procurement portals that retrieve purchase orders and deliver Amazon Web Services invoices on the same day they are generated. You can also set up testing environments to validate invoice delivery without affecting live transactions, and manage contact information for portal setup and support. </p> <p>If you don't use a supported procurement portal, you can create a <code>CUSTOM</code> procurement portal preference. Amazon Web Services then sends an Amazon EventBridge event to your account each time it issues a matching e-invoice, so you can build your own e-invoice integration.</p> <p>Administrative users should understand that billing read-only policies will show all procurement portal connection details. Review your IAM policies to ensure appropriate access controls are in place for procurement portal preferences.</p> <p> <b>Amazon Web Services Invoice Management</b> </p> <p>You can use Amazon Web Services Invoice Management APIs to programmatically list invoice summaries and get invoice documents. You can also programmatically fetch invoice documents with S3 pre-signed URLs.</p> <p>You can use Amazon Web Services Invoice Management to access invoice information based on your organizational needs. By using Amazon Web Services Invoice Management, you can retrieve paginated lists of invoice summaries that include invoice metadata such as invoice IDs, amounts, and currencies without downloading documents. You can also download invoice documents in PDF format using S3 pre-signed URLs with built-in expiration. As you manage invoices across your organization using Amazon Web Services Invoice Management APIs, you can create invoice retrieval processes and integrate invoice data into your financial systems.</p> <p>Service endpoint</p> <p>You can use the following endpoints for Amazon Web Services Invoice Configuration, Amazon Web Services Procurement Portal Preferences, and Amazon Web Services Invoice Management:</p> <ul> <li> <p> <code>https://invoicing.us-east-1.api.aws</code> </p> </li> </ul>"
 }

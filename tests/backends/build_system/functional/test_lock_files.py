@@ -10,8 +10,8 @@ ROOT = Path(__file__).parents[4]
 REQUIREMENTS_PATH = ROOT / "requirements"
 REGENERATE_LOCK_FILE_SCRIPT_PATH = ROOT / "scripts" / "regenerate-lock-files"
 
-# Lockfiles are generated on the CANNONICAL_PYTHON_VERSION
-# These tests will be skipped on any other version of python.
+# The up-to-date check regenerates the lock files, so it only runs on the
+# CANNONICAL_PYTHON_VERSION to limit how often CI resolves dependencies.
 CANNONICAL_PYTHON_VERSION = "3.14"
 IS_CANNONICAL_PYTHON_VERSION = sys.version_info[0:2] == tuple(
     map(int, CANNONICAL_PYTHON_VERSION.split("."))
@@ -98,16 +98,24 @@ def get_dependency_names(filename):
     return dependencies
 
 
-def get_source_files(lines):
+UV_COMPILE_COMMAND = "uv pip compile"
+
+
+def get_compile_command(lines):
     for line in lines:
-        if 'pip-compile' and 'generate-hashes' in line:
-            line = line[1:]
-            files = [
-                part
-                for part in line.split(' ')
-                if part and not part.startswith('--') and part != 'pip-compile'
-            ]
-            return files
+        if UV_COMPILE_COMMAND in line:
+            return line.lstrip('#').strip()
+
+
+def get_source_files(lines):
+    # The regenerate-lock-files script passes options as --option=value, so
+    # every part of the command that isn't an option is a source file.
+    command = get_compile_command(lines)
+    return [
+        part
+        for part in command[len(UV_COMPILE_COMMAND) :].split()
+        if not part.startswith('-')
+    ]
 
 
 def is_lockfile(path: str) -> bool:
@@ -122,15 +130,15 @@ def lockfile_paths(root):
                 yield path
 
 
-@pytest.mark.skipif(
-    not IS_CANNONICAL_PYTHON_VERSION,
-    reason=SKIP_REASON,
-)
-def test_all_lock_files_are_generated_by_expected_python_version():
+def test_all_lock_files_are_generated_with_universal_resolution():
+    # Universal resolution makes each lock file valid on every supported
+    # Python version, regardless of the Python version that generated it.
     for path in lockfile_paths(REQUIREMENTS_PATH):
         with open(path) as f:
-            content = f.read()
-            assert f"Python {CANNONICAL_PYTHON_VERSION}" in content
+            lines = f.read().split('\n')
+        command = get_compile_command(lines)
+        assert command is not None, path
+        assert "--universal" in command.split(), path
 
 
 @pytest.mark.skipif(

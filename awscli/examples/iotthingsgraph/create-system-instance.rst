@@ -2,10 +2,10 @@
 
 The following ``create-system-instance`` example creates a system instance. The value of ``MySystemInstanceDefinition`` is the GraphQL that models the system instance. ::
 
-    aws iotthingsgraph create-system-instance -\
-        -definition language=GRAPHQL,text="MySystemInstanceDefinition" \
+    aws iotthingsgraph create-system-instance \
+        --definition language=GRAPHQL,text="MySystemInstanceDefinition" \
         --target CLOUD \
-        --flow-actions-role-arn myRoleARN
+        --flow-actions-role-arn arn:aws:iam::123456789012:role/MyThingsGraphRole
 
 Output::
 
@@ -19,5 +19,3 @@ Output::
             "updatedAt": 1559249315.208
         }
     }
-
-For more information, see `Working with Systems and Flow Configurations <https://docs.aws.amazon.com/thingsgraph/latest/ug/iot-tg-sysdeploy.html>`__ in the *AWS IoT Things Graph User Guide*.

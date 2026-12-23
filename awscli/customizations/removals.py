@@ -71,6 +71,12 @@ def register_removals(event_handler):
         remove_commands=['invoke-endpoint-with-response-stream'],
     )
     cmd_remover.remove(
+        on_event='building-command-table.sagemaker-gateway-runtime',
+        remove_commands=[
+            'invoke-global-inference-gateway-with-response-stream'
+        ],
+    )
+    cmd_remover.remove(
         on_event='building-command-table.bedrock-runtime',
         remove_commands=[
             'invoke-model-with-bidirectional-stream',
@@ -81,6 +87,7 @@ def register_removals(event_handler):
     cmd_remover.remove(
         on_event='building-command-table.bedrock-agent-runtime',
         remove_commands=[
+            'agentic-retrieve-stream',
             'invoke-agent',
             'invoke-flow',
             'invoke-inline-agent',
@@ -117,8 +124,24 @@ def register_removals(event_handler):
         remove_commands=['start-medical-scribe-listening-session'],
     )
     cmd_remover.remove(
+        on_event='building-command-table.context',
+        remove_commands=['agentic-retrieve-stream'],
+    )
+    cmd_remover.remove(
         on_event='building-command-table.devops-agent',
         remove_commands=['send-message'],
+    )
+    cmd_remover.remove(
+        on_event='building-command-table.sagemakertrainingsessionruntime',
+        remove_commands=['sample-training-session-with-response-stream'],
+    )
+    cmd_remover.remove(
+        on_event='building-command-table.healthlake',
+        remove_commands=['update-profile-with-agent'],
+    )
+    cmd_remover.remove(
+        on_event='building-command-table.assurance',
+        remove_commands=['chat'],
     )
 
 

@@ -12,6 +12,8 @@
 # language governing permissions and limitations under the License.
 import os
 
+import pytest
+
 from awscli.compat import StringIO
 from awscli.customizations.configure import (
     NOT_SET,
@@ -40,7 +42,8 @@ class TestConfigureCommand(unittest.TestCase):
         credentials_file_call = called_args[0]
         expected_creds_file = os.path.expanduser('~/fake_credentials_filename')
         self.assertEqual(
-            credentials_file_call, mock.call(new_values, expected_creds_file)
+            credentials_file_call,
+            mock.call(new_values, expected_creds_file, check_permissions=True),
         )
 
     def test_configure_command_sends_values_to_writer(self):
@@ -232,6 +235,22 @@ class TestConfigureCommand(unittest.TestCase):
             }
         )
 
+    def test_check_permissions_when_credential_values_provided(self):
+        self.configure(args=[], parsed_globals=self.global_args)
+        expected_creds_file = os.path.expanduser('~/fake_credentials_filename')
+        self.writer.update_config.assert_any_call(
+            mock.ANY, expected_creds_file, check_permissions=True
+        )
+
+    def test_no_check_permissions_when_no_credential_values_changed(self):
+        user_presses_enter = None
+        precanned = PrecannedPrompter(value=user_presses_enter)
+        self.configure = configure.ConfigureCommand(
+            self.session, prompter=precanned, config_writer=self.writer
+        )
+        self.configure(args=[], parsed_globals=self.global_args)
+        self.writer.update_config.assert_not_called()
+
 
 class TestInteractivePrompter(unittest.TestCase):
     def setUp(self):
@@ -346,6 +365,51 @@ class TestInteractivePrompter(unittest.TestCase):
         )
         self.assertTrue(self.stdout.flush.called)
 
+    @mock.patch('awscli.customizations.configure.sso.PTKPrompt.get_value')
+    def test_region_uses_completions_when_interactive(self, mock_ptk):
+        mock_ptk.return_value = 'us-west-2'
+        prompter = configure.InteractivePrompter()
+        with mock.patch.object(prompter, '_is_interactive', return_value=True):
+            response = prompter.get_value(
+                current_value='us-east-1',
+                config_name='region',
+                prompt_text='Default region name',
+            )
+        self.assertEqual(response, 'us-west-2')
+        self.mock_raw_input.assert_not_called()
+        _, kwargs = mock_ptk.call_args
+        self.assertIn('us-west-2', kwargs['completions'])
+        self.assertEqual(
+            kwargs['prompt_fmt'], 'Default region name [us-east-1]: '
+        )
+
+    @mock.patch('awscli.customizations.configure.sso.PTKPrompt.get_value')
+    def test_region_with_completions_enter_returns_none(self, mock_ptk):
+        mock_ptk.return_value = ''
+        prompter = configure.InteractivePrompter()
+        with mock.patch.object(prompter, '_is_interactive', return_value=True):
+            response = prompter.get_value(
+                current_value='us-east-1',
+                config_name='region',
+                prompt_text='Default region name',
+            )
+        self.assertIsNone(response)
+
+    @mock.patch('awscli.customizations.configure.sso.PTKPrompt.get_value')
+    def test_region_falls_back_to_input_when_not_interactive(self, mock_ptk):
+        self.mock_raw_input.return_value = 'us-west-2'
+        prompter = configure.InteractivePrompter()
+        with mock.patch.object(
+            prompter, '_is_interactive', return_value=False
+        ):
+            response = prompter.get_value(
+                current_value=None,
+                config_name='region',
+                prompt_text='Default region name',
+            )
+        self.assertEqual(response, 'us-west-2')
+        mock_ptk.assert_not_called()
+
 
 class TestConfigValueMasking(unittest.TestCase):
     def test_config_value_is_masked(self):
@@ -409,3 +473,127 @@ class KeyValuePrompter:
 
     def get_value(self, current_value, config_name, prompt_text=''):
         return self.mapping.get(prompt_text)
+
+
+@pytest.fixture
+def agent_toolkit_hint():
+    with mock.patch.object(
+        configure, 'maybe_prompt_agent_toolkit'
+    ) as maybe_prompt:
+        yield maybe_prompt
+
+
+def _run_configure(session, responses):
+    global_args = mock.Mock()
+    global_args.profile = None
+    command = configure.ConfigureCommand(
+        session,
+        prompter=KeyValuePrompter(responses),
+        config_writer=mock.Mock(),
+    )
+    command(args=[], parsed_globals=global_args)
+    return global_args
+
+
+def _session_with_region(region, profile=None, profile_exists=True):
+    session = FakeSession(
+        {'config_file': 'myconfigfile', 'region': region},
+        profile_does_not_exist=not profile_exists,
+        profile=profile,
+    )
+    session.config = {'region': region}
+    return session
+
+
+@pytest.mark.parametrize(
+    'entered_region,expected_region',
+    [
+        ('us-gov-east-1', 'us-gov-east-1'),
+        (None, 'us-east-1'),
+    ],
+)
+def test_agent_toolkit_hint_gets_configured_region(
+    agent_toolkit_hint, entered_region, expected_region
+):
+    session = _session_with_region('us-east-1')
+    global_args = _run_configure(
+        session,
+        {
+            'Default region name': entered_region,
+            'Default output format': 'json',
+        },
+    )
+    agent_toolkit_hint.assert_called_once_with(
+        session, global_args, region=expected_region
+    )
+
+
+def test_agent_toolkit_hint_region_falls_back_to_the_session(
+    agent_toolkit_hint,
+):
+    # AWS_REGION/AWS_DEFAULT_REGION never reach the config file, so pressing
+    # enter at the region prompt must still resolve the env var's region --
+    # otherwise a GovCloud user looks region-less and gets the prompt.
+    session = FakeSession(
+        {'config_file': 'myconfigfile', 'region': 'us-gov-west-1'}
+    )
+    session.config = {}
+    global_args = _run_configure(session, {'Default output format': 'json'})
+    agent_toolkit_hint.assert_called_once_with(
+        session, global_args, region='us-gov-west-1'
+    )
+
+
+def test_new_profile_is_registered_with_the_session(agent_toolkit_hint):
+    session = _session_with_region(
+        None, profile='brandnew', profile_exists=False
+    )
+    _run_configure(session, {'Default output format': 'json'})
+    assert 'brandnew' in session._profile_map
+
+
+def test_existing_profile_map_is_left_alone(agent_toolkit_hint):
+    # A named profile that already exists must not be reset to {}, which would
+    # drop the config the session had cached for it.
+    session = _session_with_region('us-east-1', profile='existing')
+    session._profile_map['existing'] = {'region': 'us-east-1'}
+    _run_configure(session, {'Default output format': 'json'})
+    assert session._profile_map['existing'] == {'region': 'us-east-1'}
+
+
+def test_no_agent_toolkit_hint_when_nothing_is_written(agent_toolkit_hint):
+    session = _session_with_region('us-east-1')
+    _run_configure(session, {})
+    agent_toolkit_hint.assert_not_called()
+
+
+def test_configure_command_is_added_to_the_main_command_table():
+    registered = []
+
+    class FakeCLI:
+        def register(self, event_name, handler):
+            registered.append((event_name, handler))
+
+    configure.register_configure_cmd(FakeCLI())
+    assert registered == [
+        ('building-command-table.main', configure.ConfigureCommand.add_command)
+    ]
+
+
+@pytest.mark.parametrize(
+    'stdin_is_tty, stdout_is_tty, expected',
+    [(True, True, True), (True, False, False), (False, True, False)],
+)
+def test_prompter_is_interactive_only_when_stdin_and_stdout_are_terminals(
+    stdin_is_tty, stdout_is_tty, expected
+):
+    # The tty checks are imported functions with no injection point.
+    with mock.patch.object(
+        configure, 'is_stdin_a_tty', return_value=stdin_is_tty
+    ):
+        with mock.patch.object(
+            configure, 'is_a_tty', return_value=stdout_is_tty
+        ):
+            assert (
+                configure.InteractivePrompter()._is_interactive() is expected
+            )

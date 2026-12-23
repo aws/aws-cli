@@ -2,20 +2,20 @@
 
 The following ``derive-shared-secret`` example derives a shared secret using a key agreement algorithm.
 
-You must use an asymmetric NIST-recommended elliptic curve (ECC) or SM2 (China Regions only) KMS key pair with a ``KeyUsage`` value of ``KEY_AGREEMENT`` to call DeriveSharedSecret. ::
+You must use an asymmetric NIST-recommended elliptic curve (ECC) or SM2 (China Regions only) KMS key pair with a ``KeyUsage`` value of ``KEY_AGREEMENT`` to call DeriveSharedSecret. The ``public_key.der`` file contains the public key of the other party in DER format. ::
 
     aws kms derive-shared-secret \
-        --key-id 1234abcd-12ab-34cd-56ef-1234567890ab \
+        --key-id a1b2c3d4-5678-90ab-cdef-EXAMPLE11111 \
         --key-agreement-algorithm ECDH \
-        --public-key "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvH3Yj0wbkLEpUl95Cv1cJVjsVNSjwGq3tCLnzXfhVwVvmzGN8pYj3U8nKwgouaHbBWNJYjP5VutbbkKS4Kv4GojwZBJyHN17kmxo8yTjRmjR15SKIQ8cqRA2uaERMLnpztIXdZp232PQPbWGxDyXYJ0aJ5EFSag"
+        --public-key fileb://public_key.der
 
 Output::
 
     {
-        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+        "KeyId": "a1b2c3d4-5678-90ab-cdef-EXAMPLE11111",
         "SharedSecret": "MEYCIQCKZLWyTk5runarx6XiAkU9gv3lbwPO/pHa+DXFehzdDwIhANwpsIV2g/9SPWLLsF6p/hiSskuIXMTRwqrMdVKWTMHG",
         "KeyAgreementAlgorithm": "ECDH",
         "KeyOrigin": "AWS_KMS"
     }
 
-For more information, see `DeriveSharedSecret <https://docs.aws.amazon.com/kms/latest/APIReference/API_DeriveSharedSecret.html>`__ in the *AWS Key Management Service API Reference*.
+For more information, see `AWS KMS cryptography essentials <https://docs.aws.amazon.com/kms/latest/developerguide/kms-cryptography.html#asymmetric-key-ops>`__ in the *AWS Key Management Service Developer Guide*.

@@ -32,6 +32,26 @@
       ],
       "documentation":"<p>Attaches one or more LF-tags to an existing resource.</p>"
     },
+    "AnalyzeAccess":{
+      "name":"AnalyzeAccess",
+      "http":{
+        "method":"POST",
+        "requestUri":"/AnalyzeAccess"
+      },
+      "input":{"shape":"AnalyzeAccessRequest"},
+      "output":{"shape":"AnalyzeAccessResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"GlueEncryptionException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"FederationSourceException"},
+        {"shape":"FederationSourceRetryableException"}
+      ],
+      "documentation":"<p>Returns the effective access of a principal on a resource, and the Lake Formation permissions and row-level security policies that contributed to it.</p>"
+    },
     "AssumeDecoratedRoleWithSAML":{
       "name":"AssumeDecoratedRoleWithSAML",
       "http":{
@@ -48,6 +68,26 @@
         {"shape":"AccessDeniedException"}
       ],
       "documentation":"<p>Allows a caller to assume an IAM role decorated as the SAML user specified in the SAML assertion included in the request. This decoration allows Lake Formation to enforce access policies against the SAML users and groups. This API operation requires SAML federation setup in the caller’s account as it can only be called with valid SAML assertions. Lake Formation does not scope down the permission of the assumed role. All permissions attached to the role via the SAML federation setup will be included in the role session. </p> <p> This decorated role is expected to access data in Amazon S3 by getting temporary access from Lake Formation which is authorized via the virtual API <code>GetDataAccess</code>. Therefore, all SAML roles that can be assumed via <code>AssumeDecoratedRoleWithSAML</code> must at a minimum include <code>lakeformation:GetDataAccess</code> in their role policies. A typical IAM policy attached to such a role would include the following actions: </p> <ul> <li> <p>glue:*Database*</p> </li> <li> <p>glue:*Table*</p> </li> <li> <p>glue:*Partition*</p> </li> <li> <p>glue:*UserDefinedFunction*</p> </li> <li> <p>lakeformation:GetDataAccess</p> </li> </ul>"
+    },
+    "AttachRLSPolicy":{
+      "name":"AttachRLSPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/AttachRLSPolicy"
+      },
+      "input":{"shape":"AttachRLSPolicyRequest"},
+      "output":{"shape":"AttachRLSPolicyResponse"},
+      "errors":[
+        {"shape":"EntityNotFoundException"},
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNumberLimitExceededException"},
+        {"shape":"AlreadyExistsException"},
+        {"shape":"ConcurrentModificationException"}
+      ],
+      "documentation":"<p>Attaches a row-level security policy to a resource for a principal. When the principal queries the resource, Lake Formation applies the policy's filter expression so that only the permitted rows are returned.</p>"
     },
     "BatchGrantPermissions":{
       "name":"BatchGrantPermissions",
@@ -206,6 +246,25 @@
       ],
       "documentation":"<p>Enforce Lake Formation permissions for the given databases, tables, and principals.</p>"
     },
+    "CreateRLSPolicy":{
+      "name":"CreateRLSPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/CreateRLSPolicy"
+      },
+      "input":{"shape":"CreateRLSPolicyRequest"},
+      "output":{"shape":"CreateRLSPolicyResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"ResourceNumberLimitExceededException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"AlreadyExistsException"},
+        {"shape":"ConcurrentModificationException"}
+      ],
+      "documentation":"<p>Creates a row-level security (RLS) policy. A row-level security policy defines a filter expression that Lake Formation evaluates to determine which rows of a table a principal is allowed to see. The policy is created independently of any resource, and is later associated with a resource and principal using <code>AttachRLSPolicy</code>.</p>"
+    },
     "DeleteDataCellsFilter":{
       "name":"DeleteDataCellsFilter",
       "http":{
@@ -313,6 +372,24 @@
       ],
       "documentation":"<p>For a specific governed table, provides a list of Amazon S3 objects that will be written during the current transaction and that can be automatically deleted if the transaction is canceled. Without this call, no Amazon S3 objects are automatically deleted when a transaction cancels. </p> <p> The Glue ETL library function <code>write_dynamic_frame.from_catalog()</code> includes an option to automatically call <code>DeleteObjectsOnCancel</code> before writes. For more information, see <a href=\"https://docs.aws.amazon.com/lake-formation/latest/dg/transactions-data-operations.html#rolling-back-writes\">Rolling Back Amazon S3 Writes</a>. </p>"
     },
+    "DeleteRLSPolicy":{
+      "name":"DeleteRLSPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/DeleteRLSPolicy"
+      },
+      "input":{"shape":"DeleteRLSPolicyRequest"},
+      "output":{"shape":"DeleteRLSPolicyResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"ConcurrentModificationException"}
+      ],
+      "documentation":"<p>Deletes a row-level security policy. Any active attachments of the policy are automatically removed as part of the deletion, so you do not need to detach the policy first.</p>"
+    },
     "DeregisterResource":{
       "name":"DeregisterResource",
       "http":{
@@ -377,6 +454,24 @@
         {"shape":"OperationTimeoutException"}
       ],
       "documentation":"<p>Returns the details of a single transaction.</p>"
+    },
+    "DetachRLSPolicy":{
+      "name":"DetachRLSPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/DetachRLSPolicy"
+      },
+      "input":{"shape":"DetachRLSPolicyRequest"},
+      "output":{"shape":"DetachRLSPolicyResponse"},
+      "errors":[
+        {"shape":"EntityNotFoundException"},
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConcurrentModificationException"}
+      ],
+      "documentation":"<p>Detaches a row-level security policy from a resource for a principal. After the policy is detached, its filter expression is no longer applied to the principal's queries on that resource.</p>"
     },
     "ExtendTransaction":{
       "name":"ExtendTransaction",
@@ -460,6 +555,23 @@
       ],
       "documentation":"<p>Returns the Lake Formation permissions for a specified table or database resource located at a path in Amazon S3. <code>GetEffectivePermissionsForPath</code> will not return databases and tables if the catalog is encrypted.</p>"
     },
+    "GetGlueFunctionSessionContext":{
+      "name":"GetGlueFunctionSessionContext",
+      "http":{
+        "method":"POST",
+        "requestUri":"/GetGlueFunctionSessionContext"
+      },
+      "input":{"shape":"GetGlueFunctionSessionContextRequest"},
+      "output":{"shape":"GetGlueFunctionSessionContextResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns a session context for one or more user-defined functions that an integrated analytics engine runs together in a job. You must have the <code>EXECUTE</code> permission on every function in the list.</p> <p>While the session context is in use, if you don't have full <code>SELECT</code> permission on a table, the job can read the table only if every function in the session has the <code>SELECT</code> permission on it. Lake Formation enforces this check.</p> <p>To use this operation, you must have the <code>lakeformation:GetDataAccess</code> permission.</p>"
+    },
     "GetLFTag":{
       "name":"GetLFTag",
       "http":{
@@ -531,6 +643,23 @@
       "documentation":"<p>Retrieves statistics on the planning and execution of a query.</p>",
       "endpoint":{"hostPrefix":"query-"}
     },
+    "GetRLSPolicy":{
+      "name":"GetRLSPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/GetRLSPolicy"
+      },
+      "input":{"shape":"GetRLSPolicyRequest"},
+      "output":{"shape":"GetRLSPolicyResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the definition of a row-level security policy, including its attachment columns and filter expression.</p>"
+    },
     "GetResourceLFTags":{
       "name":"GetResourceLFTags",
       "http":{
@@ -586,6 +715,24 @@
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Allows a user or application in a secure environment to access data in a specific Amazon S3 location registered with Lake Formation by providing temporary scoped credentials that are limited to the requested data location and the caller's authorized access level.</p> <p> <code>GetDataAccess</code> is logged in CloudTrail whenever a principal requests temporary data location credentials to access data in a data lake location that is registered with Lake Formation.</p> <p> The API operation returns an error in the following scenarios:</p> <ul> <li> <p>The data location is not registered with Lake Formation. </p> </li> <li> <p>No Glue table is associated with the data location.</p> </li> <li> <p>The caller doesn't have required permissions on the associated table. The caller must have <code>SELECT</code> or <code>SUPER</code> permissions on the associated table, and credential vending for full table access must be enabled in the data lake settings. </p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/lake-formation/latest/dg/full-table-credential-vending.html\">Application integration for full table access</a>.</p> </li> <li> <p>The data location is in a different Amazon Web Services Region. Lake Formation doesn't support cross-Region access when vending credentials for a data location. Lake Formation only supports Amazon S3 paths registered within the same Region as the API call. </p> </li> </ul>"
+    },
+    "GetTemporaryGlueFunctionCredentials":{
+      "name":"GetTemporaryGlueFunctionCredentials",
+      "http":{
+        "method":"POST",
+        "requestUri":"/GetTemporaryGlueFunctionCredentials"
+      },
+      "input":{"shape":"GetTemporaryGlueFunctionCredentialsRequest"},
+      "output":{"shape":"GetTemporaryGlueFunctionCredentialsResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"GlueEncryptionException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns temporary credentials that you can use to download the artifacts of a user-defined function whose <code>GovernanceMode</code> is <code>LAKE_FORMATION</code>. Lake Formation assumes the role that you registered for the function's <code>ArtifactLocation</code>. The credentials have read-only access to that location in Amazon S3.</p> <p>To use this operation, you must have the <code>EXECUTE</code> permission on the function.</p>"
     },
     "GetTemporaryGluePartitionCredentials":{
       "name":"GetTemporaryGluePartitionCredentials",
@@ -738,6 +885,7 @@
         {"shape":"InvalidInputException"},
         {"shape":"InternalServiceException"},
         {"shape":"OperationTimeoutException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"AccessDeniedException"}
       ],
       "documentation":"<p>Retrieve the current list of resources and principals that are opt in to enforce Lake Formation permissions.</p>"
@@ -756,6 +904,40 @@
         {"shape":"InternalServiceException"}
       ],
       "documentation":"<p>Returns a list of the principal permissions on the resource, filtered by the permissions of the caller. For example, if you are granted an ALTER permission, you are able to see only the principal permissions for ALTER.</p> <p>This operation returns only those permissions that have been explicitly granted. If both <code>Principal</code> and <code>Resource</code> parameters are provided, the response returns effective permissions rather than the explicitly granted permissions.</p> <p>For information about permissions, see <a href=\"https://docs.aws.amazon.com/lake-formation/latest/dg/security-data-access.html\">Security and Access Control to Metadata and Data</a>.</p>"
+    },
+    "ListRLSPolicies":{
+      "name":"ListRLSPolicies",
+      "http":{
+        "method":"POST",
+        "requestUri":"/ListRLSPolicies"
+      },
+      "input":{"shape":"ListRLSPoliciesRequest"},
+      "output":{"shape":"ListRLSPoliciesResponse"},
+      "errors":[
+        {"shape":"EntityNotFoundException"},
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the row-level security policies in the Data Catalog.</p>"
+    },
+    "ListRLSPolicyAttachments":{
+      "name":"ListRLSPolicyAttachments",
+      "http":{
+        "method":"POST",
+        "requestUri":"/ListRLSPolicyAttachments"
+      },
+      "input":{"shape":"ListRLSPolicyAttachmentsRequest"},
+      "output":{"shape":"ListRLSPolicyAttachmentsResponse"},
+      "errors":[
+        {"shape":"EntityNotFoundException"},
+        {"shape":"InvalidInputException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the row-level security policy attachments in the Data Catalog. You can filter the results by resource, principal, or policy name.</p>"
     },
     "ListResources":{
       "name":"ListResources",
@@ -1010,6 +1192,25 @@
       ],
       "documentation":"<p>Updates the IAM Identity Center connection parameters.</p>"
     },
+    "UpdateRLSPolicy":{
+      "name":"UpdateRLSPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/UpdateRLSPolicy"
+      },
+      "input":{"shape":"UpdateRLSPolicyRequest"},
+      "output":{"shape":"UpdateRLSPolicyResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"ResourceNumberLimitExceededException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConcurrentModificationException"}
+      ],
+      "documentation":"<p>Updates the filter expression of an existing row-level security policy. The change applies to all attachments of the policy.</p>"
+    },
     "UpdateResource":{
       "name":"UpdateResource",
       "http":{
@@ -1065,6 +1266,63 @@
     }
   },
   "shapes":{
+    "AccessContribution":{
+      "type":"structure",
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal that the permission was granted to.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource that the permission was granted on.</p>"
+        },
+        "Actions":{
+          "shape":"PermissionList",
+          "documentation":"<p>The permissions that contributed to the principal's access.</p>"
+        },
+        "IssuingSource":{
+          "shape":"ValueString",
+          "documentation":"<p>How the permission applies to the principal, for example <code>Explicitly Granted</code> or <code>Data Lake Administrator</code>.</p>"
+        },
+        "Condition":{
+          "shape":"Condition",
+          "documentation":"<p>The condition of the permission.</p>"
+        }
+      },
+      "documentation":"<p>A permission that contributed to a principal's access.</p>"
+    },
+    "AccessContributionList":{
+      "type":"list",
+      "member":{"shape":"AccessContribution"},
+      "documentation":"<p>A list of <code>AccessContribution</code> structures.</p>"
+    },
+    "AccessDecision":{
+      "type":"structure",
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "AuthorizedActions":{
+          "shape":"PermissionList",
+          "documentation":"<p>The actions the principal is authorized to perform on the resource.</p>"
+        },
+        "SelectActionDetails":{
+          "shape":"SelectActionDetails",
+          "documentation":"<p>Details about the principal's <code>SELECT</code> access on the table.</p>"
+        },
+        "ContributingGrants":{
+          "shape":"AccessContributionList",
+          "documentation":"<p>The permissions that contributed to the principal's access.</p>"
+        },
+        "ContributingRLSPolicies":{
+          "shape":"RLSContributionList",
+          "documentation":"<p>The row-level security policies that filter the principal's rows.</p>"
+        }
+      },
+      "documentation":"<p>A principal's effective access on a resource.</p>"
+    },
     "AccessDeniedException":{
       "type":"structure",
       "members":{
@@ -1163,6 +1421,69 @@
       "documentation":"<p>A resource to be created or added already exists.</p>",
       "exception":true
     },
+    "AnalyzeAccessGroupList":{
+      "type":"list",
+      "member":{"shape":"ValueString"},
+      "documentation":"<p>A list that contains the ARN of one IAM role.</p>",
+      "max":1,
+      "min":1
+    },
+    "AnalyzeAccessRequest":{
+      "type":"structure",
+      "required":[
+        "Principal",
+        "Resource"
+      ],
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal whose access to analyze.</p>"
+        },
+        "Groups":{
+          "shape":"AnalyzeAccessGroupList",
+          "documentation":"<p>For an IAM Identity Center principal, the Amazon Resource Name (ARN) of the Identity and Access Management (IAM) role that its session uses. Only one role is supported.</p>"
+        },
+        "ContextAttributes":{
+          "shape":"ContextAttributesList",
+          "documentation":"<p>Attributes that override the principal's attributes for the analysis. You can specify up to 50 attributes. If you don't specify any, the analysis uses the principal's existing attributes.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource on which to analyze access.</p>"
+        }
+      }
+    },
+    "AnalyzeAccessResponse":{
+      "type":"structure",
+      "members":{
+        "AccessDecision":{
+          "shape":"AccessDecision",
+          "documentation":"<p>The principal's access on the resource.</p>"
+        }
+      }
+    },
+    "AnyResource":{
+      "type":"structure",
+      "required":["ResourceType"],
+      "members":{
+        "CatalogId":{
+          "shape":"CatalogIdString",
+          "documentation":"<p>The ID of the Data Catalog. By default, it's your account ID.</p>"
+        },
+        "ResourceType":{
+          "shape":"AnyResourceSupportedTypes",
+          "documentation":"<p>The type of resource that the grant covers. The only supported value is <code>TABLE</code>.</p>"
+        }
+      },
+      "documentation":"<p>Represents all resources of the specified type in a Data Catalog, including resources that are created after the grant.</p>"
+    },
+    "AnyResourceSupportedTypes":{
+      "type":"string",
+      "enum":[
+        "TABLE",
+        "ALL"
+      ]
+    },
     "ApplicationArn":{"type":"string"},
     "ApplicationStatus":{
       "type":"string",
@@ -1217,6 +1538,39 @@
           "documentation":"<p>The date and time when the temporary credentials expire.</p>"
         }
       }
+    },
+    "AttachRLSPolicyRequest":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Resource"
+      ],
+      "members":{
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the row-level security policy to attach.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource to which the row-level security policy is attached.</p>"
+        },
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal to which the row-level security policy applies.</p>"
+        },
+        "Condition":{
+          "shape":"Condition",
+          "documentation":"<p>A Lake Formation condition, which applies to the row-level security policy attachment and contains an expression.</p>"
+        },
+        "SetDefault":{
+          "shape":"NullableBoolean",
+          "documentation":"<p>Indicates whether this policy becomes the default row-level security policy for the resource. The default policy applies to all principals by default.</p>"
+        }
+      }
+    },
+    "AttachRLSPolicyResponse":{
+      "type":"structure",
+      "members":{}
     },
     "AuditContext":{
       "type":"structure",
@@ -1366,6 +1720,40 @@
       },
       "documentation":"<p>A structure for the catalog object.</p>"
     },
+    "CellFilter":{
+      "type":"structure",
+      "members":{
+        "ColumnName":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the column.</p>"
+        },
+        "RowFilterExpression":{
+          "shape":"PredicateString",
+          "documentation":"<p>The filter expression for the column.</p>"
+        }
+      },
+      "documentation":"<p>A row filter that applies to a column.</p>"
+    },
+    "CellFilters":{
+      "type":"list",
+      "member":{"shape":"CellFilter"},
+      "documentation":"<p>A list of <code>CellFilter</code> structures.</p>"
+    },
+    "Column":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the column.</p>"
+        },
+        "Type":{
+          "shape":"ColumnTypeString",
+          "documentation":"<p>The data type of the column.</p>"
+        }
+      },
+      "documentation":"<p>A column in a table that a row-level security policy's filter expression can reference.</p>"
+    },
     "ColumnLFTag":{
       "type":"structure",
       "members":{
@@ -1384,9 +1772,20 @@
       "type":"list",
       "member":{"shape":"ColumnLFTag"}
     },
+    "ColumnList":{
+      "type":"list",
+      "member":{"shape":"Column"},
+      "documentation":"<p>A list of <code>Column</code> structures.</p>"
+    },
     "ColumnNames":{
       "type":"list",
       "member":{"shape":"NameString"}
+    },
+    "ColumnTypeString":{
+      "type":"string",
+      "max":131072,
+      "min":0,
+      "pattern":"[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*"
     },
     "ColumnWildcard":{
       "type":"structure",
@@ -1464,6 +1863,47 @@
       },
       "documentation":"<p>Multiple resources exist with the same Amazon S3 location</p>",
       "exception":true
+    },
+    "ContextAttribute":{
+      "type":"structure",
+      "members":{
+        "Key":{
+          "shape":"ContextAttributeKey",
+          "documentation":"<p>The key of the attribute.</p>"
+        },
+        "Value":{
+          "shape":"ContextAttributeValue",
+          "documentation":"<p>The value of the attribute.</p>"
+        },
+        "ProviderType":{
+          "shape":"ContextAttributeProviderType",
+          "documentation":"<p>The source of the attribute: <code>IAM</code> for IAM principal tags or <code>IDP</code> for identity provider claims.</p>"
+        }
+      },
+      "documentation":"<p>An attribute used to analyze a principal's access.</p>"
+    },
+    "ContextAttributeKey":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "ContextAttributeProviderType":{
+      "type":"string",
+      "enum":[
+        "IAM",
+        "IDP"
+      ]
+    },
+    "ContextAttributeValue":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "ContextAttributesList":{
+      "type":"list",
+      "member":{"shape":"ContextAttribute"},
+      "documentation":"<p>A list of <code>ContextAttribute</code> structures.</p>",
+      "max":50
     },
     "ContextKey":{
       "type":"string",
@@ -1593,6 +2033,32 @@
       "type":"structure",
       "members":{}
     },
+    "CreateRLSPolicyRequest":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "AttachmentColumns",
+        "FilterExpression"
+      ],
+      "members":{
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>A unique name for the row-level security policy within the Data Catalog.</p>"
+        },
+        "AttachmentColumns":{
+          "shape":"ColumnList",
+          "documentation":"<p>The list of columns that the filter expression references. These columns define the shape of the data that the policy can be attached to.</p>"
+        },
+        "FilterExpression":{
+          "shape":"PredicateString",
+          "documentation":"<p>A filter predicate, written in a SQL-like syntax, that Lake Formation evaluates against each row. Only the rows for which the expression evaluates to true are returned to the principal.</p>"
+        }
+      }
+    },
+    "CreateRLSPolicyResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "CredentialTimeoutDurationSecondInteger":{
       "type":"integer",
       "box":true,
@@ -1700,6 +2166,7 @@
     "DataLakeResourceType":{
       "type":"string",
       "enum":[
+        "ANY_RESOURCE",
         "CATALOG",
         "DATABASE",
         "TABLE",
@@ -1708,7 +2175,8 @@
         "LF_TAG_POLICY",
         "LF_TAG_POLICY_DATABASE",
         "LF_TAG_POLICY_TABLE",
-        "LF_NAMED_TAG_EXPRESSION"
+        "LF_NAMED_TAG_EXPRESSION",
+        "USER_DEFINED_FUNCTION"
       ]
     },
     "DataLakeSettings":{
@@ -1753,6 +2221,10 @@
         "AuthorizedSessionTagValueList":{
           "shape":"AuthorizedSessionTagValueList",
           "documentation":"<p>Lake Formation relies on a privileged process secured by Amazon EMR or the third party integrator to tag the user's role while assuming it. Lake Formation will publish the acceptable key-value pair, for example key = \"LakeFormationTrustedCaller\" and value = \"TRUE\" and the third party integrator must properly tag the temporary security credentials that will be used to call Lake Formation's administrative APIs.</p>"
+        },
+        "IdpSettings":{
+          "shape":"IdpSettings",
+          "documentation":"<p>Use these settings to control access for a session with a propagated identity from an external identity provider (IdP).</p> <p>If you omit <code>IdpSettings</code> from a <code>PutDataLakeSettings</code> request, Lake Formation preserves your stored IdP settings.</p>"
         }
       },
       "documentation":"<p>A structure representing a list of Lake Formation principals designated as data lake administrators and lists of principal permission entries for default create database and default create table permissions.</p>"
@@ -1939,6 +2411,20 @@
       "type":"structure",
       "members":{}
     },
+    "DeleteRLSPolicyRequest":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the row-level security policy to delete.</p>"
+        }
+      }
+    },
+    "DeleteRLSPolicyResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "DeregisterResourceRequest":{
       "type":"structure",
       "required":["ResourceArn"],
@@ -2038,6 +2524,39 @@
       "max":2048,
       "min":0,
       "pattern":"[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\r\\n\\t]*"
+    },
+    "DetachRLSPolicyRequest":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Resource"
+      ],
+      "members":{
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the row-level security policy to detach.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource from which the row-level security policy is detached.</p>"
+        },
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal for which the row-level security policy is detached.</p>"
+        },
+        "Condition":{
+          "shape":"Condition",
+          "documentation":"<p>A Lake Formation condition, which applies to the row-level security policy attachment and contains an expression.</p>"
+        },
+        "RemoveDefault":{
+          "shape":"NullableBoolean",
+          "documentation":"<p>Indicates whether to remove this policy as the default row-level security policy for the resource.</p>"
+        }
+      }
+    },
+    "DetachRLSPolicyResponse":{
+      "type":"structure",
+      "members":{}
     },
     "DetailsMap":{
       "type":"structure",
@@ -2160,6 +2679,44 @@
         }
       },
       "documentation":"<p>Configuration for enabling external data filtering for third-party applications to access data managed by Lake Formation .</p>"
+    },
+    "FederationSourceErrorCode":{
+      "type":"string",
+      "enum":[
+        "AccessDeniedException",
+        "ThrottlingException",
+        "InvalidInputException",
+        "InvalidResponseException",
+        "EntityNotFoundException",
+        "OperationNotSupportedException",
+        "InternalServiceException"
+      ]
+    },
+    "FederationSourceException":{
+      "type":"structure",
+      "members":{
+        "FederationSourceErrorCode":{
+          "shape":"FederationSourceErrorCode",
+          "documentation":"<p>The error code that the federation source returned, such as <code>AccessDeniedException</code> or <code>ThrottlingException</code>.</p>"
+        },
+        "Message":{
+          "shape":"MessageString",
+          "documentation":"<p>A message describing the problem.</p>"
+        }
+      },
+      "documentation":"<p>A generic exception encapsulating exceptions from the federation source that are not actionable by query engines.</p>",
+      "exception":true
+    },
+    "FederationSourceRetryableException":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"MessageString",
+          "documentation":"<p>The error message that the federation source returned, which describes why the request failed.</p>"
+        }
+      },
+      "documentation":"<p>The federation source failed. This failure might be temporary. Retry the request.</p>",
+      "exception":true
     },
     "FieldNameString":{
       "type":"string",
@@ -2295,6 +2852,33 @@
         }
       }
     },
+    "GetGlueFunctionSessionContextRequest":{
+      "type":"structure",
+      "required":["UserDefinedFunctionArns"],
+      "members":{
+        "UserDefinedFunctionArns":{
+          "shape":"ResourceArnList",
+          "documentation":"<p>The ARNs of one or more user-defined functions to include in the session context, each in the format <code>arn:aws:glue:<i>region</i>:<i>account-id</i>:userDefinedFunction/<i>database-name</i>/<i>function-name</i> </code>.</p>"
+        },
+        "DurationSeconds":{
+          "shape":"SessionDurationSecondInteger",
+          "documentation":"<p>The number of seconds the session context is valid. The default is 86,400 (24 hours).</p>"
+        }
+      }
+    },
+    "GetGlueFunctionSessionContextResponse":{
+      "type":"structure",
+      "members":{
+        "SessionContextId":{
+          "shape":"SessionContextIdString",
+          "documentation":"<p>The ID of the session context.</p>"
+        },
+        "Expiration":{
+          "shape":"ExpirationTimestamp",
+          "documentation":"<p>The date and time when the session context expires.</p>"
+        }
+      }
+    },
     "GetLFTagExpressionRequest":{
       "type":"structure",
       "required":["Name"],
@@ -2423,6 +3007,25 @@
         }
       }
     },
+    "GetRLSPolicyRequest":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the row-level security policy to retrieve.</p>"
+        }
+      }
+    },
+    "GetRLSPolicyResponse":{
+      "type":"structure",
+      "members":{
+        "RLSPolicy":{
+          "shape":"RLSPolicy",
+          "documentation":"<p>An <code>RLSPolicy</code> structure containing the definition of the requested row-level security policy.</p>"
+        }
+      }
+    },
     "GetResourceLFTagsRequest":{
       "type":"structure",
       "required":["Resource"],
@@ -2541,6 +3144,41 @@
         "CredentialsScope":{
           "shape":"CredentialsScope",
           "documentation":"<p>The credential scope is determined by the caller's Lake Formation permission on the associated table. Credential scope can be either:</p> <ul> <li> <p>READ - Provides read-only access to the data location.</p> </li> <li> <p>READ_WRITE - Provides both read and write access to the data location.</p> </li> </ul>"
+        }
+      }
+    },
+    "GetTemporaryGlueFunctionCredentialsRequest":{
+      "type":"structure",
+      "required":["UserDefinedFunctionArn"],
+      "members":{
+        "UserDefinedFunctionArn":{
+          "shape":"ResourceArnString",
+          "documentation":"<p>The ARN of the user-defined function whose artifacts you want to download, in the format <code>arn:aws:glue:<i>region</i>:<i>account-id</i>:userDefinedFunction/<i>database-name</i>/<i>function-name</i> </code>.</p>"
+        },
+        "AuditContext":{
+          "shape":"AuditContext",
+          "documentation":"<p>Context for the request, such as the column names and query ID, that Lake Formation uses for auditing.</p>"
+        }
+      }
+    },
+    "GetTemporaryGlueFunctionCredentialsResponse":{
+      "type":"structure",
+      "members":{
+        "AccessKeyId":{
+          "shape":"AccessKeyIdString",
+          "documentation":"<p>The access key ID for the temporary credentials.</p>"
+        },
+        "SecretAccessKey":{
+          "shape":"SecretAccessKeyString",
+          "documentation":"<p>The secret key for the temporary credentials.</p>"
+        },
+        "SessionToken":{
+          "shape":"SessionTokenString",
+          "documentation":"<p>The session token for the temporary credentials.</p>"
+        },
+        "Expiration":{
+          "shape":"ExpirationTimestamp",
+          "documentation":"<p>The date and time when the temporary credentials expire.</p>"
         }
       }
     },
@@ -2811,6 +3449,27 @@
     },
     "IdentityCenterInstanceArn":{"type":"string"},
     "IdentityString":{"type":"string"},
+    "IdpScopeList":{
+      "type":"list",
+      "member":{"shape":"DataLakePrincipal"},
+      "documentation":"<p>This list identifies the trusted external accounts for <code>IdpSettings.Scope</code>. See <code>Scope</code> for supported entry types and restrictions.</p>",
+      "max":100,
+      "min":0
+    },
+    "IdpSettings":{
+      "type":"structure",
+      "members":{
+        "Scope":{
+          "shape":"IdpScopeList",
+          "documentation":"<p>Use this list to identify trusted external accounts whose IAM roles carry a propagated identity. This trust applies when sessions use permissions that your account issues. Omit a scope entry for IAM roles in your own account.</p> <p>You can include up to 100 unique entries. Each <code>DataLakePrincipalIdentifier</code> must contain one of the following:</p> <ul> <li> <p>An Amazon Web Services account ID - Identifies a single account.</p> </li> <li> <p>An organization ARN - Identifies the accounts in an organization.</p> </li> <li> <p>An organizational unit (OU) ARN - Identifies the accounts in an OU.</p> </li> </ul> <p>For new organization or OU entries, specify your own organization or one of its OUs.</p> <p>To replace the stored scope, supply a list in <code>PutDataLakeSettings</code>. To preserve the stored scope, omit <code>Scope</code>. To clear the scope, supply an empty list.</p>"
+        },
+        "UseIAMRoleGrants":{
+          "shape":"NullableBoolean",
+          "documentation":"<p>Specifies whether Lake Formation includes IAM role permissions when authorizing a session with a propagated identity. This setting applies to permissions that your account grants to the session's IAM role.</p> <p>You can specify the following values:</p> <ul> <li> <p> <code>true</code> (default) - Lake Formation combines applicable permissions for the session's IAM role with permissions applicable to the propagated identity.</p> </li> <li> <p> <code>false</code> - Lake Formation excludes the IAM role permissions and continues to evaluate permissions applicable to the propagated identity.</p> </li> </ul> <p>Lake Formation uses the setting of the account that issues each grant. If a producer account grants permissions directly to a consumer account's IAM role, Lake Formation uses the producer's setting. If the consumer account re-grants permissions to that IAM role, Lake Formation uses the consumer's setting.</p> <p>To keep the stored value, omit <code>UseIAMRoleGrants</code> from your <code>PutDataLakeSettings</code> request. Lake Formation preserves <code>Scope</code> unless you also supply that field.</p>"
+        }
+      },
+      "documentation":"<p>This structure contains settings for a session with a propagated identity from an external IdP. It includes <code>Scope</code> and <code>UseIAMRoleGrants</code>.</p> <p>You can update the fields independently with <code>PutDataLakeSettings</code>. If you omit a field, Lake Formation preserves its stored value.</p> <p>If you have not stored IdP settings, <code>GetDataLakeSettings</code> omits <code>IdpSettings</code>. Lake Formation uses an empty <code>Scope</code> and <code>true</code> for <code>UseIAMRoleGrants</code> as defaults.</p>"
+    },
     "Integer":{
       "type":"integer",
       "box":true
@@ -3207,6 +3866,70 @@
         }
       }
     },
+    "ListRLSPoliciesRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"PageSize",
+          "documentation":"<p>The maximum number of row-level security policies to return in a single response.</p>"
+        },
+        "NextToken":{
+          "shape":"Token",
+          "documentation":"<p>A continuation token, if this is a continuation call.</p>"
+        }
+      }
+    },
+    "ListRLSPoliciesResponse":{
+      "type":"structure",
+      "members":{
+        "RLSPolicies":{
+          "shape":"RLSPolicyList",
+          "documentation":"<p>A list of <code>RLSPolicy</code> structures.</p>"
+        },
+        "NextToken":{
+          "shape":"Token",
+          "documentation":"<p>A continuation token, if not all row-level security policies have been returned.</p>"
+        }
+      }
+    },
+    "ListRLSPolicyAttachmentsRequest":{
+      "type":"structure",
+      "members":{
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>If specified, returns only the attachments for the given resource.</p>"
+        },
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>If specified, returns only the attachments for the given principal.</p>"
+        },
+        "PolicyName":{
+          "shape":"NameString",
+          "documentation":"<p>If specified, returns only the attachments for the row-level security policy with this name.</p>"
+        },
+        "MaxResults":{
+          "shape":"PageSize",
+          "documentation":"<p>The maximum number of attachments to return in a single response.</p>"
+        },
+        "NextToken":{
+          "shape":"Token",
+          "documentation":"<p>A continuation token, if this is a continuation call.</p>"
+        }
+      }
+    },
+    "ListRLSPolicyAttachmentsResponse":{
+      "type":"structure",
+      "members":{
+        "RLSPolicyAttachments":{
+          "shape":"RLSPolicyAttachmentList",
+          "documentation":"<p>A list of <code>RLSPolicyAttachment</code> structures.</p>"
+        },
+        "NextToken":{
+          "shape":"Token",
+          "documentation":"<p>A continuation token, if not all attachments have been returned.</p>"
+        }
+      }
+    },
     "ListResourcesRequest":{
       "type":"structure",
       "members":{
@@ -3433,7 +4156,8 @@
         "GRANT_WITH_LF_TAG_EXPRESSION",
         "CREATE_LF_TAG_EXPRESSION",
         "CREATE_CATALOG",
-        "SUPER_USER"
+        "SUPER_USER",
+        "EXECUTE"
       ]
     },
     "PermissionList":{
@@ -3647,6 +4371,136 @@
       ]
     },
     "RAMResourceShareArn":{"type":"string"},
+    "RLSContribution":{
+      "type":"structure",
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal that the policy is attached to.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource that the policy is attached to.</p>"
+        },
+        "PolicyName":{
+          "shape":"ValueString",
+          "documentation":"<p>The name of the row-level security policy.</p>"
+        },
+        "IssuingSource":{
+          "shape":"ValueString",
+          "documentation":"<p>How the policy applies to the principal, for example <code>Explicitly Attached</code>.</p>"
+        },
+        "Condition":{
+          "shape":"Condition",
+          "documentation":"<p>The condition of the attachment.</p>"
+        }
+      },
+      "documentation":"<p>A row-level security policy attached to a principal.</p>"
+    },
+    "RLSContributionList":{
+      "type":"list",
+      "member":{"shape":"RLSContribution"},
+      "documentation":"<p>A list of <code>RLSContribution</code> structures.</p>"
+    },
+    "RLSPolicy":{
+      "type":"structure",
+      "members":{
+        "CatalogId":{
+          "shape":"CatalogIdString",
+          "documentation":"<p>The identifier for the Data Catalog that contains the policy. By default, the account ID.</p>"
+        },
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the row-level security policy.</p>"
+        },
+        "AttachmentColumns":{
+          "shape":"ColumnList",
+          "documentation":"<p>The list of columns that the filter expression references.</p>"
+        },
+        "FilterExpression":{
+          "shape":"PredicateString",
+          "documentation":"<p>The filter predicate, written in a SQL-like syntax, that determines which rows are returned to the principal.</p>"
+        },
+        "Status":{
+          "shape":"RLSPolicyStatus",
+          "documentation":"<p>Whether the row-level security policy can be evaluated. <code>VALID</code> means that every lookup table and user-defined function the filter expression references exists. <code>INVALID</code> means that a lookup table or user-defined function the filter expression references was deleted.</p>"
+        },
+        "StatusReason":{
+          "shape":"RLSPolicyStatusReason",
+          "documentation":"<p>The reason the row-level security policy is <code>INVALID</code>. <code>REFERENCED_LOOKUP_TABLE_DELETED</code> means that a lookup table the filter expression references was deleted. <code>REFERENCED_UDF_DELETED</code> means that a user-defined function the filter expression references was deleted. Not returned when the status is <code>VALID</code>.</p>"
+        }
+      },
+      "documentation":"<p>A structure that describes a row-level security policy, including the columns its filter expression references and the filter expression itself.</p>"
+    },
+    "RLSPolicyAttachment":{
+      "type":"structure",
+      "members":{
+        "CatalogId":{
+          "shape":"CatalogIdString",
+          "documentation":"<p>The identifier for the Data Catalog that contains the attachment. By default, the account ID.</p>"
+        },
+        "PolicyName":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the attached row-level security policy.</p>"
+        },
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal to which the attached policy applies.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource to which the policy is attached.</p>"
+        },
+        "Condition":{
+          "shape":"Condition",
+          "documentation":"<p>A Lake Formation condition, which applies to the row-level security policy attachment and contains an expression.</p>"
+        },
+        "DefaultRLSPolicy":{
+          "shape":"NullableBoolean",
+          "documentation":"<p>Indicates whether this attachment is the default row-level security policy for the resource.</p>"
+        }
+      },
+      "documentation":"<p>A structure that describes the attachment of a row-level security policy to a resource for a principal.</p>"
+    },
+    "RLSPolicyAttachmentList":{
+      "type":"list",
+      "member":{"shape":"RLSPolicyAttachment"},
+      "documentation":"<p>A list of <code>RLSPolicyAttachment</code> structures.</p>"
+    },
+    "RLSPolicyList":{
+      "type":"list",
+      "member":{"shape":"RLSPolicy"},
+      "documentation":"<p>A list of <code>RLSPolicy</code> structures.</p>"
+    },
+    "RLSPolicyResource":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "CatalogId":{
+          "shape":"CatalogIdString",
+          "documentation":"<p>The identifier for the Data Catalog that contains the policy. By default, the account ID.</p>"
+        },
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the row-level security policy.</p>"
+        }
+      },
+      "documentation":"<p>A structure that identifies a row-level security policy as a resource, used when granting permissions on the policy.</p>"
+    },
+    "RLSPolicyStatus":{
+      "type":"string",
+      "enum":[
+        "VALID",
+        "INVALID"
+      ]
+    },
+    "RLSPolicyStatusReason":{
+      "type":"string",
+      "enum":[
+        "REFERENCED_UDF_DELETED",
+        "REFERENCED_LOOKUP_TABLE_DELETED"
+      ]
+    },
     "RedshiftConnect":{
       "type":"structure",
       "required":["Authorization"],
@@ -3745,6 +4599,10 @@
     "Resource":{
       "type":"structure",
       "members":{
+        "AnyResource":{
+          "shape":"AnyResource",
+          "documentation":"<p>All resources of the specified type in a Data Catalog. When you grant or revoke permissions on this resource, the principal must be a user-defined function whose <code>GovernanceMode</code> is <code>LAKE_FORMATION</code>, and the Data Catalog must be in your account.</p>"
+        },
         "Catalog":{
           "shape":"CatalogResource",
           "documentation":"<p>The identifier for the Data Catalog. By default, the account ID. The Data Catalog is the persistent metadata store. It contains database definitions, table definitions, and other control information to manage your Lake Formation environment. </p>"
@@ -3780,9 +4638,23 @@
         "LFTagExpression":{
           "shape":"LFTagExpressionResource",
           "documentation":"<p>LF-Tag expression resource. A logical expression composed of one or more LF-Tag key:value pairs.</p>"
+        },
+        "RLSPolicy":{
+          "shape":"RLSPolicyResource",
+          "documentation":"<p>A row-level security policy resource. Specify this when granting or revoking permissions on a row-level security policy.</p>"
+        },
+        "UserDefinedFunction":{
+          "shape":"UserDefinedFunctionResource",
+          "documentation":"<p>The user-defined function that you want to grant or revoke permissions on. The function's <code>GovernanceMode</code> must be <code>LAKE_FORMATION</code>. You can grant the following permissions:</p> <ul> <li> <p> <code>EXECUTE</code> – Use the function in a job, and get credentials to download its artifacts.</p> </li> <li> <p> <code>DESCRIBE</code> – View the function's definition.</p> </li> <li> <p> <code>ALTER</code> – Update the function.</p> </li> <li> <p> <code>DROP</code> – Delete the function.</p> </li> <li> <p> <code>ALL</code> – All of the preceding permissions.</p> </li> </ul>"
         }
       },
       "documentation":"<p>A structure for the resource.</p>"
+    },
+    "ResourceArnList":{
+      "type":"list",
+      "member":{"shape":"ResourceArnString"},
+      "max":1000,
+      "min":1
     },
     "ResourceArnString":{"type":"string"},
     "ResourceInfo":{
@@ -4009,6 +4881,24 @@
       }
     },
     "SecretAccessKeyString":{"type":"string"},
+    "SelectActionDetails":{
+      "type":"structure",
+      "members":{
+        "AuthorizedColumns":{
+          "shape":"ColumnNames",
+          "documentation":"<p>The columns the principal can access. Present only when access is limited to some columns.</p>"
+        },
+        "RowFilter":{
+          "shape":"RowFilter",
+          "documentation":"<p>The row filter that applies to the principal's access. Present only when access is limited to some rows.</p>"
+        },
+        "CellFilters":{
+          "shape":"CellFilters",
+          "documentation":"<p>The row filter that applies to each column. Present only when different row filters apply to different columns.</p>"
+        }
+      },
+      "documentation":"<p>Details about a principal's <code>SELECT</code> access on a table.</p>"
+    },
     "ServiceAuthorization":{
       "type":"string",
       "documentation":"<p>Authorization status for service integrations. Specify a value of <code>ENABLED</code> or <code>DISABLED</code>.</p>",
@@ -4032,6 +4922,13 @@
       },
       "documentation":"<p>A union structure representing different service integration types.</p>",
       "union":true
+    },
+    "SessionContextIdString":{"type":"string"},
+    "SessionDurationSecondInteger":{
+      "type":"integer",
+      "box":true,
+      "max":86400,
+      "min":60
     },
     "SessionTokenString":{"type":"string"},
     "StartQueryPlanningRequest":{
@@ -4531,6 +5428,24 @@
       "type":"structure",
       "members":{}
     },
+    "UpdateRLSPolicyRequest":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the row-level security policy to update.</p>"
+        },
+        "FilterExpression":{
+          "shape":"PredicateString",
+          "documentation":"<p>The new filter predicate, written in a SQL-like syntax, that replaces the policy's current filter expression.</p>"
+        }
+      }
+    },
+    "UpdateRLSPolicyResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "UpdateResourceRequest":{
       "type":"structure",
       "required":[
@@ -4632,6 +5547,34 @@
           "documentation":"<p>A response indicating the success of failure of the operation.</p>"
         }
       }
+    },
+    "UserDefinedFunctionResource":{
+      "type":"structure",
+      "required":["DatabaseName"],
+      "members":{
+        "CatalogId":{
+          "shape":"CatalogIdString",
+          "documentation":"<p>The ID of the Data Catalog. By default, it's your account ID.</p>"
+        },
+        "DatabaseName":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the database that contains the function.</p>"
+        },
+        "Name":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the function.</p> <p>Exactly one of <code>UserDefinedFunctionResource$Name</code> or <code>UserDefinedFunctionResource$UserDefinedFunctionWildcard</code> is required.</p>"
+        },
+        "UserDefinedFunctionWildcard":{
+          "shape":"UserDefinedFunctionWildcard",
+          "documentation":"<p>A wildcard object representing every user-defined function in the database, including functions created after the grant.</p> <p>Exactly one of <code>UserDefinedFunctionResource$Name</code> or <code>UserDefinedFunctionResource$UserDefinedFunctionWildcard</code> is required.</p>"
+        }
+      },
+      "documentation":"<p>Identifies a user-defined function, or all user-defined functions in a database, as a resource that you can grant permissions on. You can grant permissions only on functions whose <code>GovernanceMode</code> is <code>LAKE_FORMATION</code>.</p>"
+    },
+    "UserDefinedFunctionWildcard":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>A wildcard object representing every user-defined function in a database.</p>"
     },
     "ValueString":{"type":"string"},
     "ValueStringList":{

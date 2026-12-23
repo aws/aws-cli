@@ -61,6 +61,107 @@
       ],
       "documentation": "\n            <p>Associates one or more Scram Secrets with an Amazon MSK cluster.</p>\n         "
     },
+    "CreateAssessment": {
+      "name": "CreateAssessment",
+      "http": {
+        "method": "POST",
+        "requestUri": "/v1/clusters/{clusterArn}/assessments",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "CreateAssessmentRequest"
+      },
+      "output": {
+        "shape": "CreateAssessmentResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>The cluster has reached its assessment quota. Delete a completed or failed assessment for this cluster and retry.</p>\n         "
+        },
+        {
+          "shape": "ConflictException",
+          "documentation": "\n            <p>An assessment of the same type is already in progress for this cluster.</p>\n         "
+        }
+      ],
+      "documentation": "<p>Creates a new assessment for the specified cluster. Kicks off an asynchronous scan.</p>"
+    },
+    "CreateChannel": {
+      "name": "CreateChannel",
+      "http": {
+        "method": "POST",
+        "requestUri": "/v1/clusters/{clusterArn}/channels",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "CreateChannelRequest"
+      },
+      "output": {
+        "shape": "CreateChannelResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        },
+        {
+          "shape": "ConflictException",
+          "documentation": "\n            <p>This cluster name already exists. Retry your request using another name.</p>\n         "
+        }
+      ],
+      "documentation": "<p>Creates a Channel that streams records from an Amazon MSK Express cluster topic to Amazon S3 or Apache Iceberg.</p>",
+      "idempotent": true
+    },
     "CreateCluster": {
       "name": "CreateCluster",
       "http": {
@@ -371,6 +472,57 @@
       ],
       "documentation": "\n            <p>Creates a new MSK VPC connection.</p>\n         "
     },
+    "DeleteAssessment": {
+      "name": "DeleteAssessment",
+      "http": {
+        "method": "DELETE",
+        "requestUri": "/v1/clusters/{clusterArn}/assessments/{assessmentArn}",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "DeleteAssessmentRequest"
+      },
+      "output": {
+        "shape": "DeleteAssessmentResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        },
+        {
+          "shape": "ConflictException",
+          "documentation": "\n            <p>Assessment is still in progress. Wait for the assessment to complete before deleting.</p>\n         "
+        }
+      ],
+      "documentation": "<p>Deletes an assessment and its findings. Frees one slot against the cluster's assessment quota.</p>",
+      "idempotent": true
+    },
     "DeleteCluster": {
       "name": "DeleteCluster",
       "http": {
@@ -404,6 +556,53 @@
         }
       ],
       "documentation": "\n            <p>Deletes the MSK cluster specified by the Amazon Resource Name (ARN) in the request.</p>\n         "
+    },
+    "DeleteChannel": {
+      "name": "DeleteChannel",
+      "http": {
+        "method": "DELETE",
+        "requestUri": "/v1/clusters/{clusterArn}/channels/{channelArn}",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "DeleteChannelRequest"
+      },
+      "output": {
+        "shape": "DeleteChannelResponse",
+        "documentation": "\n            <p>Successful response.</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Deletes the channel specified by channelArn from the cluster specified by clusterArn. The channel transitions through DELETING and is removed when the asynchronous delete completes.</p>",
+      "idempotent": true
     },
     "DeleteClusterPolicy": {
       "name": "DeleteClusterPolicy",
@@ -619,6 +818,53 @@
       ],
       "documentation": "\n            <p>Deletes a MSK VPC connection.</p>\n         "
     },
+    "DescribeAssessment": {
+      "name": "DescribeAssessment",
+      "http": {
+        "method": "GET",
+        "requestUri": "/v1/clusters/{clusterArn}/assessments/{assessmentArn}",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "DescribeAssessmentRequest"
+      },
+      "output": {
+        "shape": "DescribeAssessmentResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Returns the status and summary of an assessment.</p>",
+      "readonly": true
+    },
     "DescribeCluster": {
       "name": "DescribeCluster",
       "http": {
@@ -694,6 +940,53 @@
         }
       ],
       "documentation": "\n            <p>Returns a description of the MSK cluster whose Amazon Resource Name (ARN) is specified in the request.</p>\n         "
+    },
+    "DescribeChannel": {
+      "name": "DescribeChannel",
+      "http": {
+        "method": "GET",
+        "requestUri": "/v1/clusters/{clusterArn}/channels/{channelArn}",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "DescribeChannelRequest"
+      },
+      "output": {
+        "shape": "DescribeChannelResponse",
+        "documentation": "\n            <p>Successful response.</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Returns the current configuration and state of a channel.</p>",
+      "readonly": true
     },
     "DescribeClusterOperation": {
       "name": "DescribeClusterOperation",
@@ -985,6 +1278,53 @@
       ],
       "documentation": "\n            <p>Returns partition details of this topic on a MSK cluster.</p>\n         "
     },
+    "DescribeTopicReassignment": {
+      "name": "DescribeTopicReassignment",
+      "http": {
+        "method": "GET",
+        "requestUri": "/v1/clusters/{clusterArn}/topic-reassignments/{topicReassignmentOperationArn}",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "DescribeTopicReassignmentRequest"
+      },
+      "output": {
+        "shape": "DescribeTopicReassignmentResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Returns the status and progress of a topic reassignment operation.</p>",
+      "readonly": true
+    },
     "DescribeVpcConnection": {
       "name": "DescribeVpcConnection",
       "http": {
@@ -1191,6 +1531,104 @@
       ],
       "documentation": "\n            <p>Get the MSK cluster policy specified by the Amazon Resource Name (ARN) in the request.</p>\n         "
     },
+    "ListAssessmentFindings": {
+      "name": "ListAssessmentFindings",
+      "http": {
+        "method": "GET",
+        "requestUri": "/v1/clusters/{clusterArn}/assessments/{assessmentArn}/findings",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "ListAssessmentFindingsRequest"
+      },
+      "output": {
+        "shape": "ListAssessmentFindingsResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        },
+        {
+          "shape": "ConflictException",
+          "documentation": "\n            <p>Assessment is not yet complete. Findings are only available when status is COMPLETE.</p>\n         "
+        }
+      ],
+      "documentation": "<p>Returns the findings for a completed assessment. Paginated.</p>",
+      "readonly": true
+    },
+    "ListAssessments": {
+      "name": "ListAssessments",
+      "http": {
+        "method": "GET",
+        "requestUri": "/v1/clusters/{clusterArn}/assessments",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "ListAssessmentsRequest"
+      },
+      "output": {
+        "shape": "ListAssessmentsResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Returns a list of assessments for the specified cluster. Optionally filterable by assessment type.</p>",
+      "readonly": true
+    },
     "ListClusterOperations": {
       "name": "ListClusterOperations",
       "http": {
@@ -1338,6 +1776,53 @@
         }
       ],
       "documentation": "\n            <p>Returns a list of all the MSK clusters in the current Region.</p>\n         "
+    },
+    "ListChannels": {
+      "name": "ListChannels",
+      "http": {
+        "method": "GET",
+        "requestUri": "/v1/clusters/{clusterArn}/channels",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "ListChannelsRequest"
+      },
+      "output": {
+        "shape": "ListChannelsResponse",
+        "documentation": "\n            <p>Successful response.</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Returns the list of channels in a cluster.</p>",
+      "readonly": true
     },
     "ListConfigurationRevisions": {
       "name": "ListConfigurationRevisions",
@@ -1646,6 +2131,53 @@
       ],
       "documentation": "\n            <p>Returns a list of all the VPC connections in this Region.</p>\n         "
     },
+    "ListTopicReassignments": {
+      "name": "ListTopicReassignments",
+      "http": {
+        "method": "GET",
+        "requestUri": "/v1/clusters/{clusterArn}/topic-reassignments",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "ListTopicReassignmentsRequest"
+      },
+      "output": {
+        "shape": "ListTopicReassignmentsResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Lists topic reassignment operations for a cluster.</p>",
+      "readonly": true
+    },
     "ListTopics": {
       "name": "ListTopics",
       "http": {
@@ -1835,6 +2367,102 @@
         }
       ],
       "documentation": "Reboots brokers."
+    },
+    "StartTopicReassignment": {
+      "name": "StartTopicReassignment",
+      "http": {
+        "method": "POST",
+        "requestUri": "/v1/clusters/{clusterArn}/topic-reassignments",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "StartTopicReassignmentRequest"
+      },
+      "output": {
+        "shape": "StartTopicReassignmentResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        },
+        {
+          "shape": "ConflictException",
+          "documentation": "\n            <p>A reassignment is already active for this cluster.</p>\n         "
+        }
+      ],
+      "documentation": "<p>Initiates topic partition reassignment between broker types in a mixed-mode cluster.</p>"
+    },
+    "StopTopicReassignment": {
+      "name": "StopTopicReassignment",
+      "http": {
+        "method": "POST",
+        "requestUri": "/v1/clusters/{clusterArn}/topic-reassignments/{topicReassignmentOperationArn}/stop",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "StopTopicReassignmentRequest"
+      },
+      "output": {
+        "shape": "StopTopicReassignmentResponse",
+        "documentation": "\n            <p>200 response</p>\n         "
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException",
+          "documentation": "\n            <p>The request isn't valid because the input is incorrect. Correct your input and then submit it again.</p>\n         "
+        },
+        {
+          "shape": "InternalServerErrorException",
+          "documentation": "\n            <p>There was an unexpected internal server error. Retrying your request might resolve the issue.</p>\n         "
+        },
+        {
+          "shape": "UnauthorizedException",
+          "documentation": "\n            <p>The request is not authorized. The provided credentials couldn't be validated.</p>\n         "
+        },
+        {
+          "shape": "ForbiddenException",
+          "documentation": "\n            <p>Access forbidden. Check your credentials and then retry your request.</p>\n         "
+        },
+        {
+          "shape": "NotFoundException",
+          "documentation": "\n            <p>The resource could not be found due to incorrect input. Correct the input, then retry the request.</p>\n         "
+        },
+        {
+          "shape": "ServiceUnavailableException",
+          "documentation": "\n            <p>503 response</p>\n         "
+        },
+        {
+          "shape": "TooManyRequestsException",
+          "documentation": "\n            <p>429 response</p>\n         "
+        }
+      ],
+      "documentation": "<p>Stops an active topic reassignment operation.</p>"
     },
     "TagResource": {
       "name": "TagResource",
@@ -2093,6 +2721,45 @@
         }
       ],
       "documentation": "\n            <p>Updates the cluster's connectivity configuration.</p>\n         "
+    },
+    "UpdateChannel": {
+      "name": "UpdateChannel",
+      "http": {
+        "method": "PUT",
+        "requestUri": "/v1/clusters/{clusterArn}/channels/{channelArn}",
+        "responseCode": 200
+      },
+      "input": {
+        "shape": "UpdateChannelRequest"
+      },
+      "output": {
+        "shape": "UpdateChannelResponse"
+      },
+      "errors": [
+        {
+          "shape": "BadRequestException"
+        },
+        {
+          "shape": "UnauthorizedException"
+        },
+        {
+          "shape": "InternalServerErrorException"
+        },
+        {
+          "shape": "ForbiddenException"
+        },
+        {
+          "shape": "NotFoundException"
+        },
+        {
+          "shape": "ServiceUnavailableException"
+        },
+        {
+          "shape": "TooManyRequestsException"
+        }
+      ],
+      "documentation": "<p>Updates the destination configuration of an existing channel. Exactly one of icebergDestinationUpdate or s3DestinationUpdate must be supplied.</p>",
+      "idempotent": true
     },
     "UpdateClusterConfiguration": {
       "name": "UpdateClusterConfiguration",
@@ -2513,6 +3180,164 @@
         "BootstrapBrokerString"
       ]
     },
+    "AssessmentFinding": {
+      "type": "structure",
+      "members": {
+        "Category": {
+          "shape": "FindingCategory",
+          "locationName": "category",
+          "documentation": "<p>The category of this finding.</p>"
+        },
+        "FindingId": {
+          "shape": "__string",
+          "locationName": "findingId",
+          "documentation": "<p>A deterministic content-based identifier for this finding. Generated from hash(category + resource + check_type). The same resource with the same problem always produces the same findingId across assessment runs.</p>"
+        },
+        "Message": {
+          "shape": "__string",
+          "locationName": "message",
+          "documentation": "<p>Human-readable description of what is wrong, why it matters, and what to do.</p>"
+        },
+        "Remediation": {
+          "shape": "FindingRemediation",
+          "locationName": "remediation",
+          "documentation": "<p>Guidance for resolving this finding. Absent when no specific remediation applies.</p>"
+        },
+        "Resource": {
+          "shape": "__string",
+          "locationName": "resource",
+          "documentation": "<p>The specific resource affected (e.g., topic name). Absent for cluster-level findings.</p>"
+        },
+        "Severity": {
+          "shape": "FindingSeverity",
+          "locationName": "severity",
+          "documentation": "<p>The severity of this finding.</p>"
+        }
+      },
+      "required": [
+        "Category",
+        "Message",
+        "Severity",
+        "FindingId"
+      ],
+      "documentation": "<p>A single finding from an assessment, describing a specific issue or observation.</p>"
+    },
+    "AssessmentInfo": {
+      "type": "structure",
+      "members": {
+        "AssessmentArn": {
+          "shape": "__stringMax2048",
+          "locationName": "assessmentArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the assessment.</p>"
+        },
+        "AssessmentType": {
+          "shape": "AssessmentType",
+          "locationName": "assessmentType",
+          "documentation": "<p>The type of assessment.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__stringMax2048",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster that was assessed.</p>"
+        },
+        "CreationTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "creationTime",
+          "documentation": "<p>The time when the assessment was created.</p>"
+        },
+        "Status": {
+          "shape": "AssessmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the assessment.</p>"
+        },
+        "Tags": {
+          "shape": "__mapOf__string",
+          "locationName": "tags",
+          "documentation": "<p>The tags attached to the assessment.</p>"
+        }
+      },
+      "documentation": "<p>Summary information about an assessment, returned by ListAssessments.</p>"
+    },
+    "AssessmentParameters": {
+      "type": "structure",
+      "members": {
+        "TargetInstanceType": {
+          "shape": "__stringMax256",
+          "locationName": "targetInstanceType",
+          "documentation": "<p>The target instance type to assess against (for example, express.m7g.large). Optional: when omitted, the assessment reports a recommended instance type as a CAPACITY finding. Supply it to assess readiness for a specific instance type.</p>"
+        }
+      },
+      "documentation": "<p>Type-specific parameters for the assessment. All fields are optional.</p>"
+    },
+    "AssessmentStatus": {
+      "type": "string",
+      "enum": [
+        "IN_PROGRESS",
+        "COMPLETE",
+        "FAILED",
+        "DELETING"
+      ],
+      "documentation": "<p>The lifecycle status of an assessment.</p>"
+    },
+    "AssessmentSummary": {
+      "type": "structure",
+      "members": {
+        "ByCategory": {
+          "shape": "__mapOf__integer",
+          "locationName": "byCategory",
+          "documentation": "<p>Count of findings grouped by category.</p>"
+        },
+        "BySeverity": {
+          "shape": "__mapOf__integer",
+          "locationName": "bySeverity",
+          "documentation": "<p>Count of findings grouped by severity.</p>"
+        },
+        "FindingsCapped": {
+          "shape": "__boolean",
+          "locationName": "findingsCapped",
+          "documentation": "<p>True when the assessment detected more findings than it stores. Resolve the reported findings and re-run the assessment to surface the remaining ones.</p>"
+        },
+        "HasBlockingFindings": {
+          "shape": "__boolean",
+          "locationName": "hasBlockingFindings",
+          "documentation": "<p>True when the assessment detected at least one ERROR-severity finding. ERROR findings block the migration until resolved.</p>"
+        },
+        "TotalFindings": {
+          "shape": "__integer",
+          "locationName": "totalFindings",
+          "documentation": "<p>The total number of findings detected by the assessment, including any findings beyond the stored-findings cap.</p>"
+        }
+      },
+      "documentation": "<p>Summary of assessment findings broken down by category and severity.</p>"
+    },
+    "AssessmentType": {
+      "type": "string",
+      "enum": [
+        "UPDATE_BROKER_TYPE"
+      ],
+      "documentation": "<p>The type of assessment to perform.</p>"
+    },
+    "AuthorizerLogs": {
+      "type": "structure",
+      "members": {
+        "CloudWatchLogs": {
+          "shape": "CloudWatchLogs",
+          "locationName": "cloudWatchLogs",
+          "documentation": "<p>Details of the CloudWatch Logs destination for authorizer logs.</p>"
+        },
+        "Firehose": {
+          "shape": "Firehose",
+          "locationName": "firehose",
+          "documentation": "<p>Details of the Kinesis Data Firehose delivery stream that is the destination for authorizer logs.</p>"
+        },
+        "S3": {
+          "shape": "S3",
+          "locationName": "s3",
+          "documentation": "<p>Details of the Amazon S3 destination for authorizer logs.</p>"
+        }
+      },
+      "documentation": "<p>The authorizer logs configuration for this MSK cluster.</p>"
+    },
     "BatchAssociateScramSecretRequest": {
       "type": "structure",
       "members": {
@@ -2633,6 +3458,22 @@
         }
       }
     },
+    "BrokerTypeUpgradeInfo": {
+      "type": "structure",
+      "members": {
+        "TopicReassignmentMode": {
+          "shape": "TopicReassignmentMode",
+          "locationName": "topicReassignmentMode",
+          "documentation": "<p>How topics are reassigned to the Express brokers.</p>"
+        },
+        "TopicReassignmentOperationArn": {
+          "shape": "__stringMax2048",
+          "locationName": "topicReassignmentOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the topic reassignment operation that Amazon MSK started for this upgrade. Present once that reassignment has started. Under MANUAL you start reassignments yourself, so Amazon MSK starts none.</p>"
+        }
+      },
+      "documentation": "<p>Information about the topic reassignment of an UpdateBrokerType operation that upgrades a cluster from Standard brokers to Express brokers. Present only on the operation that initiated the upgrade.</p>"
+    },
     "Rebalancing": {
       "type": "structure",
       "documentation": "\n            <p>Specifies whether or not intelligent rebalancing is turned on for a newly created MSK Provisioned cluster with Express brokers. Intelligent rebalancing performs automatic partition balancing operations when you scale your clusters up or down. By default, intelligent rebalancing is ACTIVE for all new Express-based clusters.</p>\n         ",
@@ -2666,7 +3507,7 @@
           "documentation": "\n            <p>The list of subnets to connect to in the client virtual private cloud (VPC). AWS creates elastic network interfaces inside these subnets. Client applications use elastic network interfaces to produce and consume data. Client subnets can't occupy the Availability Zone with ID use use1-az3.</p>\n         "
         },
         "InstanceType": {
-          "shape": "__stringMin5Max32",
+          "shape": "__stringMin5Max64",
           "locationName": "instanceType",
           "documentation": "\n            <p>The type of Amazon EC2 instances to use for Apache Kafka brokers. The following instance types are allowed: kafka.m5.large, kafka.m5.xlarge, kafka.m5.2xlarge,\nkafka.m5.4xlarge, kafka.m5.12xlarge, and kafka.m5.24xlarge.</p>\n         "
         },
@@ -2710,6 +3551,11 @@
           "locationName": "brokerId",
           "documentation": "\n            <p>The ID of the broker.</p>\n         "
         },
+        "BrokerNodeType": {
+          "shape": "BrokerNodeType",
+          "locationName": "brokerNodeType",
+          "documentation": "\n            <p>Whether this broker is a Standard broker or an Express broker. While an UpdateBrokerType operation upgrades a cluster in place from Standard brokers to Express brokers, the cluster contains brokers of both types and this field tells them apart.</p>\n         "
+        },
         "ClientSubnet": {
           "shape": "__string",
           "locationName": "clientSubnet",
@@ -2733,6 +3579,14 @@
       },
       "documentation": "\n            <p>BrokerNodeInfo</p>\n         "
     },
+    "BrokerNodeType": {
+      "type": "string",
+      "documentation": "<p>The broker type of an individual broker node. STANDARD: a Standard broker. EXPRESS: an Express broker. A cluster contains brokers of both types while an UpdateBrokerType operation upgrades it in place from Standard brokers to Express brokers.</p>",
+      "enum": [
+        "STANDARD",
+        "EXPRESS"
+      ]
+    },
     "BrokerSoftwareInfo": {
       "type": "structure",
       "members": {
@@ -2753,6 +3607,102 @@
         }
       },
       "documentation": "\n            <p>Information about the current software installed on the cluster.</p>\n         "
+    },
+    "Catalog": {
+      "type": "structure",
+      "members": {
+        "CatalogArn": {
+          "shape": "__string",
+          "locationName": "catalogArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the federated AWS Glue Data Catalog that projects the S3 Tables bucket. If omitted, MSK derives the catalog ARN from warehouseLocation.</p>"
+        },
+        "WarehouseLocation": {
+          "shape": "__string",
+          "locationName": "warehouseLocation",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the S3 Tables bucket that backs the Apache Iceberg warehouse.</p>"
+        }
+      },
+      "documentation": "<p>Configuration of the AWS Glue Data Catalog and S3 Tables warehouse used by the Apache Iceberg destination.</p>"
+    },
+    "ChannelInfo": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "locationName": "channelArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>\n         "
+        },
+        "ChannelName": {
+          "shape": "__string",
+          "locationName": "channelName",
+          "documentation": "<p>The name of the channel.</p>"
+        },
+        "Status": {
+          "shape": "ChannelStatus",
+          "locationName": "status",
+          "documentation": "<p>The current lifecycle state of the channel.</p>"
+        },
+        "CreationTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "creationTime",
+          "documentation": "\n            <p>The time when the channel was created.</p>\n         "
+        },
+        "DestinationType": {
+          "shape": "ChannelDestinationType",
+          "locationName": "destinationType",
+          "documentation": "<p>The type of destination configured for the channel.</p>"
+        },
+        "ClusterOperationArn": {
+          "shape": "__string",
+          "locationName": "clusterOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the in-flight cluster operation. Returned only while the channel is in CREATING, UPDATING, or DELETING.</p>"
+        }
+      },
+      "documentation": "<p>Summary information about a channel returned by ListChannels.</p>",
+      "required": [
+        "ChannelArn",
+        "ChannelName",
+        "Status",
+        "CreationTime",
+        "DestinationType"
+      ]
+    },
+    "ChannelStatus": {
+      "type": "string",
+      "documentation": "<p>The lifecycle state of a channel.</p>",
+      "enum": [
+        "CREATING",
+        "ACTIVE",
+        "UPDATING",
+        "DELETING",
+        "FAILED",
+        "SUSPENDING",
+        "SUSPENDED"
+      ]
+    },
+    "ChannelDestinationType": {
+      "type": "string",
+      "documentation": "<p>The type of destination configured for the channel.</p>",
+      "enum": [
+        "ICEBERG",
+        "S3"
+      ]
+    },
+    "ChannelStateInfo": {
+      "type": "structure",
+      "members": {
+        "Code": {
+          "shape": "__string",
+          "locationName": "code",
+          "documentation": "<p>A short, machine-readable code identifying the failure cause.</p>"
+        },
+        "Message": {
+          "shape": "__string",
+          "locationName": "message",
+          "documentation": "<p>A human-readable message describing the failure.</p>"
+        }
+      },
+      "documentation": "<p>Additional context for the current channel state, populated when the channel is in FAILED.</p>"
     },
     "ClientAuthentication": {
       "type": "structure",
@@ -3000,6 +3950,11 @@
     "ClusterOperationInfo": {
       "type": "structure",
       "members": {
+        "BrokerTypeUpgradeInfo": {
+          "shape": "BrokerTypeUpgradeInfo",
+          "locationName": "brokerTypeUpgradeInfo",
+          "documentation": "\n            <p>Topic reassignment details of the UpdateBrokerType operation that started an upgrade from Standard brokers to Express brokers.</p>\n         "
+        },
         "ClientRequestId": {
           "shape": "__string",
           "locationName": "clientRequestId",
@@ -3635,6 +4590,68 @@
         "DetectAndCopyNewConsumerGroups"
       ]
     },
+    "CreateAssessmentRequest": {
+      "type": "structure",
+      "members": {
+        "AssessmentParameters": {
+          "shape": "AssessmentParameters",
+          "locationName": "assessmentParameters",
+          "documentation": "<p>Optional type-specific parameters for the assessment.</p>"
+        },
+        "AssessmentType": {
+          "shape": "AssessmentType",
+          "locationName": "assessmentType",
+          "documentation": "<p>The type of assessment to perform.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster to assess.</p>"
+        },
+        "Tags": {
+          "shape": "__mapOf__string",
+          "locationName": "tags",
+          "documentation": "<p>The tags to attach to the assessment.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "AssessmentType"
+      ],
+      "documentation": "<p>Creates a new assessment for a cluster. Kicks off an asynchronous scan and returns immediately with an assessment ARN and status.</p>"
+    },
+    "CreateAssessmentResponse": {
+      "type": "structure",
+      "members": {
+        "AssessmentArn": {
+          "shape": "__stringMax2048",
+          "locationName": "assessmentArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the assessment.</p>"
+        },
+        "AssessmentType": {
+          "shape": "AssessmentType",
+          "locationName": "assessmentType",
+          "documentation": "<p>The type of assessment.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__stringMax2048",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster being assessed.</p>"
+        },
+        "CreationTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "creationTime",
+          "documentation": "<p>The time when the assessment was created.</p>"
+        },
+        "Status": {
+          "shape": "AssessmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the assessment.</p>"
+        }
+      },
+      "documentation": "<p>Returns information about the created assessment.</p>"
+    },
     "CreateClusterV2Request": {
       "type": "structure",
       "members": {
@@ -3661,6 +4678,58 @@
       },
       "required": [
         "ClusterName"
+      ]
+    },
+    "CreateChannelRequest": {
+      "type": "structure",
+      "members": {
+        "ChannelName": {
+          "shape": "__string",
+          "locationName": "channelName",
+          "documentation": "<p>The name of the channel. Must be unique within the cluster.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the cluster.</p>\n         "
+        },
+        "EncryptionConfiguration": {
+          "shape": "EncryptionConfiguration",
+          "locationName": "encryptionConfiguration",
+          "documentation": "<p>The encryption configuration applied to the channel.</p>"
+        },
+        "IcebergDestinationConfiguration": {
+          "shape": "IcebergDestinationConfiguration",
+          "locationName": "icebergDestinationConfiguration",
+          "documentation": "<p>The Apache Iceberg destination for the channel. Mutually exclusive with s3DestinationConfiguration.</p>"
+        },
+        "S3DestinationConfiguration": {
+          "shape": "S3DestinationConfiguration",
+          "locationName": "s3DestinationConfiguration",
+          "documentation": "<p>The Amazon S3 destination for the channel. Mutually exclusive with icebergDestinationConfiguration.</p>"
+        },
+        "Tags": {
+          "shape": "__mapOf__string",
+          "locationName": "tags",
+          "documentation": "<p>The tags attached to the channel.</p>"
+        },
+        "TopicConfigurationList": {
+          "shape": "__listOfTopicConfiguration",
+          "locationName": "topicConfigurationList",
+          "documentation": "<p>The list of topic configurations for the channel. Currently exactly one topic must be specified.</p>"
+        },
+        "LoggingInfo": {
+          "shape": "ChannelLoggingInfo",
+          "locationName": "loggingInfo",
+          "documentation": "<p>The destinations to which the channel publishes operational logs.</p>"
+        }
+      },
+      "documentation": "<p>Creates a Channel that streams records from an Amazon MSK Express cluster topic to Amazon S3 or Apache Iceberg.</p>",
+      "required": [
+        "ClusterArn",
+        "ChannelName",
+        "TopicConfigurationList"
       ]
     },
     "CreateClusterRequest": {
@@ -3737,6 +4806,25 @@
         "NumberOfBrokerNodes",
         "ClusterName"
       ]
+    },
+    "CreateChannelResponse": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "locationName": "channelArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>\n         "
+        },
+        "ClusterOperationArn": {
+          "shape": "__string",
+          "locationName": "clusterOperationArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) of the cluster operation.</p>\n         "
+        }
+      },
+      "required": [
+        "ChannelArn"
+      ],
+      "documentation": "<p>Returns the channel ARN and the cluster-operation ARN that tracks the asynchronous create.</p>"
     },
     "CreateClusterResponse": {
       "type": "structure",
@@ -4053,6 +5141,43 @@
         }
       }
     },
+    "DeleteAssessmentRequest": {
+      "type": "structure",
+      "members": {
+        "AssessmentArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "assessmentArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the assessment to delete.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "AssessmentArn"
+      ]
+    },
+    "DeleteAssessmentResponse": {
+      "type": "structure",
+      "members": {
+        "AssessmentArn": {
+          "shape": "__stringMax2048",
+          "locationName": "assessmentArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the assessment being deleted.</p>"
+        },
+        "Status": {
+          "shape": "AssessmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the assessment. Will be DELETING.</p>"
+        }
+      },
+      "documentation": "<p>Returns the result of deleting an assessment.</p>"
+    },
     "DeleteTopicRequest": {
       "type": "structure",
       "members": {
@@ -4204,6 +5329,11 @@
     "ClusterOperationV2Provisioned": {
       "type": "structure",
       "members": {
+        "BrokerTypeUpgradeInfo": {
+          "shape": "BrokerTypeUpgradeInfo",
+          "locationName": "brokerTypeUpgradeInfo",
+          "documentation": "\n            <p>Topic reassignment details of the UpdateBrokerType operation that started an upgrade from Standard brokers to Express brokers.</p>"
+        },
         "OperationSteps": {
           "shape": "__listOfClusterOperationStep",
           "locationName": "operationSteps",
@@ -4344,6 +5474,51 @@
         }
       }
     },
+    "DeadLetterQueueS3": {
+      "type": "structure",
+      "members": {
+        "BucketArn": {
+          "shape": "__string",
+          "locationName": "bucketArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the dead-letter Amazon S3 bucket.</p>"
+        },
+        "ErrorOutputPrefix": {
+          "shape": "__string",
+          "locationName": "errorOutputPrefix",
+          "documentation": "<p>An optional prefix prepended to every dead-letter Amazon S3 object key.</p>"
+        },
+        "ExpectedBucketOwner": {
+          "shape": "__string",
+          "locationName": "expectedBucketOwner",
+          "documentation": "<p>Optional 12-digit AWS account ID expected to own the dead-letter Amazon S3 bucket.</p>"
+        }
+      },
+      "documentation": "<p>Configuration of the Amazon S3 bucket where records that fail to deliver are stored.</p>",
+      "required": [
+        "BucketArn"
+      ]
+    },
+    "DeleteChannelRequest": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "channelArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>\n         "
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the cluster.</p>\n         "
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "ChannelArn"
+      ]
+    },
     "DeleteClusterPolicyRequest": {
       "type": "structure",
       "members": {
@@ -4361,6 +5536,25 @@
     "DeleteClusterPolicyResponse": {
       "type": "structure",
       "members": {}
+    },
+    "DeleteChannelResponse": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "locationName": "channelArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>\n         "
+        },
+        "ClusterOperationArn": {
+          "shape": "__string",
+          "locationName": "clusterOperationArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) of the cluster operation.</p>\n         "
+        }
+      },
+      "required": [
+        "ChannelArn"
+      ],
+      "documentation": "<p>Returns the channel ARN and the cluster-operation ARN that tracks the asynchronous delete.</p>"
     },
     "DeleteConfigurationRequest": {
       "type": "structure",
@@ -4455,6 +5649,104 @@
         }
       }
     },
+    "DescribeAssessmentRequest": {
+      "type": "structure",
+      "members": {
+        "AssessmentArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "assessmentArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the assessment.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "AssessmentArn"
+      ]
+    },
+    "DescribeAssessmentResponse": {
+      "type": "structure",
+      "members": {
+        "AssessmentArn": {
+          "shape": "__stringMax2048",
+          "locationName": "assessmentArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the assessment.</p>"
+        },
+        "AssessmentParameters": {
+          "shape": "AssessmentParameters",
+          "locationName": "assessmentParameters",
+          "documentation": "<p>The parameters that were provided when creating the assessment.</p>"
+        },
+        "AssessmentType": {
+          "shape": "AssessmentType",
+          "locationName": "assessmentType",
+          "documentation": "<p>The type of assessment.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__stringMax2048",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster that was assessed.</p>"
+        },
+        "CompletionTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "completionTime",
+          "documentation": "<p>The time when the assessment completed. Present only when status is COMPLETE or FAILED.</p>"
+        },
+        "CreationTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "creationTime",
+          "documentation": "<p>The time when the assessment was created.</p>"
+        },
+        "Status": {
+          "shape": "AssessmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the assessment.</p>"
+        },
+        "StatusMessage": {
+          "shape": "__string",
+          "locationName": "statusMessage",
+          "documentation": "<p>Additional information about the current status. Present when status is FAILED.</p>"
+        },
+        "Summary": {
+          "shape": "AssessmentSummary",
+          "locationName": "summary",
+          "documentation": "<p>Summary of findings by category and severity. Present only when status is COMPLETE.</p>"
+        },
+        "Tags": {
+          "shape": "__mapOf__string",
+          "locationName": "tags",
+          "documentation": "<p>The tags attached to the assessment.</p>"
+        }
+      },
+      "documentation": "<p>Returns the status and summary of an assessment.</p>"
+    },
+    "DescribeChannelRequest": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "channelArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>\n         "
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the cluster.</p>\n         "
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "ChannelArn"
+      ]
+    },
     "DescribeClusterOperationRequest": {
       "type": "structure",
       "members": {
@@ -4482,6 +5774,85 @@
       "required": [
         "ClusterOperationArn"
       ]
+    },
+    "DescribeChannelResponse": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "locationName": "channelArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>\n         "
+        },
+        "ChannelName": {
+          "shape": "__string",
+          "locationName": "channelName",
+          "documentation": "<p>The name of the channel.</p>"
+        },
+        "EncryptionConfiguration": {
+          "shape": "EncryptionConfiguration",
+          "locationName": "encryptionConfiguration",
+          "documentation": "<p>The encryption configuration applied to the channel.</p>"
+        },
+        "IcebergDestinationConfiguration": {
+          "shape": "IcebergDestinationConfiguration",
+          "locationName": "icebergDestinationConfiguration",
+          "documentation": "<p>The Apache Iceberg destination for the channel, if configured.</p>"
+        },
+        "S3DestinationConfiguration": {
+          "shape": "S3DestinationConfiguration",
+          "locationName": "s3DestinationConfiguration",
+          "documentation": "<p>The Amazon S3 destination for the channel, if configured.</p>"
+        },
+        "Status": {
+          "shape": "ChannelStatus",
+          "locationName": "status",
+          "documentation": "<p>The current lifecycle state of the channel.</p>"
+        },
+        "DestinationType": {
+          "shape": "ChannelDestinationType",
+          "locationName": "destinationType",
+          "documentation": "<p>The type of destination configured for the channel.</p>"
+        },
+        "CreationTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "creationTime",
+          "documentation": "\n            <p>The time when the channel was created.</p>\n         "
+        },
+        "TopicConfigurationList": {
+          "shape": "__listOfTopicConfiguration",
+          "locationName": "topicConfigurationList",
+          "documentation": "<p>The list of topic configurations for the channel.</p>"
+        },
+        "LoggingInfo": {
+          "shape": "ChannelLoggingInfo",
+          "locationName": "loggingInfo",
+          "documentation": "<p>The destinations to which the channel publishes operational logs.</p>"
+        },
+        "StateInfo": {
+          "shape": "ChannelStateInfo",
+          "locationName": "stateInfo",
+          "documentation": "<p>Additional context for the current channel state, populated when the channel is in FAILED.</p>"
+        },
+        "ClusterOperationArn": {
+          "shape": "__string",
+          "locationName": "clusterOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the in-flight cluster operation. Returned only while the channel is in CREATING, UPDATING, or DELETING.</p>"
+        },
+        "Tags": {
+          "shape": "__mapOf__string",
+          "locationName": "tags",
+          "documentation": "<p>The tags attached to the channel.</p>"
+        }
+      },
+      "required": [
+        "ChannelArn",
+        "ChannelName",
+        "TopicConfigurationList",
+        "Status",
+        "DestinationType",
+        "CreationTime"
+      ],
+      "documentation": "<p>Contains the current configuration and state of a channel.</p>"
     },
     "DescribeClusterOperationResponse": {
       "type": "structure",
@@ -4656,6 +6027,98 @@
         }
       }
     },
+    "DescribeTopicReassignmentRequest": {
+      "type": "structure",
+      "members": {
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        },
+        "TopicReassignmentOperationArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "topicReassignmentOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the topic reassignment operation.</p>"
+        }
+      },
+      "required": [
+        "TopicReassignmentOperationArn",
+        "ClusterArn"
+      ]
+    },
+    "DescribeTopicReassignmentResponse": {
+      "type": "structure",
+      "members": {
+        "ClusterArn": {
+          "shape": "__stringMax2048",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        },
+        "CompletedTopics": {
+          "shape": "__integer",
+          "locationName": "completedTopics",
+          "documentation": "<p>Number of topics fully migrated to the target broker type.</p>"
+        },
+        "CreationTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "creationTime",
+          "documentation": "<p>When the operation was created.</p>"
+        },
+        "ErrorInfo": {
+          "shape": "ErrorInfo",
+          "locationName": "errorInfo",
+          "documentation": "<p>Error details. Present only when status is FAILED.</p>"
+        },
+        "LastUpdateTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "lastUpdateTime",
+          "documentation": "<p>Last time the status or progress counters were updated.</p>"
+        },
+        "MigratedPartitions": {
+          "shape": "__integer",
+          "locationName": "migratedPartitions",
+          "documentation": "<p>Number of partitions confirmed on the target broker type.</p>"
+        },
+        "Status": {
+          "shape": "TopicReassignmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the reassignment operation.</p>"
+        },
+        "TargetInstanceType": {
+          "shape": "__string",
+          "locationName": "targetInstanceType",
+          "documentation": "<p>The target broker instance type for this reassignment.</p>"
+        },
+        "TopicReassignmentOperationArn": {
+          "shape": "__stringMax2048",
+          "locationName": "topicReassignmentOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the topic reassignment operation.</p>"
+        },
+        "TopicsToExclude": {
+          "shape": "__listOf__string",
+          "locationName": "topicsToExclude",
+          "documentation": "<p>The original exclude patterns provided in the request.</p>"
+        },
+        "TopicsToInclude": {
+          "shape": "__listOf__string",
+          "locationName": "topicsToInclude",
+          "documentation": "<p>The original include patterns provided in the request.</p>"
+        },
+        "TotalPartitions": {
+          "shape": "__integer",
+          "locationName": "totalPartitions",
+          "documentation": "<p>Total number of partitions across all matched topics.</p>"
+        },
+        "TotalTopics": {
+          "shape": "__integer",
+          "locationName": "totalTopics",
+          "documentation": "<p>Total number of topics matching the selector at resolution time.</p>"
+        }
+      },
+      "documentation": "<p>Returns the status and progress of a topic reassignment operation.</p>"
+    },
     "DescribeTopicRequest": {
       "type": "structure",
       "members": {
@@ -4742,6 +6205,11 @@
           "shape": "TopicState",
           "locationName": "status",
           "documentation": "\n            <p>The status of the topic.</p>\n         "
+        },
+        "ReplicaIds": {
+          "shape": "__listOf__integer",
+          "locationName": "replicaIds",
+          "documentation": "\n            <p>The broker IDs hosting replicas of this topic's partitions.</p>\n         "
         }
       }
     },
@@ -4975,6 +6443,27 @@
         }
       }
     },
+    "DestinationTable": {
+      "type": "structure",
+      "members": {
+        "DestinationDatabaseName": {
+          "shape": "__string",
+          "locationName": "destinationDatabaseName",
+          "documentation": "<p>The name of the destination namespace (database) in the AWS Glue Data Catalog.</p>"
+        },
+        "DestinationTableName": {
+          "shape": "__string",
+          "locationName": "destinationTableName",
+          "documentation": "<p>The name of the destination Apache Iceberg table.</p>"
+        },
+        "PartitionSpec": {
+          "shape": "PartitionSpec",
+          "locationName": "partitionSpec",
+          "documentation": "<p>The partition specification for the destination table.</p>"
+        }
+      },
+      "documentation": "<p>Configuration of an Apache Iceberg destination table.</p>"
+    },
     "EBSStorageInfo": {
       "type": "structure",
       "members": {
@@ -4990,6 +6479,20 @@
         }
       },
       "documentation": "\n            <p>Contains information about the EBS storage volumes attached to Apache Kafka broker nodes.</p>\n         "
+    },
+    "EncryptionConfiguration": {
+      "type": "structure",
+      "members": {
+        "KmsKeyArn": {
+          "shape": "__string",
+          "locationName": "kmsKeyArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the AWS KMS key used to encrypt the data.</p>"
+        }
+      },
+      "documentation": "<p>The AWS KMS encryption configuration applied to data at rest.</p>",
+      "required": [
+        "KmsKeyArn"
+      ]
     },
     "EncryptionAtRest": {
       "type": "structure",
@@ -5078,6 +6581,42 @@
         }
       },
       "documentation": "\n            <p>Returns information about an error state of the cluster.</p>\n         "
+    },
+    "FindingCategory": {
+      "type": "string",
+      "enum": [
+        "INFRASTRUCTURE",
+        "BROKER_CONFIGURATION",
+        "TOPIC_CONFIGURATION",
+        "CAPACITY",
+        "HEALTH"
+      ],
+      "documentation": "<p>The category of an assessment finding.</p>"
+    },
+    "FindingRemediation": {
+      "type": "structure",
+      "members": {
+        "Action": {
+          "shape": "__string",
+          "locationName": "action",
+          "documentation": "<p>The recommended action to resolve this finding.</p>"
+        },
+        "DocumentationUrl": {
+          "shape": "__stringMax2048",
+          "locationName": "documentationUrl",
+          "documentation": "<p>A link to documentation with more detail about this finding and how to resolve it.</p>"
+        }
+      },
+      "documentation": "<p>Guidance for resolving a finding.</p>"
+    },
+    "FindingSeverity": {
+      "type": "string",
+      "enum": [
+        "ERROR",
+        "WARNING",
+        "INFO"
+      ],
+      "documentation": "<p>The severity level of an assessment finding.</p>"
     },
     "Firehose": {
       "type": "structure",
@@ -5434,6 +6973,73 @@
         }
       }
     },
+    "IcebergDestinationConfiguration": {
+      "type": "structure",
+      "members": {
+        "AppendOnly": {
+          "shape": "__boolean",
+          "locationName": "appendOnly",
+          "documentation": "<p>Whether the destination is append-only. Must be true; updates and deletes are not supported.</p>"
+        },
+        "Catalog": {
+          "shape": "Catalog",
+          "locationName": "catalog",
+          "documentation": "<p>The AWS Glue Data Catalog and S3 Tables warehouse used by the destination.</p>"
+        },
+        "DataFreshnessInSeconds": {
+          "shape": "__integer",
+          "locationName": "dataFreshnessInSeconds",
+          "documentation": "<p>The maximum time, in seconds, that records buffer in MSK before being flushed to the destination. Allowed range: 300 to 900. Default: 600.</p>"
+        },
+        "DeadLetterQueueS3": {
+          "shape": "DeadLetterQueueS3",
+          "locationName": "deadLetterQueueS3",
+          "documentation": "<p>The Amazon S3 bucket and prefix where MSK writes records that fail to deliver.</p>"
+        },
+        "DestinationTableList": {
+          "shape": "__listOfDestinationTable",
+          "locationName": "destinationTableList",
+          "documentation": "<p>The destination Iceberg tables. Currently exactly one table must be specified.</p>"
+        },
+        "SchemaEvolution": {
+          "shape": "SchemaEvolution",
+          "locationName": "schemaEvolution",
+          "documentation": "<p>Configuration controlling whether the destination table's schema is evolved to match incoming records.</p>"
+        },
+        "ServiceExecutionRoleArn": {
+          "shape": "__string",
+          "locationName": "serviceExecutionRoleArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that MSK assumes to access the destination table, the AWS Glue Data Catalog, and the dead-letter Amazon S3 bucket.</p>"
+        },
+        "TableCreation": {
+          "shape": "TableCreation",
+          "locationName": "tableCreation",
+          "documentation": "<p>Configuration controlling whether MSK creates the destination table if it does not already exist.</p>"
+        },
+        "CompressionType": {
+          "shape": "IcebergCompressionType",
+          "locationName": "compressionType",
+          "documentation": "<p>The compression codec for Iceberg table data files. Defaults to ZSTD.</p>"
+        }
+      },
+      "documentation": "<p>Configuration of an Apache Iceberg destination for a channel.</p>",
+      "required": [
+        "DeadLetterQueueS3",
+        "DestinationTableList",
+        "ServiceExecutionRoleArn",
+        "SchemaEvolution",
+        "TableCreation",
+        "AppendOnly"
+      ]
+    },
+    "IcebergCompressionType": {
+      "type": "string",
+      "enum": [
+        "ZSTD",
+        "SNAPPY"
+      ],
+      "documentation": "<p>Compression codec for Iceberg table data files. Defaults to ZSTD.</p>"
+    },
     "InternalServerErrorException": {
       "type": "structure",
       "members": {
@@ -5511,11 +7117,127 @@
           "shape": "KafkaClusterSaslScramAuthentication",
           "locationName": "saslScram",
           "documentation": "<p>Details for SASL/SCRAM client authentication.</p>"
+        },
+        "MTLS": {
+          "shape": "KafkaClusterMTLSAuthentication",
+          "locationName": "mTLS",
+          "documentation": "<p>Details for mTLS client authentication.</p>"
+        },
+        "SaslOAuthBearer": {
+          "shape": "KafkaClusterSaslOAuthBearerAuthentication",
+          "locationName": "saslOAuthBearer",
+          "documentation": "<p>Details for SASL/OAUTHBEARER client authentication.</p>"
         }
       },
-      "documentation": "<p>Details of the client authentication used by the Apache Kafka cluster.</p>",
+      "documentation": "<p>Details of the client authentication used by the Apache Kafka cluster.</p>"
+    },
+    "KafkaClusterSaslOAuthBearerAuthentication": {
+      "type": "structure",
+      "members": {
+        "TokenEndpointUrl": {
+          "shape": "__string",
+          "locationName": "tokenEndpointUrl",
+          "documentation": "<p>The HTTPS URL of the OAuth token endpoint that vends OAuth Bearer tokens per RFC 6749.</p>"
+        },
+        "ClientCredentials": {
+          "shape": "KafkaClusterOAuthClientCredentials",
+          "locationName": "clientCredentials",
+          "documentation": "<p>Details for SASL/OAUTHBEARER using standard client_credentials grant.</p>"
+        },
+        "IamJwtBearer": {
+          "shape": "KafkaClusterOAuthIamJwtBearer",
+          "locationName": "iamJwtBearer",
+          "documentation": "<p>Details for SASL/OAUTHBEARER using JWT Bearer assertion grant (RFC 7523).</p>"
+        },
+        "ClientCredentialsAssertion": {
+          "shape": "KafkaClusterOAuthClientCredentialsAssertion",
+          "locationName": "clientCredentialsAssertion",
+          "documentation": "<p>Details for SASL/OAUTHBEARER using client credentials grant with JWT client assertion.</p>"
+        },
+        "TokenEndpointAuthenticationMethod": {
+          "shape": "TokenEndpointAuthenticationMethod",
+          "locationName": "tokenEndpointAuthenticationMethod",
+          "documentation": "<p>How client credentials are sent to the identity provider. Valid values are POST, BASIC, or NONE.</p>"
+        },
+        "Scope": {
+          "shape": "__string",
+          "locationName": "scope",
+          "documentation": "<p>OAuth scope to request.</p>"
+        },
+        "TokenEndpointTlsCertificateArn": {
+          "shape": "__string",
+          "locationName": "tokenEndpointTlsCertificateArn",
+          "documentation": "<p>Secrets Manager ARN containing a custom CA certificate for the identity provider.</p>"
+        }
+      },
+      "documentation": "<p>Details for SASL/OAUTHBEARER client authentication.</p>",
       "required": [
-        "SaslScram"
+        "TokenEndpointUrl",
+        "TokenEndpointAuthenticationMethod"
+      ]
+    },
+    "KafkaClusterOAuthClientCredentials": {
+      "type": "structure",
+      "members": {
+        "TokenRequestSecretArn": {
+          "shape": "__string",
+          "locationName": "tokenRequestSecretArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the Secrets Manager secret containing the OAuth client credentials.</p>"
+        }
+      },
+      "documentation": "<p>Details for SASL/OAUTHBEARER using standard client_credentials grant.</p>",
+      "required": [
+        "TokenRequestSecretArn"
+      ]
+    },
+    "KafkaClusterOAuthIamJwtBearer": {
+      "type": "structure",
+      "members": {
+        "Audience": {
+          "shape": "__string",
+          "locationName": "audience",
+          "documentation": "<p>The audience for the JWT Bearer assertion.</p>"
+        },
+        "SigningAlgorithm": {
+          "shape": "JwtSigningAlgorithm",
+          "locationName": "signingAlgorithm",
+          "documentation": "<p>The signing algorithm for the JWT Bearer assertion.</p>"
+        },
+        "TokenRequestSecretArn": {
+          "shape": "__string",
+          "locationName": "tokenRequestSecretArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the Secrets Manager secret containing the signing key.</p>"
+        }
+      },
+      "documentation": "<p>Details for SASL/OAUTHBEARER using JWT Bearer assertion grant.</p>",
+      "required": [
+        "Audience",
+        "SigningAlgorithm"
+      ]
+    },
+    "KafkaClusterOAuthClientCredentialsAssertion": {
+      "type": "structure",
+      "members": {
+        "Audience": {
+          "shape": "__string",
+          "locationName": "audience",
+          "documentation": "<p>The audience for the JWT client assertion.</p>"
+        },
+        "SigningAlgorithm": {
+          "shape": "JwtSigningAlgorithm",
+          "locationName": "signingAlgorithm",
+          "documentation": "<p>The signing algorithm for the JWT client assertion.</p>"
+        },
+        "TokenRequestSecretArn": {
+          "shape": "__string",
+          "locationName": "tokenRequestSecretArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the Secrets Manager secret containing the signing key.</p>"
+        }
+      },
+      "documentation": "<p>Details for SASL/OAUTHBEARER using client credentials grant with JWT client assertion.</p>",
+      "required": [
+        "Audience",
+        "SigningAlgorithm"
       ]
     },
     "KafkaClusterSaslScramAuthentication": {
@@ -5536,6 +7258,37 @@
       "required": [
         "Mechanism",
         "SecretArn"
+      ]
+    },
+    "KafkaClusterMTLSAuthentication": {
+      "type": "structure",
+      "members": {
+        "SecretArn": {
+          "shape": "__string",
+          "locationName": "secretArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the Secrets Manager secret.</p>"
+        }
+      },
+      "documentation": "<p>Details for mTLS client authentication.</p>",
+      "required": [
+        "SecretArn"
+      ]
+    },
+    "TokenEndpointAuthenticationMethod": {
+      "type": "string",
+      "documentation": "<p>How client credentials are sent to the identity provider's token endpoint.</p>",
+      "enum": [
+        "POST",
+        "BASIC",
+        "NONE"
+      ]
+    },
+    "JwtSigningAlgorithm": {
+      "type": "string",
+      "documentation": "<p>The algorithm used to sign the STS JWT assertion.</p>",
+      "enum": [
+        "RS256",
+        "ES384"
       ]
     },
     "KafkaClusterSaslScramMechanism": {
@@ -5649,6 +7402,115 @@
         "DEPRECATED"
       ]
     },
+    "ListAssessmentFindingsRequest": {
+      "type": "structure",
+      "members": {
+        "AssessmentArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "assessmentArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the assessment.</p>"
+        },
+        "Category": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "category",
+          "documentation": "<p>Optional filter. Only return findings matching this category.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        },
+        "MaxResults": {
+          "shape": "__integerMin1Max500",
+          "location": "querystring",
+          "locationName": "maxResults",
+          "documentation": "<p>Maximum number of findings to return. Default 100, maximum 500.</p>"
+        },
+        "NextToken": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "nextToken",
+          "documentation": "<p>If the response is truncated, it returns a nextToken. Send this in the subsequent request to get the remaining results.</p>"
+        },
+        "Severity": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "severity",
+          "documentation": "<p>Optional filter. Only return findings matching this severity.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "AssessmentArn"
+      ]
+    },
+    "ListAssessmentFindingsResponse": {
+      "type": "structure",
+      "members": {
+        "Findings": {
+          "shape": "__listOfAssessmentFinding",
+          "locationName": "findings",
+          "documentation": "<p>A list of findings from the assessment.</p>"
+        },
+        "NextToken": {
+          "shape": "__string",
+          "locationName": "nextToken",
+          "documentation": "<p>If the response is truncated, it returns a nextToken. Send this in the subsequent request to get the remaining results.</p>"
+        }
+      },
+      "documentation": "<p>Returns the findings for a completed assessment.</p>"
+    },
+    "ListAssessmentsRequest": {
+      "type": "structure",
+      "members": {
+        "AssessmentType": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "assessmentType",
+          "documentation": "<p>Optional filter. The type of assessment to filter by.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster to list assessments for.</p>"
+        },
+        "MaxResults": {
+          "shape": "MaxResults",
+          "location": "querystring",
+          "locationName": "maxResults",
+          "documentation": "<p>Maximum number of assessments to return. Default 25, maximum 100.</p>"
+        },
+        "NextToken": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "nextToken",
+          "documentation": "<p>If the response is truncated, it returns a nextToken. Send this in the subsequent request to get the remaining results.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn"
+      ]
+    },
+    "ListAssessmentsResponse": {
+      "type": "structure",
+      "members": {
+        "Assessments": {
+          "shape": "__listOfAssessmentInfo",
+          "locationName": "assessments",
+          "documentation": "<p>A list of assessment summaries.</p>"
+        },
+        "NextToken": {
+          "shape": "__string",
+          "locationName": "nextToken",
+          "documentation": "<p>If the response is truncated, it returns a nextToken. Send this in the subsequent request to get the remaining results.</p>"
+        }
+      },
+      "documentation": "<p>Returns a list of assessments.</p>"
+    },
     "ListClusterOperationsRequest": {
       "type": "structure",
       "members": {
@@ -5730,6 +7592,54 @@
           "documentation": "\n            <p>If the response of ListClusterOperationsV2 is truncated, it returns a NextToken in the response. This NextToken should be sent in the subsequent request to ListClusterOperationsV2.</p>"
         }
       }
+    },
+    "ListChannelsRequest": {
+      "type": "structure",
+      "members": {
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the cluster.</p>\n         "
+        },
+        "MaxResults": {
+          "shape": "MaxResults",
+          "location": "querystring",
+          "locationName": "maxResults",
+          "documentation": "\n            <p>Maximum number of channels to return in a single response.</p>\n         "
+        },
+        "NextToken": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "nextToken",
+          "documentation": "\n            <p>If the response of ListChannels is truncated, it returns a nextToken in the response. This nextToken should be sent in the subsequent request to ListChannels.</p>\n         "
+        },
+        "TopicNameFilter": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "topicNameFilter",
+          "documentation": "\n            <p>Filters results to channels whose topic name matches the specified value.</p>\n         "
+        }
+      },
+      "required": [
+        "ClusterArn"
+      ]
+    },
+    "ListChannelsResponse": {
+      "type": "structure",
+      "members": {
+        "Channels": {
+          "shape": "__listOfChannelInfo",
+          "locationName": "channels",
+          "documentation": "<p>The list of channels in the cluster.</p>"
+        },
+        "NextToken": {
+          "shape": "__string",
+          "locationName": "nextToken",
+          "documentation": "<p>If the response from ListChannels is truncated, this token is included. Send it as the nextToken parameter on a subsequent ListChannels call to retrieve the next page.</p>"
+        }
+      },
+      "documentation": "<p>Returns the list of channels in the cluster.</p>"
     },
     "ListClustersRequest": {
       "type": "structure",
@@ -6101,6 +8011,54 @@
         }
       }
     },
+    "ListTopicReassignmentsRequest": {
+      "type": "structure",
+      "members": {
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        },
+        "MaxResults": {
+          "shape": "MaxResults",
+          "location": "querystring",
+          "locationName": "maxResults",
+          "documentation": "<p>Maximum number of reassignment operations to return. Default 50, maximum 100.</p>"
+        },
+        "NextToken": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "nextToken",
+          "documentation": "<p>If the response is truncated, it returns a nextToken. Send this in the subsequent request to get the remaining results.</p>"
+        },
+        "StatusFilter": {
+          "shape": "__string",
+          "location": "querystring",
+          "locationName": "statusFilter",
+          "documentation": "<p>Optional filter. Only return reassignments matching these statuses.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn"
+      ]
+    },
+    "ListTopicReassignmentsResponse": {
+      "type": "structure",
+      "members": {
+        "NextToken": {
+          "shape": "__string",
+          "locationName": "nextToken",
+          "documentation": "<p>If the response is truncated, it returns a nextToken. Send this in the subsequent request to get the remaining results.</p>"
+        },
+        "Reassignments": {
+          "shape": "__listOfTopicReassignmentInfo",
+          "locationName": "reassignments",
+          "documentation": "<p>A list of topic reassignment operation summaries.</p>"
+        }
+      },
+      "documentation": "<p>Returns a list of topic reassignment operations for a cluster.</p>"
+    },
     "ListTopicsRequest": {
       "type": "structure",
       "members": {
@@ -6212,6 +8170,11 @@
     "LoggingInfo": {
       "type": "structure",
       "members": {
+        "AuthorizerLogs": {
+          "shape": "AuthorizerLogs",
+          "locationName": "authorizerLogs",
+          "documentation": "<p>You can configure your MSK cluster to send authorizer logs to different destination types.</p>"
+        },
         "BrokerLogs": {
           "shape": "BrokerLogs",
           "locationName": "brokerLogs"
@@ -6315,6 +8278,27 @@
         "Enabled"
       ]
     },
+    "ChannelLoggingInfo": {
+      "type": "structure",
+      "members": {
+        "CloudWatchLogs": {
+          "shape": "CloudWatchLogs",
+          "locationName": "cloudWatchLogs",
+          "documentation": "<p>Details of the CloudWatch Logs destination for Channel logs.</p>"
+        },
+        "Firehose": {
+          "shape": "Firehose",
+          "locationName": "firehose",
+          "documentation": "<p>Details of the Kinesis Data Firehose delivery stream that is the destination for Channel logs.</p>"
+        },
+        "S3": {
+          "shape": "S3",
+          "locationName": "s3",
+          "documentation": "<p>Details of the Amazon S3 destination for Channel logs.</p>"
+        }
+      },
+      "documentation": "<p>Configuration for the destinations to which the channel publishes operational logs.</p>"
+    },
     "MutableClusterInfo": {
       "type": "structure",
       "members": {
@@ -6343,6 +8327,11 @@
           "locationName": "openMonitoring",
           "documentation": "\n            <p>The settings for open monitoring.</p>\n         "
         },
+        "ZookeeperAccess": {
+          "shape": "ZookeeperAccess",
+          "locationName": "zookeeperAccess",
+          "documentation": "\n            <p>Access control settings for zookeeper</p>\n         "
+        },
         "KafkaVersion": {
           "shape": "__string",
           "locationName": "kafkaVersion",
@@ -6354,7 +8343,7 @@
           "documentation": "\n            <p>You can configure your MSK cluster to send broker logs to different destination types. This is a container for the configuration details related to broker logs.</p>\n            "
         },
         "InstanceType": {
-          "shape": "__stringMin5Max32",
+          "shape": "__string",
           "locationName": "instanceType",
           "documentation": "\n            <p>Information about the Amazon MSK broker type.</p>\n            "
         },
@@ -6475,6 +8464,43 @@
         "Prometheus"
       ]
     },
+    "PartitionSource": {
+      "type": "structure",
+      "members": {
+        "SourceName": {
+          "shape": "__string",
+          "locationName": "sourceName",
+          "documentation": "\n            <p>Source name.</p>\n         "
+        }
+      },
+      "documentation": "<p>A source column used by an Apache Iceberg destination table's partition specification.</p>"
+    },
+    "PartitionSpec": {
+      "type": "structure",
+      "members": {
+        "PartitionStrategy": {
+          "shape": "PartitionStrategy",
+          "locationName": "partitionStrategy",
+          "documentation": "<p>The partitioning strategy applied to records written to the table.</p>"
+        },
+        "SourceList": {
+          "shape": "__listOfPartitionSource",
+          "locationName": "sourceList",
+          "documentation": "<p>The source columns used by the partitioning strategy. For TIME_HOUR, must contain exactly one source column whose value is a timestamp.</p>"
+        }
+      },
+      "documentation": "<p>Partition specification for an Apache Iceberg destination table.</p>",
+      "required": [
+        "PartitionStrategy"
+      ]
+    },
+    "PartitionStrategy": {
+      "type": "string",
+      "documentation": "<p>The partitioning strategy used to partition records in the destination Apache Iceberg table.</p>",
+      "enum": [
+        "TIME_HOUR"
+      ]
+    },
     "Prometheus": {
       "type": "structure",
       "members": {
@@ -6533,6 +8559,34 @@
         }
       },
       "documentation": "Public access control for brokers."
+    },
+    "RecordConverter": {
+      "type": "structure",
+      "members": {
+        "ValueConverter": {
+          "shape": "ValueConverter",
+          "locationName": "valueConverter",
+          "documentation": "<p>The deserialization format applied to Apache Kafka record values.</p>"
+        }
+      },
+      "documentation": "<p>Configuration that controls how Apache Kafka record values are deserialized for the destination.</p>",
+      "required": [
+        "ValueConverter"
+      ]
+    },
+    "RecordSchema": {
+      "type": "structure",
+      "members": {
+        "GsrArn": {
+          "shape": "__string",
+          "locationName": "gsrArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the AWS Glue Schema Registry schema (not registry) used to validate records for the destination Apache Iceberg table.</p>"
+        }
+      },
+      "documentation": "<p>Schema configuration that controls how Apache Kafka record values are validated.</p>",
+      "required": [
+        "GsrArn"
+      ]
     },
     "PutClusterPolicyRequest": {
       "type": "structure",
@@ -6635,6 +8689,17 @@
         }
       },
       "documentation": "\n            <p>Details for client authentication using SASL.</p>\n         "
+    },
+    "SchemaEvolution": {
+      "type": "structure",
+      "members": {
+        "EnableSchemaEvolution": {
+          "shape": "__boolean",
+          "locationName": "enableSchemaEvolution",
+          "documentation": "<p>Whether to allow MSK to evolve the destination table's schema. Must be false for the current release.</p>"
+        }
+      },
+      "documentation": "<p>Configuration controlling whether the Apache Iceberg destination table's schema is evolved as incoming records change.</p>"
     },
     "Sasl": {
       "type": "structure",
@@ -6760,6 +8825,17 @@
         "IPV4",
         "DUAL"
       ]
+    },
+    "ZookeeperAccess": {
+      "type": "structure",
+      "members": {
+        "Enabled": {
+          "shape": "__boolean",
+          "locationName": "enabled",
+          "documentation": "\n            <p>Zookeeper Access was on or off for the cluster</p>\n         "
+        }
+      },
+      "documentation": "\n            <p>Access control settings for zookeeper</p>\n         "
     },
     "NodeType": {
       "type": "string",
@@ -7017,6 +9093,64 @@
         "httpStatusCode": 503
       }
     },
+    "StartTopicReassignmentRequest": {
+      "type": "structure",
+      "members": {
+        "ClientToken": {
+          "shape": "__stringMin1Max64",
+          "locationName": "clientToken",
+          "documentation": "<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request with the same client token within 24 hours, the API returns the original response without creating a duplicate operation.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        },
+        "TargetInstanceType": {
+          "shape": "__stringMin1Max256",
+          "locationName": "targetInstanceType",
+          "documentation": "<p>Instance type of the target brokers. Must exist in the cluster. Use Express instance type (e.g., express.m7g.large) for Standard-to-Express migration. Use Standard instance type (e.g., kafka.m7g.large) to move topics back to Standard.</p>"
+        },
+        "TopicsToExclude": {
+          "shape": "__listOf__stringMin1Max256",
+          "locationName": "topicsToExclude",
+          "documentation": "<p>Regex patterns for topics to exclude from reassignment. Evaluated after include patterns.</p>"
+        },
+        "TopicsToInclude": {
+          "shape": "__listOf__stringMin1Max256",
+          "locationName": "topicsToInclude",
+          "documentation": "<p>Regex patterns for topics to reassign. Use ['.*'] for all topics. Max 10 patterns.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "TopicsToInclude",
+        "TargetInstanceType"
+      ],
+      "documentation": "<p>Initiates topic partition reassignment between broker types in a mixed-mode cluster.</p>"
+    },
+    "StartTopicReassignmentResponse": {
+      "type": "structure",
+      "members": {
+        "ClusterArn": {
+          "shape": "__stringMax2048",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        },
+        "Status": {
+          "shape": "TopicReassignmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the reassignment operation.</p>"
+        },
+        "TopicReassignmentOperationArn": {
+          "shape": "__stringMax2048",
+          "locationName": "topicReassignmentOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the topic reassignment operation.</p>"
+        }
+      },
+      "documentation": "<p>Returns information about the initiated topic reassignment operation.</p>"
+    },
     "StateInfo": {
       "type": "structure",
       "members": {
@@ -7029,6 +9163,43 @@
           "locationName": "message"
         }
       }
+    },
+    "StopTopicReassignmentRequest": {
+      "type": "structure",
+      "members": {
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the cluster.</p>"
+        },
+        "TopicReassignmentOperationArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "topicReassignmentOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the topic reassignment operation to stop.</p>"
+        }
+      },
+      "required": [
+        "TopicReassignmentOperationArn",
+        "ClusterArn"
+      ]
+    },
+    "StopTopicReassignmentResponse": {
+      "type": "structure",
+      "members": {
+        "Status": {
+          "shape": "TopicReassignmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the operation. Will be STOPPING.</p>"
+        },
+        "TopicReassignmentOperationArn": {
+          "shape": "__stringMax2048",
+          "locationName": "topicReassignmentOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the topic reassignment operation.</p>"
+        }
+      },
+      "documentation": "<p>Returns the result of stopping a topic reassignment operation.</p>"
     },
     "StorageInfo": {
       "type": "structure",
@@ -7048,6 +9219,17 @@
         "LOCAL",
         "TIERED"
       ]
+    },
+    "TableCreation": {
+      "type": "structure",
+      "members": {
+        "EnableTableCreation": {
+          "shape": "__boolean",
+          "locationName": "enableTableCreation",
+          "documentation": "<p>Whether MSK creates the destination table on the customer's behalf. Must be true for the current release.</p>"
+        }
+      },
+      "documentation": "<p>Configuration controlling whether MSK creates the destination Apache Iceberg table if it does not already exist.</p>"
     },
     "TagResourceRequest": {
       "type": "structure",
@@ -7096,6 +9278,31 @@
       },
       "documentation": "\n            <p>Details for client authentication using TLS.</p>\n         "
     },
+    "TopicConfiguration": {
+      "type": "structure",
+      "members": {
+        "RecordConverter": {
+          "shape": "RecordConverter",
+          "locationName": "recordConverter",
+          "documentation": "<p>Configuration that controls how Apache Kafka record values are deserialized for the destination.</p>"
+        },
+        "RecordSchema": {
+          "shape": "RecordSchema",
+          "locationName": "recordSchema",
+          "documentation": "<p>The schema used to validate records when the value converter requires one (for example, JSON_SCHEMA_GSR).</p>"
+        },
+        "TopicArn": {
+          "shape": "__string",
+          "locationName": "topicArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) that uniquely identifies the topic.</p>\n         "
+        }
+      },
+      "documentation": "<p>Configuration of an Apache Kafka topic that feeds a channel.</p>",
+      "required": [
+        "RecordConverter",
+        "TopicArn"
+      ]
+    },
     "TopicInfo": {
       "type": "structure",
       "members": {
@@ -7123,6 +9330,11 @@
           "shape": "__integer",
           "locationName": "outOfSyncReplicaCount",
           "documentation": "\n            <p>Number of out-of-sync replicas for a topic.</p>\n          "
+        },
+        "ReplicaIds": {
+          "shape": "__listOf__integer",
+          "locationName": "replicaIds",
+          "documentation": "\n            <p>The broker IDs hosting replicas of this topic's partitions.</p>\n          "
         }
       },
       "documentation": "\n            <p>Includes identification info about the topic.</p>\n         "
@@ -7157,6 +9369,70 @@
       "error": {
         "httpStatusCode": 429
       }
+    },
+    "TopicReassignment": {
+      "type": "string",
+      "documentation": "\n            <p>Controls automatic topic reassignment when entering mixed broker mode.</p>\n         ",
+      "enum": [
+        "AUTO",
+        "MANUAL"
+      ]
+    },
+    "TopicReassignmentInfo": {
+      "type": "structure",
+      "members": {
+        "CompletedTopics": {
+          "shape": "__integer",
+          "locationName": "completedTopics",
+          "documentation": "<p>Number of topics fully migrated.</p>"
+        },
+        "CreationTime": {
+          "shape": "__timestampIso8601",
+          "locationName": "creationTime",
+          "documentation": "<p>When the operation was created.</p>"
+        },
+        "Status": {
+          "shape": "TopicReassignmentStatus",
+          "locationName": "status",
+          "documentation": "<p>The current status of the reassignment operation.</p>"
+        },
+        "TargetInstanceType": {
+          "shape": "__string",
+          "locationName": "targetInstanceType",
+          "documentation": "<p>The target broker instance type for this reassignment.</p>"
+        },
+        "TopicReassignmentOperationArn": {
+          "shape": "__stringMax2048",
+          "locationName": "topicReassignmentOperationArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the topic reassignment operation.</p>"
+        },
+        "TotalTopics": {
+          "shape": "__integer",
+          "locationName": "totalTopics",
+          "documentation": "<p>Total number of topics matching the selector.</p>"
+        }
+      },
+      "documentation": "<p>Summary information about a topic reassignment operation.</p>"
+    },
+    "TopicReassignmentMode": {
+      "type": "string",
+      "documentation": "<p>How topics are reassigned to the target broker type after an UpdateBrokerType operation adds brokers of that type. AUTO: Amazon MSK reassigns all topics. MANUAL: you reassign topics with the StartTopicReassignment operation.</p>",
+      "enum": [
+        "AUTO",
+        "MANUAL"
+      ]
+    },
+    "TopicReassignmentStatus": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "IN_PROGRESS",
+        "STOPPING",
+        "COMPLETE",
+        "FAILED",
+        "STOPPED"
+      ],
+      "documentation": "<p>The lifecycle status of a topic reassignment operation.</p>"
     },
     "TopicReplication": {
       "type": "structure",
@@ -7370,7 +9646,12 @@
         "TargetInstanceType": {
           "shape": "__string",
           "locationName": "targetInstanceType",
-          "documentation": "\n            <p>The Amazon MSK broker type that you want all of the brokers in this cluster to be.</p>\n         "
+          "documentation": "\n            <p>The type of Amazon EC2 instances to use for Kafka brokers. For in-place upgrades to Express, use the composite format to initiate mixed mode, the Express instance type to complete the upgrade, or the Standard instance type to rollback.</p>\n         "
+        },
+        "TopicReassignment": {
+          "shape": "TopicReassignment",
+          "locationName": "topicReassignment",
+          "documentation": "\n            <p>Controls automatic topic reassignment when entering mixed broker mode. When set to AUTO, MSK automatically reassigns all topics to the target broker type after adding new brokers. When set to MANUAL (default), customers manage topic reassignment using the StartTopicReassignment API. Only valid when targetInstanceType is a composite mixed-mode value. Must be set to MANUAL before completing the upgrade or rolling back.</p>\n         "
         }
       },
       "required": [
@@ -7434,6 +9715,175 @@
           "documentation": "\n            <p>The Amazon Resource Name (ARN) of the cluster operation.</p>\n         "
         }
       }
+    },
+    "S3CompressionType": {
+      "type": "string",
+      "enum": [
+        "NONE",
+        "GZIP",
+        "ZSTD"
+      ],
+      "documentation": "<p>The compression codec applied to delivered Amazon S3 objects.</p>"
+    },
+    "S3DestinationConfiguration": {
+      "type": "structure",
+      "members": {
+        "DataFreshnessInSeconds": {
+          "shape": "__integer",
+          "locationName": "dataFreshnessInSeconds",
+          "documentation": "<p>The maximum time, in seconds, that records buffer in MSK before being flushed to the destination. Allowed range: 300 to 900. Default: 600.</p>"
+        },
+        "DeadLetterQueueS3": {
+          "shape": "DeadLetterQueueS3",
+          "locationName": "deadLetterQueueS3",
+          "documentation": "<p>The Amazon S3 bucket and prefix where MSK writes records that fail to deliver.</p>"
+        },
+        "ServiceExecutionRoleArn": {
+          "shape": "__string",
+          "locationName": "serviceExecutionRoleArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that MSK assumes to write to the destination Amazon S3 bucket and the dead-letter bucket.</p>"
+        },
+        "Storage": {
+          "shape": "S3Storage",
+          "locationName": "storage",
+          "documentation": "<p>The Amazon S3 bucket, prefix, and storage class for delivered records.</p>"
+        }
+      },
+      "required": [
+        "Storage",
+        "ServiceExecutionRoleArn",
+        "DeadLetterQueueS3"
+      ],
+      "documentation": "<p>Configuration of an Amazon S3 destination for a channel.</p>"
+    },
+    "IcebergDestinationUpdate": {
+      "type": "structure",
+      "members": {
+        "DataFreshnessInSeconds": {
+          "shape": "__integer",
+          "locationName": "dataFreshnessInSeconds",
+          "documentation": "<p>The maximum time, in seconds, that records buffer in MSK before being flushed to the destination. Allowed range: 300 to 900.</p>"
+        }
+      },
+      "required": [
+        "DataFreshnessInSeconds"
+      ],
+      "documentation": "<p>Update payload for an Apache Iceberg destination.</p>"
+    },
+    "S3DestinationUpdate": {
+      "type": "structure",
+      "members": {
+        "DataFreshnessInSeconds": {
+          "shape": "__integer",
+          "locationName": "dataFreshnessInSeconds",
+          "documentation": "<p>The maximum time, in seconds, that records buffer in MSK before being flushed to the destination. Allowed range: 300 to 900.</p>"
+        }
+      },
+      "required": [
+        "DataFreshnessInSeconds"
+      ],
+      "documentation": "<p>Update payload for an Amazon S3 destination.</p>"
+    },
+    "S3Storage": {
+      "type": "structure",
+      "members": {
+        "BucketArn": {
+          "shape": "__string",
+          "locationName": "bucketArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the destination Amazon S3 bucket.</p>"
+        },
+        "CompressionType": {
+          "shape": "S3CompressionType",
+          "locationName": "compressionType",
+          "documentation": "<p>The compression codec applied to delivered Amazon S3 objects.</p>"
+        },
+        "OutputPrefix": {
+          "shape": "__string",
+          "locationName": "outputPrefix",
+          "documentation": "<p>An optional prefix prepended to every Amazon S3 object key written by the channel.</p>"
+        },
+        "OutputKeyTemplate": {
+          "shape": "__string",
+          "locationName": "outputKeyTemplate",
+          "documentation": "<p>An optional template that controls the Amazon S3 object key for each delivered record. Supports the placeholders !{partition-id}, !{sequence-number}, and !{kafka-offset}.</p>"
+        },
+        "StorageClass": {
+          "shape": "S3StorageClass",
+          "locationName": "storageClass",
+          "documentation": "<p>The Amazon S3 storage class for delivered objects.</p>"
+        },
+        "ExpectedBucketOwner": {
+          "shape": "__string",
+          "locationName": "expectedBucketOwner",
+          "documentation": "<p>Optional 12-digit AWS account ID expected to own the Amazon S3 bucket.</p>"
+        }
+      },
+      "required": [
+        "BucketArn",
+        "StorageClass",
+        "CompressionType"
+      ],
+      "documentation": "<p>Storage configuration for an Amazon S3 destination bucket.</p>"
+    },
+    "S3StorageClass": {
+      "type": "string",
+      "enum": [
+        "STANDARD",
+        "INTELLIGENT_TIERING",
+        "GLACIER_IR"
+      ],
+      "documentation": "<p>The Amazon S3 storage class applied to delivered objects.</p>"
+    },
+    "UpdateChannelRequest": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "channelArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>"
+        },
+        "ClusterArn": {
+          "shape": "__string",
+          "location": "uri",
+          "locationName": "clusterArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) that uniquely identifies the cluster.</p>"
+        },
+        "IcebergDestinationUpdate": {
+          "shape": "IcebergDestinationUpdate",
+          "locationName": "icebergDestinationUpdate",
+          "documentation": "<p>Updates fields on an Apache Iceberg destination. Use only when the channel was created with an Iceberg destination.</p>"
+        },
+        "S3DestinationUpdate": {
+          "shape": "S3DestinationUpdate",
+          "locationName": "s3DestinationUpdate",
+          "documentation": "<p>Updates fields on an Amazon S3 destination. Use only when the channel was created with an Amazon S3 destination.</p>"
+        }
+      },
+      "required": [
+        "ClusterArn",
+        "ChannelArn"
+      ],
+      "documentation": "<p>Updates an existing channel's destination configuration. You must update the same destination type the channel was created with; the destination type cannot be changed.</p>"
+    },
+    "UpdateChannelResponse": {
+      "type": "structure",
+      "members": {
+        "ChannelArn": {
+          "shape": "__string",
+          "locationName": "channelArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) that uniquely identifies the channel.</p>"
+        },
+        "ClusterOperationArn": {
+          "shape": "__string",
+          "locationName": "clusterOperationArn",
+          "documentation": "\n            <p>The Amazon Resource Name (ARN) of the cluster operation.</p>\n         "
+        }
+      },
+      "required": [
+        "ChannelArn"
+      ],
+      "documentation": "<p>Returns the channel ARN and the cluster-operation ARN that tracks the asynchronous update.</p>"
     },
     "UpdateClusterConfigurationRequest": {
       "type": "structure",
@@ -7838,12 +10288,16 @@
           "shape": "__string",
           "locationName": "currentVersion",
           "documentation": "\n            <p>The version of the MSK cluster to update. Cluster versions aren't simple numbers. You can describe an MSK cluster to find its version. When this update operation is successful, it generates a new cluster version.</p>\n         "
+        },
+        "ZookeeperAccess": {
+          "shape": "ZookeeperAccess",
+          "locationName": "zookeeperAccess",
+          "documentation": "\n            <p>Access control settings for zookeeper</p>\n         "
         }
       },
       "documentation": "Request body for UpdateConnectivity.",
       "required": [
         "ClusterArn",
-        "ConnectivityInfo",
         "CurrentVersion"
       ]
     },
@@ -7884,6 +10338,16 @@
       "enum": [
         "AWSACCOUNT",
         "AWSSERVICE"
+      ]
+    },
+    "ValueConverter": {
+      "type": "string",
+      "documentation": "<p>The deserialization format applied to Apache Kafka record values.</p>",
+      "enum": [
+        "BYTE_ARRAY",
+        "JSON",
+        "JSON_SCHEMA_GSR",
+        "STRING"
       ]
     },
     "VpcConnectionInfo": {
@@ -8030,6 +10494,23 @@
       "type": "integer",
       "min": 1
     },
+    "__integerMin1Max500": {
+      "type": "integer",
+      "min": 1,
+      "max": 500
+    },
+    "__listOfAssessmentFinding": {
+      "type": "list",
+      "member": {
+        "shape": "AssessmentFinding"
+      }
+    },
+    "__listOfAssessmentInfo": {
+      "type": "list",
+      "member": {
+        "shape": "AssessmentInfo"
+      }
+    },
     "__listOfBrokerEBSVolumeInfo": {
       "type": "list",
       "member": {
@@ -8060,6 +10541,12 @@
         "shape": "ClusterOperationV2Summary"
       }
     },
+    "__listOfChannelInfo": {
+      "type": "list",
+      "member": {
+        "shape": "ChannelInfo"
+      }
+    },
     "__listOfClusterOperationStep": {
       "type": "list",
       "member": {
@@ -8070,6 +10557,24 @@
       "type": "list",
       "member": {
         "shape": "CompatibleKafkaVersion"
+      }
+    },
+    "__listOfDestinationTable": {
+      "type": "list",
+      "member": {
+        "shape": "DestinationTable"
+      }
+    },
+    "__listOfTopicConfiguration": {
+      "type": "list",
+      "member": {
+        "shape": "TopicConfiguration"
+      }
+    },
+    "__listOfTopicReassignmentInfo": {
+      "type": "list",
+      "member": {
+        "shape": "TopicReassignmentInfo"
       }
     },
     "__listOfVpcConfig": {
@@ -8118,6 +10623,12 @@
       "type": "list",
       "member": {
         "shape": "NodeInfo"
+      }
+    },
+    "__listOfPartitionSource": {
+      "type": "list",
+      "member": {
+        "shape": "PartitionSource"
       }
     },
     "__listOfClientVpcConnection": {
@@ -8195,6 +10706,15 @@
     "__long": {
       "type": "long"
     },
+    "__mapOf__integer": {
+      "type": "map",
+      "key": {
+        "shape": "__string"
+      },
+      "value": {
+        "shape": "__integer"
+      }
+    },
     "__mapOf__string": {
       "type": "map",
       "key": {
@@ -8216,12 +10736,22 @@
         "shape": "__stringMax256"
       }
     },
+    "__listOf__stringMin1Max256": {
+      "type": "list",
+      "member": {
+        "shape": "__stringMin1Max256"
+      }
+    },
     "__string": {
       "type": "string"
     },
     "__stringMax1024": {
       "type": "string",
       "max": 1024
+    },
+    "__stringMax2048": {
+      "type": "string",
+      "max": 2048
     },
     "__stringMax249": {
       "type": "string",
@@ -8236,15 +10766,20 @@
       "min": 1,
       "max": 128
     },
+    "__stringMin1Max256": {
+      "type": "string",
+      "min": 1,
+      "max": 256
+    },
     "__stringMin1Max64": {
       "type": "string",
       "min": 1,
       "max": 64
     },
-    "__stringMin5Max32": {
+    "__stringMin5Max64": {
       "type": "string",
       "min": 5,
-      "max": 32
+      "max": 64
     },
     "__stringMin1Max128Pattern09AZaZ09AZaZ0": {
       "type": "string",

@@ -1,0 +1,321 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2026-05-15",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"startups",
+    "protocol":"smithy-rpc-v2-cbor",
+    "protocols":["smithy-rpc-v2-cbor"],
+    "serviceFullName":"Startups",
+    "serviceId":"Startups",
+    "signatureVersion":"v4",
+    "signingName":"startups",
+    "targetPrefix":"Startups",
+    "uid":"startups-2026-05-15"
+  },
+  "operations":{
+    "GetSpendSummary":{
+      "name":"GetSpendSummary",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "output":{"shape":"GetSpendSummaryOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>A startup-centric summary of the key spend metrics for your account</p>",
+      "readonly":true
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A human-readable explanation of the issue</p>"
+        }
+      },
+      "documentation":"<p>The calling identity has insufficient permission to perform this action.</p>",
+      "error":{
+        "httpStatusCode":403,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "CurrencyAmount":{
+      "type":"string",
+      "documentation":"<p>A numeric value representing a localized currency's amount. Precision of the value is dependent on the associated currency unit.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[0-9]+(\\.[0-9]+)?"
+    },
+    "CurrencyUnit":{
+      "type":"string",
+      "documentation":"<p>Three-character ISO-4217 codes representing which currency a given value is expressed as</p>",
+      "enum":["USD"]
+    },
+    "GetSpendSummaryOutput":{
+      "type":"structure",
+      "required":[
+        "currencyUnit",
+        "asOfDate",
+        "credits",
+        "cost",
+        "forecast"
+      ],
+      "members":{
+        "currencyUnit":{
+          "shape":"CurrencyUnit",
+          "documentation":"<p>The unit that all currency values are expressed in</p>"
+        },
+        "asOfDate":{
+          "shape":"Iso8601Date",
+          "documentation":"<p>The UTC date all relative periods in this summary are calculated from.</p> <p>Month-relative values refer to the calendar month containing this date, while day-relative values cover the days before this date.</p>"
+        },
+        "credits":{
+          "shape":"SpendSummaryCredits",
+          "documentation":"<p>Summary of credits for your account</p>"
+        },
+        "cost":{
+          "shape":"SpendSummaryCost",
+          "documentation":"<p>Summary of costs incurred for your account</p>"
+        },
+        "forecast":{
+          "shape":"SpendSummaryForecast",
+          "documentation":"<p>Summary of forecasted costs for your account</p>"
+        }
+      }
+    },
+    "Integer":{
+      "type":"integer",
+      "box":true
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A human-readable explanation of the issue</p>"
+        },
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>The recommended number of seconds to wait before retrying</p>"
+        }
+      },
+      "documentation":"<p>An internal service error occurred.</p>",
+      "error":{"httpStatusCode":500},
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "Iso8601Date":{
+      "type":"string",
+      "documentation":"<p>A date value formatted <code>yyyy-MM-dd</code></p>",
+      "max":10,
+      "min":10,
+      "pattern":"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    },
+    "SpendSummaryCost":{
+      "type":"structure",
+      "members":{
+        "result":{"shape":"SpendSummaryCostResult"},
+        "error":{"shape":"SpendSummaryError"}
+      },
+      "documentation":"<p>Either the summary of costs incurred for your account or the error that prevented its generation</p>",
+      "union":true
+    },
+    "SpendSummaryCostBreakdownEntry":{
+      "type":"structure",
+      "required":[
+        "start",
+        "end",
+        "services"
+      ],
+      "members":{
+        "start":{
+          "shape":"Iso8601Date",
+          "documentation":"<p>The first day this entry represents, inclusive</p>"
+        },
+        "end":{
+          "shape":"Iso8601Date",
+          "documentation":"<p>The last day this entry represents, inclusive</p>"
+        },
+        "services":{
+          "shape":"SpendSummaryCostBreakdownEntryServicesMap",
+          "documentation":"<p>The per-service contribution</p>"
+        }
+      },
+      "documentation":"<p>Which services contributed costs over a range of dates</p>"
+    },
+    "SpendSummaryCostBreakdownEntryServicesMap":{
+      "type":"map",
+      "key":{"shape":"SpendSummaryServiceName"},
+      "value":{"shape":"CurrencyAmount"},
+      "documentation":"<p>A mapping of service name to amounts</p>",
+      "max":6,
+      "min":1
+    },
+    "SpendSummaryCostResult":{
+      "type":"structure",
+      "required":[
+        "lastMonth",
+        "lastThirtyDayAverage",
+        "lastThirtyDayServiceBreakdown",
+        "monthToDate",
+        "weeklyBreakdown"
+      ],
+      "members":{
+        "lastMonth":{
+          "shape":"CurrencyAmount",
+          "documentation":"<p>The total amount spent last month</p>"
+        },
+        "lastThirtyDayAverage":{
+          "shape":"CurrencyAmount",
+          "documentation":"<p>Average daily amount for the last 30 days</p>"
+        },
+        "lastThirtyDayServiceBreakdown":{
+          "shape":"SpendSummaryCostResultLastThirtyDayServiceBreakdownMap",
+          "documentation":"<p>Breakdown of the last 30 days of cost by service</p>"
+        },
+        "monthToDate":{
+          "shape":"CurrencyAmount",
+          "documentation":"<p>The total amount spent so far this month</p>"
+        },
+        "weeklyBreakdown":{
+          "shape":"SpendSummaryCostResultWeeklyBreakdownList",
+          "documentation":"<p>Breakdown of the last 4 weeks of cost</p>"
+        }
+      },
+      "documentation":"<p>The successfully generated summary of costs incurred for your account</p>"
+    },
+    "SpendSummaryCostResultLastThirtyDayServiceBreakdownMap":{
+      "type":"map",
+      "key":{"shape":"SpendSummaryServiceName"},
+      "value":{"shape":"CurrencyAmount"},
+      "documentation":"<p>A mapping of service name to amounts</p>",
+      "max":51,
+      "min":0
+    },
+    "SpendSummaryCostResultWeeklyBreakdownList":{
+      "type":"list",
+      "member":{"shape":"SpendSummaryCostBreakdownEntry"},
+      "documentation":"<p>A listing of which services contributed costs over ranges of dates</p>",
+      "max":4,
+      "min":4
+    },
+    "SpendSummaryCredits":{
+      "type":"structure",
+      "members":{
+        "result":{"shape":"SpendSummaryCreditsResult"},
+        "error":{"shape":"SpendSummaryError"}
+      },
+      "documentation":"<p>Either the summary of credits for your account or the error that prevented its generation</p>",
+      "union":true
+    },
+    "SpendSummaryCreditsResult":{
+      "type":"structure",
+      "required":["balance"],
+      "members":{
+        "balance":{
+          "shape":"CurrencyAmount",
+          "documentation":"<p>Total credit balance</p>"
+        },
+        "estimatedExhaustionDate":{
+          "shape":"Iso8601Date",
+          "documentation":"<p>Projected exhaustion date based on current balance and forecasted costs</p>"
+        }
+      },
+      "documentation":"<p>The successfully generated summary of credits for your account</p>"
+    },
+    "SpendSummaryError":{
+      "type":"structure",
+      "required":[
+        "code",
+        "message"
+      ],
+      "members":{
+        "code":{"shape":"SpendSummaryErrorCode"},
+        "message":{"shape":"SpendSummaryErrorMessage"}
+      },
+      "documentation":"<p>The error that occurred when attempting to generate a summary section</p>"
+    },
+    "SpendSummaryErrorCode":{
+      "type":"string",
+      "documentation":"<p>A logical representation of the type of issue that occurred when attempting to access the underlying data</p>",
+      "enum":[
+        "ACCESS_DENIED",
+        "DATA_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "THROTTLED"
+      ]
+    },
+    "SpendSummaryErrorMessage":{
+      "type":"string",
+      "documentation":"<p>The human-readable explanation of the issue encountered and any diagnostic information needed to address it</p>",
+      "max":4096,
+      "min":1
+    },
+    "SpendSummaryForecast":{
+      "type":"structure",
+      "members":{
+        "result":{"shape":"SpendSummaryForecastResult"},
+        "error":{"shape":"SpendSummaryError"}
+      },
+      "documentation":"<p>Either the summary of forecasted costs for your account or the error that prevented its generation</p>",
+      "union":true
+    },
+    "SpendSummaryForecastResult":{
+      "type":"structure",
+      "required":[
+        "currentMonth",
+        "nextMonth"
+      ],
+      "members":{
+        "currentMonth":{
+          "shape":"CurrencyAmount",
+          "documentation":"<p>The total amount expected to be spent through the end of the current month</p>"
+        },
+        "nextMonth":{
+          "shape":"CurrencyAmount",
+          "documentation":"<p>The total amount expected to be spent next month</p>"
+        }
+      },
+      "documentation":"<p>The successfully generated summary of forecasted costs for your account</p>"
+    },
+    "SpendSummaryServiceName":{
+      "type":"string",
+      "documentation":"<p>The human-readable name of the service, or &quot;Others&quot;</p>",
+      "max":256,
+      "min":1
+    },
+    "String":{"type":"string"},
+    "ThrottlingException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A human-readable explanation of the issue</p>"
+        },
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>The recommended number of seconds to wait before retrying</p>"
+        }
+      },
+      "documentation":"<p>The request was throttled and should be retried.</p>",
+      "error":{
+        "httpStatusCode":429,
+        "senderFault":true
+      },
+      "exception":true,
+      "retryable":{"throttling":true}
+    }
+  },
+  "documentation":"<p>AWS Startups</p>"
+}

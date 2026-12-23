@@ -4,7 +4,7 @@ The following ``get-package-version-readme`` example retrieves the readme file f
 
     aws codeartifact get-package-version-readme \
         --domain test-domain \
-        --repo test-repo \
+        --repository test-repo \
         --format npm \
         --package test-package \
         --package-version 4.0.0
@@ -15,7 +15,7 @@ Output::
         "format": "npm",
         "package": "test-package",
         "version": "4.0.0",
-        "readme": "<div align=\"center\">\n   <a href=\https://github.com/test-package/testpack\"> ... more content ... \n",
+        "readme": "<div align=\"center\">\n   <a href=\"https://github.com/test-package/testpack\">\n   </a>\n</div>\n",
         "versionRevision": "Ciqe5/9yicvkJT13b5/LdLpCyE6fqA7poa9qp+FilPs="
     }
 

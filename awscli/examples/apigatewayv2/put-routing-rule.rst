@@ -3,24 +3,25 @@
 The following ``put-routing-rule`` example updates the priority of a routing rule. ::
 
     aws apigatewayv2 put-routing-rule \
+        --routing-rule-id 'aaa111' \
         --domain-name 'regional.example.com' \
         --priority 150 \
-        --conditions '[ \
-            { \
-                "MatchBasePaths": { \
-                    "AnyOf": [ \
-                        "PetStoreShopper" \
-                    ] \
-                } \
-            } \
+        --conditions '[
+            {
+                "MatchBasePaths": {
+                    "AnyOf": [
+                        "PetStoreShopper"
+                    ]
+                }
+            }
         ]' \
-        --actions '[ \
-            { \
-                "InvokeApi": { \
-                    "ApiId": "abcd1234", \
-                    "Stage": "prod" \
-                } \
-            } \
+        --actions '[
+            {
+                "InvokeApi": {
+                    "ApiId": "abcd1234",
+                    "Stage": "prod"
+                }
+            }
         ]'
 
 Output::
@@ -45,7 +46,7 @@ Output::
             }
         ],
         "Priority": 150,
-        "RoutingRuleArn": "arn:aws:apigateway:us-east-2:123456789012:/domainnames/regional.example.com/routingrules/aaa111",
+        "RoutingRuleArn": "arn:aws:apigateway:us-west-2:123456789012:/domainnames/regional.example.com/routingrules/aaa111",
         "RoutingRuleId": "aaa111"
     }
 

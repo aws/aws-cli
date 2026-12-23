@@ -1,6 +1,6 @@
 **To list Amazon DocumentDB events**
 
-The following ``describe-events`` example list all the Amazon DocumentDB events for the last 24 hours (1440 minutes). ::
+The following ``describe-events`` example lists all the Amazon DocumentDB events for the last 24 hours (1440 minutes). ::
 
     aws docdb describe-events \
         --duration 1440
@@ -148,4 +148,4 @@ Output::
         ]
     }
 
-For more information, see `Viewing Amazon DocumentDB Events <https://docs.aws.amazon.com/ documentdb/latest/developerguide/managing-events.html#viewing-events>`__ in the *Amazon DocumentDB Developer Guide*.
+For more information, see `Viewing Amazon DocumentDB events <https://docs.aws.amazon.com/documentdb/latest/devguide/managing-events.html#viewing-events>`__ in the *Amazon DocumentDB Developer Guide*.

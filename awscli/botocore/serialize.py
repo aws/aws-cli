@@ -49,6 +49,7 @@ from xml.etree import ElementTree
 
 from botocore import validate
 from botocore.compat import formatdate, json
+from botocore.exceptions import ParamValidationError
 from botocore.useragent import register_feature_id
 from botocore.utils import (
     has_header,
@@ -62,6 +63,7 @@ DEFAULT_TIMESTAMP_FORMAT = 'iso8601'
 ISO8601 = '%Y-%m-%dT%H:%M:%SZ'
 # Same as ISO8601, but with microsecond precision.
 ISO8601_MICRO = '%Y-%m-%dT%H:%M:%S.%fZ'
+HOST_PREFIX_RE = re.compile(r"^[A-Za-z0-9\.\-]+$")
 
 
 def create_serializer(protocol_name, include_validation=True):
@@ -143,11 +145,20 @@ class Serializer:
         return value.strftime(timestamp_format)
 
     def _timestamp_unixtimestamp(self, value):
-        return int(calendar.timegm(value.timetuple()))
+        timestamp = calendar.timegm(value.timetuple())
+        if value.microsecond > 0:
+            # Add the microseconds as integers before dividing so the float is only
+            # rounded once. Dividing first and then adding rounds twice, which can
+            # produce a slightly different value, e.g. 1 + 3691 / 10**6 gives
+            # 1.0036909999999999 instead of 1.003691.
+            return (timestamp * 10**6 + value.microsecond) / 10**6
+        return timestamp
 
     def _timestamp_rfc822(self, value):
+        """Return RFC822 timestamp (always second precision - RFC doesn't support sub-second)."""
+        # RFC 2822 doesn't support sub-second precision, so always use second precision format
         if isinstance(value, datetime.datetime):
-            value = self._timestamp_unixtimestamp(value)
+            value = int(calendar.timegm(value.timetuple()))
         return formatdate(value, usegmt=True)
 
     def _convert_timestamp_to_str(self, value, timestamp_format=None):
@@ -189,8 +200,23 @@ class Serializer:
             for member, shape in input_members.items()
             if shape.serialization.get('hostLabel')
         ]
-        format_kwargs = dict((name, parameters[name]) for name in host_labels)
-
+        format_kwargs = {}
+        bad_labels = []
+        for name in host_labels:
+            param = parameters.get(name)
+            if not isinstance(param, str) or not HOST_PREFIX_RE.fullmatch(
+                param
+            ):
+                bad_labels.append(name)
+            format_kwargs[name] = param
+        if bad_labels:
+            raise ParamValidationError(
+                report=(
+                    f"Invalid value for parameter(s): {', '.join(bad_labels)}. "
+                    "Must contain only alphanumeric characters, hyphen, "
+                    "or period."
+                )
+            )
         return host_prefix_expression.format(**format_kwargs)
 
     def _is_shape_flattened(self, shape):
@@ -416,19 +442,27 @@ class JSONSerializer(Serializer):
         map_obj = self.MAP_TYPE()
         serialized[key] = map_obj
         for sub_key, sub_value in value.items():
-            self._serialize(map_obj, sub_value, shape.value, sub_key)
+            if sub_value is None:
+                map_obj[sub_key] = None
+            else:
+                self._serialize(map_obj, sub_value, shape.value, sub_key)
 
     def _serialize_type_list(self, serialized, value, shape, key):
         list_obj = []
         serialized[key] = list_obj
         for list_item in value:
-            wrapper = {}
-            # The JSON list serialization is the only case where we aren't
-            # setting a key on a dict.  We handle this by using
-            # a __current__ key on a wrapper dict to serialize each
-            # list item before appending it to the serialized list.
-            self._serialize(wrapper, list_item, shape.member, "__current__")
-            list_obj.append(wrapper["__current__"])
+            if list_item is None:
+                list_obj.append(None)
+            else:
+                wrapper = {}
+                # The JSON list serialization is the only case where we aren't
+                # setting a key on a dict.  We handle this by using
+                # a __current__ key on a wrapper dict to serialize each
+                # list item before appending it to the serialized list.
+                self._serialize(
+                    wrapper, list_item, shape.member, "__current__"
+                )
+                list_obj.append(wrapper["__current__"])
 
     def _default_serialize(self, serialized, value, shape, key):
         serialized[key] = value
@@ -539,7 +573,14 @@ class CBORSerializer(Serializer):
         else:
             serialized.extend(initial_byte + length.to_bytes(num_bytes, "big"))
         for item in value:
-            self._serialize_data_item(serialized, item, shape.member)
+            if item is None:
+                serialized.extend(
+                    self._get_initial_byte(
+                        self.FLOAT_AND_SIMPLE_MAJOR_TYPE, 22
+                    )
+                )
+            else:
+                self._serialize_data_item(serialized, item, shape.member)
 
     def _serialize_type_map(self, serialized, value, shape, key):
         length = len(value)
@@ -555,7 +596,14 @@ class CBORSerializer(Serializer):
             serialized.extend(initial_byte + length.to_bytes(num_bytes, "big"))
         for key_item, item in value.items():
             self._serialize_data_item(serialized, key_item, shape.key)
-            self._serialize_data_item(serialized, item, shape.value)
+            if item is None:
+                serialized.extend(
+                    self._get_initial_byte(
+                        self.FLOAT_AND_SIMPLE_MAJOR_TYPE, 22
+                    )
+                )
+            else:
+                self._serialize_data_item(serialized, item, shape.value)
 
     def _serialize_type_structure(self, serialized, value, shape, key):
         if key is not None:
@@ -595,22 +643,12 @@ class CBORSerializer(Serializer):
         tag = 1  # Use tag 1 for unix timestamp
         initial_byte = self._get_initial_byte(self.TAG_MAJOR_TYPE, tag)
         serialized.extend(initial_byte)  # Tagging the timestamp
-        additional_info, num_bytes = self._get_additional_info_and_num_bytes(
-            timestamp
-        )
-
-        if num_bytes == 0:
-            initial_byte = self._get_initial_byte(
-                self.UNSIGNED_INT_MAJOR_TYPE, timestamp
-            )
-            serialized.extend(initial_byte)
+        # Tag 1 permits either an integer or a floating-point epoch seconds
+        # value; a float is used when sub-second precision is present.
+        if isinstance(timestamp, float):
+            self._serialize_type_double(serialized, timestamp, shape, key)
         else:
-            initial_byte = self._get_initial_byte(
-                self.UNSIGNED_INT_MAJOR_TYPE, additional_info
-            )
-            serialized.extend(
-                initial_byte + timestamp.to_bytes(num_bytes, "big")
-            )
+            self._serialize_type_integer(serialized, timestamp, shape, key)
 
     def _serialize_type_float(self, serialized, value, shape, key):
         if self._is_special_number(value):

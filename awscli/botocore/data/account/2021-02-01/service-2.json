@@ -2,16 +2,15 @@
   "version":"2.0",
   "metadata":{
     "apiVersion":"2021-02-01",
+    "auth":["aws.auth#sigv4"],
     "endpointPrefix":"account",
-    "jsonVersion":"1.1",
     "protocol":"rest-json",
     "protocols":["rest-json"],
     "serviceFullName":"AWS Account",
     "serviceId":"Account",
     "signatureVersion":"v4",
     "signingName":"account",
-    "uid":"account-2021-02-01",
-    "auth":["aws.auth#sigv4"]
+    "uid":"account-2021-02-01"
   },
   "operations":{
     "AcceptPrimaryEmailUpdate":{
@@ -49,6 +48,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Deletes the specified alternate contact from an Amazon Web Services account.</p> <p>For complete details about how to use the alternate contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-alternate.html\">Update the alternate contacts for your Amazon Web Services account</a>.</p> <note> <p>Before you can update the alternate contact information for an Amazon Web Services account that is managed by Organizations, you must first enable integration between Amazon Web Services Account Management and Organizations. For more information, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/using-orgs-trusted-access.html\">Enable trusted access for Amazon Web Services Account Management</a>.</p> </note>",
+      "idempotent":true
+    },
+    "DeleteMpaConfiguration":{
+      "name":"DeleteMpaConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/deleteMpaConfiguration",
+        "responseCode":202
+      },
+      "input":{"shape":"DeleteMpaConfigurationRequest"},
+      "output":{"shape":"DeleteMpaConfigurationResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Removes multi-party approval from the calling management account. This operation starts an approval session for the currently associated team and returns an HTTP 202 response. Multi-party approval stays in effect for your account until the team approves the session.</p>",
       "idempotent":true
     },
     "DisableRegion":{
@@ -100,7 +118,8 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves information about the specified account including its account name, account ID, and account creation date and time. To use this API, an IAM user or role must have the <code>account:GetAccountInformation</code> IAM permission. </p>"
+      "documentation":"<p>Retrieves information about the specified account including its account name, account ID, account creation date and time, and account state. To use this API, an IAM user or role must have the <code>account:GetAccountInformation</code> IAM permission. </p>",
+      "readonly":true
     },
     "GetAlternateContact":{
       "name":"GetAlternateContact",
@@ -118,7 +137,8 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the specified alternate contact attached to an Amazon Web Services account.</p> <p>For complete details about how to use the alternate contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-alternate.html\">Update the alternate contacts for your Amazon Web Services account</a>.</p> <note> <p>Before you can update the alternate contact information for an Amazon Web Services account that is managed by Organizations, you must first enable integration between Amazon Web Services Account Management and Organizations. For more information, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/using-orgs-trusted-access.html\">Enable trusted access for Amazon Web Services Account Management</a>.</p> </note>"
+      "documentation":"<p>Retrieves the specified alternate contact attached to an Amazon Web Services account.</p> <p>For complete details about how to use the alternate contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-alternate.html\">Update the alternate contacts for your Amazon Web Services account</a>.</p> <note> <p>Before you can update the alternate contact information for an Amazon Web Services account that is managed by Organizations, you must first enable integration between Amazon Web Services Account Management and Organizations. For more information, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/using-orgs-trusted-access.html\">Enable trusted access for Amazon Web Services Account Management</a>.</p> </note>",
+      "readonly":true
     },
     "GetContactInformation":{
       "name":"GetContactInformation",
@@ -136,7 +156,8 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the primary contact information of an Amazon Web Services account.</p> <p>For complete details about how to use the primary contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-primary.html\">Update the primary contact for your Amazon Web Services account</a>.</p>"
+      "documentation":"<p>Retrieves the primary contact information of an Amazon Web Services account.</p> <p>For complete details about how to use the primary contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-primary.html\">Update the primary contact for your Amazon Web Services account</a>.</p>",
+      "readonly":true
     },
     "GetGovCloudAccountInformation":{
       "name":"GetGovCloudAccountInformation",
@@ -155,7 +176,25 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves information about the GovCloud account linked to the specified standard account (if it exists) including the GovCloud account ID and state. To use this API, an IAM user or role must have the <code>account:GetGovCloudAccountInformation</code> IAM permission. </p>"
+      "documentation":"<p>Retrieves information about the GovCloud account linked to the specified standard account (if it exists) including the GovCloud account ID and state. To use this API, an IAM user or role must have the <code>account:GetGovCloudAccountInformation</code> IAM permission. </p>",
+      "readonly":true
+    },
+    "GetMpaConfiguration":{
+      "name":"GetMpaConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/getMpaConfiguration",
+        "responseCode":200
+      },
+      "input":{"shape":"GetMpaConfigurationRequest"},
+      "output":{"shape":"GetMpaConfigurationResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the multi-party approval configuration of the calling account, which must be the management account of an organization. A call from any other account returns an <code>AccessDeniedException</code>.</p>",
+      "readonly":true
     },
     "GetPrimaryEmail":{
       "name":"GetPrimaryEmail",
@@ -173,7 +212,27 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the primary email address for the specified account.</p>"
+      "documentation":"<p>Retrieves the primary email address for the specified account.</p>",
+      "readonly":true
+    },
+    "GetPrimaryEmailUpdateStatus":{
+      "name":"GetPrimaryEmailUpdateStatus",
+      "http":{
+        "method":"POST",
+        "requestUri":"/getPrimaryEmailUpdateStatus",
+        "responseCode":200
+      },
+      "input":{"shape":"GetPrimaryEmailUpdateStatusRequest"},
+      "output":{"shape":"GetPrimaryEmailUpdateStatusResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves the status of the most recent primary email update for the specified account. For more information about updating the primary email address, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-root-user-email.html\">Update the primary email address for your AWS account</a>.</p>",
+      "readonly":true
     },
     "GetRegionOptStatus":{
       "name":"GetRegionOptStatus",
@@ -190,7 +249,8 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the opt-in status of a particular Region.</p>"
+      "documentation":"<p>Retrieves the opt-in status of a particular Region.</p>",
+      "readonly":true
     },
     "ListRegions":{
       "name":"ListRegions",
@@ -207,7 +267,8 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists all the Regions for a given account and their respective opt-in statuses. Optionally, this list can be filtered by the <code>region-opt-status-contains</code> parameter. </p>"
+      "documentation":"<p>Lists all the Regions for a given account and their respective opt-in statuses. Optionally, this list can be filtered by the <code>region-opt-status-contains</code> parameter. </p>",
+      "readonly":true
     },
     "PutAccountName":{
       "name":"PutAccountName",
@@ -257,8 +318,46 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Updates the primary contact information of an Amazon Web Services account.</p> <p>For complete details about how to use the primary contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-primary.html\">Update the primary contact for your Amazon Web Services account</a>.</p>",
+      "documentation":"<p>Updates the primary contact information of an Amazon Web Services account.</p> <p>Changing the phone number doesn't send a verification code. To verify the new phone number, call <a>SendPhoneNumberVerification</a>.</p> <p>For complete details about how to use the primary contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-primary.html\">Update the primary contact for your Amazon Web Services account</a>.</p>",
       "idempotent":true
+    },
+    "PutMpaConfiguration":{
+      "name":"PutMpaConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/putMpaConfiguration",
+        "responseCode":202
+      },
+      "input":{"shape":"PutMpaConfigurationRequest"},
+      "output":{"shape":"PutMpaConfigurationResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Enables multi-party approval for the calling management account, or changes its approval team. The operation starts the required approval sessions and returns an HTTP 202 response. The change takes effect only after every session is approved.</p> <p>To enable multi-party approval, the new team must approve. To change the team, both the new team and the currently associated team must approve.</p> <p>Each approval session lasts 24 hours. If a session is rejected or expires, the configuration doesn't change. The account can have only one pending configuration request at a time.</p> <p>When multi-party approval isn't yet enabled, the request must come from the root user of the management account.</p>",
+      "idempotent":true
+    },
+    "SendPhoneNumberVerification":{
+      "name":"SendPhoneNumberVerification",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sendPhoneNumberVerification",
+        "responseCode":200
+      },
+      "input":{"shape":"SendPhoneNumberVerificationRequest"},
+      "output":{"shape":"SendPhoneNumberVerificationResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Sends a one-time passcode (OTP) by SMS to the primary contact phone number that is currently associated with the specified Amazon Web Services account, to begin verifying that phone number. You do not supply a phone number in the request; the operation uses the number currently on file for the account. To use this operation, you must have the <code>account:SendPhoneNumberVerification</code> IAM permission. After the code is delivered, call <a>VerifyPhoneNumber</a> with that code to complete verification.</p> <p>For complete details about how to use the primary contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-primary.html\">Update the primary contact for your Amazon Web Services account</a>.</p>"
     },
     "StartPrimaryEmailUpdate":{
       "name":"StartPrimaryEmailUpdate",
@@ -278,28 +377,50 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Starts the process to update the primary email address for the specified account.</p>"
+    },
+    "VerifyPhoneNumber":{
+      "name":"VerifyPhoneNumber",
+      "http":{
+        "method":"POST",
+        "requestUri":"/verifyPhoneNumber",
+        "responseCode":200
+      },
+      "input":{"shape":"VerifyPhoneNumberRequest"},
+      "output":{"shape":"VerifyPhoneNumberResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Completes verification of the primary contact phone number for the specified Amazon Web Services account by submitting the one-time passcode (OTP) that was delivered by <a>SendPhoneNumberVerification</a>. You do not supply a phone number in the request; the operation verifies the number that the code was sent to. To use this operation, you must have the <code>account:VerifyPhoneNumber</code> IAM permission.</p> <p>If the primary contact phone number changes after you call <a>SendPhoneNumberVerification</a>, this operation returns a <code>ConflictException</code>. Call <a>SendPhoneNumberVerification</a> again to send a code to the current phone number. If the code is incorrect or has expired, request a new code and try again.</p> <p>For complete details about how to use the primary contact operations, see <a href=\"https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-primary.html\">Update the primary contact for your Amazon Web Services account</a>.</p>"
     }
   },
   "shapes":{
     "AcceptPrimaryEmailUpdateRequest":{
       "type":"structure",
       "required":[
-        "AccountId",
-        "Otp",
-        "PrimaryEmail"
+        "PrimaryEmail",
+        "Otp"
       ],
       "members":{
         "AccountId":{
           "shape":"AccountId",
-          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
+          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <p>The <code>AccountId</code> is optional. If you omit it, the operation applies to the calling account. Omitting <code>AccountId</code> is supported when the caller is the management account of an organization that has multi-party approval enabled.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
+        },
+        "PrimaryEmail":{
+          "shape":"PrimaryEmailAddress",
+          "documentation":"<p>The new primary email address for use with the specified account. This must match the <code>PrimaryEmail</code> from the <code>StartPrimaryEmailUpdate</code> API call.</p>"
         },
         "Otp":{
           "shape":"Otp",
           "documentation":"<p>The OTP code sent to the <code>PrimaryEmail</code> specified on the <code>StartPrimaryEmailUpdate</code> API call.</p>"
         },
-        "PrimaryEmail":{
-          "shape":"PrimaryEmailAddress",
-          "documentation":"<p>The new primary email address for use with the specified account. This must match the <code>PrimaryEmail</code> from the <code>StartPrimaryEmailUpdate</code> API call.</p>"
+        "RequesterComment":{
+          "shape":"RequesterComment",
+          "documentation":"<p>An optional comment, up to 200 characters. When multi-party approval protects the account, accepting the update starts an approval session for the associated team, and the approvers see this comment with the approval request.</p>"
         }
       }
     },
@@ -308,7 +429,11 @@
       "members":{
         "Status":{
           "shape":"PrimaryEmailUpdateStatus",
-          "documentation":"<p>Retrieves the status of the accepted primary email update request.</p>"
+          "documentation":"<p>Retrieves the status of the accepted primary email update request. When the account is protected by multi-party approval, accepting the update starts an approval session and the status is <code>PENDING_APPROVAL</code>, which means the update is waiting for approval from the account's multi-party approval team. The primary email address changes only after the approval session is approved.</p>"
+        },
+        "MpaSessionArn":{
+          "shape":"MpaSessionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the approval session started for the associated team. This member is present only when the update requires approval. When the update requires approval, the <code>Status</code> is <code>PENDING_APPROVAL</code> and the primary email address changes only after the session is approved.</p>"
         }
       }
     },
@@ -316,13 +441,13 @@
       "type":"structure",
       "required":["message"],
       "members":{
+        "message":{"shape":"String"},
         "errorType":{
           "shape":"String",
           "documentation":"<p>The value populated to the <code>x-amzn-ErrorType</code> response header by API Gateway.</p>",
           "location":"header",
           "locationName":"x-amzn-ErrorType"
-        },
-        "message":{"shape":"String"}
+        }
       },
       "documentation":"<p>The operation failed because the calling identity doesn't have the minimum required permissions.</p>",
       "error":{
@@ -337,14 +462,23 @@
     },
     "AccountId":{
       "type":"string",
-      "pattern":"^\\d{12}$"
+      "pattern":"\\d{12}"
     },
     "AccountName":{
       "type":"string",
       "max":50,
       "min":1,
-      "pattern":"^[ -;=?-~]+$",
+      "pattern":"[ -;=?-~]+",
       "sensitive":true
+    },
+    "AccountState":{
+      "type":"string",
+      "enum":[
+        "PENDING_ACTIVATION",
+        "ACTIVE",
+        "SUSPENDED",
+        "CLOSED"
+      ]
     },
     "AddressLine":{
       "type":"string",
@@ -355,25 +489,25 @@
     "AlternateContact":{
       "type":"structure",
       "members":{
-        "AlternateContactType":{
-          "shape":"AlternateContactType",
-          "documentation":"<p>The type of alternate contact.</p>"
+        "Name":{
+          "shape":"Name",
+          "documentation":"<p>The name associated with this alternate contact.</p>"
+        },
+        "Title":{
+          "shape":"Title",
+          "documentation":"<p>The title associated with this alternate contact.</p>"
         },
         "EmailAddress":{
           "shape":"EmailAddress",
           "documentation":"<p>The email address associated with this alternate contact.</p>"
         },
-        "Name":{
-          "shape":"Name",
-          "documentation":"<p>The name associated with this alternate contact.</p>"
-        },
         "PhoneNumber":{
           "shape":"PhoneNumber",
           "documentation":"<p>The phone number associated with this alternate contact.</p>"
         },
-        "Title":{
-          "shape":"Title",
-          "documentation":"<p>The title associated with this alternate contact.</p>"
+        "AlternateContactType":{
+          "shape":"AlternateContactType",
+          "documentation":"<p>The type of alternate contact.</p>"
         }
       },
       "documentation":"<p>A structure that contains the details of an alternate contact associated with an Amazon Web Services account</p>"
@@ -407,19 +541,57 @@
       "min":1,
       "sensitive":true
     },
+    "ConfigurationRequestDetails":{
+      "type":"structure",
+      "members":{
+        "CurrentTeamSessionArn":{
+          "shape":"MpaSessionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the approval session for the team that was associated with the account when the request started. This member is omitted when the request enables multi-party approval.</p>"
+        },
+        "NewTeamSessionArn":{
+          "shape":"MpaSessionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the approval session for the requested team. This member is omitted for <code>DeleteMpaConfiguration</code>.</p>"
+        },
+        "Operation":{
+          "shape":"Operation",
+          "documentation":"<p>The operation that created the request, either <code>PutMpaConfiguration</code> or <code>DeleteMpaConfiguration</code>.</p>"
+        },
+        "Status":{
+          "shape":"RequestStatus",
+          "documentation":"<p>The status of the configuration request. Valid values:</p> <ul> <li> <p> <code>PENDING</code>: The request is waiting for one or more approvals.</p> </li> <li> <p> <code>APPROVED</code>: The request received every required approval, and the change took effect.</p> </li> <li> <p> <code>FAILED</code> or <code>CANCELLED</code>: The request ended without the change taking effect.</p> </li> </ul>"
+        },
+        "RequestedTeamArn":{
+          "shape":"MpaApprovalTeamArn",
+          "documentation":"<p>For <code>PutMpaConfiguration</code>, the Amazon Resource Name (ARN) of the team that the request associates with the account. This member is omitted for <code>DeleteMpaConfiguration</code>.</p>"
+        },
+        "RequestedProtectedActionsVersion":{
+          "shape":"ProtectedActionsVersion",
+          "documentation":"<p>For <code>PutMpaConfiguration</code>, the version of protected actions that the request applies.</p>"
+        },
+        "StartedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>The date and time when the request started, in ISO 8601 format.</p>"
+        },
+        "CompletedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>The date and time when the request ended, in ISO 8601 format. This member is omitted while the request is pending.</p>"
+        }
+      },
+      "documentation":"<p>Describes a request to change the multi-party approval configuration of an account.</p>"
+    },
     "ConflictException":{
       "type":"structure",
       "required":["message"],
       "members":{
+        "message":{"shape":"String"},
         "errorType":{
           "shape":"String",
           "documentation":"<p>The value populated to the <code>x-amzn-ErrorType</code> response header by API Gateway.</p>",
           "location":"header",
           "locationName":"x-amzn-ErrorType"
-        },
-        "message":{"shape":"String"}
+        }
       },
-      "documentation":"<p>The request could not be processed because of a conflict in the current status of the resource. For example, this happens if you try to enable a Region that is currently being disabled (in a status of DISABLING) or if you try to change an account’s root user email to an email address which is already in use.</p>",
+      "documentation":"<p>The request could not be processed because of a conflict in the current status of the resource. This happens in cases such as the following:</p> <ul> <li> <p>You try to enable a Region that is currently being disabled (in a status of DISABLING).</p> </li> <li> <p>You try to change an account’s root user email to an email address that is already in use.</p> </li> <li> <p>The primary contact phone number changes after you call <code>SendPhoneNumberVerification</code> and before you call <code>VerifyPhoneNumber</code>.</p> </li> <li> <p>You call <code>PutMpaConfiguration</code> or <code>DeleteMpaConfiguration</code> while the account has a pending multi-party approval configuration request.</p> </li> </ul>",
       "error":{
         "httpStatusCode":409,
         "senderFault":true
@@ -429,14 +601,18 @@
     "ContactInformation":{
       "type":"structure",
       "required":[
+        "FullName",
         "AddressLine1",
         "City",
+        "PostalCode",
         "CountryCode",
-        "FullName",
-        "PhoneNumber",
-        "PostalCode"
+        "PhoneNumber"
       ],
       "members":{
+        "FullName":{
+          "shape":"FullName",
+          "documentation":"<p>The full name of the primary contact address.</p>"
+        },
         "AddressLine1":{
           "shape":"AddressLine",
           "documentation":"<p>The first line of the primary contact address.</p>"
@@ -453,33 +629,29 @@
           "shape":"City",
           "documentation":"<p>The city of the primary contact address.</p>"
         },
-        "CompanyName":{
-          "shape":"CompanyName",
-          "documentation":"<p>The name of the company associated with the primary contact information, if any.</p>"
-        },
-        "CountryCode":{
-          "shape":"CountryCode",
-          "documentation":"<p>The ISO-3166 two-letter country code for the primary contact address.</p>"
+        "StateOrRegion":{
+          "shape":"StateOrRegion",
+          "documentation":"<p>The state or region of the primary contact address. If the mailing address is within the United States (US), the value in this field can be either a two character state code (for example, <code>NJ</code>) or the full state name (for example, <code>New Jersey</code>). This field is required in the following countries: <code>US</code>, <code>CA</code>, <code>GB</code>, <code>DE</code>, <code>JP</code>, <code>IN</code>, and <code>BR</code>.</p>"
         },
         "DistrictOrCounty":{
           "shape":"DistrictOrCounty",
           "documentation":"<p>The district or county of the primary contact address, if any.</p>"
         },
-        "FullName":{
-          "shape":"FullName",
-          "documentation":"<p>The full name of the primary contact address.</p>"
+        "PostalCode":{
+          "shape":"PostalCode",
+          "documentation":"<p>The postal code of the primary contact address.</p>"
+        },
+        "CountryCode":{
+          "shape":"CountryCode",
+          "documentation":"<p>The ISO-3166 two-letter country code for the primary contact address.</p>"
         },
         "PhoneNumber":{
           "shape":"ContactInformationPhoneNumber",
           "documentation":"<p>The phone number of the primary contact information. The number will be validated and, in some countries, checked for activation.</p>"
         },
-        "PostalCode":{
-          "shape":"PostalCode",
-          "documentation":"<p>The postal code of the primary contact address.</p>"
-        },
-        "StateOrRegion":{
-          "shape":"StateOrRegion",
-          "documentation":"<p>The state or region of the primary contact address. If the mailing address is within the United States (US), the value in this field can be either a two character state code (for example, <code>NJ</code>) or the full state name (for example, <code>New Jersey</code>). This field is required in the following countries: <code>US</code>, <code>CA</code>, <code>GB</code>, <code>DE</code>, <code>JP</code>, <code>IN</code>, and <code>BR</code>.</p>"
+        "CompanyName":{
+          "shape":"CompanyName",
+          "documentation":"<p>The name of the company associated with the primary contact information, if any.</p>"
         },
         "WebsiteUrl":{
           "shape":"WebsiteUrl",
@@ -492,7 +664,7 @@
       "type":"string",
       "max":20,
       "min":1,
-      "pattern":"^[+][\\s0-9()-]+$",
+      "pattern":"[+][\\s0-9()-]+",
       "sensitive":true
     },
     "CountryCode":{
@@ -505,13 +677,36 @@
       "type":"structure",
       "required":["AlternateContactType"],
       "members":{
-        "AccountId":{
-          "shape":"AccountId",
-          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
-        },
         "AlternateContactType":{
           "shape":"AlternateContactType",
           "documentation":"<p>Specifies which of the alternate contacts to delete. </p>"
+        },
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
+        }
+      }
+    },
+    "DeleteMpaConfigurationRequest":{
+      "type":"structure",
+      "members":{
+        "ClientToken":{
+          "shape":"String",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request with the same client token and the same parameters, the operation returns the result of the original request without an error and doesn't start a new approval session. If you use the same client token with different parameters, the operation returns a <code>ConflictException</code>. Amazon Web Services SDKs generate a client token for you if you don't specify one.</p>",
+          "idempotencyToken":true
+        },
+        "RequesterComment":{
+          "shape":"RequesterComment",
+          "documentation":"<p>An optional comment, up to 200 characters, that the approvers see with the approval request. Use it to explain why you're removing multi-party approval.</p>"
+        }
+      }
+    },
+    "DeleteMpaConfigurationResponse":{
+      "type":"structure",
+      "members":{
+        "MpaSessionArn":{
+          "shape":"MpaSessionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the approval session for the currently associated team.</p>"
         }
       }
     },
@@ -539,7 +734,7 @@
       "type":"string",
       "max":254,
       "min":1,
-      "pattern":"^[\\s]*[\\w+=.#|!&-]+@[\\w.-]+\\.[\\w]+[\\s]*$",
+      "pattern":"[\\s]*[\\w+=.#|!&-]+@[\\w.-]+\\.[\\w]+[\\s]*",
       "sensitive":true
     },
     "EnableRegionRequest":{
@@ -574,10 +769,6 @@
     "GetAccountInformationResponse":{
       "type":"structure",
       "members":{
-        "AccountCreatedDate":{
-          "shape":"AccountCreatedDate",
-          "documentation":"<p>The date and time the account was created.</p>"
-        },
         "AccountId":{
           "shape":"AccountId",
           "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
@@ -585,6 +776,14 @@
         "AccountName":{
           "shape":"AccountName",
           "documentation":"<p>The name of the account.</p>"
+        },
+        "AccountCreatedDate":{
+          "shape":"AccountCreatedDate",
+          "documentation":"<p>The date and time the account was created.</p>"
+        },
+        "AccountState":{
+          "shape":"AccountState",
+          "documentation":"<p>The state of the account. Each account state represents a specific phase in the account lifecycle. Use this information to manage account access, automate workflows, or trigger actions based on account state changes.</p>"
         }
       }
     },
@@ -592,13 +791,13 @@
       "type":"structure",
       "required":["AlternateContactType"],
       "members":{
-        "AccountId":{
-          "shape":"AccountId",
-          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
-        },
         "AlternateContactType":{
           "shape":"AlternateContactType",
           "documentation":"<p>Specifies which alternate contact you want to retrieve.</p>"
+        },
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
         }
       }
     },
@@ -626,6 +825,10 @@
         "ContactInformation":{
           "shape":"ContactInformation",
           "documentation":"<p>Contains the details of the primary contact information associated with an Amazon Web Services account.</p>"
+        },
+        "VerificationStatus":{
+          "shape":"PhoneNumberVerificationStatus",
+          "documentation":"<p>The verification status of the primary contact phone number that is currently associated with the account. Valid values:</p> <ul> <li> <p> <code>VERIFIED</code>: The phone number currently on file is verified.</p> </li> <li> <p> <code>UNVERIFIED</code>: The phone number currently on file isn't verified. If you change the phone number, the status describes the new number.</p> </li> <li> <p> <code>NOT_SUPPORTED</code>: Phone number verification isn't available for this account.</p> </li> </ul> <p>This operation doesn't return <code>PENDING</code>. After you call <a>SendPhoneNumberVerification</a>, the status remains <code>UNVERIFIED</code> until <a>VerifyPhoneNumber</a> succeeds. In partitions where phone number verification isn't offered, the response doesn't include this field.</p>"
         }
       }
     },
@@ -641,27 +844,47 @@
     "GetGovCloudAccountInformationResponse":{
       "type":"structure",
       "required":[
-        "AccountState",
-        "GovCloudAccountId"
+        "GovCloudAccountId",
+        "AccountState"
       ],
       "members":{
-        "AccountState":{
-          "shape":"AwsAccountState",
-          "documentation":"<p>The account state of the linked GovCloud account.</p>"
-        },
         "GovCloudAccountId":{
           "shape":"AccountId",
           "documentation":"<p>The 12-digit account ID number of the linked GovCloud account.</p>"
+        },
+        "AccountState":{
+          "shape":"AwsAccountState",
+          "documentation":"<p>The account state of the linked GovCloud account.</p>"
+        }
+      }
+    },
+    "GetMpaConfigurationRequest":{
+      "type":"structure",
+      "members":{}
+    },
+    "GetMpaConfigurationResponse":{
+      "type":"structure",
+      "members":{
+        "MpaApprovalTeamArn":{
+          "shape":"MpaApprovalTeamArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the multi-party approval team associated with the account. This member is omitted when multi-party approval isn't enabled.</p>"
+        },
+        "ProtectedActionsVersion":{
+          "shape":"ProtectedActionsVersion",
+          "documentation":"<p>The version of protected actions in effect for the account. This member is omitted when multi-party approval isn't enabled.</p>"
+        },
+        "ConfigurationRequest":{
+          "shape":"ConfigurationRequestDetails",
+          "documentation":"<p>The pending configuration request, if one exists. Otherwise, the most recent completed configuration request. This member is omitted if the account has never made a configuration request.</p>"
         }
       }
     },
     "GetPrimaryEmailRequest":{
       "type":"structure",
-      "required":["AccountId"],
       "members":{
         "AccountId":{
           "shape":"AccountId",
-          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
+          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <p>The <code>AccountId</code> is optional. If you omit it, the operation returns the primary email address of the calling account. Omitting <code>AccountId</code> is supported when the caller is the management account of an organization that has multi-party approval enabled.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
         }
       }
     },
@@ -671,6 +894,33 @@
         "PrimaryEmail":{
           "shape":"PrimaryEmailAddress",
           "documentation":"<p>Retrieves the primary email address associated with the specified account.</p>"
+        }
+      }
+    },
+    "GetPrimaryEmailUpdateStatusRequest":{
+      "type":"structure",
+      "members":{
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <p>The <code>AccountId</code> is optional. If you omit it, the operation returns the status of the most recent primary email update request for the calling account.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
+        }
+      }
+    },
+    "GetPrimaryEmailUpdateStatusResponse":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"PrimaryEmailUpdateStatus",
+          "documentation":"<p>The status of the most recent primary email update request. A status of <code>PENDING_APPROVAL</code> means the update is waiting for approval from the account's multi-party approval team.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the most recent primary email update status was last changed.</p>"
+        },
+        "MpaStatus":{
+          "shape":"PrimaryEmailMpaStatus",
+          "documentation":"<p>The approval session for the primary email update, with its Amazon Resource Name (ARN) and status. This member is present only when the update required multi-party approval.</p>"
         }
       }
     },
@@ -705,19 +955,23 @@
       "type":"structure",
       "required":["message"],
       "members":{
+        "message":{"shape":"String"},
         "errorType":{
           "shape":"String",
           "documentation":"<p>The value populated to the <code>x-amzn-ErrorType</code> response header by API Gateway.</p>",
           "location":"header",
           "locationName":"x-amzn-ErrorType"
-        },
-        "message":{"shape":"String"}
+        }
       },
       "documentation":"<p>The operation failed because of an error internal to Amazon Web Services. Try your operation again later.</p>",
       "error":{"httpStatusCode":500},
       "exception":true,
       "fault":true,
       "retryable":{"throttling":false}
+    },
+    "IsoTimestamp":{
+      "type":"timestamp",
+      "timestampFormat":"iso8601"
     },
     "ListRegionsRequest":{
       "type":"structure",
@@ -764,23 +1018,52 @@
         }
       }
     },
+    "MpaApprovalTeamArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"arn:aws(-[^:]+)?:mpa:[a-z0-9-]{1,20}:[0-9]{12}:approval-team/[a-zA-Z0-9._-]+"
+    },
+    "MpaSessionArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"arn:aws(-[^:]+)?:mpa:[a-z0-9-]{1,20}:[0-9]{12}:session/[a-zA-Z0-9._-]+/[a-zA-Z0-9_-]+"
+    },
     "Name":{
       "type":"string",
       "max":64,
       "min":1,
       "sensitive":true
     },
+    "Operation":{
+      "type":"string",
+      "enum":[
+        "PutMpaConfiguration",
+        "DeleteMpaConfiguration"
+      ]
+    },
     "Otp":{
       "type":"string",
-      "pattern":"^[a-zA-Z0-9]{6}$",
+      "pattern":"[a-zA-Z0-9]{6}",
       "sensitive":true
     },
     "PhoneNumber":{
       "type":"string",
       "max":25,
       "min":1,
-      "pattern":"^[\\s0-9()+-]+$",
+      "pattern":"[\\s0-9()+-]+",
       "sensitive":true
+    },
+    "PhoneNumberVerificationStatus":{
+      "type":"string",
+      "documentation":"<p>The status of phone number verification for an Amazon Web Services account's primary contact phone number. Valid values:</p> <ul> <li> <p> <code>PENDING</code>: A verification code has been sent and is awaiting entry. Returned by <a>SendPhoneNumberVerification</a>.</p> </li> <li> <p> <code>VERIFIED</code>: The phone number currently on file is verified.</p> </li> <li> <p> <code>UNVERIFIED</code>: The phone number currently on file isn't verified.</p> </li> <li> <p> <code>NOT_SUPPORTED</code>: Phone number verification isn't available for this account.</p> </li> </ul>",
+      "enum":[
+        "PENDING",
+        "VERIFIED",
+        "UNVERIFIED",
+        "NOT_SUPPORTED"
+      ]
     },
     "PostalCode":{
       "type":"string",
@@ -794,60 +1077,90 @@
       "min":5,
       "sensitive":true
     },
+    "PrimaryEmailMpaSessionStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING_APPROVAL",
+        "APPROVED",
+        "CANCELLED",
+        "FAILED"
+      ]
+    },
+    "PrimaryEmailMpaStatus":{
+      "type":"structure",
+      "members":{
+        "SessionArn":{
+          "shape":"MpaSessionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the approval session.</p>"
+        },
+        "Status":{
+          "shape":"PrimaryEmailMpaSessionStatus",
+          "documentation":"<p>The status of the approval session. Valid values:</p> <ul> <li> <p> <code>PENDING_APPROVAL</code>: The approval session is waiting for a decision from the account's multi-party approval team.</p> </li> <li> <p> <code>APPROVED</code>: The approval session ended with the team's approval.</p> </li> <li> <p> <code>CANCELLED</code>: The approval session was canceled.</p> </li> <li> <p> <code>FAILED</code>: The approval session failed.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes the multi-party approval status of a primary email update. This structure is present only when the update required multi-party approval.</p>"
+    },
     "PrimaryEmailUpdateStatus":{
       "type":"string",
       "enum":[
         "PENDING",
-        "ACCEPTED"
+        "ACCEPTED",
+        "COMPLETED",
+        "FAILED",
+        "PENDING_APPROVAL"
       ]
+    },
+    "ProtectedActionsVersion":{
+      "type":"string",
+      "enum":["V1"]
     },
     "PutAccountNameRequest":{
       "type":"structure",
       "required":["AccountName"],
       "members":{
-        "AccountId":{
-          "shape":"AccountId",
-          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
-        },
         "AccountName":{
           "shape":"AccountName",
           "documentation":"<p>The name of the account.</p>"
+        },
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
         }
       }
     },
     "PutAlternateContactRequest":{
       "type":"structure",
       "required":[
-        "AlternateContactType",
-        "EmailAddress",
         "Name",
+        "Title",
+        "EmailAddress",
         "PhoneNumber",
-        "Title"
+        "AlternateContactType"
       ],
       "members":{
-        "AccountId":{
-          "shape":"AccountId",
-          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
+        "Name":{
+          "shape":"Name",
+          "documentation":"<p>Specifies a name for the alternate contact.</p>"
         },
-        "AlternateContactType":{
-          "shape":"AlternateContactType",
-          "documentation":"<p>Specifies which alternate contact you want to create or update.</p>"
+        "Title":{
+          "shape":"Title",
+          "documentation":"<p>Specifies a title for the alternate contact.</p>"
         },
         "EmailAddress":{
           "shape":"EmailAddress",
           "documentation":"<p>Specifies an email address for the alternate contact. </p>"
         },
-        "Name":{
-          "shape":"Name",
-          "documentation":"<p>Specifies a name for the alternate contact.</p>"
-        },
         "PhoneNumber":{
           "shape":"PhoneNumber",
           "documentation":"<p>Specifies a phone number for the alternate contact.</p>"
         },
-        "Title":{
-          "shape":"Title",
-          "documentation":"<p>Specifies a title for the alternate contact.</p>"
+        "AlternateContactType":{
+          "shape":"AlternateContactType",
+          "documentation":"<p>Specifies which alternate contact you want to create or update.</p>"
+        },
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
         }
       }
     },
@@ -855,13 +1168,52 @@
       "type":"structure",
       "required":["ContactInformation"],
       "members":{
-        "AccountId":{
-          "shape":"AccountId",
-          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. If you don't specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>. It must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, don't specify this parameter. Instead, call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
-        },
         "ContactInformation":{
           "shape":"ContactInformation",
           "documentation":"<p>Contains the details of the primary contact information associated with an Amazon Web Services account.</p>"
+        },
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. If you don't specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>. It must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, don't specify this parameter. Instead, call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
+        }
+      }
+    },
+    "PutMpaConfigurationRequest":{
+      "type":"structure",
+      "required":[
+        "MpaApprovalTeamArn",
+        "ProtectedActionsVersion"
+      ],
+      "members":{
+        "MpaApprovalTeamArn":{
+          "shape":"MpaApprovalTeamArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the multi-party approval team to associate with the account. The team must be an <code>AWS::MPA::ApprovalTeam</code> in the calling account, must be active, and must not be pending deletion. It must be different from the team that is currently associated with the account.</p>"
+        },
+        "ProtectedActionsVersion":{
+          "shape":"ProtectedActionsVersion",
+          "documentation":"<p>The version of protected actions to apply to the account. When you enable multi-party approval, including when you re-enable it after removing it, you must specify the newest version (<code>V1</code>). When you change an existing configuration, you can keep the current version or move to a newer version. You can't move to an older version.</p>"
+        },
+        "ClientToken":{
+          "shape":"String",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request with the same client token and the same parameters, the operation returns the result of the original request without an error and doesn't start new approval sessions. If you use the same client token with different parameters, the operation returns a <code>ConflictException</code>. Amazon Web Services SDKs generate a client token for you if you don't specify one.</p>",
+          "idempotencyToken":true
+        },
+        "RequesterComment":{
+          "shape":"RequesterComment",
+          "documentation":"<p>An optional comment, up to 200 characters, that the approvers see with the approval request. Use it to explain why you're making the change.</p>"
+        }
+      }
+    },
+    "PutMpaConfigurationResponse":{
+      "type":"structure",
+      "members":{
+        "CurrentTeamSessionArn":{
+          "shape":"MpaSessionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the approval session for the currently associated team. This member is present only when you change an existing team.</p>"
+        },
+        "NewTeamSessionArn":{
+          "shape":"MpaSessionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the approval session for the new team.</p>"
         }
       }
     },
@@ -902,17 +1254,32 @@
       "type":"list",
       "member":{"shape":"RegionOptStatus"}
     },
+    "RequestStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "APPROVED",
+        "FAILED",
+        "CANCELLED"
+      ]
+    },
+    "RequesterComment":{
+      "type":"string",
+      "max":200,
+      "min":0,
+      "sensitive":true
+    },
     "ResourceNotFoundException":{
       "type":"structure",
       "required":["message"],
       "members":{
+        "message":{"shape":"String"},
         "errorType":{
           "shape":"String",
           "documentation":"<p>The value populated to the <code>x-amzn-ErrorType</code> response header by API Gateway.</p>",
           "location":"header",
           "locationName":"x-amzn-ErrorType"
-        },
-        "message":{"shape":"String"}
+        }
       },
       "documentation":"<p>The operation failed because it specified a resource that can't be found.</p>",
       "error":{
@@ -925,13 +1292,13 @@
       "type":"structure",
       "required":["message"],
       "members":{
+        "message":{"shape":"String"},
         "errorType":{
           "shape":"String",
           "documentation":"<p>The value populated to the <code>x-amzn-ErrorType</code> response header by API Gateway.</p>",
           "location":"header",
           "locationName":"x-amzn-ErrorType"
-        },
-        "message":{"shape":"String"}
+        }
       },
       "documentation":"<p>The operation failed because it specified a resource that is not currently available.</p>",
       "error":{
@@ -940,20 +1307,35 @@
       },
       "exception":true
     },
+    "SendPhoneNumberVerificationRequest":{
+      "type":"structure",
+      "members":{
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
+        }
+      }
+    },
+    "SendPhoneNumberVerificationResponse":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"PhoneNumberVerificationStatus",
+          "documentation":"<p>The verification status of the phone number. On a successful call, the value is <code>PENDING</code>: a verification code has been sent to the account's primary contact phone number and is awaiting entry through <a>VerifyPhoneNumber</a>.</p>"
+        }
+      }
+    },
     "SensitiveString":{
       "type":"string",
       "sensitive":true
     },
     "StartPrimaryEmailUpdateRequest":{
       "type":"structure",
-      "required":[
-        "AccountId",
-        "PrimaryEmail"
-      ],
+      "required":["PrimaryEmail"],
       "members":{
         "AccountId":{
           "shape":"AccountId",
-          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
+          "documentation":"<p>Specifies the 12-digit account ID number of the Amazon Web Services account that you want to access or modify with this operation. To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account. The specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated admin</a> account assigned.</p> <p>This operation can only be called from the management account or the delegated administrator account of an organization for a member account.</p> <p>The <code>AccountId</code> is optional. If you omit it, the operation applies to the calling account. Omitting <code>AccountId</code> is supported when the caller is the management account of an organization that has multi-party approval enabled.</p> <note> <p>The management account can't specify its own <code>AccountId</code>.</p> </note>"
         },
         "PrimaryEmail":{
           "shape":"PrimaryEmailAddress",
@@ -977,6 +1359,7 @@
       "sensitive":true
     },
     "String":{"type":"string"},
+    "Timestamp":{"type":"timestamp"},
     "Title":{
       "type":"string",
       "max":50,
@@ -987,13 +1370,13 @@
       "type":"structure",
       "required":["message"],
       "members":{
+        "message":{"shape":"String"},
         "errorType":{
           "shape":"String",
           "documentation":"<p>The value populated to the <code>x-amzn-ErrorType</code> response header by API Gateway.</p>",
           "location":"header",
           "locationName":"x-amzn-ErrorType"
-        },
-        "message":{"shape":"String"}
+        }
       },
       "documentation":"<p>The operation failed because it was called too frequently and exceeded a throttle limit.</p>",
       "error":{
@@ -1007,10 +1390,6 @@
       "type":"structure",
       "required":["message"],
       "members":{
-        "fieldList":{
-          "shape":"ValidationExceptionFieldList",
-          "documentation":"<p>The field where the invalid entry was detected.</p>"
-        },
         "message":{
           "shape":"SensitiveString",
           "documentation":"<p>The message that informs you about what was invalid about the request.</p>"
@@ -1018,6 +1397,10 @@
         "reason":{
           "shape":"ValidationExceptionReason",
           "documentation":"<p>The reason that validation failed.</p>"
+        },
+        "fieldList":{
+          "shape":"ValidationExceptionFieldList",
+          "documentation":"<p>The field where the invalid entry was detected.</p>"
         }
       },
       "documentation":"<p>The operation failed because one of the input parameters was invalid.</p>",
@@ -1030,17 +1413,17 @@
     "ValidationExceptionField":{
       "type":"structure",
       "required":[
-        "message",
-        "name"
+        "name",
+        "message"
       ],
       "members":{
-        "message":{
-          "shape":"SensitiveString",
-          "documentation":"<p>A message about the validation exception.</p>"
-        },
         "name":{
           "shape":"String",
           "documentation":"<p>The field name where the invalid entry was detected.</p>"
+        },
+        "message":{
+          "shape":"SensitiveString",
+          "documentation":"<p>A message about the validation exception.</p>"
         }
       },
       "documentation":"<p>The input failed to meet the constraints specified by the Amazon Web Services service in a specified field.</p>"
@@ -1056,6 +1439,29 @@
         "fieldValidationFailed"
       ]
     },
+    "VerifyPhoneNumberRequest":{
+      "type":"structure",
+      "required":["Otp"],
+      "members":{
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>Specifies the 12 digit account ID number of the Amazon Web Services account that you want to access or modify with this operation.</p> <p>If you do not specify this parameter, it defaults to the Amazon Web Services account of the identity used to call the operation.</p> <p>To use this parameter, the caller must be an identity in the <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#account\">organization's management account</a> or a delegated administrator account, and the specified account ID must be a member account in the same organization. The organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html\">all features enabled</a>, and the organization must have <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-account.html\">trusted access</a> enabled for the Account Management service, and optionally a <a href=\"https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html#delegated-admin\">delegated administrator</a> account assigned.</p> <note> <p>The management account can't specify its own <code>AccountId</code>; it must call the operation in standalone context by not including the <code>AccountId</code> parameter.</p> </note> <p>To call this operation on an account that is not a member of an organization, then don't specify this parameter, and call the operation using an identity belonging to the account whose contacts you wish to retrieve or modify.</p>"
+        },
+        "Otp":{
+          "shape":"Otp",
+          "documentation":"<p>The one-time passcode (OTP) that was sent by SMS to the account's primary contact phone number by a call to <a>SendPhoneNumberVerification</a>. The code expires 5 minutes after it is sent. If you call <a>SendPhoneNumberVerification</a> again, codes that were sent earlier no longer work.</p>"
+        }
+      }
+    },
+    "VerifyPhoneNumberResponse":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"PhoneNumberVerificationStatus",
+          "documentation":"<p>The verification status of the phone number. On a successful call, the value is <code>VERIFIED</code>: the passcode matched and the account's primary contact phone number is now verified.</p>"
+        }
+      }
+    },
     "WebsiteUrl":{
       "type":"string",
       "max":256,
@@ -1063,5 +1469,5 @@
       "sensitive":true
     }
   },
-  "documentation":"<p>Operations for Amazon Web Services Account Management</p>"
+  "documentation":"<p>Amazon Web Services Account Management provides operations to view and modify the settings of an Amazon Web Services account. You can manage the account name and the primary contact information, and verify the contact phone number. You can also set the alternate contacts for billing, operations, and security. You can update the primary email address and control the Amazon Web Services Regions available to the account.</p> <p>By default, an operation applies to the account that calls it. If you are in an Organizations management account or a delegated administrator account, you can specify the account ID of a member account in the same organization.</p>"
 }

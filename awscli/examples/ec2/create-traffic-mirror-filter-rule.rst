@@ -1,6 +1,6 @@
 **To create a filter rule for incoming TCP traffic**
 
-The following ``create-traffic-mirror-filter-rule`` example creates a rule that you can use to mirror all incoming TCP traffic. Before you run this command, use ``create-traffic-mirror-filter`` to create the the traffic mirror filter. ::
+The following ``create-traffic-mirror-filter-rule`` example creates a rule that you can use to mirror all incoming TCP traffic. Before you run this command, use ``create-traffic-mirror-filter`` to create the traffic mirror filter. ::
 
     aws ec2 create-traffic-mirror-filter-rule \
         --description 'TCP Rule' \
@@ -26,7 +26,7 @@ Output::
             "RuleAction": "accept",
             "Protocol": 6
         },
-        "ClientToken": "4752b573-40a6-4eac-a8a4-a72058761219"
+        "ClientToken": "a1b2c3d4-5678-90ab-cdef-EXAMPLE11111"
     }
 
 For more information, see `Create a traffic mirror filter <https://docs.aws.amazon.com/vpc/latest/mirroring/create-traffic-mirroring-filter.html>`__ in the *Traffic Mirroring Guide*.

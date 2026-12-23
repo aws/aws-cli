@@ -45,6 +45,7 @@ import botocore.loaders
 import botocore.model
 import botocore.serialize
 import botocore.validate
+from botocore.context import start_as_current_context
 from botocore.exceptions import ClientError, WaiterError
 
 from awscrt.crypto import RSA
@@ -152,7 +153,8 @@ class CLIRunner:
         driver = create_clidriver()
         entry_point = AWSCLIEntryPoint(driver)
         self._session_stubber.register(driver.session)
-        rc = entry_point.main(cmdline)
+        with start_as_current_context():
+            rc = entry_point.main(cmdline)
         self._session_stubber.assert_no_remaining_responses()
         runner_result = CLIRunnerResult(rc)
         runner_result.aws_requests = copy.copy(
@@ -492,8 +494,23 @@ class PromptToolkitAppRunner:
         # redraw of the application. So here we manually invalidate the app
         # to flush out any pending changes to the UI and then wait for those
         # changes to be rendered.
-        self.app.invalidate()
+        self._invalidate_app()
         self._wait_until_app_is_done_rendering()
+
+    def _invalidate_app(self):
+        # Ask the app's own event loop to invalidate rather than calling
+        # app.invalidate() from this thread: invalidate() checks app.loop and
+        # then uses it, so an app that exits in between makes it raise
+        # "RuntimeError: no running event loop" here. On the app's loop, it
+        # cannot shut down in between.
+        loop = self.app.loop
+        if loop is None or loop.is_closed():
+            return
+        try:
+            loop.call_soon_threadsafe(self.app.invalidate)
+        except RuntimeError:
+            # The loop closed after the check above.
+            pass
 
     def _wait_until_app_is_done_rendering(self):
         self._done_rendering_event.wait(self._EVENT_WAIT_TIMEOUT)

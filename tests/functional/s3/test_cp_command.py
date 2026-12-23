@@ -13,9 +13,18 @@
 # language governing permissions and limitations under the License.
 import os
 
-from awscrt.s3 import S3RequestTlsMode, S3RequestType
+from awscrt.s3 import (
+    S3ChecksumAlgorithm,
+    S3ChecksumConfig,
+    S3ChecksumValidationMode,
+    S3RequestTlsMode,
+    S3RequestType,
+    S3ResponseError,
+)
+from botocore.response import StreamingBody
 
 from awscli.compat import BytesIO, OrderedDict
+from awscli.customizations.s3.factory import MAX_CRT_CONNECT_TIMEOUT_MS
 from awscli.customizations.s3.utils import relative_path
 from awscli.testutils import (
     BaseAWSCommandParamsTest,
@@ -27,6 +36,8 @@ from tests.functional.s3 import (
     BaseCRTTransferClientTest,
     BaseS3CLIRunnerTest,
     BaseS3TransferCommandTest,
+    FakeCRTFuture,
+    FakeCRTS3Request,
 )
 from tests.functional.s3.test_sync_command import TestSyncCaseConflict
 
@@ -268,6 +279,89 @@ class TestCPCommand(BaseCPCommandTest):
         self.assertEqual(args['Key'], 'key.txt')
         self.assertEqual(args['Bucket'], 'bucket')
         self.assertEqual(args['StorageClass'], 'DEEP_ARCHIVE')
+
+    def test_upload_with_tags(self):
+        full_path = self.files.create_file('foo.txt', 'mycontent')
+        cmdline = (
+            '%s %s s3://bucket/key.txt --tags key1 value1 --tags key2 value2'
+            % (self.prefix, full_path)
+        )
+        self.parsed_responses = [
+            {'ETag': '"c8afdb36c52cf4727836669019e69222"'}
+        ]
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assertEqual(self.operations_called[0][0].name, 'PutObject')
+        args = self.operations_called[0][1]
+        self.assertEqual(args['Tagging'], 'key1=value1&key2=value2')
+
+    def test_multipart_upload_with_tags(self):
+        full_path = self.files.create_file('foo.txt', 'a' * 10 * (1024**2))
+        cmdline = (
+            '%s %s s3://bucket/key.txt --tags key1 value1'
+            % (self.prefix, full_path)
+        )
+        self.parsed_responses = [
+            {'UploadId': 'foo'},  # CreateMultipartUpload response
+            {'ETag': '"foo-1"'},  # UploadPart response
+            {'ETag': '"foo-2"'},  # UploadPart response
+            {},  # CompleteMultipartUpload response
+        ]
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assertEqual(
+            self.operations_called[0][0].name, 'CreateMultipartUpload'
+        )
+        # Tags are set on the CreateMultipartUpload request...
+        self.assertEqual(
+            self.operations_called[0][1]['Tagging'], 'key1=value1'
+        )
+        # ...but not on the individual part uploads.
+        self.assertEqual(self.operations_called[1][0].name, 'UploadPart')
+        self.assertNotIn('Tagging', self.operations_called[1][1])
+
+    def test_upload_with_tags_percent_encodes_reserved_characters(self):
+        full_path = self.files.create_file('foo.txt', 'mycontent')
+        cmdline = [
+            's3',
+            'cp',
+            full_path,
+            's3://bucket/key.txt',
+            '--tags',
+            'key1',
+            'a=b&c',
+            '--tags',
+            'key 2',
+            'has spaces',
+        ]
+        self.parsed_responses = [
+            {'ETag': '"c8afdb36c52cf4727836669019e69222"'}
+        ]
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assertEqual(self.operations_called[0][0].name, 'PutObject')
+        # Reserved characters (=, &) and spaces must be percent-encoded so the
+        # Tagging query string is not corrupted. quote_plus-style '+' encoding
+        # would be wrong here.
+        self.assertEqual(
+            self.operations_called[0][1]['Tagging'],
+            'key1=a%3Db%26c&key%202=has%20spaces',
+        )
+
+    def test_s3_to_s3_copy_with_tags_errors(self):
+        cmdline = (
+            '%s s3://bucket/key1.txt s3://bucket/key2.txt --tags key1 value1'
+            % self.prefix
+        )
+        _, stderr, _ = self.run_cmd(cmdline, expected_rc=252)
+        self.assertIn('Expected tags parameter to be used with', stderr)
+        self.assertEqual(self.operations_called, [])
+
+    def test_download_with_tags_errors(self):
+        cmdline = '%s s3://bucket/key.txt %s --tags key1 value1' % (
+            self.prefix,
+            self.files.rootdir,
+        )
+        _, stderr, _ = self.run_cmd(cmdline, expected_rc=252)
+        self.assertIn('Expected tags parameter to be used with', stderr)
+        self.assertEqual(self.operations_called, [])
 
     def test_operations_used_in_download_file(self):
         self.parsed_responses = [
@@ -1000,6 +1094,7 @@ class TestCPCommand(BaseCPCommandTest):
             'CopySource': {'Bucket': 'bucket-one', 'Key': 'key.txt'},
             'CopySourceSSECustomerAlgorithm': 'AES256',
             'CopySourceSSECustomerKey': key_contents,
+            'AnnotationDirective': 'EXCLUDE',
         }
         self.assertDictEqual(self.operations_called[1][1], expected_args)
 
@@ -1031,6 +1126,7 @@ class TestCPCommand(BaseCPCommandTest):
             'CopySource': {'Bucket': 'bucket-one', 'Key': 'key.txt'},
             'SSECustomerAlgorithm': 'AES256',
             'SSECustomerKey': 'destination-key',
+            'AnnotationDirective': 'EXCLUDE',
         }
         self.assertDictEqual(self.operations_called[1][1], expected_copy_args)
 
@@ -1066,6 +1162,7 @@ class TestCPCommand(BaseCPCommandTest):
             'SSECustomerKey': 'bar',
             'CopySourceSSECustomerAlgorithm': 'AES256',
             'CopySourceSSECustomerKey': 'foo',
+            'AnnotationDirective': 'EXCLUDE',
         }
         self.assertDictEqual(self.operations_called[1][1], expected_copy_args)
 
@@ -1266,6 +1363,7 @@ class TestCPCommand(BaseCPCommandTest):
                 'Bucket': 'bucket',
                 'CopySource': {'Bucket': 'bucket', 'Key': 'key1.txt'},
                 'SSEKMSKeyId': 'foo',
+                'AnnotationDirective': 'EXCLUDE',
                 'ServerSideEncryption': 'aws:kms',
             },
         )
@@ -1531,6 +1629,61 @@ class TestCPCommand(BaseCPCommandTest):
         self.assertEqual(
             self.operations_called[1][1]['ChecksumMode'], 'ENABLED'
         )
+
+
+@skip_if_windows('Symlink tests only supported on mac/linux')
+class TestCPDownloadNoFollowSymlinks(BaseCPCommandTest):
+    def setUp(self):
+        super().setUp()
+        self.target = self.files.create_file('target.txt', 'original')
+        self.symlink = os.path.join(self.files.rootdir, 'link.txt')
+        os.symlink(self.target, self.symlink)
+        self.parsed_responses = [
+            self.head_object_response(),
+            {'ETag': '"foo-1"', 'Body': BytesIO(b'injected')},
+        ]
+
+    def test_skips_download_onto_symlink(self):
+        # Writing to the destination means following it, so nothing is
+        # downloaded. Matches uploads, which silently omit symlinks.
+        cmdline = (
+            f'{self.prefix} s3://bucket/key.txt {self.symlink} '
+            f'--no-follow-symlinks'
+        )
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assertEqual(
+            [op[0].name for op in self.operations_called], ['HeadObject']
+        )
+        self.assertTrue(os.path.islink(self.symlink))
+        with open(self.target) as f:
+            self.assertEqual(f.read(), 'original')
+
+    def test_skips_download_onto_symlink_named_by_key(self):
+        os.symlink(self.files.rootdir, os.path.join(self.files.rootdir, 'sub'))
+        self.parsed_responses = [
+            self.list_objects_response(['sub/key.txt']),
+        ]
+        cmdline = (
+            f'{self.prefix} s3://bucket/ {self.files.rootdir} '
+            f'--recursive --no-follow-symlinks'
+        )
+        self.run_cmd(cmdline, expected_rc=0)
+
+        self.assertEqual(
+            [op[0].name for op in self.operations_called], ['ListObjectsV2']
+        )
+
+    def test_replaces_symlink_by_default(self):
+        cmdline = f'{self.prefix} s3://bucket/key.txt {self.symlink}'
+        self.run_cmd(cmdline, expected_rc=0)
+
+        self.assertEqual(
+            [op[0].name for op in self.operations_called],
+            ['HeadObject', 'GetObject'],
+        )
+        self.assertFalse(os.path.islink(self.symlink))
+        with open(self.target) as f:
+            self.assertEqual(f.read(), 'original')
 
 
 class TestStreamingCPCommand(BaseAWSCommandParamsTest):
@@ -2286,6 +2439,39 @@ class BaseCopyPropsCpCommandTest(BaseCPCommandTest):
             BaseCopyPropsCpCommandTest, self
         ).put_object_tagging_request(bucket=bucket, key=key, tags=tags)
 
+    def list_object_annotations_request(self, bucket=None, key=None, **kwargs):
+        if bucket is None:
+            bucket = self.source_bucket
+        if key is None:
+            key = self.source_key
+        return super(
+            BaseCopyPropsCpCommandTest, self
+        ).list_object_annotations_request(bucket, key, **kwargs)
+
+    def get_object_annotation_request(
+        self, annotation_name, bucket=None, key=None, **kwargs
+    ):
+        if bucket is None:
+            bucket = self.source_bucket
+        if key is None:
+            key = self.source_key
+        return super(
+            BaseCopyPropsCpCommandTest, self
+        ).get_object_annotation_request(bucket, key, annotation_name, **kwargs)
+
+    def put_object_annotation_request(
+        self, annotation_name, payload, bucket=None, key=None, **override
+    ):
+        if bucket is None:
+            bucket = self.target_bucket
+        if key is None:
+            key = self.target_key
+        return super(
+            BaseCopyPropsCpCommandTest, self
+        ).put_object_annotation_request(
+            bucket, key, annotation_name, payload, **override
+        )
+
 
 class TestCopyPropsNoneCpCommand(BaseCopyPropsCpCommandTest):
     def test_copy_object(self):
@@ -2319,8 +2505,21 @@ class TestCopyPropsNoneCpCommand(BaseCopyPropsCpCommandTest):
             self.copy_object_response(),
         ]
         self.run_cmd(cmdline, expected_rc=0)
+        # --metadata-directive bypasses the copy-props subscribers entirely,
+        # so no tagging or annotation directives are set.
         self.assert_in_operations_called(
-            self.copy_object_request(MetadataDirective='COPY')
+            (
+                'CopyObject',
+                {
+                    'Bucket': self.target_bucket,
+                    'Key': self.target_key,
+                    'CopySource': {
+                        'Bucket': self.source_bucket,
+                        'Key': self.source_key,
+                    },
+                    'MetadataDirective': 'COPY',
+                },
+            )
         )
 
 
@@ -2519,8 +2718,21 @@ class TestCopyPropsMetadataDirectiveCpCommand(BaseCopyPropsCpCommandTest):
             self.copy_object_response(),
         ]
         self.run_cmd(cmdline, expected_rc=0)
+        # --metadata-directive bypasses the copy-props subscribers entirely,
+        # so no tagging or annotation directives are set.
         self.assert_in_operations_called(
-            self.copy_object_request(MetadataDirective='REPLACE')
+            (
+                'CopyObject',
+                {
+                    'Bucket': self.target_bucket,
+                    'Key': self.target_key,
+                    'CopySource': {
+                        'Bucket': self.source_bucket,
+                        'Key': self.source_key,
+                    },
+                    'MetadataDirective': 'REPLACE',
+                },
+            )
         )
 
 
@@ -2807,8 +3019,222 @@ class TestCopyPropsDefaultCpCommand(BaseCopyPropsCpCommandTest):
             self.copy_object_response(),
         ]
         self.run_cmd(cmdline, expected_rc=0)
+        # --metadata-directive bypasses the copy-props subscribers entirely,
+        # so no tagging or annotation directives are set.
         self.assert_in_operations_called(
-            self.copy_object_request(MetadataDirective='REPLACE')
+            (
+                'CopyObject',
+                {
+                    'Bucket': self.target_bucket,
+                    'Key': self.target_key,
+                    'CopySource': {
+                        'Bucket': self.source_bucket,
+                        'Key': self.source_key,
+                    },
+                    'MetadataDirective': 'REPLACE',
+                },
+            )
+        )
+
+
+class TestCopyPropsAllCpCommand(BaseCopyPropsCpCommandTest):
+    def setUp(self):
+        super(TestCopyPropsAllCpCommand, self).setUp()
+        self.dest_etag = '"dest-etag"'
+        self.dest_version_id = 'dest-version-id'
+        self.annotation_payload_bytes = b'annotation-payload'
+
+    def mp_copy_responses_with_dest_identity(self):
+        return [
+            self.create_mpu_response('upload_id'),
+            self.upload_part_copy_response(),
+            {'ETag': self.dest_etag, 'VersionId': self.dest_version_id},
+        ]
+
+    def test_copy_object_excludes_nothing_for_single_part(self):
+        # A single-part copy carries annotations server-side via the
+        # AnnotationDirective, which defaults to COPY. ``all`` must not set
+        # EXCLUDE (unlike every other copy-props mode).
+        cmdline = self.get_s3_cp_copy_command(copy_props='all')
+        self.parsed_responses = [
+            self.head_object_response(),
+            self.copy_object_response(),
+        ]
+        self.run_cmd(cmdline, expected_rc=0)
+        # ``all`` relies on the server-side AnnotationDirective default (COPY)
+        # for single-part copies, so no AnnotationDirective is set.
+        self.assert_in_operations_called(
+            (
+                'CopyObject',
+                {
+                    'Bucket': self.target_bucket,
+                    'Key': self.target_key,
+                    'CopySource': {
+                        'Bucket': self.source_bucket,
+                        'Key': self.source_key,
+                    },
+                },
+            )
+        )
+
+    def test_mp_copy_object_copies_annotations(self):
+        cmdline = self.get_s3_cp_copy_command(copy_props='all')
+        self.parsed_responses = (
+            [
+                self.head_object_response(
+                    ContentLength=self.multipart_threshold
+                ),
+                self.get_object_tagging_response(tags=self.tags),
+                self.list_object_annotations_response(['ann1', 'ann2']),
+                self.get_object_annotation_response(
+                    StreamingBody(
+                        BytesIO(self.annotation_payload_bytes),
+                        len(self.annotation_payload_bytes),
+                    )
+                ),
+                self.get_object_annotation_response(
+                    StreamingBody(
+                        BytesIO(self.annotation_payload_bytes),
+                        len(self.annotation_payload_bytes),
+                    )
+                ),
+            ]
+            + self.mp_copy_responses_with_dest_identity()
+            + [
+                self.put_object_annotation_response(),
+                self.put_object_annotation_response(),
+            ]
+        )
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assert_in_operations_called(
+            self.list_object_annotations_request()
+        )
+        self.assert_in_operations_called(
+            self.get_object_annotation_request('ann1')
+        )
+        self.assert_in_operations_called(
+            self.put_object_annotation_request(
+                'ann1',
+                self.annotation_payload_bytes,
+                ObjectIfMatch=self.dest_etag,
+                VersionId=self.dest_version_id,
+            )
+        )
+        self.assert_in_operations_called(
+            self.put_object_annotation_request(
+                'ann2',
+                self.annotation_payload_bytes,
+                ObjectIfMatch=self.dest_etag,
+                VersionId=self.dest_version_id,
+            )
+        )
+
+    def test_mp_copy_object_no_annotations(self):
+        cmdline = self.get_s3_cp_copy_command(copy_props='all')
+        self.parsed_responses = [
+            self.head_object_response(ContentLength=self.multipart_threshold),
+            self.get_object_tagging_response(tags={}),
+            self.list_object_annotations_response([]),
+        ] + self.mp_copy_responses()
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assert_in_operations_called(
+            self.list_object_annotations_request()
+        )
+        called = [op[0].name for op in self.operations_called]
+        self.assertNotIn('GetObjectAnnotation', called)
+        self.assertNotIn('PutObjectAnnotation', called)
+
+    def test_mp_copy_object_partial_annotation_failure(self):
+        cmdline = self.get_s3_cp_copy_command(copy_props='all')
+        self.parsed_responses = (
+            [
+                self.head_object_response(
+                    ContentLength=self.multipart_threshold
+                ),
+                self.get_object_tagging_response(tags={}),
+                self.list_object_annotations_response(['ann1', 'ann2']),
+                self.get_object_annotation_response(
+                    StreamingBody(
+                        BytesIO(self.annotation_payload_bytes),
+                        len(self.annotation_payload_bytes),
+                    )
+                ),
+                self.get_object_annotation_response(
+                    StreamingBody(
+                        BytesIO(self.annotation_payload_bytes),
+                        len(self.annotation_payload_bytes),
+                    )
+                ),
+            ]
+            + self.mp_copy_responses_with_dest_identity()
+            + [
+                self.put_object_annotation_response(),
+                self.access_denied_error_response(),
+            ]
+        )
+        self.set_http_status_codes(
+            [
+                200,  # HeadObject
+                200,  # GetObjectTagging
+                200,  # ListObjectAnnotations
+                200,  # GetObjectAnnotation ann1
+                200,  # GetObjectAnnotation ann2
+                200,  # CreateMultipartUpload
+                200,  # UploadPartCopy
+                200,  # CompleteMultipartUpload
+                200,  # PutObjectAnnotation ann1
+                403,  # PutObjectAnnotation ann2
+            ]
+        )
+        _, stderr, _ = self.run_cmd(cmdline, expected_rc=1)
+        # The destination object is not deleted on partial annotation failure.
+        called = [op[0].name for op in self.operations_called]
+        self.assertNotIn('DeleteObject', called)
+        self.assertIn('ann1', stderr)
+        self.assertIn('ann2', stderr)
+
+    def test_mp_copy_object_copies_annotations_with_source_version_id(self):
+        source_version_id = 'src-version-id'
+        cmdline = self.get_s3_cp_copy_command(copy_props='all')
+        self.parsed_responses = (
+            [
+                self.head_object_response(
+                    ContentLength=self.multipart_threshold,
+                    VersionId=source_version_id,
+                ),
+                self.get_object_tagging_response(tags=self.tags),
+                self.list_object_annotations_response(['ann1']),
+                self.get_object_annotation_response(
+                    StreamingBody(
+                        BytesIO(self.annotation_payload_bytes),
+                        len(self.annotation_payload_bytes),
+                    )
+                ),
+            ]
+            + self.mp_copy_responses_with_dest_identity()
+            + [
+                self.put_object_annotation_response(),
+            ]
+        )
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assert_in_operations_called(
+            self.list_object_annotations_request(
+                VersionId=source_version_id,
+            )
+        )
+        self.assert_in_operations_called(
+            self.get_object_annotation_request(
+                'ann1',
+                VersionId=source_version_id,
+            )
+        )
+        self.assert_in_operations_called(
+            self.put_object_annotation_request(
+                'ann1',
+                self.annotation_payload_bytes,
+                ObjectIfMatch=self.dest_etag,
+                VersionId=self.dest_version_id,
+            )
         )
 
 
@@ -2960,6 +3386,37 @@ class TestCpWithCRTClient(BaseCRTTransferClientTest):
             expected_send_filepath=filename,
         )
 
+    def test_upload_with_tags_using_crt_client(self):
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = [
+            's3',
+            'cp',
+            filename,
+            's3://bucket/key',
+            '--tags',
+            'key1',
+            'value1',
+            '--tags',
+            'key2',
+            'value2',
+        ]
+        self.run_command(cmdline)
+        crt_requests = self.get_crt_make_request_calls()
+        self.assertEqual(len(crt_requests), 1)
+        self.assert_crt_make_request_call(
+            crt_requests[0],
+            expected_type=S3RequestType.PUT_OBJECT,
+            expected_host=self.get_virtual_s3_host('bucket'),
+            expected_path='/key',
+            expected_send_filepath=filename,
+        )
+        # Tags ride the extra_args path on the CRT transfer too, ending up in
+        # the x-amz-tagging header on the PutObject request.
+        request = crt_requests[0][1]['request']
+        self.assertEqual(
+            request.headers.get('x-amz-tagging'), 'key1=value1&key2=value2'
+        )
+
     def test_recursive_upload_using_crt_client(self):
         filename1 = self.files.create_file('myfile1', 'mycontent')
         filename2 = self.files.create_file('myfile2', 'mycontent')
@@ -3030,6 +3487,120 @@ class TestCpWithCRTClient(BaseCRTTransferClientTest):
             expected_recv_startswith=os.path.join(self.files.rootdir, 'key2'),
         )
 
+    def get_crt_checksum_configs(self):
+        return [
+            crt_request[1]['checksum_config']
+            for crt_request in self.get_crt_make_request_calls()
+        ]
+
+    def get_crt_if_match_headers(self):
+        return [
+            crt_request[1]['request'].headers.get('If-Match')
+            for crt_request in self.get_crt_make_request_calls()
+        ]
+
+    def test_download_passes_full_object_checksum_to_crt_client(self):
+        filename = os.path.join(self.files.rootdir, 'myfile')
+        cmdline = ['s3', 'cp', 's3://bucket/key', filename]
+        self.add_botocore_head_object_response(
+            headers={
+                'x-amz-checksum-crc64nvme': 'abcdefghijk=',
+                'x-amz-checksum-type': 'FULL_OBJECT',
+            }
+        )
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.get_crt_checksum_configs(),
+            [
+                S3ChecksumConfig(
+                    validate_response=True,
+                    expected_checksum='abcdefghijk=',
+                    expected_checksum_algorithm=S3ChecksumAlgorithm.CRC64NVME,
+                )
+            ],
+        )
+        self.assertEqual(self.get_crt_if_match_headers(), ['foobar'])
+
+    def test_download_without_full_object_checksum_using_crt_client(self):
+        filename = os.path.join(self.files.rootdir, 'myfile')
+        cmdline = ['s3', 'cp', 's3://bucket/key', filename]
+        self.add_botocore_head_object_response(
+            headers={
+                'x-amz-checksum-crc32': 'abcdef==-2',
+                'x-amz-checksum-type': 'COMPOSITE',
+            }
+        )
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.get_crt_checksum_configs(),
+            [
+                S3ChecksumConfig(
+                    validate_response=True,
+                    response_validation_mode=(
+                        S3ChecksumValidationMode.REQUEST_ONLY
+                    ),
+                )
+            ],
+        )
+        self.assertEqual(self.get_crt_if_match_headers(), ['foobar'])
+
+    def test_recursive_download_without_checksum_using_crt_client(self):
+        cmdline = [
+            's3',
+            'cp',
+            's3://bucket/',
+            self.files.rootdir,
+            '--recursive',
+        ]
+        self.add_botocore_list_objects_response(['key1', 'key2'])
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.get_crt_checksum_configs(),
+            [
+                S3ChecksumConfig(
+                    validate_response=True,
+                    response_validation_mode=(
+                        S3ChecksumValidationMode.REQUEST_ONLY
+                    ),
+                )
+            ]
+            * 2,
+        )
+        self.assertEqual(self.get_crt_if_match_headers(), ['foobar'] * 2)
+
+    def test_recursive_download_with_full_object_checksum_using_crt_client(
+        self,
+    ):
+        cmdline = [
+            's3',
+            'cp',
+            's3://bucket/',
+            self.files.rootdir,
+            '--recursive',
+        ]
+        self.add_botocore_list_objects_response(
+            ['key1', 'key2'],
+            extra_xml=(
+                '<ChecksumAlgorithm>CRC64NVME</ChecksumAlgorithm>'
+                '<ChecksumType>FULL_OBJECT</ChecksumType>'
+            ),
+        )
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.get_crt_checksum_configs(),
+            [S3ChecksumConfig(validate_response=True)] * 2,
+        )
+        self.assertEqual(self.get_crt_if_match_headers(), ['foobar'] * 2)
+
+    def test_streaming_download_keeps_crt_checksum_lookup(self):
+        cmdline = ['s3', 'cp', 's3://bucket/key', '-']
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.get_crt_checksum_configs(),
+            [S3ChecksumConfig(validate_response=True)],
+        )
+        self.assertEqual(self.get_crt_if_match_headers(), [None])
+
     def test_does_not_use_crt_client_for_copies(self):
         cmdline = ['s3', 'cp', 's3://bucket/key', 's3://otherbucket/']
         self.add_botocore_head_object_response()
@@ -3065,6 +3636,88 @@ class TestCpWithCRTClient(BaseCRTTransferClientTest):
         )
         self.assertEqual(
             result.stdout, self.expected_download_content.decode('utf-8')
+        )
+
+    def fail_crt_requests_with_precondition_failed(self, operation_name):
+        precondition_error = S3ResponseError(
+            code=14343,
+            name='AWS_ERROR_S3_INVALID_RESPONSE_STATUS',
+            message='Invalid response status from request',
+            status_code=412,
+            headers=[],
+            body=b'<Error><Code>PreconditionFailed</Code></Error>',
+            operation_name=operation_name,
+        )
+
+        def fail_request(**kwargs):
+            kwargs['on_done'](error=precondition_error)
+            return FakeCRTS3Request(future=FakeCRTFuture())
+
+        self.mock_crt_client.return_value.make_request.side_effect = (
+            fail_request
+        )
+
+    def test_no_overwrite_upload_skips_existing_object_using_crt_client(self):
+        self.fail_crt_requests_with_precondition_failed('PutObject')
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = ['s3', 'cp', filename, 's3://bucket/key', '--no-overwrite']
+        result = self.run_command(cmdline)
+        self.assertNotIn('upload', result.stdout)
+
+    def test_download_fails_when_object_modified_using_crt_client(self):
+        self.fail_crt_requests_with_precondition_failed('GetObject')
+        filename = os.path.join(self.files.rootdir, 'myfile')
+        cmdline = ['s3', 'cp', 's3://bucket/key', filename]
+        self.add_botocore_head_object_response()
+        result = self.cli_runner.run(cmdline)
+        self.assertEqual(result.rc, 1)
+        self.assertIn('download failed', result.stderr)
+        self.assertIn('PreconditionFailed', result.stderr)
+
+    def test_upload_without_region_redirects_from_global_endpoint(self):
+        del self.cli_runner.env['AWS_DEFAULT_REGION']
+        self.cli_runner.env['AWS_EC2_METADATA_DISABLED'] = 'true'
+        redirect_error = S3ResponseError(
+            code=14343,
+            name='AWS_ERROR_S3_INVALID_RESPONSE_STATUS',
+            message='Invalid response status from request',
+            status_code=301,
+            headers=[('x-amz-bucket-region', 'eu-central-1')],
+            body=b'<Error><Code>PermanentRedirect</Code></Error>',
+            operation_name='PutObject',
+        )
+        make_request = self.mock_crt_client.return_value.make_request
+
+        def redirect_first_request(**kwargs):
+            if make_request.call_count == 1:
+                kwargs['on_done'](error=redirect_error)
+            else:
+                kwargs['on_done'](error=None)
+            return FakeCRTS3Request(future=FakeCRTFuture())
+
+        make_request.side_effect = redirect_first_request
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = ['s3', 'cp', filename, 's3://bucket/key']
+        self.run_command(cmdline)
+        self.assertEqual(
+            [c.kwargs['region'] for c in self.mock_crt_client.call_args_list],
+            ['us-east-1', 'eu-central-1'],
+        )
+        crt_requests = self.get_crt_make_request_calls()
+        self.assertEqual(len(crt_requests), 2)
+        self.assert_crt_make_request_call(
+            crt_requests[0],
+            expected_type=S3RequestType.PUT_OBJECT,
+            expected_host='bucket.s3.amazonaws.com',
+            expected_path='/key',
+            expected_send_filepath=filename,
+        )
+        self.assert_crt_make_request_call(
+            crt_requests[1],
+            expected_type=S3RequestType.PUT_OBJECT,
+            expected_host='bucket.s3.eu-central-1.amazonaws.com',
+            expected_path='/key',
+            expected_send_filepath=filename,
         )
 
     def test_respects_region_parameter(self):
@@ -3139,6 +3792,46 @@ class TestCpWithCRTClient(BaseCRTTransferClientTest):
             S3RequestTlsMode.DISABLED,
         )
 
+    def assert_tls_disabled_for_configured_endpoint_url(self, env_var):
+        self.cli_runner.env[env_var] = 'http://my.endpoint.com'
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = ['s3', 'cp', filename, 's3://bucket/key']
+        self.run_command(cmdline)
+        crt_requests = self.get_crt_make_request_calls()
+        self.assertEqual(len(crt_requests), 1)
+        self.assert_crt_make_request_call(
+            crt_requests[0],
+            expected_type=S3RequestType.PUT_OBJECT,
+            expected_host='my.endpoint.com',
+            expected_path='/bucket/key',
+            expected_send_filepath=filename,
+        )
+        self.assertEqual(
+            self.mock_crt_client.call_args[1]['tls_mode'],
+            S3RequestTlsMode.DISABLED,
+        )
+
+    def test_can_disable_ssl_using_global_endpoint_url_env_var(self):
+        self.assert_tls_disabled_for_configured_endpoint_url(
+            'AWS_ENDPOINT_URL'
+        )
+
+    def test_can_disable_ssl_using_s3_endpoint_url_env_var(self):
+        self.assert_tls_disabled_for_configured_endpoint_url(
+            'AWS_ENDPOINT_URL_S3'
+        )
+
+    def test_ignores_configured_endpoint_url_when_requested(self):
+        self.cli_runner.env['AWS_ENDPOINT_URL'] = 'http://my.endpoint.com'
+        self.cli_runner.env['AWS_IGNORE_CONFIGURED_ENDPOINT_URLS'] = 'true'
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = ['s3', 'cp', filename, 's3://bucket/key']
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.mock_crt_client.call_args[1]['tls_mode'],
+            S3RequestTlsMode.ENABLED,
+        )
+
     def test_respects_no_sign_request_parameter(self):
         filename = self.files.create_file('myfile', 'mycontent')
         cmdline = [
@@ -3202,6 +3895,45 @@ class TestCpWithCRTClient(BaseCRTTransferClientTest):
         self.assertEqual(len(crt_requests), 1)
         tls_context_options = mock_client_tls_context_options.call_args[0][0]
         self.assertFalse(tls_context_options.verify_peer)
+
+    def test_uses_default_connect_timeout(self):
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = ['s3', 'cp', filename, 's3://bucket/key']
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.mock_crt_client.call_args[1]['connect_timeout_ms'], 60_000
+        )
+
+    def test_respects_cli_connect_timeout_parameter(self):
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = [
+            's3',
+            'cp',
+            filename,
+            's3://bucket/key',
+            '--cli-connect-timeout',
+            '5',
+        ]
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.mock_crt_client.call_args[1]['connect_timeout_ms'], 5_000
+        )
+
+    def test_cli_connect_timeout_of_zero_disables_timeout(self):
+        filename = self.files.create_file('myfile', 'mycontent')
+        cmdline = [
+            's3',
+            'cp',
+            filename,
+            's3://bucket/key',
+            '--cli-connect-timeout',
+            '0',
+        ]
+        self.run_command(cmdline)
+        self.assertEqual(
+            self.mock_crt_client.call_args[1]['connect_timeout_ms'],
+            MAX_CRT_CONNECT_TIMEOUT_MS,
+        )
 
 
 class TestCpRecursiveCaseConflict(TestSyncCaseConflict):

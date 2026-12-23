@@ -19,6 +19,7 @@ import re
 from collections import deque, namedtuple
 from datetime import datetime
 
+from botocore.utils import percent_encode_sequence
 from dateutil.parser import parse
 from dateutil.tz import tzlocal, tzutc
 
@@ -489,6 +490,7 @@ class RequestParamsMapper:
         """Map CLI params to PutObject request params"""
         cls._set_general_object_params(request_params, cli_params)
         cls._set_metadata_params(request_params, cli_params)
+        cls._set_tagging_params(request_params, cli_params)
         cls._set_sse_request_params(request_params, cli_params)
         cls._set_sse_c_request_params(request_params, cli_params)
         cls._set_request_payer_param(request_params, cli_params)
@@ -510,6 +512,21 @@ class RequestParamsMapper:
     @classmethod
     def map_put_object_tagging_params(cls, request_params, cli_params):
         """Map CLI params to PutObjectTagging request params"""
+        cls._set_request_payer_param(request_params, cli_params)
+
+    @classmethod
+    def map_list_object_annotations_params(cls, request_params, cli_params):
+        """Map CLI params to ListObjectAnnotations request params"""
+        cls._set_request_payer_param(request_params, cli_params)
+
+    @classmethod
+    def map_get_object_annotation_params(cls, request_params, cli_params):
+        """Map CLI params to GetObjectAnnotation request params"""
+        cls._set_request_payer_param(request_params, cli_params)
+
+    @classmethod
+    def map_put_object_annotation_params(cls, request_params, cli_params):
+        """Map CLI params to PutObjectAnnotation request params"""
         cls._set_request_payer_param(request_params, cli_params)
 
     @classmethod
@@ -554,6 +571,7 @@ class RequestParamsMapper:
         cls._set_sse_request_params(request_params, cli_params)
         cls._set_sse_c_request_params(request_params, cli_params)
         cls._set_metadata_params(request_params, cli_params)
+        cls._set_tagging_params(request_params, cli_params)
         cls._set_request_payer_param(request_params, cli_params)
 
     @classmethod
@@ -652,6 +670,13 @@ class RequestParamsMapper:
     def _set_metadata_params(cls, request_params, cli_params):
         if cli_params.get('metadata'):
             request_params['Metadata'] = cli_params['metadata']
+
+    @classmethod
+    def _set_tagging_params(cls, request_params, cli_params):
+        if cli_params.get('tags'):
+            request_params['Tagging'] = percent_encode_sequence(
+                [(tag[0], tag[1]) for tag in cli_params['tags']]
+            )
 
     @classmethod
     def _auto_populate_metadata_directive(cls, request_params):

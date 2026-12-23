@@ -1,6 +1,39 @@
 {
     "testCases": [
         {
+            "documentation": "For custom endpoint with region not set and fips disabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://example.com"
+                }
+            },
+            "params": {
+                "Endpoint": "https://example.com",
+                "UseFIPS": false
+            }
+        },
+        {
+            "documentation": "For custom endpoint with fips enabled",
+            "expect": {
+                "error": "Invalid Configuration: FIPS and custom endpoint are not supported"
+            },
+            "params": {
+                "Endpoint": "https://example.com",
+                "UseFIPS": true
+            }
+        },
+        {
+            "documentation": "For custom endpoint with fips disabled and dualstack enabled",
+            "expect": {
+                "error": "Invalid Configuration: Dualstack and custom endpoint are not supported"
+            },
+            "params": {
+                "Endpoint": "https://example.com",
+                "UseFIPS": false,
+                "UseDualStack": true
+            }
+        },
+        {
             "documentation": "For region us-east-1 with FIPS enabled and DualStack enabled",
             "expect": {
                 "endpoint": {
@@ -53,105 +86,79 @@
             }
         },
         {
-            "documentation": "For region cn-north-1 with FIPS enabled and DualStack enabled",
+            "documentation": "For region cn-northwest-1 with FIPS enabled and DualStack enabled",
             "expect": {
                 "endpoint": {
-                    "url": "https://s3tables-fips.cn-north-1.api.amazonwebservices.com.cn"
+                    "url": "https://s3tables-fips.cn-northwest-1.api.amazonwebservices.com.cn"
                 }
             },
             "params": {
-                "Region": "cn-north-1",
+                "Region": "cn-northwest-1",
                 "UseFIPS": true,
                 "UseDualStack": true
             }
         },
         {
-            "documentation": "For region cn-north-1 with FIPS enabled and DualStack disabled",
+            "documentation": "For region cn-northwest-1 with FIPS enabled and DualStack disabled",
             "expect": {
                 "endpoint": {
-                    "url": "https://s3tables-fips.cn-north-1.amazonaws.com.cn"
+                    "url": "https://s3tables-fips.cn-northwest-1.amazonaws.com.cn"
                 }
             },
             "params": {
-                "Region": "cn-north-1",
-                "UseFIPS": true,
-                "UseDualStack": false
-            }
-        },
-        {
-            "documentation": "For region cn-north-1 with FIPS disabled and DualStack enabled",
-            "expect": {
-                "endpoint": {
-                    "url": "https://s3tables.cn-north-1.api.amazonwebservices.com.cn"
-                }
-            },
-            "params": {
-                "Region": "cn-north-1",
-                "UseFIPS": false,
-                "UseDualStack": true
-            }
-        },
-        {
-            "documentation": "For region cn-north-1 with FIPS disabled and DualStack disabled",
-            "expect": {
-                "endpoint": {
-                    "url": "https://s3tables.cn-north-1.amazonaws.com.cn"
-                }
-            },
-            "params": {
-                "Region": "cn-north-1",
-                "UseFIPS": false,
-                "UseDualStack": false
-            }
-        },
-        {
-            "documentation": "For region us-gov-east-1 with FIPS enabled and DualStack enabled",
-            "expect": {
-                "endpoint": {
-                    "url": "https://s3tables-fips.us-gov-east-1.api.aws"
-                }
-            },
-            "params": {
-                "Region": "us-gov-east-1",
-                "UseFIPS": true,
-                "UseDualStack": true
-            }
-        },
-        {
-            "documentation": "For region us-gov-east-1 with FIPS enabled and DualStack disabled",
-            "expect": {
-                "endpoint": {
-                    "url": "https://s3tables-fips.us-gov-east-1.amazonaws.com"
-                }
-            },
-            "params": {
-                "Region": "us-gov-east-1",
+                "Region": "cn-northwest-1",
                 "UseFIPS": true,
                 "UseDualStack": false
             }
         },
         {
-            "documentation": "For region us-gov-east-1 with FIPS disabled and DualStack enabled",
+            "documentation": "For region cn-northwest-1 with FIPS disabled and DualStack enabled",
             "expect": {
                 "endpoint": {
-                    "url": "https://s3tables.us-gov-east-1.api.aws"
+                    "url": "https://s3tables.cn-northwest-1.api.amazonwebservices.com.cn"
                 }
             },
             "params": {
-                "Region": "us-gov-east-1",
+                "Region": "cn-northwest-1",
                 "UseFIPS": false,
                 "UseDualStack": true
             }
         },
         {
-            "documentation": "For region us-gov-east-1 with FIPS disabled and DualStack disabled",
+            "documentation": "For region cn-northwest-1 with FIPS disabled and DualStack disabled",
             "expect": {
                 "endpoint": {
-                    "url": "https://s3tables.us-gov-east-1.amazonaws.com"
+                    "url": "https://s3tables.cn-northwest-1.amazonaws.com.cn"
                 }
             },
             "params": {
-                "Region": "us-gov-east-1",
+                "Region": "cn-northwest-1",
+                "UseFIPS": false,
+                "UseDualStack": false
+            }
+        },
+        {
+            "documentation": "For region eusc-de-east-1 with FIPS enabled and DualStack disabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables-fips.eusc-de-east-1.amazonaws.eu"
+                }
+            },
+            "params": {
+                "Region": "eusc-de-east-1",
+                "UseFIPS": true,
+                "UseDualStack": false
+            }
+        },
+        {
+            "documentation": "For region eusc-de-east-1 with FIPS disabled and DualStack disabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables.eusc-de-east-1.amazonaws.eu"
+                }
+            },
+            "params": {
+                "Region": "eusc-de-east-1",
                 "UseFIPS": false,
                 "UseDualStack": false
             }
@@ -209,60 +216,436 @@
             }
         },
         {
-            "documentation": "For custom endpoint with region set and fips disabled and dualstack disabled",
+            "documentation": "For region eu-isoe-west-1 with FIPS enabled and DualStack disabled",
             "expect": {
                 "endpoint": {
-                    "url": "https://example.com"
+                    "url": "https://s3tables-fips.eu-isoe-west-1.cloud.adc-e.uk"
                 }
             },
             "params": {
-                "Region": "us-east-1",
-                "UseFIPS": false,
-                "UseDualStack": false,
-                "Endpoint": "https://example.com"
-            }
-        },
-        {
-            "documentation": "For custom endpoint with region not set and fips disabled and dualstack disabled",
-            "expect": {
-                "endpoint": {
-                    "url": "https://example.com"
-                }
-            },
-            "params": {
-                "UseFIPS": false,
-                "UseDualStack": false,
-                "Endpoint": "https://example.com"
-            }
-        },
-        {
-            "documentation": "For custom endpoint with fips enabled and dualstack disabled",
-            "expect": {
-                "error": "Invalid Configuration: FIPS and custom endpoint are not supported"
-            },
-            "params": {
-                "Region": "us-east-1",
+                "Region": "eu-isoe-west-1",
                 "UseFIPS": true,
-                "UseDualStack": false,
-                "Endpoint": "https://example.com"
+                "UseDualStack": false
             }
         },
         {
-            "documentation": "For custom endpoint with fips disabled and dualstack enabled",
+            "documentation": "For region eu-isoe-west-1 with FIPS disabled and DualStack disabled",
             "expect": {
-                "error": "Invalid Configuration: Dualstack and custom endpoint are not supported"
+                "endpoint": {
+                    "url": "https://s3tables.eu-isoe-west-1.cloud.adc-e.uk"
+                }
             },
             "params": {
-                "Region": "us-east-1",
+                "Region": "eu-isoe-west-1",
                 "UseFIPS": false,
-                "UseDualStack": true,
-                "Endpoint": "https://example.com"
+                "UseDualStack": false
+            }
+        },
+        {
+            "documentation": "For region us-isof-south-1 with FIPS enabled and DualStack disabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables-fips.us-isof-south-1.csp.hci.ic.gov"
+                }
+            },
+            "params": {
+                "Region": "us-isof-south-1",
+                "UseFIPS": true,
+                "UseDualStack": false
+            }
+        },
+        {
+            "documentation": "For region us-isof-south-1 with FIPS disabled and DualStack disabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables.us-isof-south-1.csp.hci.ic.gov"
+                }
+            },
+            "params": {
+                "Region": "us-isof-south-1",
+                "UseFIPS": false,
+                "UseDualStack": false
+            }
+        },
+        {
+            "documentation": "For region us-gov-west-1 with FIPS enabled and DualStack enabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables-fips.us-gov-west-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": true,
+                "UseDualStack": true
+            }
+        },
+        {
+            "documentation": "For region us-gov-west-1 with FIPS enabled and DualStack disabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables-fips.us-gov-west-1.amazonaws.com"
+                }
+            },
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": true,
+                "UseDualStack": false
+            }
+        },
+        {
+            "documentation": "For region us-gov-west-1 with FIPS disabled and DualStack enabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables.us-gov-west-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": false,
+                "UseDualStack": true
+            }
+        },
+        {
+            "documentation": "For region us-gov-west-1 with FIPS disabled and DualStack disabled",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables.us-gov-west-1.amazonaws.com"
+                }
+            },
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": false,
+                "UseDualStack": false
             }
         },
         {
             "documentation": "Missing region",
             "expect": {
                 "error": "Invalid Configuration: Missing Region"
+            }
+        },
+        {
+            "documentation": "A data-plane operation in us-east-1 takes the account label from the addressed ARN",
+            "expect": {
+                "endpoint": {
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "s3tables",
+                                "signingRegion": "us-east-1"
+                            }
+                        ]
+                    },
+                    "url": "https://111122223333.putrows.s3tables-data.us-east-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1:111122223333:bucket/example-bucket/table/example-table"
+            }
+        },
+        {
+            "documentation": "The data-plane namespace is dual-stack only, so UseDualStack=true resolves identically",
+            "expect": {
+                "endpoint": {
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "s3tables",
+                                "signingRegion": "us-east-1"
+                            }
+                        ]
+                    },
+                    "url": "https://111122223333.putrows.s3tables-data.us-east-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": true,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1:111122223333:bucket/example-bucket/table/example-table"
+            }
+        },
+        {
+            "documentation": "PutRows data-plane operation in the aws-cn partition",
+            "expect": {
+                "endpoint": {
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "s3tables",
+                                "signingRegion": "cn-north-1"
+                            }
+                        ]
+                    },
+                    "url": "https://111122223333.putrows.s3tables-data.cn-north-1.api.amazonwebservices.com.cn"
+                }
+            },
+            "params": {
+                "Region": "cn-north-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws-cn:s3tables:cn-north-1:111122223333:bucket/example-bucket/table/example-table"
+            }
+        },
+        {
+            "documentation": "PutRows data-plane operation in the aws-us-gov partition (non-FIPS)",
+            "expect": {
+                "endpoint": {
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "s3tables",
+                                "signingRegion": "us-gov-west-1"
+                            }
+                        ]
+                    },
+                    "url": "https://111122223333.putrows.s3tables-data.us-gov-west-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws-us-gov:s3tables:us-gov-west-1:111122223333:bucket/example-bucket"
+            }
+        },
+        {
+            "documentation": "PutRows data-plane operation with FIPS resolves to the -fips host (aws-us-gov)",
+            "expect": {
+                "endpoint": {
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "s3tables",
+                                "signingRegion": "us-gov-west-1"
+                            }
+                        ]
+                    },
+                    "url": "https://111122223333.putrows.s3tables-data-fips.us-gov-west-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": true,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws-us-gov:s3tables:us-gov-west-1:111122223333:bucket/example-bucket"
+            }
+        },
+        {
+            "documentation": "PutRows data-plane operation with FIPS resolves to the -fips host (commercial aws)",
+            "expect": {
+                "endpoint": {
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "s3tables",
+                                "signingRegion": "us-east-1"
+                            }
+                        ]
+                    },
+                    "url": "https://111122223333.putrows.s3tables-data-fips.us-east-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": true,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1:111122223333:bucket/example-bucket/table/example-table"
+            }
+        },
+        {
+            "documentation": "With no ARN in the request there is no account label, so resolution fails",
+            "expect": {
+                "error": "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN with a valid account ID"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true
+            }
+        },
+        {
+            "documentation": "An ARN with no account fails rather than dropping the label",
+            "expect": {
+                "error": "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN with a valid account ID"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1::bucket/example-bucket"
+            }
+        },
+        {
+            "documentation": "An ARN from another service is not a source of account labels",
+            "expect": {
+                "error": "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN with a valid account ID"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3:us-east-1:111122223333:accesspoint/example"
+            }
+        },
+        {
+            "documentation": "An unparseable ARN fails rather than dropping the label",
+            "expect": {
+                "error": "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN with a valid account ID"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "example-bucket"
+            }
+        },
+        {
+            "documentation": "An ARN account that is not a single host label is rejected",
+            "expect": {
+                "error": "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN with a valid account ID"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1:1111.2222:bucket/example-bucket"
+            }
+        },
+        {
+            "documentation": "A cross-region ARN is rejected at resolution rather than by the service",
+            "expect": {
+                "error": "The addressed ARN is in region us-west-2 but the client is configured for us-east-1"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-west-2:111122223333:bucket/example-bucket"
+            }
+        },
+        {
+            "documentation": "A cross-partition ARN names the partition mismatch, not the region",
+            "expect": {
+                "error": "The addressed ARN is in partition aws-cn but the client resolves to aws"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws-cn:s3tables:cn-north-1:111122223333:bucket/example-bucket"
+            }
+        },
+        {
+            "documentation": "An endpoint override wins for a data-plane operation, which is how alpha and gamma are targeted",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables-alpha.us-east-1.amazonaws.com"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1:111122223333:bucket/example-bucket",
+                "Endpoint": "https://s3tables-alpha.us-east-1.amazonaws.com"
+            }
+        },
+        {
+            "documentation": "A gamma override keeps the account label, which its zone serves by wildcard",
+            "expect": {
+                "endpoint": {
+                    "url": "https://111122223333.putrows.s3tables-data-gamma.us-east-1.api.aws"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1:111122223333:bucket/example-bucket",
+                "Endpoint": "https://putrows.s3tables-data-gamma.us-east-1.api.aws"
+            }
+        },
+        {
+            "documentation": "A path on the override is preserved after the account label",
+            "expect": {
+                "endpoint": {
+                    "url": "https://111122223333.putrows.s3tables-data-gamma.us-east-1.api.aws/base"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1:111122223333:bucket/example-bucket",
+                "Endpoint": "https://putrows.s3tables-data-gamma.us-east-1.api.aws/base"
+            }
+        },
+        {
+            "documentation": "An override with no usable account fails rather than dropping the label",
+            "expect": {
+                "error": "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN with a valid account ID"
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": true,
+                "TableResourceArn": "arn:aws:s3tables:us-east-1::bucket/example-bucket",
+                "Endpoint": "https://putrows.s3tables-data-gamma.us-east-1.api.aws"
+            }
+        },
+        {
+            "documentation": "IsPutRowsEndpoint explicitly false stays on the control plane",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables.us-east-1.amazonaws.com"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "IsPutRowsEndpoint": false
+            }
+        },
+        {
+            "documentation": "An un-annotated operation leaves IsPutRowsEndpoint unset and stays on the control plane",
+            "expect": {
+                "endpoint": {
+                    "url": "https://s3tables.us-east-1.amazonaws.com"
+                }
+            },
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false
             }
         }
     ],

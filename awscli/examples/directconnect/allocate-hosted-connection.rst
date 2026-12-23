@@ -5,9 +5,9 @@ The following ``allocate-hosted-connection`` example creates a hosted connection
     aws directconnect allocate-hosted-connection \
         --bandwidth 500Mbps \
         --connection-name mydcinterconnect \
-        --owner-account 123456789012 
-        -connection-id dxcon-fgktov66 
-        -vlan 101
+        --owner-account 123456789012 \
+        --connection-id dxcon-fgktov66 \
+        --vlan 101
 
 Output::
 
@@ -20,5 +20,7 @@ Output::
         "bandwidth": "500Mbps", 
         "location": "TIVIT", 
         "connectionName": "mydcinterconnect", 
-        "region": "sa-east-1"
+        "region": "us-west-2"
     }
+
+For more information, see `Hosted Direct Connect connections <https://docs.aws.amazon.com/directconnect/latest/UserGuide/hosted_connection.html>`__ in the *AWS Direct Connect User Guide*.

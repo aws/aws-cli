@@ -13,6 +13,8 @@
 
 import os
 
+import pytest
+
 from awscli.compat import StringIO
 from awscli.customizations.configure.importer import (
     ConfigureImportCommand,
@@ -98,7 +100,9 @@ class TestConfigureImportCommand(unittest.TestCase):
             f.write('User name,Access key ID,Secret access key\nuser,AKID,SAK')
         try:
             with self.assertRaises(ValueError) as cm:
-                self.import_command(args=['--csv', 'temp_creds.csv'], parsed_globals=None)
+                self.import_command(
+                    args=['--csv', 'temp_creds.csv'], parsed_globals=None
+                )
             self.assertIn("without the 'file://' prefix", str(cm.exception))
         finally:
             os.remove('temp_creds.csv')
@@ -106,18 +110,33 @@ class TestConfigureImportCommand(unittest.TestCase):
     def test_inline_csv_succeeds(self):
         csv_string = 'User name,Access key ID,Secret access key\nuser,AKID,SAK'
         self.import_command(args=['--csv', csv_string], parsed_globals=None)
-        self.assertIn('Successfully imported 1 profile', self.stdout.getvalue())
+        self.assertIn(
+            'Successfully imported 1 profile', self.stdout.getvalue()
+        )
 
     def test_csv_content_from_file_succeeds(self):
         with open('temp_creds.csv', 'w') as f:
             f.write('User name,Access key ID,Secret access key\nuser,AKID,SAK')
         try:
-            with open('temp_creds.csv', 'r') as f:
+            with open('temp_creds.csv') as f:
                 contents = f.read()
             self.import_command(args=['--csv', contents], parsed_globals=None)
-            self.assertIn('Successfully imported 1 profile', self.stdout.getvalue())
+            self.assertIn(
+                'Successfully imported 1 profile', self.stdout.getvalue()
+            )
         finally:
             os.remove('temp_creds.csv')
+
+    @mock.patch('awscli.customizations.configure.importer.warn_if_permissive')
+    def test_warn_called_once_when_importing_credentials(self, mock_warn):
+        rows = (
+            'PROF1,PW,AKID1,SAK1,https://console.link\n'
+            'PROF2,PW,AKID2,SAK2,https://console.link\n'
+        )
+        content = CSV_HEADERS + rows
+        self.import_command(args=['--csv', content], parsed_globals=None)
+        mock_warn.assert_called_once_with(self.fake_credentials_filename)
+
 
 class TestCSVCredentialParser(unittest.TestCase):
     def setUp(self):
@@ -134,8 +153,7 @@ class TestCSVCredentialParser(unittest.TestCase):
 
     def test_csv_parser_simple(self):
         contents = (
-            'User name,Access key ID,Secret access key\n'
-            'PROFILENAME,AKID,SAK\n'
+            'User name,Access key ID,Secret access key\nPROFILENAME,AKID,SAK\n'
         )
         self.assert_parse_matches_expected(contents)
 
@@ -275,3 +293,61 @@ class TestCredentialImporter(unittest.TestCase):
             'aws_secret_access_key': 'SAK',
         }
         self.mock_writer.update_config.assert_called_with(profile, file)
+
+
+def _credentials_file_session(credentials_file):
+    config_file = os.path.join(os.path.dirname(credentials_file), 'config')
+    return FakeSession(
+        {'config_file': config_file}, credentials_file=credentials_file
+    )
+
+
+def test_row_with_too_few_columns_is_rejected_when_strict():
+    csv_data = CSV_HEADERS + 'PROFILENAME,PW,AKID\n'
+    with pytest.raises(CredentialParserError) as e:
+        CSVCredentialParser().parse_credentials(csv_data)
+    assert str(e.value) == (
+        'Failed to parse entry #1: Row missing value for header '
+        '"Secret Access key"'
+    )
+
+
+def test_import_writes_profiles_to_credentials_file_and_skips_invalid(
+    tmp_path,
+):
+    credentials = tmp_path / 'aws' / 'credentials'
+    stdout = StringIO()
+    command = ConfigureImportCommand(
+        _credentials_file_session(str(credentials)),
+        csv_parser=CSVCredentialParser(),
+        out_stream=stdout,
+    )
+    csv_data = (
+        CSV_HEADERS
+        + 'good,PW,AKID1,SAK1,https://console.link\n'
+        + 'bad,PW,AKID2\n'
+        + 'other,PW,AKID3,SAK3,https://console.link\n'
+    )
+    rc = command(
+        args=['--csv', csv_data, '--skip-invalid', '--profile-prefix', 'p-'],
+        parsed_globals=None,
+    )
+    assert rc == 0
+    assert credentials.read_text() == (
+        '[p-good]\naws_access_key_id = AKID1\naws_secret_access_key = SAK1\n'
+        '[p-other]\naws_access_key_id = AKID3\naws_secret_access_key = SAK3\n'
+    )
+    assert 'Successfully imported 2 profile(s)' in stdout.getvalue()
+
+
+def test_import_reports_count_on_stdout_by_default(tmp_path, capsys):
+    credentials = tmp_path / 'credentials'
+    command = ConfigureImportCommand(
+        _credentials_file_session(str(credentials))
+    )
+    csv_data = CSV_HEADERS + 'good,PW,AKID1,SAK1,https://console.link\n'
+    command(args=['--csv', csv_data], parsed_globals=None)
+    assert 'Successfully imported 1 profile(s)' in capsys.readouterr().out
+    assert credentials.read_text() == (
+        '[good]\naws_access_key_id = AKID1\naws_secret_access_key = SAK1\n'
+    )

@@ -12,11 +12,13 @@
 # language governing permissions and limitations under the License.
 import contextlib
 import io
+import json
 import logging
 import os
 import platform
 import re
 import sys
+from collections import namedtuple
 
 import awscrt.io
 import botocore.model
@@ -43,9 +45,13 @@ from awscli.clidriver import (
     ServiceOperation,
     construct_cli_error_handlers_chain,
     create_clidriver,
+    get_distribution_source,
+    resolve_auto_prompt_mode,
+    validate_auto_prompt_args_are_mutually_exclusive,
 )
 from awscli.compat import StringIO
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.exceptions import ParamValidationError
 from awscli.paramfile import URIArgumentHandler
 from awscli.testutils import BaseAWSCommandParamsTest, mock, unittest
 
@@ -177,6 +183,44 @@ MINI_SERVICE = {
 }
 
 
+def _generate_auto_prompt_resolve_cases():
+    # Each case is a 5-namedtuple with the following meaning:
+    # "args" is a list of arguments that command got as input from
+    #   command line
+    # "config_variable" is the result from get_config_variable
+    #   This takes a value of either 'on' , 'off' or 'on-partial'
+    # "expected_result" is a boolean indicating whether auto-prompt
+    #   should be used or not.
+    #
+    # Note: This set of tests assumes that only one of --no-cli-auto-prompt
+    # or --cli-auto-prompt overrides can be specified.
+    # TestCLIAutoPrompt.test_throw_error_if_both_args_specified tests
+    # that these command line overrides are mutually exclusive.
+    Case = namedtuple(
+        'Case',
+        [
+            'args',
+            'config_variable',
+            'expected_result',
+        ],
+    )
+    return [
+        Case([], 'off', 'off'),
+        Case([], 'on', 'on'),
+        Case(['--cli-auto-prompt'], 'off', 'on'),
+        Case(['--cli-auto-prompt'], 'on', 'on'),
+        Case(['--no-cli-auto-prompt'], 'off', 'off'),
+        Case(['--no-cli-auto-prompt'], 'on', 'off'),
+        Case([], 'on', 'on'),
+        Case([], 'on-partial', 'on-partial'),
+        Case(['--cli-auto-prompt'], 'on-partial', 'on'),
+        Case(['--no-cli-auto-prompt'], 'on-partial', 'off'),
+        Case(['--version'], 'on', 'off'),
+        Case(['help'], 'on', 'off'),
+        Case(['--help'], 'on', 'off'),
+    ]
+
+
 class FakeSession:
     def __init__(self, emitter=None):
         self.operation = None
@@ -272,12 +316,6 @@ class FakeCommandVerify(FakeCommand):
         # structure from a custom schema.
         assert args.bar[0]['Name'] == 'test'
         return 0
-
-
-class FakeCLISessionOrchestrator:
-    @property
-    def session_id(self):
-        return 'mysessionid'
 
 
 class TestCliDriver:
@@ -412,6 +450,26 @@ class TestCliDriver:
         mock_init_logging.assert_called_with(
             awscrt.io.LogLevel.NoLogs,
         )
+
+    def test_throw_error_if_both_args_specified(self):
+        args = ['--cli-auto-prompt', '--no-cli-auto-prompt']
+        with pytest.raises(ParamValidationError):
+            validate_auto_prompt_args_are_mutually_exclusive(args)
+
+    @pytest.mark.parametrize('case', _generate_auto_prompt_resolve_cases())
+    def test_auto_prompt_resolve_mode(self, case):
+        driver = create_clidriver()
+        driver.session.set_config_variable(
+            'cli_auto_prompt', case.config_variable
+        )
+        result = resolve_auto_prompt_mode(case.args, driver.session)
+        assert result == case.expected_result
+
+    def test_auto_prompt_resolve_mode_on_non_existing_profile(self):
+        driver = create_clidriver()
+        driver.session.set_config_variable('profile', 'not_exist')
+        result = resolve_auto_prompt_mode([], driver.session)
+        assert result == 'off'
 
 
 class TestCliDriverHooks(unittest.TestCase):
@@ -602,7 +660,10 @@ class TestAWSCommand(BaseAWSCommandParamsTest):
         mock_handler.return_value = mock_paramfile
 
         driver = create_clidriver()
-        driver.session.register(
+        # We use register_last to ensure unknown-arg is added to the argument
+        # table after all plugin-added arguments, so that its load-cli-arg
+        # event fires last in call_args_list.
+        driver.session.get_component('event_emitter').register_last(
             'building-argument-table', self.inject_new_param
         )
 
@@ -774,30 +835,52 @@ class TestAWSCommand(BaseAWSCommandParamsTest):
         self.assertIn(HELP_BLURB, self.stderr.getvalue())
 
     def test_help_blurb_in_unknown_argument_error_message(self):
-        args = ['s3api', 'list-objects', '--help']
+        args = ['s3api', 'list-objects', '--unknown-flag-xyz']
         driver = create_clidriver(args)
         rc = driver.main(args)
         self.assertEqual(rc, 252)
         self.assertIn(HELP_BLURB, self.stderr.getvalue())
+
+    def test_unknown_option_suggests_operation_option(self):
+        rc = self.driver.main(
+            ['ec2', 'describe-instances', '--instance-idz', 'i-123']
+        )
+        self.assertEqual(rc, 252)
+        self.assertIn(
+            'Maybe you meant:\n  * --instance-ids (instead of --instance-idz)',
+            self.stderr.getvalue(),
+        )
+
+    def test_unknown_option_suggests_global_option(self):
+        rc = self.driver.main(
+            ['ec2', 'describe-instances', '--regoin', 'us-west-2']
+        )
+        self.assertEqual(rc, 252)
+        self.assertIn(
+            '  * --region (instead of --regoin)', self.stderr.getvalue()
+        )
+
+    def test_unknown_option_does_not_suggest_undocumented_option(self):
+        # --marker is hidden because list-objects is paginated.
+        rc = self.driver.main(
+            ['s3api', 'list-objects', '--bucket', 'b', '--markr', 'x']
+        )
+        self.assertEqual(rc, 252)
+        self.assertIn('Unknown options: --markr, x', self.stderr.getvalue())
+        self.assertNotIn('Maybe you meant', self.stderr.getvalue())
 
     def test_idempotency_token_is_not_required_in_help_text(self):
         rc = self.driver.main(['servicecatalog', 'create-constraint'])
         self.assertEqual(rc, 252)
         self.assertNotIn('--idempotency-token', self.stderr.getvalue())
 
-    @mock.patch(
-        'awscli.telemetry._get_cli_session_orchestrator',
-        return_value=FakeCLISessionOrchestrator(),
-    )
     @mock.patch('awscli.clidriver.platform.system', return_value='Linux')
     @mock.patch('awscli.clidriver.platform.machine', return_value='x86_64')
     @mock.patch('awscli.clidriver.distro.id', return_value='amzn')
     @mock.patch('awscli.clidriver.distro.major_version', return_value='1')
     def test_user_agent_for_linux(self, *args):
         driver = create_clidriver()
-        expected_user_agent = (
-            'md/installer#source md/distrib#amzn.1 sid/mysessionid'
-        )
+        expected_user_agent = 'md/installer#source md/distrib#amzn.1'
         self.assertEqual(expected_user_agent, driver.session.user_agent_extra)
 
     def test_user_agent(self, *args):
@@ -1085,12 +1168,18 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
             self.driver.session.user_agent_extra = ''
             return self.driver
 
-        self.prompt_patch = mock.patch('awscli.clidriver.AutoPromptDriver')
+        self.prompt_patch = mock.patch(
+            'awscli.autoprompt.core.AutoPromptDriver'
+        )
         self.crete_driver_patch = mock.patch(
             'awscli.clidriver.create_clidriver'
         )
+        self.resolve_mode_patch = mock.patch(
+            'awscli.clidriver.resolve_auto_prompt_mode'
+        )
         prompt_driver_class = self.prompt_patch.start()
         self.create_clidriver = self.crete_driver_patch.start()
+        self.resolve_auto_prompt_mode = self.resolve_mode_patch.start()
         self.create_clidriver.side_effect = _create_fake_cli_driver
         self.prompt_driver = mock.Mock()
         prompt_driver_class.return_value = self.prompt_driver
@@ -1098,9 +1187,10 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
     def tearDown(self):
         self.prompt_patch.stop()
         self.crete_driver_patch.stop()
+        self.resolve_mode_patch.stop()
 
     def test_recreate_driver_in_partial_mode_on_param_err(self):
-        self.prompt_driver.resolve_mode.return_value = 'on-partial'
+        self.resolve_auto_prompt_mode.return_value = 'on-partial'
         self.driver.main.return_value = 252
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         rc = entry_point.main([])
@@ -1108,7 +1198,7 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
         self.assertEqual(rc, 252)
 
     def test_not_recreate_driver_in_partial_mode_on_success(self):
-        self.prompt_driver.resolve_mode.return_value = 'on-partial'
+        self.resolve_auto_prompt_mode.return_value = 'on-partial'
         self.driver.main.return_value = 0
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         rc = entry_point.main([])
@@ -1116,7 +1206,7 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
         self.assertEqual(rc, 0)
 
     def test_not_recreate_driver_in_on_mode(self):
-        self.prompt_driver.resolve_mode.return_value = 'on'
+        self.resolve_auto_prompt_mode.return_value = 'on'
         self.driver.main.return_value = 252
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         rc = entry_point.main([])
@@ -1124,7 +1214,7 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
         self.assertEqual(rc, 252)
 
     def test_not_recreate_driver_in_off_mode(self):
-        self.prompt_driver.resolve_mode.return_value = 'off'
+        self.resolve_auto_prompt_mode.return_value = 'off'
         self.driver.main.return_value = 252
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         rc = entry_point.main([])
@@ -1132,7 +1222,7 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
         self.assertEqual(rc, 252)
 
     def test_handle_exception_in_main(self):
-        self.prompt_driver.resolve_mode.return_value = 'on'
+        self.resolve_auto_prompt_mode.return_value = 'on'
         self.prompt_driver.prompt_for_args.side_effect = Exception('error')
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         fake_stderr = io.StringIO()
@@ -1142,21 +1232,21 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
         self.assertIn('error', fake_stderr.getvalue())
 
     def test_update_user_agent_in_on_mode(self):
-        self.prompt_driver.resolve_mode.return_value = 'on'
+        self.resolve_auto_prompt_mode.return_value = 'on'
         self.driver.main.return_value = 252
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         entry_point.main([])
         self.assertEqual(self.driver.session.user_agent_extra, 'md/prompt#on')
 
     def test_not_update_user_agent_in_off_mode(self):
-        self.prompt_driver.resolve_mode.return_value = 'off'
+        self.resolve_auto_prompt_mode.return_value = 'off'
         self.driver.main.return_value = 252
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         entry_point.main([])
         self.assertEqual(self.driver.session.user_agent_extra, 'md/prompt#off')
 
     def test_update_user_agent_in_partial_mode_on_param_err(self):
-        self.prompt_driver.resolve_mode.return_value = 'on-partial'
+        self.resolve_auto_prompt_mode.return_value = 'on-partial'
         self.driver.main.return_value = 252
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         entry_point.main([])
@@ -1165,7 +1255,7 @@ class TestAWSCLIEntryPoint(unittest.TestCase):
         )
 
     def test_not_update_user_agent_in_partial_mode_on_success(self):
-        self.prompt_driver.resolve_mode.return_value = 'on-partial'
+        self.resolve_auto_prompt_mode.return_value = 'on-partial'
         self.driver.main.return_value = 0
         entry_point = awscli.clidriver.AWSCLIEntryPoint()
         entry_point.main([])
@@ -1184,6 +1274,67 @@ class TextCreateCLIDriver(unittest.TestCase):
         with contextlib.redirect_stderr(stderr):
             create_clidriver()
         self.assertIn('', stderr.getvalue())
+
+
+class TestGetDistributionSource:
+    @pytest.fixture
+    def data_dir(self, tmp_path, monkeypatch):
+        data = tmp_path / 'data'
+        data.mkdir()
+        monkeypatch.setattr(
+            awscli.clidriver, '__file__', str(tmp_path / 'clidriver.py')
+        )
+        return data
+
+    def _write_json(self, path, contents):
+        path.write_text(json.dumps(contents))
+
+    def test_defaults_to_other_when_no_files(self, data_dir):
+        assert get_distribution_source() == 'other'
+
+    def test_read_from_metadata(self, data_dir):
+        self._write_json(
+            data_dir / 'metadata.json', {'distribution_source': 'source'}
+        )
+
+        assert get_distribution_source() == 'source'
+
+    def test_read_from_install_json(self, data_dir):
+        self._write_json(
+            data_dir / 'install.json', {'distribution_source': 'script-exe'}
+        )
+
+        assert get_distribution_source() == 'script-exe'
+
+    def test_install_json_takes_precedence_over_metadata(self, data_dir):
+        self._write_json(
+            data_dir / 'metadata.json', {'distribution_source': 'exe'}
+        )
+        self._write_json(
+            data_dir / 'install.json', {'distribution_source': 'update-exe'}
+        )
+
+        assert get_distribution_source() == 'update-exe'
+
+    def test_falls_back_to_metadata_when_install_json_lacks_source(
+        self, data_dir
+    ):
+        self._write_json(
+            data_dir / 'install.json', {'install_dir': '/opt/aws-cli'}
+        )
+        self._write_json(
+            data_dir / 'metadata.json', {'distribution_source': 'exe'}
+        )
+
+        assert get_distribution_source() == 'exe'
+
+    def test_falls_back_to_other_when_no_source_field_anywhere(self, data_dir):
+        self._write_json(
+            data_dir / 'install.json', {'install_dir': '/opt/aws-cli'}
+        )
+        self._write_json(data_dir / 'metadata.json', {'version': '2.0.0'})
+
+        assert get_distribution_source() == 'other'
 
 
 if __name__ == '__main__':

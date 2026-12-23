@@ -4,14 +4,14 @@ The following ``create-document-classifier`` example begins the training process
 
     aws comprehend create-document-classifier \
         --document-classifier-name example-classifier \
-        --data-access-arn arn:aws:comprehend:us-west-2:111122223333:pii-entities-detection-job/123456abcdeb0e11022f22a11EXAMPLE \
+        --data-access-role-arn arn:aws:iam::123456789012:role/service-role/AmazonComprehendServiceRole-example-role \
         --input-data-config "S3Uri=s3://amzn-s3-demo-bucket/" \
         --language-code en
     
 Output:: 
 
     {
-        "DocumentClassifierArn": "arn:aws:comprehend:us-west-2:111122223333:document-classifier/example-classifier"
+        "DocumentClassifierArn": "arn:aws:comprehend:us-west-2:123456789012:document-classifier/example-classifier"
     }
 
 For more information, see `Custom Classification <https://docs.aws.amazon.com/comprehend/latest/dg/how-document-classification.html>`__ in the *Amazon Comprehend Developer Guide*.

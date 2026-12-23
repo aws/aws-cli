@@ -386,6 +386,22 @@
       ],
       "documentation":"<p>Describes the settings for a registry. The replication configuration for a repository can be created or updated with the <a>PutReplicationConfiguration</a> API action.</p>"
     },
+    "DescribeReplicationBackfillResults":{
+      "name":"DescribeReplicationBackfillResults",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeReplicationBackfillResultsRequest"},
+      "output":{"shape":"DescribeReplicationBackfillResultsResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ValidationException"},
+        {"shape":"ReplicationBackfillNotFoundException"}
+      ],
+      "documentation":"<p>Returns the status, progress, and per-image results for a replication backfill. The backfill to describe is identified by the <code>replicationBackfillId</code> returned by the <a>StartReplicationBackfill</a> operation.</p> <note> <p>The per-image results are available only after the replication backfill reaches a terminal status.</p> </note>"
+    },
     "DescribeRepositories":{
       "name":"DescribeRepositories",
       "http":{
@@ -624,6 +640,21 @@
       ],
       "documentation":"<p>Lists the IAM principals that are excluded from having their image pull times recorded.</p>"
     },
+    "ListReplicationBackfills":{
+      "name":"ListReplicationBackfills",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListReplicationBackfillsRequest"},
+      "output":{"shape":"ListReplicationBackfillsResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists the replication backfills for a registry, including their status and progress.</p> <note> <p>Replication backfills that have reached a terminal status are retained for 90 days after they end, after which they are no longer returned.</p> </note>"
+    },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
       "http":{
@@ -854,6 +885,40 @@
         {"shape":"ValidationException"}
       ],
       "documentation":"<p>Starts a preview of a lifecycle policy for the specified repository. This allows you to see the results before associating the lifecycle policy with the repository.</p>"
+    },
+    "StartReplicationBackfill":{
+      "name":"StartReplicationBackfill",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"StartReplicationBackfillRequest"},
+      "output":{"shape":"StartReplicationBackfillResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ValidationException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"ReplicationBackfillInProgressException"}
+      ],
+      "documentation":"<p>Starts a replication backfill for a registry. A replication backfill replicates a registry's existing images that match its replication configuration to the specified destination. Use the <a>DescribeReplicationBackfillResults</a> operation to monitor the progress of a replication backfill, and to retrieve its per-image results after it reaches a terminal status.</p> <note> <p>The destination must already be configured in the registry's replication configuration.</p> </note> <note> <p>Only one replication backfill can be in progress for a given destination Region at a time. Starting a replication backfill for a destination Region that already has one in progress fails with a <code>ReplicationBackfillInProgressException</code>. In addition, a registry can have at most 10 replication backfills in progress at once. Starting a replication backfill that would exceed this limit fails with a <code>LimitExceededException</code>.</p> </note>"
+    },
+    "StopReplicationBackfill":{
+      "name":"StopReplicationBackfill",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"StopReplicationBackfillRequest"},
+      "output":{"shape":"StopReplicationBackfillResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ValidationException"},
+        {"shape":"ReplicationBackfillNotFoundException"},
+        {"shape":"ReplicationBackfillInvalidStatusException"}
+      ],
+      "documentation":"<p>Stops an in progress replication backfill for a registry. The backfill to stop is identified by the <code>replicationBackfillId</code> returned by the <a>StartReplicationBackfill</a> operation.</p> <note> <p>Images that have already been replicated are not affected, and replications that are already in progress continue to completion.</p> </note>"
     },
     "TagResource":{
       "name":"TagResource",
@@ -1334,7 +1399,7 @@
         },
         "upstreamRegistryUrl":{
           "shape":"Url",
-          "documentation":"<p>The registry URL of the upstream public registry to use as the source for the pull through cache rule. The following is the syntax to use for each supported upstream registry.</p> <ul> <li> <p>Amazon ECR (<code>ecr</code>) – <code>&lt;accountId&gt;.dkr.ecr.&lt;region&gt;.amazonaws.com</code> </p> </li> <li> <p>Amazon ECR Public (<code>ecr-public</code>) – <code>public.ecr.aws</code> </p> </li> <li> <p>Docker Hub (<code>docker-hub</code>) – <code>registry-1.docker.io</code> </p> </li> <li> <p>GitHub Container Registry (<code>github-container-registry</code>) – <code>ghcr.io</code> </p> </li> <li> <p>GitLab Container Registry (<code>gitlab-container-registry</code>) – <code>registry.gitlab.com</code> </p> </li> <li> <p>Kubernetes (<code>k8s</code>) – <code>registry.k8s.io</code> </p> </li> <li> <p>Microsoft Azure Container Registry (<code>azure-container-registry</code>) – <code>&lt;custom&gt;.azurecr.io</code> </p> </li> <li> <p>Quay (<code>quay</code>) – <code>quay.io</code> </p> </li> </ul>"
+          "documentation":"<p>The registry URL of the upstream public registry to use as the source for the pull through cache rule. The following is the syntax to use for each supported upstream registry.</p> <ul> <li> <p>Amazon ECR (<code>ecr</code>) – <code>&lt;accountId&gt;.dkr.ecr.&lt;region&gt;.amazonaws.com</code> </p> </li> <li> <p>Amazon ECR Public (<code>ecr-public</code>) – <code>public.ecr.aws</code> </p> </li> <li> <p>Amazon ECR Public Premium (<code>ecr-public-premium</code>) – <code>ecr-premium.aws.com</code>, the registry endpoint for Amazon ECR Public Premium images</p> </li> <li> <p>Docker Hub (<code>docker-hub</code>) – <code>registry-1.docker.io</code> </p> </li> <li> <p>GitHub Container Registry (<code>github-container-registry</code>) – <code>ghcr.io</code> </p> </li> <li> <p>GitLab Container Registry (<code>gitlab-container-registry</code>) – <code>registry.gitlab.com</code> </p> </li> <li> <p>Kubernetes (<code>k8s</code>) – <code>registry.k8s.io</code> </p> </li> <li> <p>Microsoft Azure Container Registry (<code>azure-container-registry</code>) – <code>&lt;custom&gt;.azurecr.io</code> </p> </li> <li> <p>Quay (<code>quay</code>) – <code>quay.io</code> </p> </li> </ul>"
         },
         "registryId":{
           "shape":"RegistryId",
@@ -1346,11 +1411,15 @@
         },
         "credentialArn":{
           "shape":"CredentialArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry. You can't use this parameter with the Amazon ECR Public Premium upstream registry.</p>"
         },
         "customRoleArn":{
           "shape":"CustomRoleArn",
-          "documentation":"<p>Amazon Resource Name (ARN) of the IAM role to be assumed by Amazon ECR to authenticate to the ECR upstream registry. This role must be in the same account as the registry that you are configuring.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that Amazon ECR assumes to authenticate to the upstream registry. This role must be in the same account as the registry that you are configuring.</p> <p>For an Amazon ECR Public Premium upstream registry, specify this role together with <code>upstreamRoleArn</code>. If you specify neither role, Amazon ECR uses its service-linked role.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role in the <code>aws</code> partition that Amazon ECR assumes through <code>customRoleArn</code> to authenticate to the Amazon ECR Public Premium upstream registry. You can use this parameter only for the Amazon ECR Public Premium upstream registry, and it requires <code>customRoleArn</code>.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
@@ -1388,6 +1457,10 @@
         "customRoleArn":{
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
@@ -1658,6 +1731,10 @@
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
         },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
+        },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
           "documentation":"<p>The upstream repository prefix associated with the pull through cache rule.</p>"
@@ -1681,6 +1758,18 @@
         }
       }
     },
+    "DeleteReplication":{
+      "type":"structure",
+      "required":["enabled"],
+      "members":{
+        "enabled":{
+          "shape":"DeleteReplicationFlag",
+          "documentation":"<p>Specifies whether delete replication is enabled. If set to <code>true</code>, the service replicates image deletions and image tag removals from the source registry to each replication destination. If set to <code>false</code>, the service does not replicate image deletions or image tag removals.</p>"
+        }
+      },
+      "documentation":"<p>The delete replication configuration for a replication rule. When delete replication is enabled, the service replicates image deletions and image tag removals in the source registry to the replication destinations.</p>"
+    },
+    "DeleteReplicationFlag":{"type":"boolean"},
     "DeleteRepositoryCreationTemplateRequest":{
       "type":"structure",
       "required":["prefix"],
@@ -2032,6 +2121,77 @@
         }
       }
     },
+    "DescribeReplicationBackfillResultsRequest":{
+      "type":"structure",
+      "required":["replicationBackfillId"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID associated with the registry that contains the replication backfill to describe. If you do not specify a registry, the default registry is assumed.</p>"
+        },
+        "replicationBackfillId":{
+          "shape":"ReplicationBackfillId",
+          "documentation":"<p>The ID of the replication backfill to describe.</p>"
+        },
+        "resultStatusFilter":{
+          "shape":"ReplicationBackfillResultStatus",
+          "documentation":"<p>The status used to filter the returned results. Each result has a status of <code>COMPLETE</code> or <code>FAILED</code>. If you omit this parameter, results with both statuses are returned.</p>"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of replication backfill results returned by <code>DescribeReplicationBackfillResults</code> in paginated output. When this parameter is used, <code>DescribeReplicationBackfillResults</code> only returns <code>maxResults</code> results in a single page along with a <code>nextToken</code> response element. The remaining results of the initial request can be seen by sending another <code>DescribeReplicationBackfillResults</code> request with the returned <code>nextToken</code> value. This value can be between 1 and 1000. If this parameter is not used, then <code>DescribeReplicationBackfillResults</code> returns up to 100 results and a <code>nextToken</code> value, if applicable.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value returned from a previous paginated <code>DescribeReplicationBackfillResults</code> request where <code>maxResults</code> was used and the results exceeded the value of that parameter. Pagination continues from the end of the previous results that returned the <code>nextToken</code> value. This value is <code>null</code> when there are no more results to return.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        }
+      }
+    },
+    "DescribeReplicationBackfillResultsResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID associated with the request.</p>"
+        },
+        "replicationBackfillId":{
+          "shape":"ReplicationBackfillId",
+          "documentation":"<p>The ID of the replication backfill.</p>"
+        },
+        "destination":{
+          "shape":"ReplicationDestination",
+          "documentation":"<p>The destination Region and registry to which the images are replicated.</p>"
+        },
+        "status":{
+          "shape":"ReplicationBackfillStatus",
+          "documentation":"<p>The current status of the replication backfill.</p>"
+        },
+        "failureCode":{
+          "shape":"ReplicationBackfillError",
+          "documentation":"<p>The failure code for a replication backfill that has failed.</p>"
+        },
+        "progress":{
+          "shape":"ReplicationBackfillProgress",
+          "documentation":"<p>The progress of the replication backfill, including the total, completed, and failed replication counts. This value is <code>null</code> until the replication backfill finishes preparing the set of images to replicate. It is therefore <code>null</code> while the replication backfill is <code>PREPARING</code>, and remains <code>null</code> if the replication backfill is stopped before preparation completes.</p>"
+        },
+        "results":{
+          "shape":"ReplicationBackfillResultList",
+          "documentation":"<p>The per-image results for the replication backfill. Results are available only after the replication backfill reaches a terminal status.</p>"
+        },
+        "startedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time, in JavaScript date format, when the replication backfill was started.</p>"
+        },
+        "endedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time, in JavaScript date format, when the replication backfill ended. This value is <code>null</code> while the replication backfill is still in progress.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>DescribeReplicationBackfillResults</code> request. When the results of a <code>DescribeReplicationBackfillResults</code> request exceed <code>maxResults</code>, this value can be used to retrieve the next page of results. This value is <code>null</code> when there are no more results to return.</p>"
+        }
+      }
+    },
     "DescribeRepositoriesRequest":{
       "type":"structure",
       "members":{
@@ -2295,7 +2455,7 @@
         },
         "value":{
           "shape":"AccountSettingName",
-          "documentation":"<p>The setting value for the setting name. Valid value for basic scan type: <code>AWS_NATIVE</code>. Valid values for registry policy scope: <code>V1</code> or <code>V2</code>. Valid values for blob mounting: <code>ENABLED</code> or <code>DISABLED</code>.</p>"
+          "documentation":"<p>The setting value for the setting name. Valid value for basic scan type: <code>AWS_NATIVE</code>. Valid values for registry policy scope: <code>V2</code>. Valid values for blob mounting: <code>ENABLED</code> or <code>DISABLED</code>.</p>"
         }
       }
     },
@@ -3553,6 +3713,40 @@
         }
       }
     },
+    "ListReplicationBackfillsRequest":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID associated with the registry for which to list replication backfills. If you do not specify a registry, the default registry is assumed.</p>"
+        },
+        "maxResults":{
+          "shape":"FiftyMaxResults",
+          "documentation":"<p>The maximum number of replication backfill results returned by <code>ListReplicationBackfills</code> in paginated output. When this parameter is used, <code>ListReplicationBackfills</code> only returns <code>maxResults</code> results in a single page along with a <code>nextToken</code> response element. The remaining results of the initial request can be seen by sending another <code>ListReplicationBackfills</code> request with the returned <code>nextToken</code> value. This value can be between 1 and 50. If this parameter is not used, then <code>ListReplicationBackfills</code> returns up to 25 results and a <code>nextToken</code> value, if applicable.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value returned from a previous paginated <code>ListReplicationBackfills</code> request where <code>maxResults</code> was used and the results exceeded the value of that parameter. Pagination continues from the end of the previous results that returned the <code>nextToken</code> value. This value is <code>null</code> when there are no more results to return.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        }
+      }
+    },
+    "ListReplicationBackfillsResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID associated with the request.</p>"
+        },
+        "backfills":{
+          "shape":"ReplicationBackfillSummaryList",
+          "documentation":"<p>A list of the replication backfills for the registry.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>ListReplicationBackfills</code> request. When the results of a <code>ListReplicationBackfills</code> request exceed <code>maxResults</code>, this value can be used to retrieve the next page of results. This value is <code>null</code> when there are no more results to return.</p>"
+        }
+      }
+    },
     "ListTagsForResourceRequest":{
       "type":"structure",
       "required":["resourceArn"],
@@ -3586,6 +3780,10 @@
     },
     "Metric":{"type":"string"},
     "NextToken":{"type":"string"},
+    "NonNegativeInteger":{
+      "type":"integer",
+      "min":0
+    },
     "PTCValidateFailure":{"type":"string"},
     "PackageManager":{"type":"string"},
     "PackageVulnerabilityDetails":{
@@ -3682,6 +3880,10 @@
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
         },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
+        },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
           "documentation":"<p>The upstream repository prefix associated with the pull through cache rule.</p>"
@@ -3749,7 +3951,7 @@
         },
         "value":{
           "shape":"AccountSettingValue",
-          "documentation":"<p>Setting value that is specified. Valid value for basic scan type: <code>AWS_NATIVE</code>. Valid values for registry policy scope: <code>V1</code> or <code>V2</code>. Valid values for blob mounting: <code>ENABLED</code> or <code>DISABLED</code>.</p>"
+          "documentation":"<p>Setting value that is specified. Valid value for basic scan type: <code>AWS_NATIVE</code>. Valid values for registry policy scope: <code>V2</code>. Valid values for blob mounting: <code>ENABLED</code> or <code>DISABLED</code>.</p>"
         }
       }
     },
@@ -4154,6 +4356,169 @@
       },
       "documentation":"<p>Information on how to remediate a finding.</p>"
     },
+    "ReplicationBackfillError":{"type":"string"},
+    "ReplicationBackfillId":{
+      "type":"string",
+      "pattern":"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    },
+    "ReplicationBackfillInProgressException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>A replication backfill is already in progress for the specified destination Region. This occurs because only one replication backfill can be in progress for a given destination Region at a time. Wait for the in progress backfill to reach a terminal status, or stop it with the <a>StopReplicationBackfill</a> operation, before starting another one.</p>",
+      "exception":true
+    },
+    "ReplicationBackfillInvalidStatusException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The requested operation can't be performed on the replication backfill because it is not in a valid status for that operation. For example, you can't stop a replication backfill that has already reached a terminal status. Use the <a>DescribeReplicationBackfillResults</a> operation to check the current status before retrying.</p>",
+      "exception":true
+    },
+    "ReplicationBackfillNotFoundException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The specified replication backfill could not be found. Check the specified replication backfill ID and ensure that you are operating on the correct registry.</p>",
+      "exception":true
+    },
+    "ReplicationBackfillProgress":{
+      "type":"structure",
+      "required":[
+        "totalReplicationCount",
+        "completedReplicationCount",
+        "failedReplicationCount",
+        "failureCodes"
+      ],
+      "members":{
+        "totalReplicationCount":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The total number of replications that the backfill will perform. Each image and tag combination is counted as a single replication.</p>"
+        },
+        "completedReplicationCount":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The number of replications that have completed successfully.</p>"
+        },
+        "failedReplicationCount":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The number of replications that have failed.</p>"
+        },
+        "failureCodes":{
+          "shape":"ReplicationErrorList",
+          "documentation":"<p>The distinct failure codes for the replications that have failed. Each failure code appears at most once, regardless of how many replications failed with that code.</p>"
+        }
+      },
+      "documentation":"<p>An object representing the progress of a replication backfill, including the total, completed, and failed replication counts.</p>"
+    },
+    "ReplicationBackfillResult":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "imageId",
+        "status"
+      ],
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository that contains the image.</p>"
+        },
+        "imageId":{
+          "shape":"ImageIdentifier",
+          "documentation":"<p>An object with identifying information for the image.</p>"
+        },
+        "status":{
+          "shape":"ReplicationBackfillResultStatus",
+          "documentation":"<p>The replication status of the image.</p>"
+        },
+        "failureCode":{
+          "shape":"ReplicationError",
+          "documentation":"<p>The failure code for a replication that has failed.</p>"
+        },
+        "subImageFailureCodes":{
+          "shape":"ReplicationErrorList",
+          "documentation":"<p>The distinct failure codes for the images referenced by a manifest list that failed to replicate. Each failure code appears at most once, regardless of how many referenced images failed with that code. This field is present only when the image is a manifest list.</p>"
+        }
+      },
+      "documentation":"<p>An object representing the result of a single replication during a replication backfill. Each image and tag combination is replicated as a single replication.</p>"
+    },
+    "ReplicationBackfillResultList":{
+      "type":"list",
+      "member":{"shape":"ReplicationBackfillResult"}
+    },
+    "ReplicationBackfillResultStatus":{
+      "type":"string",
+      "enum":[
+        "COMPLETE",
+        "FAILED"
+      ]
+    },
+    "ReplicationBackfillStatus":{
+      "type":"string",
+      "enum":[
+        "PREPARING",
+        "IN_PROGRESS",
+        "COMPLETE",
+        "FAILED",
+        "STOPPING",
+        "STOPPED"
+      ]
+    },
+    "ReplicationBackfillSummary":{
+      "type":"structure",
+      "required":[
+        "replicationBackfillId",
+        "destination",
+        "status",
+        "startedAt"
+      ],
+      "members":{
+        "replicationBackfillId":{
+          "shape":"ReplicationBackfillId",
+          "documentation":"<p>The ID of the replication backfill.</p>"
+        },
+        "destination":{
+          "shape":"ReplicationDestination",
+          "documentation":"<p>The destination Region and registry to which the images are replicated.</p>"
+        },
+        "status":{
+          "shape":"ReplicationBackfillStatus",
+          "documentation":"<p>The current status of the replication backfill.</p>"
+        },
+        "failureCode":{
+          "shape":"ReplicationBackfillError",
+          "documentation":"<p>The failure code for a replication backfill that has failed.</p>"
+        },
+        "progress":{
+          "shape":"ReplicationBackfillProgress",
+          "documentation":"<p>The progress of the replication backfill, including the total, completed, and failed replication counts. This value is <code>null</code> until the replication backfill finishes preparing the set of images to replicate. It is therefore <code>null</code> while the replication backfill is <code>PREPARING</code>, and remains <code>null</code> if the replication backfill is stopped before preparation completes.</p>"
+        },
+        "startedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time, in JavaScript date format, when the replication backfill was started.</p>"
+        },
+        "endedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time, in JavaScript date format, when the replication backfill ended. This value is <code>null</code> while the replication backfill is still in progress.</p>"
+        }
+      },
+      "documentation":"<p>An object representing a summary of a replication backfill, including its status, destination, progress, and start and end times.</p>"
+    },
+    "ReplicationBackfillSummaryList":{
+      "type":"list",
+      "member":{"shape":"ReplicationBackfillSummary"}
+    },
     "ReplicationConfiguration":{
       "type":"structure",
       "required":["rules"],
@@ -4190,6 +4555,10 @@
       "min":0
     },
     "ReplicationError":{"type":"string"},
+    "ReplicationErrorList":{
+      "type":"list",
+      "member":{"shape":"ReplicationError"}
+    },
     "ReplicationRule":{
       "type":"structure",
       "required":["destinations"],
@@ -4201,6 +4570,10 @@
         "repositoryFilters":{
           "shape":"RepositoryFilterList",
           "documentation":"<p>An array of objects representing the filters for a replication rule. Specifying a repository filter for a replication rule provides a method for controlling which repositories in a private registry are replicated.</p>"
+        },
+        "deleteReplication":{
+          "shape":"DeleteReplication",
+          "documentation":"<p>The delete replication settings for the replication rule. When delete replication is enabled, the service replicates image deletions and image tag removals from the source registry to the replication destinations. If you do not specify this parameter, the service does not replicate image deletions or image tag removals for the replication rule.</p>"
         }
       },
       "documentation":"<p>An array of objects representing the replication destinations and repository filters for a replication configuration.</p>"
@@ -4208,7 +4581,7 @@
     "ReplicationRuleList":{
       "type":"list",
       "member":{"shape":"ReplicationRule"},
-      "max":10,
+      "max":25,
       "min":0
     },
     "ReplicationStatus":{
@@ -4224,7 +4597,7 @@
       "members":{
         "repositoryArn":{
           "shape":"Arn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that identifies the repository. The ARN contains the <code>arn:aws:ecr</code> namespace, followed by the region of the repository, Amazon Web Services account ID of the repository owner, repository namespace, and repository name. For example, <code>arn:aws:ecr:region:012345678910:repository-namespace/repository-name</code>.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) that identifies the repository. The ARN contains the <code>arn:aws:ecr</code> namespace, followed by the region of the repository, Amazon Web Services account ID of the repository owner, and repository name. For example, <code>arn:aws:ecr:region:012345678910:repository/repository-name</code>.</p>"
         },
         "registryId":{
           "shape":"RegistryId",
@@ -4537,7 +4910,8 @@
         "SCAN_ELIGIBILITY_EXPIRED",
         "FINDINGS_UNAVAILABLE",
         "LIMIT_EXCEEDED",
-        "IMAGE_ARCHIVED"
+        "IMAGE_ARCHIVED",
+        "IMAGE_SIZE_EXCEEDED"
       ]
     },
     "ScanStatusDescription":{"type":"string"},
@@ -4845,7 +5219,85 @@
         }
       }
     },
+    "StartReplicationBackfillRequest":{
+      "type":"structure",
+      "required":["destination"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID associated with the registry from which to start the replication backfill. If you do not specify a registry, the default registry is assumed.</p>"
+        },
+        "destination":{
+          "shape":"ReplicationDestination",
+          "documentation":"<p>The destination Region and registry to which the images are replicated.</p>"
+        }
+      }
+    },
+    "StartReplicationBackfillResponse":{
+      "type":"structure",
+      "members":{
+        "replicationBackfillId":{
+          "shape":"ReplicationBackfillId",
+          "documentation":"<p>The ID of the replication backfill that was started. Use this value to describe or stop the backfill.</p>"
+        },
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID associated with the request.</p>"
+        },
+        "destination":{
+          "shape":"ReplicationDestination",
+          "documentation":"<p>The destination Region and registry to which the images are replicated.</p>"
+        },
+        "status":{
+          "shape":"ReplicationBackfillStatus",
+          "documentation":"<p>The current status of the replication backfill. A newly started replication backfill is returned with a status of <code>PREPARING</code>.</p>"
+        },
+        "startedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time, in JavaScript date format, when the replication backfill was started.</p>"
+        }
+      }
+    },
     "Status":{"type":"string"},
+    "StopReplicationBackfillRequest":{
+      "type":"structure",
+      "required":["replicationBackfillId"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID associated with the registry that contains the replication backfill to stop. If you do not specify a registry, the default registry is assumed.</p>"
+        },
+        "replicationBackfillId":{
+          "shape":"ReplicationBackfillId",
+          "documentation":"<p>The ID of the replication backfill to stop.</p>"
+        }
+      }
+    },
+    "StopReplicationBackfillResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID associated with the request.</p>"
+        },
+        "replicationBackfillId":{
+          "shape":"ReplicationBackfillId",
+          "documentation":"<p>The ID of the replication backfill.</p>"
+        },
+        "destination":{
+          "shape":"ReplicationDestination",
+          "documentation":"<p>The destination Region and registry to which the images are replicated.</p>"
+        },
+        "status":{
+          "shape":"ReplicationBackfillStatus",
+          "documentation":"<p>The current status of the replication backfill. When you stop a replication backfill, its status is <code>STOPPED</code> if the backfill is stopped immediately, or <code>STOPPING</code> if there are replications still in progress that must complete before the backfill stops.</p>"
+        },
+        "startedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time, in JavaScript date format, when the replication backfill was started.</p>"
+        }
+      }
+    },
     "String":{"type":"string"},
     "SubjectIdentifier":{
       "type":"structure",
@@ -5103,11 +5555,15 @@
         },
         "credentialArn":{
           "shape":"CredentialArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry. You can't use this parameter with the Amazon ECR Public Premium upstream registry.</p>"
         },
         "customRoleArn":{
           "shape":"CustomRoleArn",
-          "documentation":"<p>Amazon Resource Name (ARN) of the IAM role to be assumed by Amazon ECR to authenticate to the ECR upstream registry. This role must be in the same account as the registry that you are configuring.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that Amazon ECR assumes to authenticate to the upstream registry. This role must be in the same account as the registry that you are configuring.</p> <p>For an Amazon ECR Public Premium upstream registry, specify this role together with <code>upstreamRoleArn</code>. If you specify neither role, Amazon ECR uses its service-linked role.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role in the <code>aws</code> partition that Amazon ECR assumes through <code>customRoleArn</code> to authenticate to the Amazon ECR Public Premium upstream registry. You can use this parameter only for the Amazon ECR Public Premium upstream registry, and it requires <code>customRoleArn</code>. If you omit both <code>customRoleArn</code> and <code>upstreamRoleArn</code>, Amazon ECR uses its service-linked role.</p>"
         }
       }
     },
@@ -5133,6 +5589,10 @@
         "customRoleArn":{
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
@@ -5274,6 +5734,7 @@
       "enum":[
         "ecr",
         "ecr-public",
+        "ecr-public-premium",
         "quay",
         "k8s",
         "docker-hub",
@@ -5320,6 +5781,10 @@
         "customRoleArn":{
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",

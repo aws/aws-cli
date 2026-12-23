@@ -371,7 +371,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Creates a cross-account shared resource. The resource owner makes an offer to share the resource with the principal subscriber (an AWS user with a different account than the resource owner).</p> <p>The following resources support cross-account sharing:</p> <ul> <li> <p>HealthOmics variant stores</p> </li> <li> <p>HealthOmics annotation stores</p> </li> <li> <p>Private workflows</p> </li> </ul>",
+      "documentation":"<p>Creates a cross-account shared resource. The resource owner makes an offer to share the resource with the principal subscriber (an Amazon Web Services user with a different account than the resource owner).</p> <p>The following resources support cross-account sharing:</p> <ul> <li> <p>HealthOmics variant stores</p> </li> <li> <p>HealthOmics annotation stores</p> </li> <li> <p>Private workflows</p> </li> </ul>",
       "endpoint":{"hostPrefix":"analytics-"}
     },
     "CreateVariantStore":{
@@ -500,7 +500,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"RequestTimeoutException"}
       ],
-      "documentation":"<p>Deletes a run batch resource and its associated metadata. This operation does not delete the individual workflow runs. To delete the runs, call <code>DeleteRunBatch</code> before calling <code>DeleteBatch</code>.</p> <p> <code>DeleteBatch</code> requires the batch to be in a terminal state: <code>PROCESSED</code>, <code>FAILED</code>, <code>CANCELLED</code>, or <code>RUNS_DELETED</code>. After <code>DeleteBatch</code> completes, the batch metadata is no longer accessible. You cannot call <code>GetBatch</code>, <code>ListRunsInBatch</code>, <code>DeleteRunBatch</code>, or <code>CancelRunBatch</code> on a deleted batch.</p>",
+      "documentation":"<p>Deletes a run batch resource and its associated metadata. This operation does not delete the individual workflow runs. To delete the runs, call <code>DeleteRunBatch</code> before calling <code>DeleteBatch</code>.</p> <p> <code>DeleteBatch</code> requires the batch to be in a terminal state: <code>PROCESSED</code>, <code>FAILED</code>, <code>CANCELLED</code>, <code>RUNS_DELETE_FAILED</code>, or <code>RUNS_DELETED</code>. After <code>DeleteBatch</code> completes, the batch metadata is no longer accessible. You cannot call <code>GetBatch</code>, <code>ListRunsInBatch</code>, <code>DeleteRunBatch</code>, or <code>CancelRunBatch</code> on a deleted batch.</p>",
       "endpoint":{"hostPrefix":"workflows-"},
       "idempotent":true
     },
@@ -1949,7 +1949,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"RequestTimeoutException"}
       ],
-      "documentation":"<p>Activates an archived read set and returns its metadata in a JSON formatted output. AWS HealthOmics automatically archives unused read sets after 30 days. To monitor the status of your read set activation job, use the <code>GetReadSetActivationJob</code> operation.</p> <p>To learn more, see <a href=\"https://docs.aws.amazon.com/omics/latest/dev/activating-read-sets.html\">Activating read sets</a> in the <i>Amazon Web Services HealthOmics User Guide</i>.</p>",
+      "documentation":"<p>Activates an archived read set and returns its metadata in a JSON formatted output. Amazon Web Services HealthOmics automatically archives unused read sets after 30 days. To monitor the status of your read set activation job, use the <code>GetReadSetActivationJob</code> operation.</p> <p>To learn more, see <a href=\"https://docs.aws.amazon.com/omics/latest/dev/activating-read-sets.html\">Activating read sets</a> in the <i>Amazon Web Services HealthOmics User Guide</i>.</p>",
       "endpoint":{"hostPrefix":"control-storage-"}
     },
     "StartReadSetExportJob":{
@@ -2863,6 +2863,7 @@
         "FAILED",
         "PROCESSED",
         "RUNS_DELETING",
+        "RUNS_DELETE_FAILED",
         "RUNS_DELETED"
       ],
       "max":64,
@@ -3163,7 +3164,7 @@
       "members":{
         "registryMappings":{
           "shape":"RegistryMappingsList",
-          "documentation":"<p>Mapping that provides the ECR repository path where upstream container images are pulled and synchronized.</p>"
+          "documentation":"<p>The mappings between upstream container registries and repository prefixes in your Amazon Elastic Container Registry (Amazon ECR) private registry. The list can include both pull through cache mappings and mappings for registries that Amazon Web Services HealthOmics copies images from.</p>"
         },
         "imageMappings":{
           "shape":"ImageMappingsList",
@@ -4178,7 +4179,7 @@
         },
         "roleArn":{
           "shape":"RunRoleArn",
-          "documentation":"<p>The IAM role ARN that grants HealthOmics permissions to access required AWS resources such as Amazon S3 and CloudWatch. The role must have the same permissions required for individual <code>StartRun</code> calls.</p>"
+          "documentation":"<p>The IAM role ARN that grants HealthOmics permissions to access required Amazon Web Services resources such as Amazon S3 and CloudWatch. The role must have the same permissions required for individual <code>StartRun</code> calls.</p>"
         },
         "name":{
           "shape":"RunName",
@@ -4218,7 +4219,7 @@
         },
         "runTags":{
           "shape":"TagMap",
-          "documentation":"<p>AWS tags to associate with each workflow run. Merged with per-run <code>runTags</code>; run-specific values take precedence when keys overlap.</p>"
+          "documentation":"<p>Amazon Web Services tags to associate with each workflow run. Merged with per-run <code>runTags</code>; run-specific values take precedence when keys overlap.</p>"
         },
         "retentionMode":{
           "shape":"RunRetentionMode",
@@ -4230,11 +4231,11 @@
         },
         "workflowOwnerId":{
           "shape":"WorkflowOwnerId",
-          "documentation":"<p>The AWS account ID of the workflow owner, used for cross-account workflow sharing.</p>"
+          "documentation":"<p>The Amazon Web Services account ID of the workflow owner, used for cross-account workflow sharing.</p>"
         },
         "outputBucketOwnerId":{
           "shape":"AwsAccountId",
-          "documentation":"<p>The expected AWS account ID of the owner of the output S3 bucket. Can be overridden per run.</p>"
+          "documentation":"<p>The expected Amazon Web Services account ID of the owner of the output S3 bucket. Can be overridden per run.</p>"
         },
         "workflowVersionName":{
           "shape":"WorkflowVersionName",
@@ -4247,9 +4248,25 @@
         "configurationName":{
           "shape":"ConfigurationName",
           "documentation":"<p>Optional configuration name to use for the workflow run.</p>"
+        },
+        "sessionPolicy":{
+          "shape":"SessionPolicy",
+          "documentation":"<p>Optional inline policy json for scoping down permissions via a session policy on the IAM role provided in the roleArn parameter.</p>"
+        },
+        "engineSettings":{
+          "shape":"EngineSettings",
+          "documentation":"<p>Engine-specific settings for the workflow run. Use this field to specify configuration options that are specific to the workflow engine (for example, Nextflow profiles, Nextflow runtime configuration).</p>"
+        },
+        "scratchStorageMode":{
+          "shape":"ScratchStorageMode",
+          "documentation":"<p>Optional configuration for enabling scratch ephemeral storage mounted at /tmp. If not specified, this will default to SHARED. This configuration is applicable only for CPU tasks. For tasks using GPUs, scratch storage is always LOCAL.</p>"
+        },
+        "requesterPaysEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether each workflow run in the batch can read inputs from Amazon Simple Storage Service (Amazon S3) buckets that use Requester Pays. Your account pays the request and data transfer charges for those reads. The default is <code>false</code>.</p>"
         }
       },
-      "documentation":"<p>Shared configuration applied to all runs in a batch. Fields specified in a per-run <code>InlineSetting</code> entry override the corresponding fields in this object for that run. The <code>parameters</code> and <code>runTags</code> fields are merged rather than replaced — run-specific values take precedence when keys overlap.</p>"
+      "documentation":"<p>Shared configuration applied to all runs in a batch. Fields specified in a per-run <code>InlineSetting</code> entry override the corresponding fields in this object for that run. The <code>parameters</code> and <code>runTags</code> fields are merged rather than replaced — run-specific values take precedence when keys overlap. An entry that specifies <code>parametersUri</code> doesn't use the <code>parameters</code> of this object.</p>"
     },
     "DefaultRunSettingPriorityInteger":{
       "type":"integer",
@@ -4669,6 +4686,11 @@
     "EngineLogStream":{
       "type":"string",
       "pattern":"[\\p{L}||\\p{M}||\\p{Z}||\\p{S}||\\p{N}||\\p{P}]+"
+    },
+    "EngineSettings":{
+      "type":"structure",
+      "members":{},
+      "document":true
     },
     "EngineVersion":{
       "type":"string",
@@ -5202,11 +5224,11 @@
         },
         "status":{
           "shape":"BatchStatus",
-          "documentation":"<p>The current status of the run batch. Possible values: <code>CREATING</code> (initial setup), <code>PENDING</code> (ready to submit runs), <code>SUBMITTING</code> (submitting runs), <code>INPROGRESS</code> (runs executing), <code>STOPPING</code> (cancellation in progress), <code>PROCESSED</code> (all runs completed), <code>CANCELLED</code> (batch cancelled), <code>FAILED</code> (batch failed), <code>RUNS_DELETING</code> (deleting runs), <code>RUNS_DELETED</code> (runs deleted).</p>"
+          "documentation":"<p>The current status of the run batch. Possible values: <code>CREATING</code> (initial setup), <code>PENDING</code> (ready to submit runs), <code>SUBMITTING</code> (submitting runs), <code>INPROGRESS</code> (runs executing), <code>STOPPING</code> (cancellation in progress), <code>PROCESSED</code> (all runs completed), <code>CANCELLED</code> (batch cancelled), <code>FAILED</code> (batch failed), <code>RUNS_DELETING</code> (deleting runs), <code>RUNS_DELETE_FAILED</code> (run deletion failed for some or all runs), <code>RUNS_DELETED</code> (runs deleted).</p>"
         },
         "tags":{
           "shape":"TagMap",
-          "documentation":"<p>AWS tags associated with the run batch.</p>"
+          "documentation":"<p>Amazon Web Services tags associated with the run batch.</p>"
         },
         "totalRuns":{
           "shape":"Integer",
@@ -6125,7 +6147,7 @@
         },
         "resourceDigests":{
           "shape":"RunResourceDigests",
-          "documentation":"<p>The run's resource digests.</p>"
+          "documentation":"<p>The run's resource digests.</p> <p>For a run that you started with <code>parametersUri</code>, <code>GetRun</code> returns either <code>resourceDigests</code> or <code>resourceDigestsUri</code>, never both. If the digest file of the run is 1,000,000 bytes or smaller and Amazon Web Services HealthOmics can read it, <code>GetRun</code> returns all of its digests in <code>resourceDigests</code>. If the file is larger, or Amazon Web Services HealthOmics can't read it, <code>GetRun</code> returns <code>resourceDigestsUri</code> and omits <code>resourceDigests</code>.</p> <p>While Amazon Web Services HealthOmics validates the parameters, or if Amazon Web Services HealthOmics has no digest file for the run, <code>resourceDigests</code> contains only the digests of container images and of the <code>engineConfig</code> file. For more information, see <code>resourceDigestsUri</code>.</p>"
         },
         "startedBy":{
           "shape":"RunStartedBy",
@@ -6195,6 +6217,10 @@
           "shape":"NetworkingMode",
           "documentation":"<p>Configuration for run networking behavior. If absent, this will default to RESTRICTED.</p>"
         },
+        "scratchStorageMode":{
+          "shape":"ScratchStorageMode",
+          "documentation":"<p>Optional configuration for enabling scratch ephemeral storage mounted at /tmp. If absent, this will default to SHARED. This configuration is applicable only for CPU tasks. For tasks using GPUs, scratch storage is always LOCAL.</p>"
+        },
         "configuration":{
           "shape":"ConfigurationDetails",
           "documentation":"<p>Configuration details for the workflow run.</p>"
@@ -6202,6 +6228,30 @@
         "vpcConfig":{
           "shape":"VpcConfigResponse",
           "documentation":"<p>VPC configuration for the workflow run.</p>"
+        },
+        "engineSettings":{
+          "shape":"EngineSettings",
+          "documentation":"<p>The engine-specific settings for the workflow run.</p>"
+        },
+        "sessionPolicy":{
+          "shape":"SessionPolicy",
+          "documentation":"<p>Inline policy json for scoping down permissions via a session policy on the IAM role.</p>"
+        },
+        "outputUriPrefixMode":{
+          "shape":"RunOutputUriPrefixMode",
+          "documentation":"<p>The service returns the value that the <code>StartRun</code> request specified for <code>outputUriPrefixMode</code>. The service returns <code>SERVICE_DEFINED</code> if the request did not specify a value.</p>"
+        },
+        "requesterPaysEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether this workflow run can read inputs from Amazon S3 buckets that use Requester Pays, as set in the <code>StartRun</code> or <code>StartRunBatch</code> request.</p>"
+        },
+        "parametersUri":{
+          "shape":"RunParametersUriOrPresignedUrl",
+          "documentation":"<p>For a run that you started with <code>parametersUri</code>, the service returns the location of the run parameters in this field instead of <code>parameters</code>. The value is one of the following values:</p> <ul> <li> <p>A presigned HTTPS URL for the copy of the parameters file that Amazon Web Services HealthOmics stores for the run</p> </li> <li> <p>The S3 URI that you submitted, if Amazon Web Services HealthOmics has not stored a copy of the file yet or the run failed validation</p> </li> </ul> <p>A presigned URL expires after a limited time. Call <code>GetRun</code> again to get a new URL. Treat the URL as a credential and do not share it. If the run failed because the parameters were not valid, check <code>failureReason</code> and <code>statusMessage</code>.</p>"
+        },
+        "resourceDigestsUri":{
+          "shape":"RunResourceDigestsPresignedUrl",
+          "documentation":"<p>For a run that you started with <code>parametersUri</code>, a presigned HTTPS URL for a JSON file that contains the digest of every input URI of the run. The file is one JSON object that maps each input URI to its digest, in the same form as <code>resourceDigests</code>. The digest of an S3 object starts with <code>etag:</code>, the digest of a container image starts with <code>sha256:</code>, and the value for an <code>omics://</code> URI is <code>ACTIVE</code>.</p> <p>When <code>GetRun</code> returns this field, it omits <code>resourceDigests</code>. <code>GetRun</code> omits this field when any of the following is true:</p> <ul> <li> <p>You did not start the run with <code>parametersUri</code>.</p> </li> <li> <p>The digest file is 1,000,000 bytes or smaller and Amazon Web Services HealthOmics can read it. In this case, <code>GetRun</code> returns all of its digests in <code>resourceDigests</code>.</p> </li> <li> <p>Amazon Web Services HealthOmics is still validating the parameters, or validation failed.</p> </li> <li> <p>The run started before this field was available.</p> </li> <li> <p>Amazon Web Services HealthOmics could not record the file or create the URL.</p> </li> </ul> <p>In the last three cases, <code>resourceDigests</code> contains only the digests of container images and of the <code>engineConfig</code> file.</p> <p>The presigned URL expires after a limited time. Call <code>GetRun</code> again to get a new URL. Treat the URL as a credential. You must not share or log it, because anyone who has it can read the file.</p>"
         }
       }
     },
@@ -6304,6 +6354,18 @@
         "imageDetails":{
           "shape":"ImageDetails",
           "documentation":"<p>Details about the container image that this task uses.</p>"
+        },
+        "uuid":{
+          "shape":"TaskUuid",
+          "documentation":"<p>The universally unique identifier (UUID) for the workflow task.</p>"
+        },
+        "networkingMode":{
+          "shape":"NetworkingMode",
+          "documentation":"<p>Configuration for task networking behavior.</p>"
+        },
+        "configuration":{
+          "shape":"ConfigurationDetails",
+          "documentation":"<p>Configuration details for the task. Present only for tasks of runs that use VPC networking.</p>"
         }
       }
     },
@@ -6731,6 +6793,14 @@
         "readmePath":{
           "shape":"ReadmePath",
           "documentation":"<p>The path to the workflow README markdown file within the repository. This file provides documentation and usage information for the workflow. If not specified, the <code>README.md</code> file from the root directory of the repository will be used.</p>"
+        },
+        "profiles":{
+          "shape":"WorkflowProfileList",
+          "documentation":"<p>The list of Nextflow profiles that are available for this workflow. Profiles allow you to select predefined configuration settings at runtime.</p>"
+        },
+        "profileParameterTemplates":{
+          "shape":"WorkflowProfileParameterTemplates",
+          "documentation":"<p>A mapping of profile names to their parameter templates. Each profile defines its own set of parameters that you can use when starting a run with that profile.</p>"
         }
       }
     },
@@ -6877,6 +6947,14 @@
         "readmePath":{
           "shape":"ReadmePath",
           "documentation":"<p>The path to the workflow version README markdown file within the repository. This file provides documentation and usage information for the workflow. If not specified, the <code>README.md</code> file from the root directory of the repository will be used.</p>"
+        },
+        "profiles":{
+          "shape":"WorkflowProfileList",
+          "documentation":"<p>The list of Nextflow profiles that are available for this workflow version. Profiles allow you to select predefined configuration settings at runtime.</p>"
+        },
+        "profileParameterTemplates":{
+          "shape":"WorkflowProfileParameterTemplates",
+          "documentation":"<p>A mapping of profile names to their parameter templates. Each profile defines its own set of parameters that you can use when starting a run with that profile.</p>"
         }
       }
     },
@@ -7173,15 +7251,23 @@
         },
         "parameters":{
           "shape":"RunParameters",
-          "documentation":"<p>Per-run workflow parameters. Merged with <code>defaultRunSetting.parameters</code>; values in this object take precedence when keys overlap.</p>"
+          "documentation":"<p>Per-run workflow parameters. Merged with <code>defaultRunSetting.parameters</code>; values in this object take precedence when keys overlap. If this entry specifies <code>parametersUri</code>, the run doesn't use <code>defaultRunSetting.parameters</code>.</p>"
         },
         "outputBucketOwnerId":{
           "shape":"AwsAccountId",
-          "documentation":"<p>The expected AWS account ID of the owner of the output S3 bucket for this run.</p>"
+          "documentation":"<p>The expected Amazon Web Services account ID of the owner of the output S3 bucket for this run.</p>"
         },
         "runTags":{
           "shape":"TagMap",
-          "documentation":"<p>Per-run AWS tags. Merged with <code>defaultRunSetting.runTags</code>; values in this object take precedence when keys overlap.</p>"
+          "documentation":"<p>Per-run Amazon Web Services tags. Merged with <code>defaultRunSetting.runTags</code>; values in this object take precedence when keys overlap.</p>"
+        },
+        "engineSettings":{
+          "shape":"EngineSettings",
+          "documentation":"<p>Per-run engine-specific settings. Use this field to specify configuration options that are specific to the workflow engine (for example, Nextflow profiles, Nextflow runtime configuration). Overrides <code>defaultRunSetting.engineSettings</code> for this run.</p>"
+        },
+        "parametersUri":{
+          "shape":"RunParametersUri",
+          "documentation":"<p>The S3 URI of a JSON file in your bucket that contains the parameters for this run. Specify either <code>parameters</code> or <code>parametersUri</code> for this run, not both. If you specify both, only this run fails. When you specify <code>parametersUri</code>, the run uses only this file and doesn't use <code>defaultRunSetting.parameters</code>.</p> <p>Amazon Web Services HealthOmics validates this file in the same way that it validates the <code>parametersUri</code> field of <code>StartRun</code>. If the file isn't valid, Amazon Web Services HealthOmics fails only this run with the failure reason <code>INVALID_RUN_PARAMETERS</code>. To fix the file, check <code>failureReason</code> and <code>statusMessage</code> in the <code>GetRun</code> response, correct the file, and start the run again. For more information about permissions, limits, and other requirements, see <a href=\"https://docs.aws.amazon.com/omics/latest/dev/workflows-run-inputs.html\">Amazon Web Services HealthOmics run inputs</a> and <a href=\"https://docs.aws.amazon.com/omics/latest/dev/fixed-quotas.html\">Amazon Web Services HealthOmics service quotas</a> in the Amazon Web Services HealthOmics User Guide.</p>"
         }
       },
       "documentation":"<p>A per-run configuration that overrides or merges with fields from <code>DefaultRunSetting</code> for a specific run.</p>"
@@ -8550,6 +8636,10 @@
       "type":"long",
       "box":true
     },
+    "ManifestLogStream":{
+      "type":"string",
+      "pattern":"[\\p{L}||\\p{M}||\\p{Z}||\\p{S}||\\p{N}||\\p{P}]+"
+    },
     "Md5":{
       "type":"string",
       "max":255,
@@ -9414,6 +9504,10 @@
     },
     "RegistryMapping":{
       "type":"structure",
+      "required":[
+        "upstreamRegistryUrl",
+        "ecrRepositoryPrefix"
+      ],
       "members":{
         "upstreamRegistryUrl":{
           "shape":"Uri",
@@ -9430,9 +9524,13 @@
         "ecrAccountId":{
           "shape":"AwsAccountId",
           "documentation":"<p>Account ID of the account that owns the upstream container image.</p>"
+        },
+        "credentialArn":{
+          "shape":"SecretArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that holds the credentials for the upstream registry. You must specify this value when Amazon Elastic Container Registry (Amazon ECR) doesn't support pull through cache for the upstream registry. HealthOmics supports only some of these registries. The workflow role must have permission to call the <code>secretsmanager:GetSecretValue</code> operation on the secret. For more information about the supported registries, see <a href=\"https://docs.aws.amazon.com/omics/latest/dev/workflows-ecr.html\">Container images</a> in the <i>Amazon Web Services HealthOmics User Guide</i>.</p>"
         }
       },
-      "documentation":"<p>If you are using the ECR pull through cache feature, the registry mapping maps between the ECR repository and the upstream registry where container images are pulled and synchronized.</p>"
+      "documentation":"<p>Maps an upstream container registry to a repository prefix in your Amazon Elastic Container Registry (Amazon ECR) private registry. For registries that Amazon ECR pull through cache supports, you create a pull through cache rule that synchronizes the upstream repositories with your private repositories. You can also use some registries that pull through cache doesn't support. For these registries, specify <code>credentialArn</code>, and Amazon Web Services HealthOmics copies each image into a private Amazon ECR repository the first time a task needs it.</p>"
     },
     "RegistryMappingsList":{
       "type":"list",
@@ -9803,6 +9901,10 @@
         "workflowVersionName":{
           "shape":"WorkflowVersionName",
           "documentation":"<p>The name of the workflow version.</p>"
+        },
+        "workflowName":{
+          "shape":"WorkflowName",
+          "documentation":"<p>The name of the workflow.</p>"
         }
       },
       "documentation":"<p>A workflow run.</p>"
@@ -9846,9 +9948,13 @@
         "runLogStream":{
           "shape":"RunLogStream",
           "documentation":"<p>The log stream ARN for the run log.</p>"
+        },
+        "manifestLogStream":{
+          "shape":"ManifestLogStream",
+          "documentation":"<p>The log stream ARN for the run manifest. This value is usually available within seconds after <code>GetRun</code> returns <code>COMPLETED</code>, <code>FAILED</code>, or <code>CANCELLED</code>, and almost always within 2 minutes. If you need the value, call <code>GetRun</code> again with backoff and a time limit, such as 5 minutes. A run might end without a value, for example, when its log level is <code>OFF</code>. Runs that ended before this field was available have no value.</p>"
         }
       },
-      "documentation":"<p>The URI for the run log.</p>"
+      "documentation":"<p>The log stream Amazon Resource Names (ARNs) for the run.</p>"
     },
     "RunLogStream":{
       "type":"string",
@@ -9866,10 +9972,29 @@
       "min":1,
       "pattern":"[\\p{L}||\\p{M}||\\p{Z}||\\p{S}||\\p{N}||\\p{P}]+"
     },
+    "RunOutputUriPrefixMode":{
+      "type":"string",
+      "documentation":"<p>The mode controls the path prefixes that the service adds beneath <code>outputUri</code>. Valid values:</p> <ul> <li> <p> <code>SERVICE_DEFINED</code> – Adds a run-specific prefix</p> </li> <li> <p> <code>NONE_WITH_OVERWRITE</code> – Adds no prefix and overwrites existing objects at the run's output keys</p> </li> </ul>",
+      "enum":[
+        "SERVICE_DEFINED",
+        "NONE_WITH_OVERWRITE"
+      ]
+    },
     "RunParameters":{
       "type":"structure",
       "members":{},
       "document":true
+    },
+    "RunParametersUri":{
+      "type":"string",
+      "max":1093,
+      "min":1,
+      "pattern":"s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/.+"
+    },
+    "RunParametersUriOrPresignedUrl":{
+      "type":"string",
+      "max":8192,
+      "min":1
     },
     "RunRequestId":{
       "type":"string",
@@ -9893,6 +10018,12 @@
       "type":"map",
       "key":{"shape":"RunResourceDigestKey"},
       "value":{"shape":"RunResourceDigest"}
+    },
+    "RunResourceDigestsPresignedUrl":{
+      "type":"string",
+      "max":8192,
+      "min":1,
+      "sensitive":true
     },
     "RunRetentionMode":{
       "type":"string",
@@ -10058,6 +10189,21 @@
         "DOUBLE",
         "BOOLEAN"
       ]
+    },
+    "ScratchStorageMode":{
+      "type":"string",
+      "enum":[
+        "LOCAL",
+        "SHARED"
+      ],
+      "max":64,
+      "min":1
+    },
+    "SecretArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"arn:aws(-\\w+)*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[a-zA-Z0-9\\/_+=.@-]+"
     },
     "SecurityGroupId":{
       "type":"string",
@@ -10256,6 +10402,12 @@
       },
       "exception":true
     },
+    "SessionPolicy":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "pattern":"[\\p{L}\\p{M}\\p{Z}\\p{S}\\p{N}\\p{P}\\t\\n\\r]+"
+    },
     "ShareDetails":{
       "type":"structure",
       "members":{
@@ -10392,7 +10544,7 @@
       "type":"string",
       "max":2048,
       "min":20,
-      "pattern":".*arn:([^: ]*):([^: ]*):([^: ]*):([0-9]{12}):([^: ]*).*"
+      "pattern":".*arn:([^:\\n]*):([^:\\n]*):([^:\\n]*):([0-9]{12}):([^:\\n]*).*"
     },
     "StartAnnotationImportRequest":{
       "type":"structure",
@@ -10805,7 +10957,7 @@
         },
         "tags":{
           "shape":"TagMap",
-          "documentation":"<p>AWS tags to associate with the batch resource. These tags are not inherited by individual runs. To tag individual runs, use <code>defaultRunSetting.runTags</code>.</p>"
+          "documentation":"<p>Amazon Web Services tags to associate with the batch resource. These tags are not inherited by individual runs. To tag individual runs, use <code>defaultRunSetting.runTags</code>.</p>"
         },
         "defaultRunSetting":{
           "shape":"DefaultRunSetting",
@@ -10838,7 +10990,7 @@
         },
         "tags":{
           "shape":"TagMap",
-          "documentation":"<p>AWS tags associated with the run batch.</p>"
+          "documentation":"<p>Amazon Web Services tags associated with the run batch.</p>"
         }
       }
     },
@@ -10864,7 +11016,7 @@
         },
         "roleArn":{
           "shape":"RunRoleArn",
-          "documentation":"<p>A service role for the run. The <code>roleArn</code> requires access to Amazon Web Services HealthOmics, S3, Cloudwatch logs, and EC2. An example <code>roleArn</code> is <code>arn:aws:iam::123456789012:role/omics-service-role-serviceRole-W8O1XMPL7QZ</code>. In this example, the AWS account ID is <code>123456789012</code> and the role name is <code>omics-service-role-serviceRole-W8O1XMPL7QZ</code>.</p>"
+          "documentation":"<p>A service role for the run. The <code>roleArn</code> requires access to Amazon Web Services HealthOmics, S3, Cloudwatch logs, and EC2. An example <code>roleArn</code> is <code>arn:aws:iam::123456789012:role/omics-service-role-serviceRole-W8O1XMPL7QZ</code>. In this example, the Amazon Web Services account ID is <code>123456789012</code> and the role name is <code>omics-service-role-serviceRole-W8O1XMPL7QZ</code>.</p>"
         },
         "name":{
           "shape":"RunName",
@@ -10888,7 +11040,7 @@
         },
         "parameters":{
           "shape":"RunParameters",
-          "documentation":"<p>Parameters for the run. The run needs all required parameters and can include optional parameters. The run cannot include any parameters that are not defined in the parameter template. To retrieve parameters from the run, use the GetRun API operation.</p>"
+          "documentation":"<p>Parameters for the run. The run needs all required parameters and can include optional parameters. The run cannot include any parameters that are not defined in the parameter template. To retrieve parameters from the run, use the GetRun API operation. To supply the parameters in a file in S3 instead, use <code>parametersUri</code>. Specify either <code>parameters</code> or <code>parametersUri</code>, not both.</p>"
         },
         "storageCapacity":{
           "shape":"StartRunRequestStorageCapacityInteger",
@@ -10931,9 +11083,33 @@
           "shape":"NetworkingMode",
           "documentation":"<p>Optional configuration for run networking behavior. If not specified, this will default to RESTRICTED.</p>"
         },
+        "scratchStorageMode":{
+          "shape":"ScratchStorageMode",
+          "documentation":"<p>Optional configuration for enabling scratch ephemeral storage mounted at /tmp. If not specified, this will default to SHARED. This configuration is applicable only for CPU tasks. For tasks using GPUs, scratch storage is always LOCAL.</p>"
+        },
         "configurationName":{
           "shape":"ConfigurationName",
           "documentation":"<p>Optional configuration name to use for the workflow run.</p>"
+        },
+        "sessionPolicy":{
+          "shape":"SessionPolicy",
+          "documentation":"<p>Optional inline policy json for scoping down permissions via a session policy on the IAM role provided in the roleArn parameter.</p>"
+        },
+        "engineSettings":{
+          "shape":"EngineSettings",
+          "documentation":"<p>Engine-specific settings for the workflow run. Use this field to specify configuration options that are specific to the workflow engine (for example, Nextflow profiles, Nextflow runtime configuration).</p>"
+        },
+        "outputUriPrefixMode":{
+          "shape":"RunOutputUriPrefixMode",
+          "documentation":"<p>You can control the path prefixes that the service adds beneath <code>outputUri</code>. If you don't specify a value, the service uses <code>SERVICE_DEFINED</code>, which adds a run-specific prefix.</p>"
+        },
+        "requesterPaysEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the workflow run that this request starts can read inputs from Amazon S3 buckets that use Requester Pays. Your account pays the request and data transfer charges for those reads. The default is <code>false</code>.</p>"
+        },
+        "parametersUri":{
+          "shape":"RunParametersUri",
+          "documentation":"<p>The S3 URI of a JSON file that contains the run parameters. Use this field instead of <code>parameters</code> when your parameters are too large for the request. Specify either <code>parameters</code> or <code>parametersUri</code>, not both.</p> <p>Amazon Web Services HealthOmics validates the file after <code>StartRun</code> returns. If the file isn't valid, Amazon Web Services HealthOmics fails the run with the failure reason <code>INVALID_RUN_PARAMETERS</code>. For more information about permissions, limits, and other requirements, see <a href=\"https://docs.aws.amazon.com/omics/latest/dev/workflows-run-inputs.html\">Amazon Web Services HealthOmics run inputs</a> and <a href=\"https://docs.aws.amazon.com/omics/latest/dev/fixed-quotas.html\">Amazon Web Services HealthOmics service quotas</a> in the <i>Amazon Web Services HealthOmics User Guide</i>.</p>"
         }
       }
     },
@@ -11305,6 +11481,10 @@
         "instanceType":{
           "shape":"TaskInstanceType",
           "documentation":"<p> The instance type for a task.</p>"
+        },
+        "uuid":{
+          "shape":"TaskUuid",
+          "documentation":"<p>The universally unique identifier (UUID) for the workflow task.</p>"
         }
       },
       "documentation":"<p>A workflow run task.</p>"
@@ -11360,6 +11540,12 @@
     "TaskTimestamp":{
       "type":"timestamp",
       "timestampFormat":"iso8601"
+    },
+    "TaskUuid":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[\\p{L}||\\p{M}||\\p{Z}||\\p{S}||\\p{N}||\\p{P}]+"
     },
     "ThrottlingException":{
       "type":"structure",
@@ -12011,7 +12197,7 @@
       "members":{
         "message":{"shape":"String"}
       },
-      "documentation":"<p>The input fails to satisfy the constraints specified by an AWS service.</p>",
+      "documentation":"<p>The input fails to satisfy the constraints specified by an Amazon Web Services service.</p>",
       "error":{
         "httpStatusCode":400,
         "senderFault":true
@@ -12261,6 +12447,10 @@
         "subnetIds":{
           "shape":"VpcConfigSubnetIdsList",
           "documentation":"<p>List of subnet IDs. Maximum of 16 subnets allowed.</p>"
+        },
+        "vpcOwnerAccountId":{
+          "shape":"AwsAccountId",
+          "documentation":"<p>The Amazon Web Services account ID of the cross-account VPC owner for RAM-shared VPC configurations.</p>"
         }
       },
       "documentation":"<p>VPC configuration for workflow runs.</p>"
@@ -12279,6 +12469,10 @@
         "vpcId":{
           "shape":"VpcId",
           "documentation":"<p>VPC ID computed from the provided subnet IDs.</p>"
+        },
+        "vpcOwnerAccountId":{
+          "shape":"AwsAccountId",
+          "documentation":"<p>The Amazon Web Services account ID of the cross-account VPC owner for RAM-shared VPC configurations.</p>"
         }
       },
       "documentation":"<p>VPC configuration for workflow runs with computed VPC ID.</p>"
@@ -12471,6 +12665,16 @@
       "value":{"shape":"WorkflowParameter"},
       "max":2000,
       "min":1
+    },
+    "WorkflowProfileList":{
+      "type":"list",
+      "member":{"shape":"WorkflowProfileName"}
+    },
+    "WorkflowProfileName":{"type":"string"},
+    "WorkflowProfileParameterTemplates":{
+      "type":"map",
+      "key":{"shape":"WorkflowProfileName"},
+      "value":{"shape":"WorkflowParameterTemplate"}
     },
     "WorkflowRequestId":{
       "type":"string",

@@ -16,6 +16,24 @@
     "auth":["aws.auth#sigv4"]
   },
   "operations":{
+    "AssociateRepositories":{
+      "name":"AssociateRepositories",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AssociateRepositoriesRequest"},
+      "output":{"shape":"AssociateRepositoriesResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"},
+        {"shape":"AssociationAlreadyExistsException"}
+      ],
+      "documentation":"<p>Associates a repository with another repository of a different type in the same public registry, so that the Amazon ECR Public Gallery shows them side by side. One repository must be <code>FREE</code> and the other must be <code>PREMIUM</code>. Both repositories must already exist, and each repository can have at most one associated repository.</p>"
+    },
     "BatchCheckLayerAvailability":{
       "name":"BatchCheckLayerAvailability",
       "http":{
@@ -45,7 +63,8 @@
         {"shape":"ServerException"},
         {"shape":"InvalidParameterException"},
         {"shape":"RepositoryNotFoundException"},
-        {"shape":"UnsupportedCommandException"}
+        {"shape":"UnsupportedCommandException"},
+        {"shape":"DeletionNotAllowedException"}
       ],
       "documentation":"<p>Deletes a list of specified images that are within a repository in a public registry. Images are specified with either an <code>imageTag</code> or <code>imageDigest</code>.</p> <p>You can remove a tag from an image by specifying the image's tag in your request. When you remove the last tag from an image, the image is deleted from your repository.</p> <p>You can completely delete an image (and all of its tags) by specifying the digest of the image in your request.</p>"
     },
@@ -71,6 +90,26 @@
       ],
       "documentation":"<p>Informs Amazon ECR that the image layer upload is complete for a specified public registry, repository name, and upload ID. You can optionally provide a <code>sha256</code> digest of the image layer for data validation purposes.</p> <p>When an image is pushed, the CompleteLayerUpload API is called once for each new image layer to verify that the upload is complete.</p> <note> <p>This operation is used by the Amazon ECR proxy and is not generally used by customers for pulling and pushing images. In most cases, you should use the <code>docker</code> CLI to pull, tag, and push images.</p> </note>"
     },
+    "CreatePremiumRepository":{
+      "name":"CreatePremiumRepository",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreatePremiumRepositoryRequest"},
+      "output":{"shape":"CreatePremiumRepositoryResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"InvalidTagParameterException"},
+        {"shape":"TooManyTagsException"},
+        {"shape":"RepositoryAlreadyExistsException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"UnsupportedCommandException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Creates a premium repository in a public registry for paid content that's sold through Amazon Web Services Marketplace. Your registry must be verified and have an approved custom registry alias; otherwise, the request fails with <code>ValidationException</code>. The repository starts in the <code>DRAFT</code> state, and you make it available with <code>SetRepositoryState</code>.</p>"
+    },
     "CreateRepository":{
       "name":"CreateRepository",
       "http":{
@@ -88,7 +127,43 @@
         {"shape":"LimitExceededException"},
         {"shape":"UnsupportedCommandException"}
       ],
-      "documentation":"<p>Creates a repository in a public registry. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/userguide/Repositories.html\">Amazon ECR repositories</a> in the <i>Amazon Elastic Container Registry User Guide</i>.</p>"
+      "documentation":"<p>Creates a repository in a public registry. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/public/public-repositories.html\">Public repositories</a> in the <i>Amazon Elastic Container Registry Public User Guide</i>.</p>"
+    },
+    "DeletePremiumRepository":{
+      "name":"DeletePremiumRepository",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeletePremiumRepositoryRequest"},
+      "output":{"shape":"DeletePremiumRepositoryResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"RepositoryNotEmptyException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Deletes a premium repository in a public registry. The repository must be empty before you can delete it. While the repository is in the <code>DRAFT</code> state, you can remove images with <code>BatchDeleteImage</code>; after it leaves the <code>DRAFT</code> state, deprecate images with <code>SetImageStatus</code>.</p>"
+    },
+    "DeletePremiumRepositoryPolicy":{
+      "name":"DeletePremiumRepositoryPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeletePremiumRepositoryPolicyRequest"},
+      "output":{"shape":"DeletePremiumRepositoryPolicyResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"RepositoryPolicyNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Deletes the repository policy that's associated with the specified premium repository.</p>"
     },
     "DeleteRepository":{
       "name":"DeleteRepository",
@@ -124,6 +199,79 @@
       ],
       "documentation":"<p>Deletes the repository policy that's associated with the specified repository.</p>"
     },
+    "DescribeEntitledImageTags":{
+      "name":"DescribeEntitledImageTags",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeEntitledImageTagsRequest"},
+      "output":{"shape":"DescribeEntitledImageTagsResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"EntitlementNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Returns the image tag details for a premium repository that you're entitled to through an Amazon Web Services Marketplace purchase.</p>",
+      "readonly":true
+    },
+    "DescribeEntitledImages":{
+      "name":"DescribeEntitledImages",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeEntitledImagesRequest"},
+      "output":{"shape":"DescribeEntitledImagesResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"EntitlementNotFoundException"},
+        {"shape":"ImageNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Returns metadata about the images in a premium repository that you're entitled to through an Amazon Web Services Marketplace purchase.</p>",
+      "readonly":true
+    },
+    "DescribeEntitledRepositories":{
+      "name":"DescribeEntitledRepositories",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeEntitledRepositoriesRequest"},
+      "output":{"shape":"DescribeEntitledRepositoriesResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Returns the premium repositories that you're entitled to through your active Amazon Web Services Marketplace purchases. Amazon ECR looks up your purchases by calling the Amazon Web Services Marketplace <code>SearchAgreements</code> operation on your behalf, so you need permission for the <code>aws-marketplace:SearchAgreements</code> action in addition to <code>ecr-public:DescribeEntitledRepositories</code>.</p>",
+      "readonly":true
+    },
+    "DescribeImageScanFindings":{
+      "name":"DescribeImageScanFindings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeImageScanFindingsRequest"},
+      "output":{"shape":"DescribeImageScanFindingsResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"ImageNotFoundException"},
+        {"shape":"ScanNotFoundException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the scan status and vulnerability findings for an image in a premium repository. Images in premium repositories are scanned automatically when they're pushed, and are rescanned as new vulnerabilities are published. Image scanning isn't currently supported for free repositories.</p>",
+      "readonly":true
+    },
     "DescribeImageTags":{
       "name":"DescribeImageTags",
       "http":{
@@ -155,7 +303,25 @@
         {"shape":"ImageNotFoundException"},
         {"shape":"UnsupportedCommandException"}
       ],
-      "documentation":"<p>Returns metadata that's related to the images in a repository in a public registry.</p> <note> <p>Beginning with Docker version 1.9, the Docker client compresses image layers before pushing them to a V2 Docker registry. The output of the <code>docker images</code> command shows the uncompressed image size. Therefore, it might return a larger image size than the image sizes that are returned by <a>DescribeImages</a>.</p> </note>"
+      "documentation":"<p>Returns metadata that's related to the images in a repository in a public registry.</p> <note> <p>Beginning with Docker version 1.9, the Docker client compresses image layers before pushing them to a V2 Docker registry. The output of the <code>docker images</code> command shows the uncompressed image size. Therefore, it might return a larger image size than the image sizes that are returned by <code>DescribeImages</code>.</p> </note>"
+    },
+    "DescribePremiumRepositories":{
+      "name":"DescribePremiumRepositories",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribePremiumRepositoriesRequest"},
+      "output":{"shape":"DescribePremiumRepositoriesResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Describes the premium repositories in a public registry, including their Amazon Web Services Marketplace products, associated repositories, and state. Repositories in the <code>DRAFT</code>, <code>AVAILABLE</code>, and <code>HIDDEN</code> states are returned.</p>",
+      "readonly":true
     },
     "DescribeRegistries":{
       "name":"DescribeRegistries",
@@ -188,6 +354,24 @@
       ],
       "documentation":"<p>Describes repositories that are in a public registry.</p>"
     },
+    "DisassociateRepositories":{
+      "name":"DisassociateRepositories",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DisassociateRepositoriesRequest"},
+      "output":{"shape":"DisassociateRepositoriesResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"},
+        {"shape":"AssociationNotFoundException"}
+      ],
+      "documentation":"<p>Removes the association between two repositories in a public registry. One repository must be <code>FREE</code> and the other must be <code>PREMIUM</code>.</p>"
+    },
     "GetAuthorizationToken":{
       "name":"GetAuthorizationToken",
       "http":{
@@ -202,6 +386,62 @@
         {"shape":"UnsupportedCommandException"}
       ],
       "documentation":"<p>Retrieves an authorization token. An authorization token represents your IAM authentication credentials. You can use it to access any Amazon ECR registry that your IAM principal has access to. The authorization token is valid for 12 hours. This API requires the <code>ecr-public:GetAuthorizationToken</code> and <code>sts:GetServiceBearerToken</code> permissions.</p>"
+    },
+    "GetDownloadUrlForPublisherReport":{
+      "name":"GetDownloadUrlForPublisherReport",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetDownloadUrlForPublisherReportRequest"},
+      "output":{"shape":"GetDownloadUrlForPublisherReportResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"PublisherReportNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Returns a URL that you can use to download a publisher report as a compressed CSV file. You can download only reports for your own account. Use <code>ListPublisherReports</code> to get the report IDs.</p>",
+      "readonly":true
+    },
+    "GetPremiumRepositoryCatalogData":{
+      "name":"GetPremiumRepositoryCatalogData",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetPremiumRepositoryCatalogDataRequest"},
+      "output":{"shape":"GetPremiumRepositoryCatalogDataResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryCatalogDataNotFoundException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Retrieves the catalog data that's associated with a premium repository.</p>",
+      "readonly":true
+    },
+    "GetPremiumRepositoryPolicy":{
+      "name":"GetPremiumRepositoryPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetPremiumRepositoryPolicyRequest"},
+      "output":{"shape":"GetPremiumRepositoryPolicyResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"RepositoryPolicyNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Retrieves the repository policy for the specified premium repository.</p>",
+      "readonly":true
     },
     "GetRegistryCatalogData":{
       "name":"GetRegistryCatalogData",
@@ -268,6 +508,23 @@
       ],
       "documentation":"<p>Notifies Amazon ECR that you intend to upload an image layer.</p> <p>When an image is pushed, the InitiateLayerUpload API is called once for each image layer that hasn't already been uploaded. Whether an image layer uploads is determined by the BatchCheckLayerAvailability API action.</p> <note> <p>This operation is used by the Amazon ECR proxy and is not generally used by customers for pulling and pushing images. In most cases, you should use the <code>docker</code> CLI to pull, tag, and push images.</p> </note>"
     },
+    "ListPublisherReports":{
+      "name":"ListPublisherReports",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListPublisherReportsRequest"},
+      "output":{"shape":"ListPublisherReportsResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Lists the publisher reports for your public registry that were created in the last 365 days. Each report is a compressed CSV file. Reports include images in your premium repositories and in free repositories that are associated with a premium repository.</p>",
+      "readonly":true
+    },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
       "http":{
@@ -303,9 +560,45 @@
         {"shape":"ImageTagAlreadyExistsException"},
         {"shape":"ImageDigestDoesNotMatchException"},
         {"shape":"RegistryNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
         {"shape":"UnsupportedCommandException"}
       ],
       "documentation":"<p>Creates or updates the image manifest and tags that are associated with an image.</p> <p>When an image is pushed and all new image layers have been uploaded, the PutImage API is called once to create or update the image manifest and the tags that are associated with the image.</p> <note> <p>This operation is used by the Amazon ECR proxy and is not generally used by customers for pulling and pushing images. In most cases, you should use the <code>docker</code> CLI to pull, tag, and push images.</p> </note>"
+    },
+    "PutPremiumRepositoryCatalogData":{
+      "name":"PutPremiumRepositoryCatalogData",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutPremiumRepositoryCatalogDataRequest"},
+      "output":{"shape":"PutPremiumRepositoryCatalogDataResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Updates the catalog data for a premium repository. Fields that you include replace the stored values, and fields that you leave out aren't changed. A premium repository is listed in the Amazon ECR Public Gallery when it's <code>AVAILABLE</code> and at least one of its Amazon Web Services Marketplace products is public.</p>"
+    },
+    "PutPremiumRepositoryProducts":{
+      "name":"PutPremiumRepositoryProducts",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutPremiumRepositoryProductsRequest"},
+      "output":{"shape":"PutPremiumRepositoryProductsResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Replaces the list of Amazon Web Services Marketplace products for a premium repository. You must specify the full list of products, from one to five. To add a product, include it with the existing products.</p> <p>You can remove a product only while the repository is in the <code>DRAFT</code> state. After the repository leaves the <code>DRAFT</code> state, you can only add products. A request that leaves out an existing product fails with <code>InvalidParameterException</code>.</p>"
     },
     "PutRegistryCatalogData":{
       "name":"PutRegistryCatalogData",
@@ -338,6 +631,42 @@
       ],
       "documentation":"<p>Creates or updates the catalog data for a repository in a public registry.</p>"
     },
+    "SetImageStatus":{
+      "name":"SetImageStatus",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SetImageStatusRequest"},
+      "output":{"shape":"SetImageStatusResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"ImageNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Sets the status of an image in a premium repository to <code>ACTIVE</code> or <code>DEPRECATED</code>. When you deprecate an image, Amazon ECR deletes it after the deprecation period ends. You can't use this operation while the repository is in the <code>DRAFT</code> state.</p>"
+    },
+    "SetPremiumRepositoryPolicy":{
+      "name":"SetPremiumRepositoryPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SetPremiumRepositoryPolicyRequest"},
+      "output":{"shape":"SetPremiumRepositoryPolicyResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Applies a repository policy to the specified premium repository to control access permissions. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/public/public-repository-policies.html\">Amazon ECR repository policies</a> in the <i>Amazon Elastic Container Registry Public User Guide</i>.</p>"
+    },
     "SetRepositoryPolicy":{
       "name":"SetRepositoryPolicy",
       "http":{
@@ -352,7 +681,24 @@
         {"shape":"RepositoryNotFoundException"},
         {"shape":"UnsupportedCommandException"}
       ],
-      "documentation":"<p>Applies a repository policy to the specified public repository to control access permissions. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policies.html\">Amazon ECR Repository Policies</a> in the <i>Amazon Elastic Container Registry User Guide</i>.</p>"
+      "documentation":"<p>Applies a repository policy to the specified public repository to control access permissions. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/public/public-repository-policies.html\">Amazon ECR repository policies</a> in the <i>Amazon Elastic Container Registry Public User Guide</i>.</p>"
+    },
+    "SetRepositoryState":{
+      "name":"SetRepositoryState",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SetRepositoryStateRequest"},
+      "output":{"shape":"SetRepositoryStateResponse"},
+      "errors":[
+        {"shape":"ServerException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RepositoryNotFoundException"},
+        {"shape":"UnsupportedCommandException"}
+      ],
+      "documentation":"<p>Sets the state of a premium repository. Use the state to control whether the repository is shown in the Amazon ECR Public Gallery. A premium repository is listed in the Amazon ECR Public Gallery when it's <code>AVAILABLE</code> and at least one of its Amazon Web Services Marketplace products is public.</p>"
     },
     "TagResource":{
       "name":"TagResource",
@@ -416,6 +762,7 @@
       "type":"string",
       "max":25600
     },
+    "Arch":{"type":"string"},
     "Architecture":{
       "type":"string",
       "max":50,
@@ -431,6 +778,105 @@
       "max":2048,
       "min":1
     },
+    "AssociateRepositoriesRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "repositoryType",
+        "associatedRepositoryName",
+        "associatedRepositoryType"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the repositories to associate. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the source repository.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the source repository. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        },
+        "associatedRepositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository to associate with the source repository.</p>"
+        },
+        "associatedRepositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository to associate with the source repository. This must be different from the type of the source repository. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        }
+      }
+    },
+    "AssociateRepositoriesResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the source repository.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the source repository.</p>"
+        },
+        "associatedRepositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository that's associated with the source repository.</p>"
+        },
+        "associatedRepositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository that's associated with the source repository.</p>"
+        }
+      }
+    },
+    "AssociatedRepository":{
+      "type":"structure",
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the associated repository.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the associated repository.</p>"
+        }
+      },
+      "documentation":"<p>An object that identifies a repository that's associated with another repository.</p>"
+    },
+    "AssociatedRepositoryList":{
+      "type":"list",
+      "member":{"shape":"AssociatedRepository"},
+      "max":1,
+      "min":0
+    },
+    "AssociationAlreadyExistsException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>One of the specified repositories is already associated with another repository. A repository can have only one associated repository. Use <code>DisassociateRepositories</code> to remove the existing association, then try again.</p>",
+      "exception":true
+    },
+    "AssociationNotFoundException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The specified repositories aren't associated. Check the repository names and types, and use <code>DescribePremiumRepositories</code> or <code>DescribeRepositories</code> to check the current association.</p>",
+      "exception":true
+    },
+    "Author":{"type":"string"},
     "AuthorizationData":{
       "type":"structure",
       "members":{
@@ -445,10 +891,16 @@
       },
       "documentation":"<p>An authorization token data object that corresponds to a public registry.</p>"
     },
+    "BadgeList":{
+      "type":"list",
+      "member":{"shape":"RepositoryBadge"},
+      "max":5
+    },
     "Base64":{
       "type":"string",
       "pattern":"^\\S+$"
     },
+    "BaseScore":{"type":"double"},
     "BatchCheckLayerAvailabilityRequest":{
       "type":"structure",
       "required":[
@@ -463,6 +915,10 @@
         "repositoryName":{
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository that's associated with the image layers to check.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
         },
         "layerDigests":{
           "shape":"BatchedOperationLayerDigestList",
@@ -498,6 +954,10 @@
           "shape":"RepositoryName",
           "documentation":"<p>The repository in a public registry that contains the image to delete.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        },
         "imageIds":{
           "shape":"ImageIdentifierList",
           "documentation":"<p>A list of image ID references that correspond to images to delete. The format of the <code>imageIds</code> reference is <code>imageTag=tag</code> or <code>imageDigest=digest</code>.</p>"
@@ -528,6 +988,11 @@
       "max":100,
       "min":1
     },
+    "CategoryList":{
+      "type":"list",
+      "member":{"shape":"RepositoryCategory"},
+      "max":3
+    },
     "CompleteLayerUploadRequest":{
       "type":"structure",
       "required":[
@@ -544,9 +1009,13 @@
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository in a public registry to associate with the image layer.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        },
         "uploadId":{
           "shape":"UploadId",
-          "documentation":"<p>The upload ID from a previous <a>InitiateLayerUpload</a> operation to associate with the image layer.</p>"
+          "documentation":"<p>The upload ID from a previous <code>InitiateLayerUpload</code> operation to associate with the image layer.</p>"
         },
         "layerDigests":{
           "shape":"LayerDigestList",
@@ -565,6 +1034,10 @@
           "shape":"RepositoryName",
           "documentation":"<p>The repository name that's associated with the request.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository.</p>"
+        },
         "uploadId":{
           "shape":"UploadId",
           "documentation":"<p>The upload ID that's associated with the layer.</p>"
@@ -572,6 +1045,93 @@
         "layerDigest":{
           "shape":"LayerDigest",
           "documentation":"<p>The <code>sha256</code> digest of the image layer.</p>"
+        }
+      }
+    },
+    "ConflictException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>Another operation is in progress on the same resource. Wait and then retry the request.</p>",
+      "exception":true
+    },
+    "ContainerImageDetails":{
+      "type":"structure",
+      "members":{
+        "architecture":{
+          "shape":"Arch",
+          "documentation":"<p>The architecture of the image.</p>"
+        },
+        "author":{
+          "shape":"Author",
+          "documentation":"<p>The image author.</p>"
+        },
+        "imageHash":{
+          "shape":"ImageDigest",
+          "documentation":"<p>The digest of the image.</p>"
+        },
+        "imageTags":{
+          "shape":"ImageTagsList",
+          "documentation":"<p>The image tags that are associated with the image.</p>"
+        },
+        "platform":{
+          "shape":"Platform",
+          "documentation":"<p>The platform of the image.</p>"
+        },
+        "pushedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time the image was pushed.</p>"
+        },
+        "registry":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry that the image is in.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository that the image is in.</p>"
+        }
+      },
+      "documentation":"<p>An object that contains details about the container image involved in a finding.</p>"
+    },
+    "CreatePremiumRepositoryRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "marketplaceProducts"
+      ],
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name to use for the premium repository. You can specify the name on its own (for example <code>nginx-web-app</code>) or prepend a namespace to group the repository into a category (for example <code>project-a/nginx-web-app</code>). You can give a premium repository the same name as a free repository in the same registry.</p>"
+        },
+        "catalogData":{
+          "shape":"RepositoryCatalogDataInput",
+          "documentation":"<p>The details about the premium repository that are publicly visible in the Amazon ECR Public Gallery. A premium repository is listed in the Amazon ECR Public Gallery when it's <code>AVAILABLE</code> and at least one of its Amazon Web Services Marketplace products is public.</p>"
+        },
+        "marketplaceProducts":{
+          "shape":"MarketplaceProductIdList",
+          "documentation":"<p>The list of Amazon Web Services Marketplace product IDs for the premium repository. You can specify from one to five product IDs. Your account must own each product, and each product must have an Amazon ECR Public Premium delivery option. You can't specify the same product ID more than once.</p>"
+        },
+        "tags":{
+          "shape":"TagList",
+          "documentation":"<p>The metadata that you apply to the premium repository to help categorize and organize your repositories. Each tag consists of a key and an optional value. You define both of them. Tag keys can have a maximum character length of 128 characters, and tag values can have a maximum length of 256 characters.</p>"
+        }
+      }
+    },
+    "CreatePremiumRepositoryResponse":{
+      "type":"structure",
+      "members":{
+        "premiumRepository":{
+          "shape":"PremiumRepository",
+          "documentation":"<p>The premium repository that was created.</p>"
+        },
+        "catalogData":{
+          "shape":"RepositoryCatalogData",
+          "documentation":"<p>The catalog data for the premium repository that was created.</p>"
         }
       }
     },
@@ -600,11 +1160,139 @@
           "shape":"Repository",
           "documentation":"<p>The repository that was created.</p>"
         },
-        "catalogData":{"shape":"RepositoryCatalogData"}
+        "catalogData":{
+          "shape":"RepositoryCatalogData",
+          "documentation":"<p>The catalog data for the repository that was created.</p>"
+        }
       }
     },
     "CreationTimestamp":{"type":"timestamp"},
+    "CvssScore":{
+      "type":"structure",
+      "members":{
+        "baseScore":{
+          "shape":"BaseScore",
+          "documentation":"<p>The base CVSS score that's used for the finding.</p>"
+        },
+        "scoringVector":{
+          "shape":"ScoringVector",
+          "documentation":"<p>The vector string of the CVSS score.</p>"
+        },
+        "source":{
+          "shape":"Source",
+          "documentation":"<p>The source of the CVSS score.</p>"
+        },
+        "version":{
+          "shape":"Version",
+          "documentation":"<p>The version of CVSS that's used for the score.</p>"
+        }
+      },
+      "documentation":"<p>Contains a CVSS score for a finding, including the base score, scoring vector, CVSS version, and the source of the score.</p>"
+    },
+    "CvssScoreAdjustment":{
+      "type":"structure",
+      "members":{
+        "metric":{
+          "shape":"Metric",
+          "documentation":"<p>The metric that was used to adjust the CVSS score.</p>"
+        },
+        "reason":{
+          "shape":"Reason",
+          "documentation":"<p>The reason that the CVSS score was adjusted.</p>"
+        }
+      },
+      "documentation":"<p>Details about an adjustment that Amazon Inspector made to the CVSS score of a finding.</p>"
+    },
+    "CvssScoreAdjustmentList":{
+      "type":"list",
+      "member":{"shape":"CvssScoreAdjustment"}
+    },
+    "CvssScoreDetails":{
+      "type":"structure",
+      "members":{
+        "adjustments":{
+          "shape":"CvssScoreAdjustmentList",
+          "documentation":"<p>An object that contains details about the adjustments to the CVSS score.</p>"
+        },
+        "score":{
+          "shape":"Score",
+          "documentation":"<p>The CVSS score.</p>"
+        },
+        "scoreSource":{
+          "shape":"Source",
+          "documentation":"<p>The source of the CVSS data.</p>"
+        },
+        "scoringVector":{
+          "shape":"ScoringVector",
+          "documentation":"<p>The vector for the CVSS score.</p>"
+        },
+        "version":{
+          "shape":"Version",
+          "documentation":"<p>The CVSS version that's used in scoring.</p>"
+        }
+      },
+      "documentation":"<p>Contains the CVSS score that Amazon Inspector used for a finding, including its scoring vector, version, source, and any adjustments.</p>"
+    },
+    "CvssScoreList":{
+      "type":"list",
+      "member":{"shape":"CvssScore"}
+    },
+    "Date":{"type":"timestamp"},
     "DefaultRegistryAliasFlag":{"type":"boolean"},
+    "DeletePremiumRepositoryPolicyRequest":{
+      "type":"structure",
+      "required":["repositoryName"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository policy to delete. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository that's associated with the repository policy to delete.</p>"
+        }
+      }
+    },
+    "DeletePremiumRepositoryPolicyResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The premium repository name that's associated with the request.</p>"
+        },
+        "policyText":{
+          "shape":"RepositoryPolicyText",
+          "documentation":"<p>The JSON repository policy that was deleted from the premium repository.</p>"
+        }
+      }
+    },
+    "DeletePremiumRepositoryRequest":{
+      "type":"structure",
+      "required":["repositoryName"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository to delete. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository to delete.</p>"
+        }
+      }
+    },
+    "DeletePremiumRepositoryResponse":{
+      "type":"structure",
+      "members":{
+        "premiumRepository":{
+          "shape":"PremiumRepository",
+          "documentation":"<p>The premium repository that was deleted. Only the <code>registryId</code>, <code>repositoryName</code>, <code>repositoryArn</code>, <code>repositoryUri</code>, and <code>createdAt</code> fields are returned.</p>"
+        }
+      }
+    },
     "DeleteRepositoryPolicyRequest":{
       "type":"structure",
       "required":["repositoryName"],
@@ -663,6 +1351,210 @@
         }
       }
     },
+    "DeletionNotAllowedException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>You can't delete this image directly because the premium repository is no longer in the <code>DRAFT</code> state. To remove the image, use <code>SetImageStatus</code> to deprecate it.</p>",
+      "exception":true
+    },
+    "DeprecationPeriodDays":{
+      "type":"integer",
+      "max":365,
+      "min":90
+    },
+    "DescribeEntitledImageTagsRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "registryAlias"
+      ],
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository that contains the image tags to describe.</p>"
+        },
+        "registryAlias":{
+          "shape":"RegistryAliasName",
+          "documentation":"<p>The registry alias of the publisher that owns the premium repository. The alias is the first part of the premium repository URI.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value that's returned from a previous paginated <code>DescribeEntitledImageTags</code> request where you used <code>maxResults</code> and the results exceeded the value of that parameter. Pagination continues from the end of the previous results that returned the <code>nextToken</code> value. If there are no more results to return, this value is <code>null</code>.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results that <code>DescribeEntitledImageTags</code> returns in paginated output. When you use this parameter, <code>DescribeEntitledImageTags</code> returns only <code>maxResults</code> results in a single page along with a <code>nextToken</code> response element. To see the remaining results, send another <code>DescribeEntitledImageTags</code> request with the returned <code>nextToken</code> value. You can specify a value between 1 and 1000. If you don't use this parameter, <code>DescribeEntitledImageTags</code> returns up to 100 results and a <code>nextToken</code> value, if applicable.</p>"
+        }
+      }
+    },
+    "DescribeEntitledImageTagsResponse":{
+      "type":"structure",
+      "required":["imageTagDetails"],
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository that's associated with the request.</p>"
+        },
+        "registryAlias":{
+          "shape":"RegistryAliasName",
+          "documentation":"<p>The registry alias that's associated with the request.</p>"
+        },
+        "imageTagDetails":{
+          "shape":"EntitledImageTagDetailList",
+          "documentation":"<p>The image tag details for the images in the premium repository.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>DescribeEntitledImageTags</code> request. When the results of a <code>DescribeEntitledImageTags</code> request exceed <code>maxResults</code>, you can use this value to retrieve the next page of results. If there are no more results to return, this value is <code>null</code>.</p>"
+        }
+      }
+    },
+    "DescribeEntitledImagesRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "registryAlias"
+      ],
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository that contains the images to describe.</p>"
+        },
+        "registryAlias":{
+          "shape":"RegistryAliasName",
+          "documentation":"<p>The registry alias of the publisher that owns the premium repository. The alias is the first part of the premium repository URI.</p>"
+        },
+        "imageIds":{
+          "shape":"ImageIdentifierList",
+          "documentation":"<p>The list of image IDs for the requested premium repository. If you specify images with <code>imageIds</code>, you can't use <code>maxResults</code> or <code>nextToken</code>.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value that's returned from a previous paginated <code>DescribeEntitledImages</code> request where you used <code>maxResults</code> and the results exceeded the value of that parameter. Pagination continues from the end of the previous results that returned the <code>nextToken</code> value. If there are no more results to return, this value is <code>null</code>.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results that <code>DescribeEntitledImages</code> returns in paginated output. When you use this parameter, <code>DescribeEntitledImages</code> returns only <code>maxResults</code> results in a single page along with a <code>nextToken</code> response element. To see the remaining results, send another <code>DescribeEntitledImages</code> request with the returned <code>nextToken</code> value. You can specify a value between 1 and 1000. If you don't use this parameter, <code>DescribeEntitledImages</code> returns up to 100 results and a <code>nextToken</code> value, if applicable.</p>"
+        }
+      }
+    },
+    "DescribeEntitledImagesResponse":{
+      "type":"structure",
+      "required":["imageDetails"],
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository that's associated with the request.</p>"
+        },
+        "registryAlias":{
+          "shape":"RegistryAliasName",
+          "documentation":"<p>The registry alias that's associated with the request.</p>"
+        },
+        "imageDetails":{
+          "shape":"EntitledImageDetailList",
+          "documentation":"<p>A list of <code>EntitledImageDetail</code> objects that contain data about the images.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>DescribeEntitledImages</code> request. When the results of a <code>DescribeEntitledImages</code> request exceed <code>maxResults</code>, you can use this value to retrieve the next page of results. If there are no more results to return, this value is <code>null</code>.</p>"
+        }
+      }
+    },
+    "DescribeEntitledRepositoriesRequest":{
+      "type":"structure",
+      "members":{
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value that's returned from a previous paginated <code>DescribeEntitledRepositories</code> request. Pagination continues from the end of the previous results. A <code>nextToken</code> is valid only for the account that received it. If the request fails with <code>InvalidParameterException</code> because the token no longer matches, start again without a <code>nextToken</code>.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results that <code>DescribeEntitledRepositories</code> returns in paginated output. You can specify a value between 1 and 1000. If you don't use this parameter, <code>DescribeEntitledRepositories</code> returns up to 100 results. A page can contain fewer than <code>maxResults</code> results, or none, and still return a <code>nextToken</code>. Keep sending requests until <code>nextToken</code> is <code>null</code>.</p>"
+        }
+      }
+    },
+    "DescribeEntitledRepositoriesResponse":{
+      "type":"structure",
+      "required":["repositories"],
+      "members":{
+        "repositories":{
+          "shape":"EntitledRepositoryList",
+          "documentation":"<p>A list of premium repositories that you're entitled to. Each entry is a repository and product pair. A repository that you can access through more than one product appears once for each product, and the same pair can appear on more than one page. Group entries by <code>repositoryArn</code>.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>DescribeEntitledRepositories</code> request. When the results of a <code>DescribeEntitledRepositories</code> request exceed <code>maxResults</code>, you can use this value to retrieve the next page of results. If there are no more results to return, this value is <code>null</code>.</p>"
+        }
+      }
+    },
+    "DescribeImageScanFindingsRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "imageId"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the repository where the image is. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The repository that contains the image to describe scan findings for.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. Currently, image scanning is supported only for premium repositories, so you must specify <code>PREMIUM</code>. If you don't specify a type, Amazon ECR uses <code>FREE</code>, and the request fails with <code>ValidationException</code>.</p>"
+        },
+        "imageId":{
+          "shape":"ImageIdentifier",
+          "documentation":"<p>The image ID of the image to describe scan findings for.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value that's returned from a previous paginated <code>DescribeImageScanFindings</code> request where you used <code>maxResults</code> and the results exceeded the value of that parameter. Pagination continues from the end of the previous results that returned the <code>nextToken</code> value. If there are no more results to return, this value is <code>null</code>.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        },
+        "maxResults":{
+          "shape":"HundredMaxResults",
+          "documentation":"<p>The maximum number of results that <code>DescribeImageScanFindings</code> returns in paginated output. When you use this parameter, <code>DescribeImageScanFindings</code> returns only <code>maxResults</code> results in a single page along with a <code>nextToken</code> response element. To see the remaining results, send another <code>DescribeImageScanFindings</code> request with the returned <code>nextToken</code> value. You can specify a value between 1 and 100. If you don't use this parameter, <code>DescribeImageScanFindings</code> returns up to 100 results and a <code>nextToken</code> value, if applicable.</p>"
+        }
+      }
+    },
+    "DescribeImageScanFindingsResponse":{
+      "type":"structure",
+      "required":["imageScanStatus"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The repository name that's associated with the request.</p>"
+        },
+        "imageId":{
+          "shape":"ImageIdentifier",
+          "documentation":"<p>The image ID that's associated with the request.</p>"
+        },
+        "imageScanStatus":{
+          "shape":"ImageScanStatus",
+          "documentation":"<p>The current state of the scan.</p>"
+        },
+        "imageScanFindings":{
+          "shape":"ImageScanFindings",
+          "documentation":"<p>The information about the last completed image scan.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>DescribeImageScanFindings</code> request. When the results of a <code>DescribeImageScanFindings</code> request exceed <code>maxResults</code>, you can use this value to retrieve the next page of results. If there are no more results to return, this value is <code>null</code>.</p>"
+        }
+      }
+    },
     "DescribeImageTagsRequest":{
       "type":"structure",
       "required":["repositoryName"],
@@ -674,6 +1566,10 @@
         "repositoryName":{
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository that contains the image tag details to describe.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
         },
         "nextToken":{
           "shape":"NextToken",
@@ -710,6 +1606,10 @@
           "shape":"RepositoryName",
           "documentation":"<p>The repository that contains the images to describe.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        },
         "imageIds":{
           "shape":"ImageIdentifierList",
           "documentation":"<p>The list of image IDs for the requested repository.</p>"
@@ -729,11 +1629,46 @@
       "members":{
         "imageDetails":{
           "shape":"ImageDetailList",
-          "documentation":"<p>A list of <a>ImageDetail</a> objects that contain data about the image.</p>"
+          "documentation":"<p>A list of <code>ImageDetail</code> objects that contain data about the image.</p>"
         },
         "nextToken":{
           "shape":"NextToken",
           "documentation":"<p>The <code>nextToken</code> value to include in a future <code>DescribeImages</code> request. When the results of a <code>DescribeImages</code> request exceed <code>maxResults</code>, you can use this value to retrieve the next page of results. If there are no more results to return, this value is <code>null</code>.</p>"
+        }
+      }
+    },
+    "DescribePremiumRepositoriesRequest":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repositories to describe. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryNames":{
+          "shape":"RepositoryNameList",
+          "documentation":"<p>The names of the premium repositories to describe. If this parameter isn't specified, all premium repositories in the registry are described. If you specify repository names, you can't use <code>maxResults</code> or <code>nextToken</code>.</p>"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results that <code>DescribePremiumRepositories</code> returns in paginated output. When you use this parameter, <code>DescribePremiumRepositories</code> returns only <code>maxResults</code> results in a single page along with a <code>nextToken</code> response element. To see the remaining results, send another <code>DescribePremiumRepositories</code> request with the returned <code>nextToken</code> value. You can specify a value between 1 and 1000. If you don't use this parameter, <code>DescribePremiumRepositories</code> returns up to 100 results and a <code>nextToken</code> value, if applicable.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value that's returned from a previous paginated <code>DescribePremiumRepositories</code> request where you used <code>maxResults</code> and the results exceeded the value of that parameter. Pagination continues from the end of the previous results that returned the <code>nextToken</code> value. If there are no more results to return, this value is <code>null</code>.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        }
+      }
+    },
+    "DescribePremiumRepositoriesResponse":{
+      "type":"structure",
+      "required":["repositories"],
+      "members":{
+        "repositories":{
+          "shape":"PremiumRepositoryList",
+          "documentation":"<p>A list of premium repository objects that describe the premium repositories.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>DescribePremiumRepositories</code> request. When the results of a <code>DescribePremiumRepositories</code> request exceed <code>maxResults</code>, you can use this value to retrieve the next page of results. If there are no more results to return, this value is <code>null</code>.</p>"
         }
       }
     },
@@ -798,6 +1733,62 @@
         }
       }
     },
+    "DisassociateRepositoriesRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "repositoryType",
+        "associatedRepositoryName",
+        "associatedRepositoryType"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the repositories to disassociate. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the source repository.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the source repository. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        },
+        "associatedRepositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository to disassociate from the source repository.</p>"
+        },
+        "associatedRepositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository to disassociate from the source repository. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        }
+      }
+    },
+    "DisassociateRepositoriesResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the source repository.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the source repository.</p>"
+        },
+        "associatedRepositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository that was disassociated from the source repository.</p>"
+        },
+        "associatedRepositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository that was disassociated from the source repository.</p>"
+        }
+      }
+    },
     "EmptyUploadException":{
       "type":"structure",
       "members":{
@@ -806,8 +1797,166 @@
       "documentation":"<p>The specified layer upload doesn't contain any layer parts.</p>",
       "exception":true
     },
+    "EntitledImageDetail":{
+      "type":"structure",
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository where this image belongs.</p>"
+        },
+        "imageDigest":{
+          "shape":"ImageDigest",
+          "documentation":"<p>The <code>sha256</code> digest of the image manifest.</p>"
+        },
+        "imageTags":{
+          "shape":"ImageTagList",
+          "documentation":"<p>The list of tags that's associated with this image.</p>"
+        },
+        "imageSizeInBytes":{
+          "shape":"ImageSizeInBytes",
+          "documentation":"<p>The size, in bytes, of the image in the repository. If the image is a manifest list, this is the max size of all manifests in the list.</p>"
+        },
+        "imagePushedAt":{
+          "shape":"PushTimestamp",
+          "documentation":"<p>The date and time that the image was pushed to the repository.</p>"
+        },
+        "imageManifestMediaType":{
+          "shape":"MediaType",
+          "documentation":"<p>The media type of the image manifest.</p>"
+        },
+        "artifactMediaType":{
+          "shape":"MediaType",
+          "documentation":"<p>The artifact media type of the image.</p>"
+        },
+        "imageStatus":{
+          "shape":"ImageStatus",
+          "documentation":"<p>The status of the image. Valid values:</p> <ul> <li> <p> <code>ACTIVE</code>: The image isn't scheduled for deletion.</p> </li> <li> <p> <code>DEPRECATED</code>: The image is scheduled for deletion. Entitled buyers can still pull it until it's deleted.</p> </li> </ul>"
+        },
+        "scheduledDeletionAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the deprecated image is scheduled for deletion. This is the time of the <code>SetImageStatus</code> request plus the deprecation period. Amazon ECR deletes the image within 24 hours after this time. Amazon ECR returns this value only when the image status is <code>DEPRECATED</code>.</p>"
+        }
+      },
+      "documentation":"<p>An object that describes an image in a premium repository that you're entitled to. It's returned by a <code>DescribeEntitledImages</code> operation.</p>"
+    },
+    "EntitledImageDetailList":{
+      "type":"list",
+      "member":{"shape":"EntitledImageDetail"},
+      "max":1000,
+      "min":0
+    },
+    "EntitledImageTagDetail":{
+      "type":"structure",
+      "members":{
+        "imageTag":{
+          "shape":"ImageTag",
+          "documentation":"<p>The tag that's associated with the image.</p>"
+        },
+        "createdAt":{
+          "shape":"CreationTimestamp",
+          "documentation":"<p>The time stamp that indicates when the image tag was created.</p>"
+        },
+        "imageDetail":{
+          "shape":"ReferencedImageDetail",
+          "documentation":"<p>An object that describes the details of the image.</p>"
+        }
+      },
+      "documentation":"<p>An object that represents the image tag details for an image in a premium repository that you're entitled to.</p>"
+    },
+    "EntitledImageTagDetailList":{
+      "type":"list",
+      "member":{"shape":"EntitledImageTagDetail"},
+      "max":1000,
+      "min":0
+    },
+    "EntitledRepository":{
+      "type":"structure",
+      "members":{
+        "registryAlias":{
+          "shape":"RegistryAliasName",
+          "documentation":"<p>The registry alias of the publisher that owns the premium repository.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository.</p>"
+        },
+        "repositoryArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the premium repository. This ARN doesn't contain an account ID. It has the format <code>arn:aws:ecr-public:::entitled-repository/registry-alias/repository-name</code>.</p>"
+        },
+        "repositoryUri":{
+          "shape":"Url",
+          "documentation":"<p>The URI of the premium repository. Use this URI to pull images from the repository.</p>"
+        },
+        "state":{
+          "shape":"RepositoryState",
+          "documentation":"<p>The state of the premium repository. Valid values:</p> <ul> <li> <p> <code>AVAILABLE</code>: The repository is shown in the Amazon ECR Public Gallery, and you can pull from it.</p> </li> <li> <p> <code>HIDDEN</code>: The repository isn't shown in the Amazon ECR Public Gallery, but because you have an active entitlement, you can still pull from it.</p> </li> </ul>"
+        },
+        "entitledViaProductId":{
+          "shape":"MarketplaceProductId",
+          "documentation":"<p>The ID of the Amazon Web Services Marketplace product that gives you access to the premium repository.</p>"
+        },
+        "registryDisplayName":{
+          "shape":"RegistryDisplayName",
+          "documentation":"<p>The display name of the publisher's registry. This value can be empty.</p>"
+        }
+      },
+      "documentation":"<p>An object that describes a premium repository that you're entitled to through an Amazon Web Services Marketplace purchase.</p>"
+    },
+    "EntitledRepositoryList":{
+      "type":"list",
+      "member":{"shape":"EntitledRepository"},
+      "max":1000,
+      "min":0
+    },
+    "EntitlementNotFoundException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>You don't have an active Amazon Web Services Marketplace entitlement for the specified premium repository, the repository doesn't exist, or the repository isn't available yet. Check the registry alias and repository name, and use <code>DescribeEntitledRepositories</code> to list the premium repositories that you're entitled to.</p>",
+      "exception":true
+    },
+    "Epoch":{"type":"integer"},
     "ExceptionMessage":{"type":"string"},
     "ExpirationTimestamp":{"type":"timestamp"},
+    "ExploitAvailable":{"type":"string"},
+    "FilePath":{
+      "type":"string",
+      "max":1024
+    },
+    "FindingDescription":{
+      "type":"string",
+      "max":1024
+    },
+    "FindingId":{
+      "type":"string",
+      "max":100
+    },
+    "FindingSeverity":{
+      "type":"string",
+      "enum":[
+        "INFORMATIONAL",
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL",
+        "UNDEFINED"
+      ]
+    },
+    "FindingSeverityCounts":{
+      "type":"map",
+      "key":{"shape":"FindingSeverity"},
+      "value":{"shape":"SeverityCount"}
+    },
+    "FixAvailable":{"type":"string"},
+    "FixedInVersion":{
+      "type":"string",
+      "max":1024
+    },
     "ForceFlag":{"type":"boolean"},
     "GetAuthorizationTokenRequest":{
       "type":"structure",
@@ -819,6 +1968,95 @@
         "authorizationData":{
           "shape":"AuthorizationData",
           "documentation":"<p>An authorization token data object that corresponds to a public registry.</p>"
+        }
+      }
+    },
+    "GetDownloadUrlForPublisherReportRequest":{
+      "type":"structure",
+      "required":["reportId"],
+      "members":{
+        "reportId":{
+          "shape":"PublisherReportId",
+          "documentation":"<p>The ID of the publisher report to download.</p>"
+        }
+      }
+    },
+    "GetDownloadUrlForPublisherReportResponse":{
+      "type":"structure",
+      "required":[
+        "reportId",
+        "downloadUrl"
+      ],
+      "members":{
+        "reportId":{
+          "shape":"PublisherReportId",
+          "documentation":"<p>The ID of the publisher report.</p>"
+        },
+        "downloadUrl":{
+          "shape":"Url",
+          "documentation":"<p>The URL that you can use to download the publisher report. The URL is valid for up to one hour and can expire sooner. If the download fails, call <code>GetDownloadUrlForPublisherReport</code> again.</p>"
+        }
+      }
+    },
+    "GetPremiumRepositoryCatalogDataRequest":{
+      "type":"structure",
+      "required":["repositoryName"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository to retrieve the catalog data for.</p>"
+        }
+      }
+    },
+    "GetPremiumRepositoryCatalogDataResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The premium repository name that's associated with the request.</p>"
+        },
+        "catalogData":{
+          "shape":"RepositoryCatalogData",
+          "documentation":"<p>The catalog data that's associated with the premium repository.</p>"
+        }
+      }
+    },
+    "GetPremiumRepositoryPolicyRequest":{
+      "type":"structure",
+      "required":["repositoryName"],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository with the policy to retrieve.</p>"
+        }
+      }
+    },
+    "GetPremiumRepositoryPolicyResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The premium repository name that's associated with the request.</p>"
+        },
+        "policyText":{
+          "shape":"RepositoryPolicyText",
+          "documentation":"<p>The repository policy text that's associated with the premium repository. The policy text is in JSON format.</p>"
         }
       }
     },
@@ -890,6 +2128,11 @@
         }
       }
     },
+    "HundredMaxResults":{
+      "type":"integer",
+      "max":100,
+      "min":1
+    },
     "Image":{
       "type":"structure",
       "members":{
@@ -900,6 +2143,10 @@
         "repositoryName":{
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository that's associated with the image.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository.</p>"
         },
         "imageId":{
           "shape":"ImageIdentifier",
@@ -912,6 +2159,10 @@
         "imageManifestMediaType":{
           "shape":"MediaType",
           "documentation":"<p>The manifest media type of the image.</p>"
+        },
+        "subjectManifestDigest":{
+          "shape":"ImageDigest",
+          "documentation":"<p>The digest of the manifest that this image refers to as its subject.</p>"
         }
       },
       "documentation":"<p>An object that represents an Amazon ECR image.</p>"
@@ -935,6 +2186,10 @@
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository where this image belongs.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository.</p>"
+        },
         "imageDigest":{
           "shape":"ImageDigest",
           "documentation":"<p>The <code>sha256</code> digest of the image manifest.</p>"
@@ -945,7 +2200,7 @@
         },
         "imageSizeInBytes":{
           "shape":"ImageSizeInBytes",
-          "documentation":"<p>The size, in bytes, of the image in the repository.</p> <p>If the image is a manifest list, this is the max size of all manifests in the list.</p> <note> <p>Beginning with Docker version 1.9, the Docker client compresses image layers before pushing them to a V2 Docker registry. The output of the <code>docker images</code> command shows the uncompressed image size, so it might return a larger image size than the image sizes that are returned by <a>DescribeImages</a>.</p> </note>"
+          "documentation":"<p>The size, in bytes, of the image in the repository.</p> <p>If the image is a manifest list, this is the max size of all manifests in the list.</p> <note> <p>Beginning with Docker version 1.9, the Docker client compresses image layers before pushing them to a V2 Docker registry. The output of the <code>docker images</code> command shows the uncompressed image size, so it might return a larger image size than the image sizes that are returned by <code>DescribeImages</code>.</p> </note>"
         },
         "imagePushedAt":{
           "shape":"PushTimestamp",
@@ -958,9 +2213,21 @@
         "artifactMediaType":{
           "shape":"MediaType",
           "documentation":"<p>The artifact media type of the image.</p>"
+        },
+        "subjectManifestDigest":{
+          "shape":"ImageDigest",
+          "documentation":"<p>The digest of the manifest that this image refers to as its subject.</p>"
+        },
+        "imageStatus":{
+          "shape":"ImageStatus",
+          "documentation":"<p>The status of the image. Valid values:</p> <ul> <li> <p> <code>ACTIVE</code>: The image isn't scheduled for deletion.</p> </li> <li> <p> <code>DEPRECATED</code>: The image is scheduled for deletion. Entitled buyers can still pull it until it's deleted.</p> </li> </ul>"
+        },
+        "scheduledDeletionAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the deprecated image is scheduled for deletion. This is the time of the <code>SetImageStatus</code> request plus the deprecation period. Amazon ECR deletes the image within 24 hours after this time. Amazon ECR returns this value only when the image status is <code>DEPRECATED</code>.</p>"
         }
       },
-      "documentation":"<p>An object that describes an image that's returned by a <a>DescribeImages</a> operation.</p>"
+      "documentation":"<p>An object that describes an image that's returned by a <code>DescribeImages</code> operation.</p>"
     },
     "ImageDetailList":{
       "type":"list",
@@ -1002,7 +2269,8 @@
         "ImageNotFound",
         "MissingDigestAndTag",
         "ImageReferencedByManifestList",
-        "KmsError"
+        "KmsError",
+        "ImageNotEligibleForDeletion"
       ]
     },
     "ImageFailureList":{
@@ -1038,12 +2306,136 @@
     "ImageNotFoundException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The image requested doesn't exist in the specified repository.</p>",
+      "documentation":"<p>The image requested doesn't exist in the specified repository. Check the image tag or digest. To list the images in a repository, use <code>DescribeImages</code> or <code>DescribeImageTags</code>, or for a premium repository that you're entitled to, <code>DescribeEntitledImages</code> or <code>DescribeEntitledImageTags</code>.</p>",
       "exception":true
     },
+    "ImageScanFinding":{
+      "type":"structure",
+      "members":{
+        "awsAccountId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the image.</p>"
+        },
+        "findingId":{
+          "shape":"FindingId",
+          "documentation":"<p>The ID of the finding.</p>"
+        },
+        "description":{
+          "shape":"FindingDescription",
+          "documentation":"<p>The description of the finding.</p>"
+        },
+        "firstObservedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time that the finding was first observed.</p>"
+        },
+        "lastObservedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time that the finding was last observed.</p>"
+        },
+        "packageVulnerabilityDetails":{
+          "shape":"PackageVulnerabilityDetails",
+          "documentation":"<p>An object that contains the details of a package vulnerability finding.</p>"
+        },
+        "remediation":{
+          "shape":"Remediation",
+          "documentation":"<p>An object that contains the details about how to remediate a finding.</p>"
+        },
+        "resources":{
+          "shape":"ResourceList",
+          "documentation":"<p>Contains information about the resources involved in a finding.</p>"
+        },
+        "score":{
+          "shape":"Score",
+          "documentation":"<p>The Amazon Inspector score that's assigned to the finding.</p>"
+        },
+        "scoreDetails":{
+          "shape":"ScoreDetails",
+          "documentation":"<p>An object that contains the details of the Amazon Inspector score.</p>"
+        },
+        "severity":{
+          "shape":"Severity",
+          "documentation":"<p>The severity of the finding.</p>"
+        },
+        "status":{
+          "shape":"Status",
+          "documentation":"<p>The status of the finding.</p>"
+        },
+        "title":{
+          "shape":"Title",
+          "documentation":"<p>The title of the finding.</p>"
+        },
+        "type":{
+          "shape":"Type",
+          "documentation":"<p>The type of the finding.</p>"
+        },
+        "updatedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time the finding was last updated.</p>"
+        },
+        "fixAvailable":{
+          "shape":"FixAvailable",
+          "documentation":"<p>Details on whether a fix is available through a version update. This value can be <code>YES</code>, <code>NO</code>, or <code>PARTIAL</code>. A <code>PARTIAL</code> fix means that some, but not all, of the packages identified in the finding have fixes available through updated versions.</p>"
+        },
+        "exploitAvailable":{
+          "shape":"ExploitAvailable",
+          "documentation":"<p>If a finding discovered in your environment has an exploit available. This value can be <code>YES</code> or <code>NO</code>.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of one vulnerability found in an image, including its severity, score, affected packages, and remediation.</p>"
+    },
+    "ImageScanFindingList":{
+      "type":"list",
+      "member":{"shape":"ImageScanFinding"}
+    },
+    "ImageScanFindings":{
+      "type":"structure",
+      "members":{
+        "imageScanCompletedAt":{
+          "shape":"ScanTimestamp",
+          "documentation":"<p>The time when the last image scan was completed.</p>"
+        },
+        "vulnerabilitySourceUpdatedAt":{
+          "shape":"VulnerabilitySourceUpdateTimestamp",
+          "documentation":"<p>The time when the vulnerability data was last scanned.</p>"
+        },
+        "findingSeverityCounts":{
+          "shape":"FindingSeverityCounts",
+          "documentation":"<p>The image vulnerability counts, sorted by severity.</p>"
+        },
+        "findings":{
+          "shape":"ImageScanFindingList",
+          "documentation":"<p>The findings from the image scan.</p>"
+        }
+      },
+      "documentation":"<p>Contains the results of an image scan, including the findings, the counts of findings by severity, and when the scan completed.</p>"
+    },
+    "ImageScanStatus":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"ScanStatus",
+          "documentation":"<p>The current state of the image scan. Valid values:</p> <ul> <li> <p> <code>ACTIVE</code>: The scan is complete and the findings are available. Amazon ECR keeps the findings up to date as new vulnerabilities are published.</p> </li> <li> <p> <code>PENDING</code>: The scan is in progress, and the findings aren't available yet.</p> </li> <li> <p> <code>COMPLETE</code>: The scan completed successfully.</p> </li> <li> <p> <code>FAILED</code>: The scan failed.</p> </li> <li> <p> <code>UNSUPPORTED_IMAGE</code>: The image can't be scanned because its media type, operating system, or package manager isn't supported.</p> </li> <li> <p> <code>FINDINGS_UNAVAILABLE</code>: The findings aren't available for the image.</p> </li> <li> <p> <code>SCAN_ELIGIBILITY_EXPIRED</code>: The image is no longer eligible for scanning, so its findings aren't updated.</p> </li> </ul>"
+        },
+        "description":{
+          "shape":"ScanStatusDescription",
+          "documentation":"<p>The description of the image scan status.</p>"
+        }
+      },
+      "documentation":"<p>Contains the current status of an image scan and a description of that status.</p>"
+    },
     "ImageSizeInBytes":{"type":"long"},
+    "ImageStatus":{
+      "type":"string",
+      "enum":[
+        "ACTIVE",
+        "DEPRECATED"
+      ]
+    },
     "ImageTag":{
       "type":"string",
       "max":300,
@@ -1083,6 +2475,10 @@
       "type":"list",
       "member":{"shape":"ImageTag"}
     },
+    "ImageTagsList":{
+      "type":"list",
+      "member":{"shape":"ImageTag"}
+    },
     "InitiateLayerUploadRequest":{
       "type":"structure",
       "required":["repositoryName"],
@@ -1094,6 +2490,10 @@
         "repositoryName":{
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository that you want to upload layers to.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
         }
       }
     },
@@ -1102,7 +2502,7 @@
       "members":{
         "uploadId":{
           "shape":"UploadId",
-          "documentation":"<p>The upload ID for the layer upload. This parameter is passed to further <a>UploadLayerPart</a> and <a>CompleteLayerUpload</a> operations.</p>"
+          "documentation":"<p>The upload ID for the layer upload. This parameter is passed to further <code>UploadLayerPart</code> and <code>CompleteLayerUpload</code> operations.</p>"
         },
         "partSize":{
           "shape":"PartSize",
@@ -1145,7 +2545,10 @@
     "InvalidParameterException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
       "documentation":"<p>The specified parameter is invalid. Review the available parameters for the API request.</p>",
       "exception":true
@@ -1153,7 +2556,10 @@
     "InvalidTagParameterException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
       "documentation":"<p>An invalid parameter has been specified. Tag keys can have a maximum character length of 128 characters, and tag values can have a maximum length of 256 characters.</p>",
       "exception":true
@@ -1264,10 +2670,48 @@
     "LimitExceededException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The operation didn't succeed because it would have exceeded a service limit for your account. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/userguide/service-quotas.html\">Amazon ECR Service Quotas</a> in the Amazon Elastic Container Registry User Guide.</p>",
+      "documentation":"<p>The operation didn't succeed because it would have exceeded a service limit for your account. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/public/public-service-quotas.html\">Amazon ECR Public service quotas</a> in the Amazon Elastic Container Registry Public User Guide.</p>",
       "exception":true
+    },
+    "ListPublisherReportsRequest":{
+      "type":"structure",
+      "members":{
+        "reportType":{
+          "shape":"PublisherReportType",
+          "documentation":"<p>The type of report to list. If you don't specify a type, reports of all types are listed. Valid values:</p> <ul> <li> <p> <code>SUMMARY</code>: The number of pulls and version checks for each image.</p> </li> <li> <p> <code>TRENDS</code>: The same counts for each image, broken down by the country, cloud provider, client, domain and company of the puller.</p> </li> </ul>"
+        },
+        "granularity":{
+          "shape":"PublisherReportGranularity",
+          "documentation":"<p>The time period that each report covers. If you don't specify a granularity, reports of all granularities are listed. Valid values:</p> <ul> <li> <p> <code>WEEKLY</code>: Each report covers one week, from Monday to Sunday.</p> </li> <li> <p> <code>MONTHLY</code>: Each report covers one calendar month.</p> </li> </ul>"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results that <code>ListPublisherReports</code> returns in paginated output. When you use this parameter, <code>ListPublisherReports</code> returns only <code>maxResults</code> results in a single page along with a <code>nextToken</code> response element. To see the remaining results, send another <code>ListPublisherReports</code> request with the returned <code>nextToken</code> value. You can specify a value between 1 and 1000. If you don't use this parameter, <code>ListPublisherReports</code> returns up to 100 results and a <code>nextToken</code> value, if applicable. A page can contain fewer than <code>maxResults</code> reports, so use <code>nextToken</code> to check for more.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value that's returned from a previous paginated <code>ListPublisherReports</code> request. Pagination continues from the end of the previous results. You must specify the same <code>reportType</code> and <code>granularity</code> values as the request that returned the token; otherwise, the request fails with <code>InvalidParameterException</code>.</p> <note> <p>This token should be treated as an opaque identifier that is only used to retrieve the next items in a list and not for other programmatic purposes.</p> </note>"
+        }
+      }
+    },
+    "ListPublisherReportsResponse":{
+      "type":"structure",
+      "required":["reports"],
+      "members":{
+        "reports":{
+          "shape":"PublisherReportList",
+          "documentation":"<p>A list of publisher reports.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> value to include in a future <code>ListPublisherReports</code> request. When the results of a <code>ListPublisherReports</code> request exceed <code>maxResults</code>, you can use this value to retrieve the next page of results. If there are no more results to return, this value is <code>null</code>.</p>"
+        }
+      }
     },
     "ListTagsForResourceRequest":{
       "type":"structure",
@@ -1294,12 +2738,25 @@
       "min":0
     },
     "MarketplaceCertified":{"type":"boolean"},
+    "MarketplaceProductId":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[A-Za-z0-9_-]+"
+    },
+    "MarketplaceProductIdList":{
+      "type":"list",
+      "member":{"shape":"MarketplaceProductId"},
+      "max":5,
+      "min":1
+    },
     "MaxResults":{
       "type":"integer",
       "max":1000,
       "min":1
     },
     "MediaType":{"type":"string"},
+    "Metric":{"type":"string"},
     "NextToken":{"type":"string"},
     "OperatingSystem":{
       "type":"string",
@@ -1311,11 +2768,204 @@
       "member":{"shape":"OperatingSystem"},
       "max":50
     },
+    "PackageManager":{"type":"string"},
+    "PackageVulnerabilityDetails":{
+      "type":"structure",
+      "members":{
+        "cvss":{
+          "shape":"CvssScoreList",
+          "documentation":"<p>An object that contains details about the CVSS score of a finding.</p>"
+        },
+        "referenceUrls":{
+          "shape":"ReferenceUrlsList",
+          "documentation":"<p>One or more URLs that contain details about this vulnerability type.</p>"
+        },
+        "relatedVulnerabilities":{
+          "shape":"RelatedVulnerabilitiesList",
+          "documentation":"<p>One or more vulnerabilities related to the one identified in this finding.</p>"
+        },
+        "source":{
+          "shape":"Source",
+          "documentation":"<p>The source of the vulnerability information.</p>"
+        },
+        "sourceUrl":{
+          "shape":"Url",
+          "documentation":"<p>A URL to the source of the vulnerability information.</p>"
+        },
+        "vendorCreatedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time that this vulnerability was first added to the vendor's database.</p>"
+        },
+        "vendorSeverity":{
+          "shape":"Severity",
+          "documentation":"<p>The severity the vendor has given to this vulnerability type.</p>"
+        },
+        "vendorUpdatedAt":{
+          "shape":"Date",
+          "documentation":"<p>The date and time the vendor last updated this vulnerability in their database.</p>"
+        },
+        "vulnerabilityId":{
+          "shape":"VulnerabilityId",
+          "documentation":"<p>The ID given to this vulnerability.</p>"
+        },
+        "vulnerablePackages":{
+          "shape":"VulnerablePackagesList",
+          "documentation":"<p>The packages impacted by this vulnerability.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of a package vulnerability, including its ID, CVSS scores, vendor severity, and the packages it affects.</p>"
+    },
     "PartSize":{
       "type":"long",
       "min":0
     },
+    "Platform":{
+      "type":"string",
+      "max":1024
+    },
+    "PremiumRepository":{
+      "type":"structure",
+      "members":{
+        "repositoryArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN for the premium repository. The ARN has the format <code>arn:aws:ecr-public::012345678910:premium-repository/repository-name</code>.</p>"
+        },
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository.</p>"
+        },
+        "repositoryUri":{
+          "shape":"Url",
+          "documentation":"<p>The URI of the premium repository. You can use this URI for image <code>push</code> and <code>pull</code> operations.</p>"
+        },
+        "createdAt":{
+          "shape":"CreationTimestamp",
+          "documentation":"<p>The date and time, in JavaScript date format, when the premium repository was created.</p>"
+        },
+        "marketplaceProducts":{
+          "shape":"MarketplaceProductIdList",
+          "documentation":"<p>The Amazon Web Services Marketplace product IDs for the premium repository.</p>"
+        },
+        "associatedRepositories":{
+          "shape":"AssociatedRepositoryList",
+          "documentation":"<p>The repositories that are associated with the premium repository.</p>"
+        },
+        "state":{
+          "shape":"RepositoryState",
+          "documentation":"<p>The state of the premium repository. A premium repository in the <code>DRAFT</code> state is only accessible to you. A premium repository in the <code>AVAILABLE</code> state is listed in the Amazon ECR Public Gallery when at least one of its Amazon Web Services Marketplace products is public. A premium repository in the <code>HIDDEN</code> state isn't listed in the Amazon ECR Public Gallery, but buyers with an active entitlement can still pull from it.</p>"
+        }
+      },
+      "documentation":"<p>An object that represents a premium repository.</p>"
+    },
+    "PremiumRepositoryList":{
+      "type":"list",
+      "member":{"shape":"PremiumRepository"},
+      "max":1000,
+      "min":0
+    },
     "PrimaryRegistryAliasFlag":{"type":"boolean"},
+    "PublisherReport":{
+      "type":"structure",
+      "required":[
+        "reportId",
+        "reportType",
+        "granularity",
+        "period",
+        "sizeInBytes",
+        "createdAt"
+      ],
+      "members":{
+        "reportId":{
+          "shape":"PublisherReportId",
+          "documentation":"<p>The ID of the report. Use this ID with <code>GetDownloadUrlForPublisherReport</code> to download the report.</p>"
+        },
+        "reportType":{
+          "shape":"PublisherReportType",
+          "documentation":"<p>The type of the report. Valid values:</p> <ul> <li> <p> <code>SUMMARY</code>: The number of pulls and version checks for each image.</p> </li> <li> <p> <code>TRENDS</code>: The same counts for each image, broken down by the country, cloud provider, client, domain and company of the puller.</p> </li> </ul>"
+        },
+        "granularity":{
+          "shape":"PublisherReportGranularity",
+          "documentation":"<p>The time period that the report covers. Valid values:</p> <ul> <li> <p> <code>WEEKLY</code>: Each report covers one week, from Monday to Sunday.</p> </li> <li> <p> <code>MONTHLY</code>: Each report covers one calendar month.</p> </li> </ul>"
+        },
+        "period":{
+          "shape":"PublisherReportPeriod",
+          "documentation":"<p>The first and last dates of the time period that the report covers.</p>"
+        },
+        "sizeInBytes":{
+          "shape":"PublisherReportSizeInBytes",
+          "documentation":"<p>The size of the compressed report file, in bytes.</p>"
+        },
+        "createdAt":{
+          "shape":"CreationTimestamp",
+          "documentation":"<p>The date and time that the report was created.</p>"
+        }
+      },
+      "documentation":"<p>An object that describes a publisher report for a public registry.</p>"
+    },
+    "PublisherReportDate":{
+      "type":"string",
+      "max":10,
+      "min":10,
+      "pattern":"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    },
+    "PublisherReportGranularity":{
+      "type":"string",
+      "enum":[
+        "WEEKLY",
+        "MONTHLY"
+      ]
+    },
+    "PublisherReportId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9]+"
+    },
+    "PublisherReportList":{
+      "type":"list",
+      "member":{"shape":"PublisherReport"}
+    },
+    "PublisherReportNotFoundException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The specified publisher report can't be found. Check the report ID, and use <code>ListPublisherReports</code> to list the available reports.</p>",
+      "exception":true
+    },
+    "PublisherReportPeriod":{
+      "type":"structure",
+      "required":[
+        "startDate",
+        "endDate"
+      ],
+      "members":{
+        "startDate":{
+          "shape":"PublisherReportDate",
+          "documentation":"<p>The first date of the period, in UTC, in the format <code>YYYY-MM-DD</code>. For example, <code>2026-10-01</code>.</p>"
+        },
+        "endDate":{
+          "shape":"PublisherReportDate",
+          "documentation":"<p>The last date of the period, in UTC, in the format <code>YYYY-MM-DD</code>. For example, <code>2026-10-31</code>.</p>"
+        }
+      },
+      "documentation":"<p>The first and last dates of the time period that a publisher report covers. Both dates are included in the period.</p>"
+    },
+    "PublisherReportSizeInBytes":{"type":"long"},
+    "PublisherReportType":{
+      "type":"string",
+      "enum":[
+        "SUMMARY",
+        "TRENDS"
+      ]
+    },
     "PushTimestamp":{"type":"timestamp"},
     "PutImageRequest":{
       "type":"structure",
@@ -1332,6 +2982,10 @@
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository where the image is put.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        },
         "imageManifest":{
           "shape":"ImageManifest",
           "documentation":"<p>The image manifest that corresponds to the image to be uploaded.</p>"
@@ -1342,7 +2996,7 @@
         },
         "imageTag":{
           "shape":"ImageTag",
-          "documentation":"<p>The tag to associate with the image. This parameter is required for images that use the Docker Image Manifest V2 Schema 2 or Open Container Initiative (OCI) formats.</p>"
+          "documentation":"<p>The tag to associate with the image. This parameter is optional.</p>"
         },
         "imageDigest":{
           "shape":"ImageDigest",
@@ -1359,12 +3013,96 @@
         }
       }
     },
+    "PutPremiumRepositoryCatalogDataRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "catalogData"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository to create or update the catalog data for.</p>"
+        },
+        "catalogData":{
+          "shape":"RepositoryCatalogDataInput",
+          "documentation":"<p>An object that contains the catalog data to update for the premium repository. Fields that you leave out aren't changed. To remove the logo, specify an empty <code>logoImageBlob</code>.</p>"
+        }
+      }
+    },
+    "PutPremiumRepositoryCatalogDataResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The premium repository name that's associated with the request.</p>"
+        },
+        "catalogData":{
+          "shape":"RepositoryCatalogData",
+          "documentation":"<p>The full catalog data of the premium repository after the update.</p>"
+        }
+      }
+    },
+    "PutPremiumRepositoryProductsRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "marketplaceProducts"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository to set the products for.</p>"
+        },
+        "marketplaceProducts":{
+          "shape":"MarketplaceProductIdList",
+          "documentation":"<p>The full list of Amazon Web Services Marketplace product IDs for the premium repository. This list replaces the existing list. You can specify from one to five product IDs. Your account must own each product, and each product must have an Amazon ECR Public Premium delivery option. You can't specify the same product ID more than once.</p>"
+        }
+      }
+    },
+    "PutPremiumRepositoryProductsResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The premium repository name that's associated with the request.</p>"
+        },
+        "marketplaceProducts":{
+          "shape":"MarketplaceProductIdList",
+          "documentation":"<p>The list of Amazon Web Services Marketplace product IDs that's now set on the premium repository.</p>"
+        }
+      }
+    },
     "PutRegistryCatalogDataRequest":{
       "type":"structure",
       "members":{
         "displayName":{
           "shape":"RegistryDisplayName",
           "documentation":"<p>The display name for a public registry. The display name is shown as the repository author in the Amazon ECR Public Gallery.</p> <note> <p>The registry display name is only publicly visible in the Amazon ECR Public Gallery for verified accounts.</p> </note>"
+        },
+        "description":{
+          "shape":"RegistryDescription",
+          "documentation":"<p>A description of the public registry. This description is shown in the Amazon ECR Public Gallery.</p>"
+        },
+        "logoImageBlob":{
+          "shape":"LogoImageBlob",
+          "documentation":"<p>The base64-encoded logo image for the public registry. This logo is shown in the Amazon ECR Public Gallery.</p>"
         }
       }
     },
@@ -1408,6 +3146,26 @@
         }
       }
     },
+    "Reason":{"type":"string"},
+    "Recommendation":{
+      "type":"structure",
+      "members":{
+        "url":{
+          "shape":"Url",
+          "documentation":"<p>The URL address to the CVE remediation recommendations.</p>"
+        },
+        "text":{
+          "shape":"RecommendationText",
+          "documentation":"<p>The recommended course of action to remediate the finding.</p>"
+        }
+      },
+      "documentation":"<p>Contains the recommended action to remediate a finding and a URL with more information about it.</p>"
+    },
+    "RecommendationText":{"type":"string"},
+    "ReferenceUrlsList":{
+      "type":"list",
+      "member":{"shape":"Url"}
+    },
     "ReferencedImageDetail":{
       "type":"structure",
       "members":{
@@ -1417,7 +3175,7 @@
         },
         "imageSizeInBytes":{
           "shape":"ImageSizeInBytes",
-          "documentation":"<p>The size, in bytes, of the image in the repository.</p> <p>If the image is a manifest list, this is the max size of all manifests in the list.</p> <note> <p>Beginning with Docker version 1.9, the Docker client compresses image layers before pushing them to a V2 Docker registry. The output of the <code>docker images</code> command shows the uncompressed image size, so it might return a larger image size than the image sizes that are returned by <a>DescribeImages</a>.</p> </note>"
+          "documentation":"<p>The size, in bytes, of the image in the repository.</p> <p>If the image is a manifest list, this is the max size of all manifests in the list.</p> <note> <p>Beginning with Docker version 1.9, the Docker client compresses image layers before pushing them to a V2 Docker registry. The output of the <code>docker images</code> command shows the uncompressed image size, so it might return a larger image size than the image sizes that are returned by <code>DescribeImages</code>.</p> </note>"
         },
         "imagePushedAt":{
           "shape":"PushTimestamp",
@@ -1430,9 +3188,17 @@
         "artifactMediaType":{
           "shape":"MediaType",
           "documentation":"<p>The artifact media type of the image.</p>"
+        },
+        "imageStatus":{
+          "shape":"ImageStatus",
+          "documentation":"<p>The status of the image. Valid values:</p> <ul> <li> <p> <code>ACTIVE</code>: The image isn't scheduled for deletion.</p> </li> <li> <p> <code>DEPRECATED</code>: The image is scheduled for deletion. Entitled buyers can still pull it until it's deleted.</p> </li> </ul>"
+        },
+        "scheduledDeletionAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the deprecated image is scheduled for deletion. This is the time of the <code>SetImageStatus</code> request plus the deprecation period. Amazon ECR deletes the image within 24 hours after this time. Amazon ECR returns this value only when the image status is <code>DEPRECATED</code>.</p>"
         }
       },
-      "documentation":"<p>An object that describes the image tag details that are returned by a <a>DescribeImageTags</a> action.</p>"
+      "documentation":"<p>An object that describes the image tag details that are returned by a <code>DescribeImageTags</code> action.</p>"
     },
     "ReferencedImagesNotFoundException":{
       "type":"structure",
@@ -1471,6 +3237,14 @@
         "aliases":{
           "shape":"RegistryAliasList",
           "documentation":"<p>An array of objects that represents the aliases for a public registry.</p>"
+        },
+        "premiumStatus":{
+          "shape":"RegistryPremiumStatus",
+          "documentation":"<p>Indicates whether the registry is enabled for premium repositories.</p>"
+        },
+        "premiumRegistryUri":{
+          "shape":"Url",
+          "documentation":"<p>The URI of the endpoint for the premium repositories in the registry.</p>"
         }
       },
       "documentation":"<p>The details of a public registry.</p>"
@@ -1501,7 +3275,7 @@
           "documentation":"<p>Indicates whether the registry alias is the default alias for the registry. When the first public repository is created, your public registry is assigned a default registry alias.</p>"
         }
       },
-      "documentation":"<p>An object representing the aliases for a public registry. A public registry is given an alias when it's created. However, a custom alias can be set using the Amazon ECR console. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/userguide/Registries.html\">Registries</a> in the <i>Amazon Elastic Container Registry User Guide</i>.</p>"
+      "documentation":"<p>An object representing the aliases for a public registry. A public registry is given an alias when it's created. However, a custom alias can be set using the Amazon ECR console. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/public/public-registries.html\">Public registries</a> in the <i>Amazon Elastic Container Registry Public User Guide</i>.</p>"
     },
     "RegistryAliasList":{
       "type":"list",
@@ -1527,9 +3301,21 @@
         "displayName":{
           "shape":"RegistryDisplayName",
           "documentation":"<p>The display name for a public registry. This appears on the Amazon ECR Public Gallery.</p> <important> <p>Only accounts that have the verified account badge can have a registry display name.</p> </important>"
+        },
+        "description":{
+          "shape":"RegistryDescription",
+          "documentation":"<p>The description of the public registry.</p>"
+        },
+        "logoUrl":{
+          "shape":"ResourceUrl",
+          "documentation":"<p>The URL of the logo for the public registry.</p>"
         }
       },
       "documentation":"<p>The metadata for a public registry.</p>"
+    },
+    "RegistryDescription":{
+      "type":"string",
+      "max":1024
     },
     "RegistryDisplayName":{
       "type":"string",
@@ -1557,7 +3343,36 @@
       "documentation":"<p>The registry doesn't exist.</p>",
       "exception":true
     },
+    "RegistryPremiumStatus":{
+      "type":"string",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
     "RegistryVerified":{"type":"boolean"},
+    "RelatedVulnerabilitiesList":{
+      "type":"list",
+      "member":{"shape":"RelatedVulnerability"}
+    },
+    "RelatedVulnerability":{
+      "type":"string",
+      "max":128
+    },
+    "Release":{
+      "type":"string",
+      "max":1024
+    },
+    "Remediation":{
+      "type":"structure",
+      "members":{
+        "recommendation":{
+          "shape":"Recommendation",
+          "documentation":"<p>An object that contains information about the recommended course of action to remediate the finding.</p>"
+        }
+      },
+      "documentation":"<p>Contains details about how to remediate a finding, including the recommended action and a URL with more information.</p>"
+    },
     "Repository":{
       "type":"structure",
       "members":{
@@ -1580,6 +3395,10 @@
         "createdAt":{
           "shape":"CreationTimestamp",
           "documentation":"<p>The date and time, in JavaScript date format, when the repository was created.</p>"
+        },
+        "associatedRepositories":{
+          "shape":"AssociatedRepositoryList",
+          "documentation":"<p>The repositories that are associated with this repository.</p>"
         }
       },
       "documentation":"<p>An object representing a repository.</p>"
@@ -1587,10 +3406,35 @@
     "RepositoryAlreadyExistsException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The specified repository already exists in the specified registry.</p>",
+      "documentation":"<p>The specified repository already exists in the specified registry. Choose a different repository name, or use the existing repository.</p>",
       "exception":true
+    },
+    "RepositoryArtifactType":{
+      "type":"string",
+      "enum":[
+        "IMAGE",
+        "HELM"
+      ]
+    },
+    "RepositoryArtifactTypeList":{
+      "type":"list",
+      "member":{"shape":"RepositoryArtifactType"},
+      "max":2
+    },
+    "RepositoryBadge":{
+      "type":"string",
+      "enum":[
+        "FIPS",
+        "STIG",
+        "SIGNED",
+        "SBOM",
+        "CIS"
+      ]
     },
     "RepositoryCatalogData":{
       "type":"structure",
@@ -1601,11 +3445,11 @@
         },
         "architectures":{
           "shape":"ArchitectureList",
-          "documentation":"<p>The architecture tags that are associated with the repository.</p> <note> <p>Only supported operating system tags appear publicly in the Amazon ECR Public Gallery. For more information, see <a>RepositoryCatalogDataInput</a>.</p> </note>"
+          "documentation":"<p>The architecture tags that are associated with the repository.</p> <note> <p>Only supported operating system tags appear publicly in the Amazon ECR Public Gallery. For more information, see <code>RepositoryCatalogDataInput</code>.</p> </note>"
         },
         "operatingSystems":{
           "shape":"OperatingSystemList",
-          "documentation":"<p>The operating system tags that are associated with the repository.</p> <note> <p>Only supported operating system tags appear publicly in the Amazon ECR Public Gallery. For more information, see <a>RepositoryCatalogDataInput</a>.</p> </note>"
+          "documentation":"<p>The operating system tags that are associated with the repository.</p> <note> <p>Only supported operating system tags appear publicly in the Amazon ECR Public Gallery. For more information, see <code>RepositoryCatalogDataInput</code>.</p> </note>"
         },
         "logoUrl":{
           "shape":"ResourceUrl",
@@ -1622,6 +3466,18 @@
         "marketplaceCertified":{
           "shape":"MarketplaceCertified",
           "documentation":"<p>Indicates whether the repository is certified by Amazon Web Services Marketplace.</p>"
+        },
+        "categories":{
+          "shape":"CategoryList",
+          "documentation":"<p>The categories that the repository belongs to in the Amazon ECR Public Gallery.</p>"
+        },
+        "badges":{
+          "shape":"BadgeList",
+          "documentation":"<p>The badges that apply to the repository, such as <code>FIPS</code> or <code>SBOM</code>.</p>"
+        },
+        "artifactTypes":{
+          "shape":"RepositoryArtifactTypeList",
+          "documentation":"<p>The types of artifacts that the repository contains, such as <code>IMAGE</code> or <code>HELM</code>.</p>"
         }
       },
       "documentation":"<p>The catalog data for a repository. This data is publicly visible in the Amazon ECR Public Gallery.</p>"
@@ -1652,6 +3508,10 @@
         "usageText":{
           "shape":"UsageText",
           "documentation":"<p>Detailed information about how to use the contents of the repository. It's publicly visible in the Amazon ECR Public Gallery. The usage text provides context, support information, and additional usage details for users of the repository. The text must be in markdown format.</p>"
+        },
+        "categories":{
+          "shape":"CategoryList",
+          "documentation":"<p>The categories that the repository belongs to in the Amazon ECR Public Gallery. You can specify up to three categories, and each category can only be specified once.</p>"
         }
       },
       "documentation":"<p>An object that contains the catalog data for a repository. This data is publicly visible in the Amazon ECR Public Gallery.</p>"
@@ -1659,10 +3519,29 @@
     "RepositoryCatalogDataNotFoundException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The repository catalog data doesn't exist.</p>",
+      "documentation":"<p>The repository catalog data doesn't exist. Use <code>PutRepositoryCatalogData</code> or <code>PutPremiumRepositoryCatalogData</code> to set the catalog data for the repository.</p>",
       "exception":true
+    },
+    "RepositoryCategory":{
+      "type":"string",
+      "enum":[
+        "BASE_IMAGES",
+        "APPLICATION_RUNTIMES",
+        "DATABASES",
+        "AI_ML",
+        "NETWORKING",
+        "SECURITY",
+        "MONITORING",
+        "CI_CD_TOOLS",
+        "KUBERNETES_EXTENSIONS",
+        "WEB_SERVERS",
+        "STREAMING"
+      ]
     },
     "RepositoryDescription":{
       "type":"string",
@@ -1676,7 +3555,7 @@
       "type":"string",
       "max":205,
       "min":2,
-      "pattern":"(?:[a-z0-9]+(?:[._-][a-z0-9]+)*/)*[a-z0-9]+(?:[._-][a-z0-9]+)*"
+      "pattern":"[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*(\\/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)*"
     },
     "RepositoryNameList":{
       "type":"list",
@@ -1687,15 +3566,21 @@
     "RepositoryNotEmptyException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The specified repository contains images. To delete a repository that contains images, you must force the deletion with the <code>force</code> parameter.</p>",
+      "documentation":"<p>The specified repository contains images. Remove the images from the repository, then try again. For a free repository, you can also delete the repository and its images with the <code>force</code> parameter of <code>DeleteRepository</code>. <code>DeletePremiumRepository</code> doesn't support <code>force</code>.</p>",
       "exception":true
     },
     "RepositoryNotFoundException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
       "documentation":"<p>The specified repository can't be found. Check the spelling of the specified repository and ensure that you're performing operations on the correct registry.</p>",
       "exception":true
@@ -1703,9 +3588,12 @@
     "RepositoryPolicyNotFoundException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The specified repository and registry combination doesn't have an associated repository policy.</p>",
+      "documentation":"<p>The specified repository and registry combination doesn't have an associated repository policy. Use <code>SetRepositoryPolicy</code> or <code>SetPremiumRepositoryPolicy</code> to set a policy on the repository.</p>",
       "exception":true
     },
     "RepositoryPolicyText":{
@@ -1713,18 +3601,203 @@
       "max":10240,
       "min":0
     },
+    "RepositoryState":{
+      "type":"string",
+      "enum":[
+        "DRAFT",
+        "AVAILABLE",
+        "HIDDEN"
+      ]
+    },
+    "RepositoryType":{
+      "type":"string",
+      "enum":[
+        "FREE",
+        "PREMIUM"
+      ]
+    },
+    "Resource":{
+      "type":"structure",
+      "members":{
+        "details":{
+          "shape":"ResourceDetails",
+          "documentation":"<p>An object that contains details about the resource involved in a finding.</p>"
+        },
+        "type":{
+          "shape":"Type",
+          "documentation":"<p>The type of resource.</p>"
+        }
+      },
+      "documentation":"<p>Contains the type of the resource involved in a finding and details about it, such as the container image.</p>"
+    },
+    "ResourceDetails":{
+      "type":"structure",
+      "members":{
+        "containerImage":{
+          "shape":"ContainerImageDetails",
+          "documentation":"<p>An object that contains details about the container image involved in the finding.</p>"
+        }
+      },
+      "documentation":"<p>Contains details about the resource involved in a finding. For an image scan finding, this is the container image.</p>"
+    },
+    "ResourceList":{
+      "type":"list",
+      "member":{"shape":"Resource"}
+    },
     "ResourceUrl":{
       "type":"string",
       "max":2048
     },
+    "ScanNotFoundException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The specified image scan can't be found. Make sure that the image has been scanned.</p>",
+      "exception":true
+    },
+    "ScanStatus":{
+      "type":"string",
+      "enum":[
+        "FAILED",
+        "UNSUPPORTED_IMAGE",
+        "ACTIVE",
+        "COMPLETE",
+        "PENDING",
+        "SCAN_ELIGIBILITY_EXPIRED",
+        "FINDINGS_UNAVAILABLE"
+      ]
+    },
+    "ScanStatusDescription":{"type":"string"},
+    "ScanTimestamp":{"type":"timestamp"},
+    "Score":{"type":"double"},
+    "ScoreDetails":{
+      "type":"structure",
+      "members":{
+        "cvss":{
+          "shape":"CvssScoreDetails",
+          "documentation":"<p>An object that contains details about the CVSS score given to a finding.</p>"
+        }
+      },
+      "documentation":"<p>Contains the CVSS score details, including the scoring vector, version, and any adjustments, that Amazon Inspector used to score a finding.</p>"
+    },
+    "ScoringVector":{"type":"string"},
     "ServerException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>These errors are usually caused by a server-side issue.</p>",
+      "documentation":"<p>These errors are usually caused by a server-side issue. Retry the request. If it continues to fail, contact Amazon Web Services Support.</p>",
       "exception":true,
       "fault":true
+    },
+    "SetImageStatusRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "repositoryType",
+        "imageId",
+        "status"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the image. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository that contains the image.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. You can set the image status only in a <code>PREMIUM</code> repository.</p>"
+        },
+        "imageId":{
+          "shape":"ImageIdentifier",
+          "documentation":"<p>The image ID of the image to set the status for. If you specify a tag, the tag is resolved to the digest of the image that it currently points to, and the status is set on that image.</p>"
+        },
+        "status":{
+          "shape":"ImageStatus",
+          "documentation":"<p>The status to set on the image. Valid values:</p> <ul> <li> <p> <code>ACTIVE</code>: Cancels a pending deletion. You can do this only before the scheduled deletion time.</p> </li> <li> <p> <code>DEPRECATED</code>: Schedules the image for deletion after the deprecation period.</p> </li> </ul> <p>After the scheduled deletion time, you can't change the status of the image.</p> <p>If the image is part of a manifest list, Amazon ECR requires that a manifest list is deleted before the images that it references. To deprecate an image that a manifest list references, deprecate the manifest list first, with a scheduled deletion time before the image's. You can't set a manifest list to <code>ACTIVE</code> while it references deprecated images. Requests that break these rules fail with <code>ValidationException</code>.</p>"
+        },
+        "deprecationPeriodDays":{
+          "shape":"DeprecationPeriodDays",
+          "documentation":"<p>The number of days that Amazon ECR waits before it deletes the deprecated image. You can specify a value between 90 and 365. This parameter is required when you set <code>status</code> to <code>DEPRECATED</code>. Don't specify it when you set <code>status</code> to <code>ACTIVE</code>.</p>"
+        }
+      }
+    },
+    "SetImageStatusResponse":{
+      "type":"structure",
+      "members":{
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The repository name that's associated with the request.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository.</p>"
+        },
+        "imageId":{
+          "shape":"ImageIdentifier",
+          "documentation":"<p>The image ID of the image that the status was set on.</p>"
+        },
+        "status":{
+          "shape":"ImageStatus",
+          "documentation":"<p>The status of the image. Valid values:</p> <ul> <li> <p> <code>ACTIVE</code>: The image isn't scheduled for deletion.</p> </li> <li> <p> <code>DEPRECATED</code>: The image is scheduled for deletion. Entitled buyers can still pull it until it's deleted.</p> </li> </ul>"
+        },
+        "scheduledDeletionAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the deprecated image is scheduled for deletion. This is the time of the <code>SetImageStatus</code> request plus the deprecation period. Amazon ECR deletes the image within 24 hours after this time. Amazon ECR returns this value only when the image status is <code>DEPRECATED</code>.</p>"
+        }
+      }
+    },
+    "SetPremiumRepositoryPolicyRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "policyText"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the premium repository. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the premium repository to receive the policy.</p>"
+        },
+        "policyText":{
+          "shape":"RepositoryPolicyText",
+          "documentation":"<p>The JSON repository policy text to apply to the premium repository. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/public/public-repository-policies.html\">Amazon ECR repository policies</a> in the <i>Amazon Elastic Container Registry Public User Guide</i>.</p>"
+        },
+        "force":{
+          "shape":"ForceFlag",
+          "documentation":"<p>If the policy that you want to set on a premium repository policy would prevent you from setting another policy in the future, you must force the <code>SetPremiumRepositoryPolicy</code> operation. This prevents accidental premium repository lockouts.</p>"
+        }
+      }
+    },
+    "SetPremiumRepositoryPolicyResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The premium repository name that's associated with the request.</p>"
+        },
+        "policyText":{
+          "shape":"RepositoryPolicyText",
+          "documentation":"<p>The JSON repository policy text that's applied to the premium repository.</p>"
+        }
+      }
     },
     "SetRepositoryPolicyRequest":{
       "type":"structure",
@@ -1743,11 +3816,11 @@
         },
         "policyText":{
           "shape":"RepositoryPolicyText",
-          "documentation":"<p>The JSON repository policy text to apply to the repository. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policy-examples.html\">Amazon ECR Repository Policies</a> in the <i>Amazon Elastic Container Registry User Guide</i>.</p>"
+          "documentation":"<p>The JSON repository policy text to apply to the repository. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/public/public-repository-policies.html\">Amazon ECR repository policies</a> in the <i>Amazon Elastic Container Registry Public User Guide</i>.</p>"
         },
         "force":{
           "shape":"ForceFlag",
-          "documentation":"<p>If the policy that you want to set on a repository policy would prevent you from setting another policy in the future, you must force the <a>SetRepositoryPolicy</a> operation. This prevents accidental repository lockouts.</p>"
+          "documentation":"<p>If the policy that you want to set on a repository policy would prevent you from setting another policy in the future, you must force the <code>SetRepositoryPolicy</code> operation. This prevents accidental repository lockouts.</p>"
         }
       }
     },
@@ -1768,6 +3841,64 @@
         }
       }
     },
+    "SetRepositoryStateRequest":{
+      "type":"structure",
+      "required":[
+        "repositoryName",
+        "repositoryType",
+        "state"
+      ],
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The Amazon Web Services account ID that's associated with the public registry that contains the repository. If you do not specify a registry, the default public registry is assumed. You can specify only your own account ID. Cross-account access through a repository policy isn't supported for this operation.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The name of the repository to set the state for.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. Currently, you can set the state only for a <code>PREMIUM</code> repository. <code>FREE</code> isn't supported, and the request fails with <code>InvalidParameterException</code>.</p>"
+        },
+        "state":{
+          "shape":"RepositoryState",
+          "documentation":"<p>The state to set on the repository. Valid values:</p> <ul> <li> <p> <code>AVAILABLE</code>: Entitled buyers can pull from the repository, and it's listed in the Amazon ECR Public Gallery when at least one of its Amazon Web Services Marketplace products is public.</p> </li> <li> <p> <code>HIDDEN</code>: The repository isn't listed in the Amazon ECR Public Gallery. Buyers with an active entitlement can still pull from it.</p> </li> </ul> <p>A repository can move from <code>DRAFT</code> to <code>AVAILABLE</code>, and between <code>AVAILABLE</code> and <code>HIDDEN</code>. It can't return to <code>DRAFT</code>. Other changes fail with <code>InvalidParameterException</code>. If you specify the current state, the request succeeds and nothing changes.</p>"
+        }
+      }
+    },
+    "SetRepositoryStateResponse":{
+      "type":"structure",
+      "members":{
+        "registryId":{
+          "shape":"RegistryId",
+          "documentation":"<p>The registry ID that's associated with the request.</p>"
+        },
+        "repositoryName":{
+          "shape":"RepositoryName",
+          "documentation":"<p>The repository name that's associated with the request.</p>"
+        },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository.</p>"
+        },
+        "state":{
+          "shape":"RepositoryState",
+          "documentation":"<p>The state of the repository after the update. Valid values:</p> <ul> <li> <p> <code>AVAILABLE</code>: Entitled buyers can pull from the repository, and it's listed in the Amazon ECR Public Gallery when at least one of its Amazon Web Services Marketplace products is public.</p> </li> <li> <p> <code>HIDDEN</code>: The repository isn't listed in the Amazon ECR Public Gallery. Buyers with an active entitlement can still pull from it.</p> </li> </ul>"
+        }
+      }
+    },
+    "Severity":{"type":"string"},
+    "SeverityCount":{
+      "type":"integer",
+      "min":0
+    },
+    "Source":{"type":"string"},
+    "SourceLayerHash":{
+      "type":"string",
+      "max":71
+    },
+    "Status":{"type":"string"},
     "Tag":{
       "type":"structure",
       "members":{
@@ -1825,20 +3956,32 @@
       "max":256,
       "min":0
     },
+    "Timestamp":{"type":"timestamp"},
+    "Title":{
+      "type":"string",
+      "max":1024
+    },
     "TooManyTagsException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The list of tags on the repository is over the limit. The maximum number of tags that can be applied to a repository is 50.</p>",
+      "documentation":"<p>The list of tags on the repository is over the limit. A repository can have up to 50 tags. Remove tags with <code>UntagResource</code>, or specify fewer tags, then try again.</p>",
       "exception":true
     },
+    "Type":{"type":"string"},
     "UnsupportedCommandException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"ExceptionMessage"}
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
       },
-      "documentation":"<p>The action isn't supported in this Region.</p>",
+      "documentation":"<p>The action isn't supported in this Region. Check that the action is available in the Amazon Web Services Region that you're using, and try again in a supported Region.</p>",
       "exception":true
     },
     "UntagResourceRequest":{
@@ -1884,9 +4027,13 @@
           "shape":"RepositoryName",
           "documentation":"<p>The name of the repository that you're uploading layer parts to.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository. If you don't specify a type, Amazon ECR uses <code>FREE</code>. Valid values:</p> <ul> <li> <p> <code>FREE</code>: A free repository.</p> </li> <li> <p> <code>PREMIUM</code>: A premium repository that holds paid content.</p> </li> </ul>"
+        },
         "uploadId":{
           "shape":"UploadId",
-          "documentation":"<p>The upload ID from a previous <a>InitiateLayerUpload</a> operation to associate with the layer part upload.</p>"
+          "documentation":"<p>The upload ID from a previous <code>InitiateLayerUpload</code> operation to associate with the layer part upload.</p>"
         },
         "partFirstByte":{
           "shape":"PartSize",
@@ -1913,6 +4060,10 @@
           "shape":"RepositoryName",
           "documentation":"<p>The repository name that's associated with the request.</p>"
         },
+        "repositoryType":{
+          "shape":"RepositoryType",
+          "documentation":"<p>The type of the repository.</p>"
+        },
         "uploadId":{
           "shape":"UploadId",
           "documentation":"<p>The upload ID that's associated with the request.</p>"
@@ -1935,6 +4086,73 @@
     "UsageText":{
       "type":"string",
       "max":25600
+    },
+    "ValidationException":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"ExceptionMessage",
+          "documentation":"<p>The error message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>There was an error validating the request. Check the request parameters and try again.</p>",
+      "exception":true
+    },
+    "Version":{"type":"string"},
+    "VulnerabilityId":{
+      "type":"string",
+      "max":128
+    },
+    "VulnerabilitySourceUpdateTimestamp":{"type":"timestamp"},
+    "VulnerablePackage":{
+      "type":"structure",
+      "members":{
+        "arch":{
+          "shape":"Arch",
+          "documentation":"<p>The architecture of the vulnerable package.</p>"
+        },
+        "epoch":{
+          "shape":"Epoch",
+          "documentation":"<p>The epoch of the vulnerable package.</p>"
+        },
+        "filePath":{
+          "shape":"FilePath",
+          "documentation":"<p>The file path of the vulnerable package.</p>"
+        },
+        "name":{
+          "shape":"VulnerablePackageName",
+          "documentation":"<p>The name of the vulnerable package.</p>"
+        },
+        "packageManager":{
+          "shape":"PackageManager",
+          "documentation":"<p>The package manager of the vulnerable package.</p>"
+        },
+        "release":{
+          "shape":"Release",
+          "documentation":"<p>The release of the vulnerable package.</p>"
+        },
+        "sourceLayerHash":{
+          "shape":"SourceLayerHash",
+          "documentation":"<p>The source layer hash of the vulnerable package.</p>"
+        },
+        "version":{
+          "shape":"Version",
+          "documentation":"<p>The version of the vulnerable package.</p>"
+        },
+        "fixedInVersion":{
+          "shape":"FixedInVersion",
+          "documentation":"<p>The version of the package that contains the vulnerability fix.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a vulnerable package in the image, including its name, version, architecture, and source layer, and the version that fixes the vulnerability.</p>"
+    },
+    "VulnerablePackageName":{
+      "type":"string",
+      "max":1024
+    },
+    "VulnerablePackagesList":{
+      "type":"list",
+      "member":{"shape":"VulnerablePackage"}
     }
   },
   "documentation":"<fullname>Amazon Elastic Container Registry Public</fullname> <p>Amazon Elastic Container Registry Public (Amazon ECR Public) is a managed container image registry service. Amazon ECR provides both public and private registries to host your container images. You can use the Docker CLI or your preferred client to push, pull, and manage images. Amazon ECR provides a secure, scalable, and reliable registry for your Docker or Open Container Initiative (OCI) images. Amazon ECR supports public repositories with this API. For information about the Amazon ECR API for private repositories, see <a href=\"https://docs.aws.amazon.com/AmazonECR/latest/APIReference/Welcome.html\">Amazon Elastic Container Registry API Reference</a>.</p>"

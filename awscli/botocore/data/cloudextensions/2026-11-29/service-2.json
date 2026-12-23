@@ -1,0 +1,2612 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2026-11-29",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"cloudextensions",
+    "protocol":"rest-json",
+    "protocols":["rest-json"],
+    "serviceFullName":"AWS Cloud Extensions",
+    "serviceId":"CloudExtensions",
+    "signatureVersion":"v4",
+    "signingName":"cloudextensions",
+    "uid":"cloudextensions-2026-11-29"
+  },
+  "operations":{
+    "CreateProfile":{
+      "name":"CreateProfile",
+      "http":{
+        "method":"POST",
+        "requestUri":"/profiles",
+        "responseCode":201
+      },
+      "input":{"shape":"CreateProfileInput"},
+      "output":{"shape":"CreateProfileOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Creates a new profile. The profile name must be unique within the account.</p>"
+    },
+    "CreateProfileEntry":{
+      "name":"CreateProfileEntry",
+      "http":{
+        "method":"POST",
+        "requestUri":"/profiles/{profileIdentifier}/entries",
+        "responseCode":201
+      },
+      "input":{"shape":"CreateProfileEntryInput"},
+      "output":{"shape":"CreateProfileEntryOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Creates a profile entry that binds an extension to a profile. The extension must exist and the profile must not already have an entry for that extension.</p>"
+    },
+    "DeleteProfile":{
+      "name":"DeleteProfile",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/profiles/{identifier}",
+        "responseCode":204
+      },
+      "input":{"shape":"DeleteProfileInput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Deletes a profile and its profile entries.</p>",
+      "idempotent":true
+    },
+    "DeleteProfileEntry":{
+      "name":"DeleteProfileEntry",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/profiles/{profileIdentifier}/entries/{identifier}",
+        "responseCode":204
+      },
+      "input":{"shape":"DeleteProfileEntryInput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Removes a profile entry, unbinding the extension from the profile.</p>",
+      "idempotent":true
+    },
+    "GetExtension":{
+      "name":"GetExtension",
+      "http":{
+        "method":"GET",
+        "requestUri":"/extensions/{identifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetExtensionInput"},
+      "output":{"shape":"GetExtensionOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Retrieves a released extension by its id. By default returns the latest version; use the version parameter to retrieve a specific release.</p>",
+      "readonly":true
+    },
+    "GetProfile":{
+      "name":"GetProfile",
+      "http":{
+        "method":"GET",
+        "requestUri":"/profiles/{identifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetProfileInput"},
+      "output":{"shape":"GetProfileOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Retrieves a profile by its identifier (id or name).</p>",
+      "readonly":true
+    },
+    "GetProfileEntry":{
+      "name":"GetProfileEntry",
+      "http":{
+        "method":"GET",
+        "requestUri":"/profiles/{profileIdentifier}/entries/{identifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetProfileEntryInput"},
+      "output":{"shape":"GetProfileEntryOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Retrieves a profile entry by its profile identifier and entry identifier.</p>",
+      "readonly":true
+    },
+    "ListExtensionVersions":{
+      "name":"ListExtensionVersions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/extensions/{identifier}/versions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListExtensionVersionsInput"},
+      "output":{"shape":"ListExtensionVersionsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the released versions of an extension, newest first, optionally filtered by a version selector.</p>",
+      "readonly":true
+    },
+    "ListExtensions":{
+      "name":"ListExtensions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/extensions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListExtensionsInput"},
+      "output":{"shape":"ListExtensionsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists released extensions. Returns the latest version of each extension.</p>",
+      "readonly":true
+    },
+    "ListProfileEntries":{
+      "name":"ListProfileEntries",
+      "http":{
+        "method":"GET",
+        "requestUri":"/profiles/{profileIdentifier}/entries",
+        "responseCode":200
+      },
+      "input":{"shape":"ListProfileEntriesInput"},
+      "output":{"shape":"ListProfileEntriesOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists profile entries for a given profile.</p>",
+      "readonly":true
+    },
+    "ListProfiles":{
+      "name":"ListProfiles",
+      "http":{
+        "method":"GET",
+        "requestUri":"/profiles",
+        "responseCode":200
+      },
+      "input":{"shape":"ListProfilesInput"},
+      "output":{"shape":"ListProfilesOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists profiles in the account, optionally filtered by name.</p>",
+      "readonly":true
+    },
+    "ListTagsForResource":{
+      "name":"ListTagsForResource",
+      "http":{
+        "method":"GET",
+        "requestUri":"/tags/{resourceArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTagsForResourceInput"},
+      "output":{"shape":"ListTagsForResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the tags on a profile or profile entry.</p>",
+      "readonly":true
+    },
+    "TagResource":{
+      "name":"TagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/tags/{resourceArn}",
+        "responseCode":204
+      },
+      "input":{"shape":"TagResourceInput"},
+      "output":{"shape":"TagResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Adds tags to a profile or profile entry. A tag whose key the resource already has replaces that tag's value.</p>",
+      "idempotent":true
+    },
+    "UntagResource":{
+      "name":"UntagResource",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/tags/{resourceArn}",
+        "responseCode":204
+      },
+      "input":{"shape":"UntagResourceInput"},
+      "output":{"shape":"UntagResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Removes tags from a profile or profile entry.</p>",
+      "idempotent":true
+    },
+    "UpdateProfile":{
+      "name":"UpdateProfile",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/profiles/{identifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateProfileInput"},
+      "output":{"shape":"UpdateProfileOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Updates a profile's mutable properties. Only provided fields are changed; omitted fields remain unchanged.</p>",
+      "idempotent":true
+    },
+    "UpdateProfileEntry":{
+      "name":"UpdateProfileEntry",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/profiles/{profileIdentifier}/entries/{identifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateProfileEntryInput"},
+      "output":{"shape":"UpdateProfileEntryOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Updates a profile entry's configuration. Only provided fields are changed; omitted fields remain unchanged.</p>",
+      "idempotent":true
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A human-readable description of why the request was denied.</p>"
+        }
+      },
+      "documentation":"<p>The caller does not have permission to perform the operation.</p>",
+      "error":{
+        "httpStatusCode":403,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "AccessModeType":{
+      "type":"string",
+      "documentation":"<p>The level of filesystem access.</p>",
+      "enum":[
+        "READ_ONLY",
+        "READ_WRITE"
+      ]
+    },
+    "ApprovedCapabilities":{
+      "type":"map",
+      "key":{
+        "shape":"CapabilityPath",
+        "documentation":"<p>The path of an approved capability.</p>"
+      },
+      "value":{
+        "shape":"CapabilityDefinition",
+        "documentation":"<p>The approved specification of the capability.</p>"
+      },
+      "documentation":"<p>A map of capability paths to their approved specifications. At most 100 entries.</p>",
+      "max":100,
+      "min":0
+    },
+    "ArgList":{
+      "type":"list",
+      "member":{
+        "shape":"String_1_128",
+        "documentation":"<p>An argument passed to the command.</p>"
+      },
+      "documentation":"<p>A list of command arguments. Between 1 and 50 entries.</p>",
+      "max":50,
+      "min":1
+    },
+    "Arn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) that uniquely identifies a Cloud Extensions resource.</p>",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:[a-z0-9-]+:cloudextensions:[a-z0-9-]*:([0-9]{0,12}|aws):[a-z]+/[a-zA-Z0-9/_:-]+"
+    },
+    "ArraySetting":{
+      "type":"structure",
+      "required":["itemDefinition"],
+      "members":{
+        "minLength":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The fewest items the array may hold.</p>"
+        },
+        "maxLength":{
+          "shape":"ArraySettingMaxLengthInteger",
+          "documentation":"<p>The most items the array may hold, between 1 and 100. Must be at least minLength.</p>"
+        },
+        "itemDefinition":{
+          "shape":"SettingDefinition",
+          "documentation":"<p>The definition for each element in the array.</p>"
+        }
+      },
+      "documentation":"<p>Specification for an array-typed setting. The element type is described in the itemDefinition.</p>"
+    },
+    "ArraySettingMaxLengthInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "Authentication":{
+      "type":"structure",
+      "members":{
+        "none":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether clients may interact with the extension interface without authenticating.</p>"
+        },
+        "runtimeCredentials":{
+          "shape":"RuntimeCredentials",
+          "documentation":"<p>Clients sign requests with SigV4 using the AWS credentials the Cloud Extensions Runtime gets from its environment.</p>"
+        },
+        "extensionKey":{
+          "shape":"ExtensionKey",
+          "documentation":"<p>Clients sign requests with SigV4 using a key the service issues.</p>"
+        }
+      },
+      "documentation":"<p>Controls how clients identify themselves when interacting with an extension.</p>",
+      "union":true
+    },
+    "AwsServiceCapability":{
+      "type":"structure",
+      "required":["services"],
+      "members":{
+        "services":{
+          "shape":"MapServiceToOperationList",
+          "documentation":"<p>A map of AWS service names to the list of API operations the extension is allowed to invoke.</p>"
+        }
+      },
+      "documentation":"<p>Requests permission to call AWS service APIs.</p>"
+    },
+    "BasePath":{
+      "type":"string",
+      "documentation":"<p>The URL path segment an interface is served under, such as 'secretsmanager', without a leading slash. A segment that starts with '_' is reserved for the runtime's own endpoints.</p>",
+      "max":256,
+      "min":2,
+      "pattern":"[a-zA-Z0-9~-][a-zA-Z0-9._~-]*"
+    },
+    "Boolean":{
+      "type":"boolean",
+      "box":true
+    },
+    "BooleanSetting":{
+      "type":"structure",
+      "members":{
+        "default":{
+          "shape":"Boolean",
+          "documentation":"<p>The default value used when the deployer does not provide one.</p>"
+        }
+      },
+      "documentation":"<p>Specification for a boolean-typed setting.</p>"
+    },
+    "Capability":{
+      "type":"structure",
+      "required":[
+        "id",
+        "purpose",
+        "definition"
+      ],
+      "members":{
+        "id":{
+          "shape":"ConfigurationId",
+          "documentation":"<p>A unique identifier for this capability within the extension's configuration.</p>"
+        },
+        "purpose":{
+          "shape":"Description_256",
+          "documentation":"<p>A description of why the extension needs this capability and how it will be used.</p>"
+        },
+        "required":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether this capability is mandatory for the extension to function. Defaults to false.</p>"
+        },
+        "definition":{
+          "shape":"CapabilityDefinition",
+          "documentation":"<p>The type-specific details of the requested capability.</p>"
+        }
+      },
+      "documentation":"<p>Declares a host capability that an extension requires. Capabilities must be explicitly approved by the deployer before the extension can use them.</p>"
+    },
+    "CapabilityDefinition":{
+      "type":"structure",
+      "members":{
+        "filesystem":{
+          "shape":"FileSystemCapability",
+          "documentation":"<p>Access to the host filesystem.</p>"
+        },
+        "aws":{
+          "shape":"AwsServiceCapability",
+          "documentation":"<p>Permission to call AWS service APIs.</p>"
+        },
+        "exec":{
+          "shape":"ExecCapability",
+          "documentation":"<p>Permission to execute a host command.</p>"
+        }
+      },
+      "documentation":"<p>The definition for a requested capability. Exactly one member must be set, indicating the capability type.</p>",
+      "union":true
+    },
+    "CapabilityList":{
+      "type":"list",
+      "member":{"shape":"Capability"},
+      "max":10,
+      "min":0
+    },
+    "CapabilityPath":{
+      "type":"string",
+      "documentation":"<p>The path of a capability declared by an extension: a capability id, optionally followed by dot-separated child ids or list indexes.</p>",
+      "max":128,
+      "min":3,
+      "pattern":"[a-z][a-zA-Z0-9]{2,31}(\\.([a-z][a-zA-Z0-9]{2,31}|0|[1-9][0-9]?))*"
+    },
+    "CapabilityPathList":{
+      "type":"list",
+      "member":{
+        "shape":"CapabilityPath",
+        "documentation":"<p>The path of a capability declared by the extension.</p>"
+      },
+      "documentation":"<p>A list of capability paths. At most 100 entries.</p>",
+      "max":100,
+      "min":0
+    },
+    "ClearableDescription_256":{
+      "type":"string",
+      "documentation":"<p>A human-readable description, up to 256 characters, or an empty string to remove the description.</p>",
+      "max":256,
+      "min":0,
+      "pattern":"$|^[^ \\p{Cc}][^\\p{Cc}]*"
+    },
+    "ClearableRoleArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an IAM role, or an empty string to remove the role.</p>",
+      "max":1011,
+      "min":0,
+      "pattern":"$|^arn:[a-z0-9-]+:iam:[a-z0-9-]*:[0-9]{0,12}:role/[a-zA-Z0-9/_+=,.@-]+"
+    },
+    "ClientToken":{
+      "type":"string",
+      "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the request is processed at most once.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[!-~]+"
+    },
+    "ConfigurationId":{
+      "type":"string",
+      "documentation":"<p>A camelCase identifier for a setting or capability within an extension's configuration.</p>",
+      "pattern":"[a-z]([a-zA-Z0-9]{2,31})"
+    },
+    "Conflict":{
+      "type":"structure",
+      "members":{
+        "duplicateValue":{
+          "shape":"DuplicateValueConflict",
+          "documentation":"<p>Another resource already has the value the request gives a field that must be unique, such as a profile's name.</p>"
+        },
+        "resourceState":{
+          "shape":"ResourceStateConflict",
+          "documentation":"<p>The target resource's state doesn't allow the request.</p>"
+        },
+        "dependencyState":{
+          "shape":"DependencyStateConflict",
+          "documentation":"<p>A resource the request depends on is in a state that doesn't allow the request, such as a draft revised after the caller read its draftRevision.</p>"
+        }
+      },
+      "documentation":"<p>What a request conflicts with. Exactly one member is set.</p>",
+      "union":true
+    },
+    "ConflictException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A short summary that is the same for every ConflictException. Read conflict for the details.</p>"
+        },
+        "conflict":{
+          "shape":"Conflict",
+          "documentation":"<p>The details of the conflict.</p>"
+        }
+      },
+      "documentation":"<p>The request conflicts with the current state of the resource.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ConstraintValueSources":{
+      "type":"list",
+      "member":{
+        "shape":"String",
+        "documentation":"<p>Where one operand came from: a field path, a {label}, or an empty string when the constraint states the value itself.</p>"
+      },
+      "documentation":"<p>One entry per operand of a constraint, in the order the constraint lists them.</p>"
+    },
+    "CreateModeType":{
+      "type":"string",
+      "documentation":"<p>Controls the visibility of files created by an extension.</p>",
+      "enum":[
+        "PRIVATE",
+        "PUBLIC"
+      ]
+    },
+    "CreateProfileEntryInput":{
+      "type":"structure",
+      "required":[
+        "profileIdentifier",
+        "extensionIdentifier"
+      ],
+      "members":{
+        "profileIdentifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier (id or name) of the profile to bind the extension to.</p>",
+          "location":"uri",
+          "locationName":"profileIdentifier"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "idempotencyToken":true
+        },
+        "extensionIdentifier":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The id of the extension to bind, such as aws:secretsmanager.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The entry's name, unique within the profile. Defaults to the name in the extension's id.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A description of the entry's purpose.</p>"
+        },
+        "interfaces":{
+          "shape":"InterfaceOptionsMap",
+          "documentation":"<p>Per-interface options, keyed by the id of an interface the extension declares.</p>"
+        },
+        "executionRole":{
+          "shape":"RoleArn",
+          "documentation":"<p>The IAM role an extension assumes when calling AWS services. The role must be assumable by the Cloud Extensions Runtime's principal.</p>"
+        },
+        "versionPolicy":{
+          "shape":"VersionPolicy",
+          "documentation":"<p>Controls which extension version this entry tracks and how it adopts new releases.</p>"
+        },
+        "settings":{
+          "shape":"Settings",
+          "documentation":"<p>The setting values to use for this extension, as free-form JSON. Keys are the extension's setting ids and the values are validated against the extension's settings definitions. A setting that is omitted or null takes its default, if it has one. A null inside an array is rejected.</p>"
+        },
+        "approve":{
+          "shape":"CapabilityPathList",
+          "documentation":"<p>A list of capability paths to approve. Each path must correspond to a capability instance declared by the extension.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>Tags to assign to the profile entry.</p>"
+        }
+      },
+      "documentation":"<p>The profile, extension, and configuration for the new entry.</p>"
+    },
+    "CreateProfileEntryOutput":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "profileId",
+        "profileName",
+        "extensionId",
+        "extensionDisplayName",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile entry.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile entry, unique within the profile. Defaults to the name in the extension's id.</p>"
+        },
+        "arn":{
+          "shape":"ProfileEntryArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile entry.</p>"
+        },
+        "profileId":{
+          "shape":"Id",
+          "documentation":"<p>The id of the profile this entry belongs to.</p>"
+        },
+        "profileName":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile this entry belongs to.</p>"
+        },
+        "extensionId":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The id of the extension this entry references, such as aws:secretsmanager.</p>"
+        },
+        "extensionDisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The display name of the extension this entry references.</p>"
+        },
+        "versionPolicy":{
+          "shape":"VersionPolicy",
+          "documentation":"<p>Controls which extension version this entry tracks and how it adopts new releases.</p>"
+        },
+        "resolvedVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension version the entry's version policy selects, which the Cloud Extensions Runtime runs.</p>"
+        },
+        "latestVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension's latest released version, whether or not the entry's version policy selects it.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was last updated. Equal to createdAt until the first update.</p>"
+        },
+        "executionRole":{
+          "shape":"RoleArn",
+          "documentation":"<p>The IAM role an extension assumes when calling AWS services. The role must be assumable by the Cloud Extensions Runtime's principal.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A description of the entry's purpose.</p>"
+        },
+        "effectiveSettings":{
+          "shape":"Settings",
+          "documentation":"<p>The setting values to use for this extension, including any applied default values. The settings will be validated against the extension's settings' definitions.</p>"
+        },
+        "approvedCapabilities":{
+          "shape":"ApprovedCapabilities",
+          "documentation":"<p>A map of capability paths to their approved specifications. Capabilities must be explicitly approved before the extension can use them.</p>"
+        },
+        "inherited":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>The profile's extension defaults. An option set in an entry's interfaces overrides the same option in the inherited interfaceDefaults.</p>"
+        },
+        "interfaces":{
+          "shape":"InterfaceOptionsMap",
+          "documentation":"<p>Per-interface options for this entry, keyed by the id of an interface the extension declares.</p>"
+        }
+      },
+      "documentation":"<p>A profile entry binds an extension to a profile, defining which version to track and how the extension is configured for that deployment context. Each profile can have one entry per extension.</p>"
+    },
+    "CreateProfileInput":{
+      "type":"structure",
+      "required":["name"],
+      "members":{
+        "clientToken":{
+          "shape":"ClientToken",
+          "idempotencyToken":true
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile. Must be unique within the account.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A human-readable description of the profile's purpose or target environment.</p>"
+        },
+        "extensionDefaults":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>Default values used by the extensions in this profile. These can be overridden at the profile entry level.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>Tags to assign to the profile.</p>"
+        }
+      },
+      "documentation":"<p>The properties for the new profile.</p>"
+    },
+    "CreateProfileOutput":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "entryCount",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile.</p>"
+        },
+        "arn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile.</p>"
+        },
+        "entryCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of entries in this profile.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was last updated. Equal to createdAt until the first update.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A human-readable description of this profile's purpose or target environment.</p>"
+        },
+        "extensionDefaults":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>Default values used by the extensions in this profile. These can be overridden at the profile entry level.</p>"
+        }
+      },
+      "documentation":"<p>A profile represents a deployment target — the configuration context in which extensions run. Profiles own profile entries that bind specific extensions to the profile's execution environment.</p>"
+    },
+    "DeleteProfileEntryInput":{
+      "type":"structure",
+      "required":[
+        "identifier",
+        "profileIdentifier"
+      ],
+      "members":{
+        "identifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier of the profile entry.</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        },
+        "profileIdentifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier of the owning profile.</p>",
+          "location":"uri",
+          "locationName":"profileIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the profile entry to delete.</p>"
+    },
+    "DeleteProfileInput":{
+      "type":"structure",
+      "required":["identifier"],
+      "members":{
+        "identifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier (id or name) of the profile to delete.</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        }
+      },
+      "documentation":"<p>Identifies the profile to delete.</p>"
+    },
+    "DependencyStateConflict":{
+      "type":"structure",
+      "members":{
+        "dependency":{
+          "shape":"String",
+          "documentation":"<p>The dependency causing the conflict.</p>"
+        },
+        "identifier":{
+          "shape":"String",
+          "documentation":"<p>An identifier for the conflicting dependency.</p>"
+        },
+        "state":{
+          "shape":"String",
+          "documentation":"<p>The state of the dependency that conflicts with the request.</p>"
+        },
+        "problem":{
+          "shape":"String",
+          "documentation":"<p>The problem caused by the dependency's state.</p>"
+        }
+      },
+      "documentation":"<p>A resource the request depends on is in a state that doesn't allow the request.</p>"
+    },
+    "Description_2048":{
+      "type":"string",
+      "documentation":"<p>A human-readable description, up to 2048 characters. Must not start with a space or contain control characters.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"[^\\s\\p{Cc}]([^\\p{Cc}]|[\\t\\n\\r])*"
+    },
+    "Description_256":{
+      "type":"string",
+      "documentation":"<p>A human-readable description, up to 256 characters. Must not start with a space or contain control characters.</p>",
+      "max":256,
+      "min":1,
+      "pattern":"[^ \\p{Cc}][^\\p{Cc}]*"
+    },
+    "DisplayName":{
+      "type":"string",
+      "documentation":"<p>A human-readable name, such as AWS Secrets Manager. Up to 64 characters, without control characters or leading or trailing whitespace.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[^\\s\\p{Cc}]([^\\p{Cc}]*[^\\s\\p{Cc}])?"
+    },
+    "Double":{
+      "type":"double",
+      "box":true
+    },
+    "DuplicateValueConflict":{
+      "type":"structure",
+      "required":[
+        "field",
+        "value"
+      ],
+      "members":{
+        "field":{
+          "shape":"String",
+          "documentation":"<p>The name of the field causing a conflict.</p>"
+        },
+        "value":{
+          "shape":"String",
+          "documentation":"<p>The value of the conflicting field.</p>"
+        },
+        "conflictsWith":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the conflicting item.</p>"
+        }
+      },
+      "documentation":"<p>A field that must be unique has a value another resource already uses.</p>"
+    },
+    "ExecCapability":{
+      "type":"structure",
+      "required":["command"],
+      "members":{
+        "command":{
+          "shape":"String_1_512",
+          "documentation":"<p>The command to execute.</p>"
+        },
+        "args":{
+          "shape":"ArgList",
+          "documentation":"<p>Arguments passed to the command.</p>"
+        },
+        "timeoutInSeconds":{
+          "shape":"Integer_1_10",
+          "documentation":"<p>Maximum time in seconds the command is allowed to run before being terminated.</p>"
+        }
+      },
+      "documentation":"<p>Requests permission to execute a host command.</p>"
+    },
+    "ExtensionConfiguration":{
+      "type":"structure",
+      "members":{
+        "settings":{
+          "shape":"SettingList",
+          "documentation":"<p>The configurable settings exposed by this extension.</p>"
+        },
+        "capabilities":{
+          "shape":"CapabilityList",
+          "documentation":"<p>The host capabilities this extension requires to function (filesystem access, AWS service calls, exec permissions).</p>"
+        },
+        "interfaces":{
+          "shape":"InterfaceList",
+          "documentation":"<p>The interfaces this extension serves to clients.</p>"
+        }
+      },
+      "documentation":"<p>The configuration schema declared by an extension, defining settings the deployer can customize and capabilities the extension requires from the host environment.</p>"
+    },
+    "ExtensionDefaults":{
+      "type":"structure",
+      "members":{
+        "executionRole":{
+          "shape":"ClearableRoleArn",
+          "documentation":"<p>The IAM role an extension should assume when calling AWS services. This role must be assumable by the Cloud Extensions Runtime's principal. On update, an empty string removes the default role.</p>"
+        },
+        "interfaceDefaults":{
+          "shape":"InterfaceDefaults",
+          "documentation":"<p>Default options for the interfaces of the extensions in this profile, by interface type.</p>"
+        }
+      },
+      "documentation":"<p>Default runtime settings for the profile entries in this profile.</p>"
+    },
+    "ExtensionId":{
+      "type":"string",
+      "documentation":"<p>An extension's id: its namespace and name joined by a colon, for example aws:secretsmanager.</p>",
+      "max":49,
+      "min":6,
+      "pattern":"[a-z0-9]{3,16}:[a-z][a-z0-9]+([_-][a-z0-9]+)*"
+    },
+    "ExtensionKey":{
+      "type":"structure",
+      "members":{
+        "accessKeyId":{
+          "shape":"KeyId",
+          "documentation":"<p>The service-generated SigV4 access key id. Set by the service; a value supplied in a request is ignored.</p>"
+        },
+        "secretKey":{
+          "shape":"SecretKey",
+          "documentation":"<p>The SigV4 secret key, supplied inline or by reference to a Secrets Manager secret. If omitted, the service generates a literal; an update that supplies no secret key rotates it.</p>"
+        }
+      },
+      "documentation":"<p>A SigV4 key clients use to interact with an extension interface.</p>"
+    },
+    "ExtensionSummaries":{
+      "type":"list",
+      "member":{
+        "shape":"ExtensionSummary",
+        "documentation":"<p>A summary of one extension version.</p>"
+      },
+      "documentation":"<p>A list of extension summaries.</p>"
+    },
+    "ExtensionSummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "displayName",
+        "arn",
+        "version",
+        "releasedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The extension's id, in the form namespace:name, such as aws:secretsmanager.</p>"
+        },
+        "displayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The extension's display name.</p>"
+        },
+        "arn":{
+          "shape":"Arn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the extension.</p>"
+        },
+        "version":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The semantic version of this release.</p>"
+        },
+        "overview":{
+          "shape":"Description_256",
+          "documentation":"<p>A short summary of what the extension does, suitable for a catalog listing.</p>"
+        },
+        "documentationLink":{
+          "shape":"Url",
+          "documentation":"<p>A link to external documentation for this extension.</p>"
+        },
+        "releaseNotes":{
+          "shape":"String_12_512",
+          "documentation":"<p>Author-provided notes describing what changed in this release.</p>"
+        },
+        "releasedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>The timestamp when this version was released.</p>"
+        }
+      },
+      "documentation":"<p>A summary view of a released extension, returned in list operations.</p>"
+    },
+    "FieldConstraint":{
+      "type":"structure",
+      "members":{
+        "field":{
+          "shape":"String",
+          "documentation":"<p>The path of the field that failed validation, with nested members joined by dots, such as <code>versionPolicy.versionSelector</code>.</p>"
+        },
+        "value":{
+          "shape":"String",
+          "documentation":"<p>The value the constraint evaluated: the field's value, or its length when the constraint is len.</p>"
+        },
+        "constraint":{
+          "shape":"String",
+          "documentation":"<p>The reason why the field's value is invalid.</p>"
+        },
+        "constraintValuesFrom":{
+          "shape":"ConstraintValueSources",
+          "documentation":"<p>Where each of the constraint's values came from, when any was read from another field. Each entry is the path of that field, or a {label} such as {account.maxExtensionSize} for a value the caller doesn't set.</p>"
+        }
+      },
+      "documentation":"<p>A field whose value failed a constraint.</p>"
+    },
+    "FileSystemCapability":{
+      "type":"structure",
+      "required":["accessMode"],
+      "members":{
+        "directory":{
+          "shape":"String_0_255",
+          "documentation":"<p>A base directory path. If provided, grants access to this directory and its contents.</p>"
+        },
+        "paths":{
+          "shape":"PathList",
+          "documentation":"<p>Specific file paths to grant access to. Use when access to individual files is needed rather than an entire directory.</p>"
+        },
+        "accessMode":{
+          "shape":"AccessModeType",
+          "documentation":"<p>The level of filesystem access requested.</p>"
+        },
+        "createMode":{
+          "shape":"CreateModeType",
+          "documentation":"<p>Controls the visibility of files created by the extension. Required when accessMode is READ_WRITE.</p>"
+        }
+      },
+      "documentation":"<p>Requests access to the host filesystem. The extension can read from or write to specified paths.</p>"
+    },
+    "FloatSetting":{
+      "type":"structure",
+      "members":{
+        "default":{
+          "shape":"Double",
+          "documentation":"<p>The default value used when the deployer does not provide one.</p>"
+        },
+        "min":{
+          "shape":"Double",
+          "documentation":"<p>The smallest allowed value, inclusive.</p>"
+        },
+        "max":{
+          "shape":"Double",
+          "documentation":"<p>The largest allowed value, inclusive. Must be at least min.</p>"
+        }
+      },
+      "documentation":"<p>Specification for a floating-point-typed setting.</p>"
+    },
+    "FormatType":{
+      "type":"string",
+      "documentation":"<p>Named format constraints for string settings.</p>",
+      "enum":[
+        "arn",
+        "filepath"
+      ]
+    },
+    "GetExtensionInput":{
+      "type":"structure",
+      "required":["identifier"],
+      "members":{
+        "identifier":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The id of the extension, such as aws:secretsmanager.</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        },
+        "extensionVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The version to retrieve. Omit it to retrieve the latest release.</p>",
+          "location":"querystring",
+          "locationName":"version"
+        }
+      },
+      "documentation":"<p>Identifies the extension and optionally a specific version to retrieve.</p>"
+    },
+    "GetExtensionOutput":{
+      "type":"structure",
+      "required":[
+        "id",
+        "displayName",
+        "arn",
+        "version",
+        "releasedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The extension's id, in the form namespace:name, such as aws:secretsmanager.</p>"
+        },
+        "displayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The extension's display name.</p>"
+        },
+        "arn":{
+          "shape":"Arn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the extension.</p>"
+        },
+        "version":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The semantic version of this release.</p>"
+        },
+        "overview":{
+          "shape":"Description_256",
+          "documentation":"<p>A short summary of what the extension does, suitable for a catalog listing.</p>"
+        },
+        "documentationLink":{
+          "shape":"Url",
+          "documentation":"<p>A link to external documentation for this extension.</p>"
+        },
+        "releaseNotes":{
+          "shape":"String_12_512",
+          "documentation":"<p>Author-provided notes describing what changed in this release.</p>"
+        },
+        "releasedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>The timestamp when this version was released.</p>"
+        },
+        "description":{
+          "shape":"Description_2048",
+          "documentation":"<p>A full description of the extension's purpose and functionality.</p>"
+        },
+        "configuration":{
+          "shape":"ExtensionConfiguration",
+          "documentation":"<p>The settings, capabilities and interfaces declared by this extension version.</p>"
+        }
+      },
+      "documentation":"<p>A released, immutable extension package. Represents a versioned unit of compute that can be deployed to profiles via profile entries. Each extension version is a published snapshot of an extension draft.</p>"
+    },
+    "GetProfileEntryInput":{
+      "type":"structure",
+      "required":[
+        "identifier",
+        "profileIdentifier"
+      ],
+      "members":{
+        "identifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier (id or name) of the profile entry.</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        },
+        "profileIdentifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier of the owning profile.</p>",
+          "location":"uri",
+          "locationName":"profileIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the profile entry to retrieve.</p>"
+    },
+    "GetProfileEntryOutput":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "profileId",
+        "profileName",
+        "extensionId",
+        "extensionDisplayName",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile entry.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile entry, unique within the profile. Defaults to the name in the extension's id.</p>"
+        },
+        "arn":{
+          "shape":"ProfileEntryArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile entry.</p>"
+        },
+        "profileId":{
+          "shape":"Id",
+          "documentation":"<p>The id of the profile this entry belongs to.</p>"
+        },
+        "profileName":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile this entry belongs to.</p>"
+        },
+        "extensionId":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The id of the extension this entry references, such as aws:secretsmanager.</p>"
+        },
+        "extensionDisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The display name of the extension this entry references.</p>"
+        },
+        "versionPolicy":{
+          "shape":"VersionPolicy",
+          "documentation":"<p>Controls which extension version this entry tracks and how it adopts new releases.</p>"
+        },
+        "resolvedVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension version the entry's version policy selects, which the Cloud Extensions Runtime runs.</p>"
+        },
+        "latestVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension's latest released version, whether or not the entry's version policy selects it.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was last updated. Equal to createdAt until the first update.</p>"
+        },
+        "executionRole":{
+          "shape":"RoleArn",
+          "documentation":"<p>The IAM role an extension assumes when calling AWS services. The role must be assumable by the Cloud Extensions Runtime's principal.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A description of the entry's purpose.</p>"
+        },
+        "effectiveSettings":{
+          "shape":"Settings",
+          "documentation":"<p>The setting values to use for this extension, including any applied default values. The settings will be validated against the extension's settings' definitions.</p>"
+        },
+        "approvedCapabilities":{
+          "shape":"ApprovedCapabilities",
+          "documentation":"<p>A map of capability paths to their approved specifications. Capabilities must be explicitly approved before the extension can use them.</p>"
+        },
+        "inherited":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>The profile's extension defaults. An option set in an entry's interfaces overrides the same option in the inherited interfaceDefaults.</p>"
+        },
+        "interfaces":{
+          "shape":"InterfaceOptionsMap",
+          "documentation":"<p>Per-interface options for this entry, keyed by the id of an interface the extension declares.</p>"
+        }
+      },
+      "documentation":"<p>A profile entry binds an extension to a profile, defining which version to track and how the extension is configured for that deployment context. Each profile can have one entry per extension.</p>"
+    },
+    "GetProfileInput":{
+      "type":"structure",
+      "required":["identifier"],
+      "members":{
+        "identifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier (id or name) of the profile.</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        }
+      },
+      "documentation":"<p>Identifies the profile to retrieve.</p>"
+    },
+    "GetProfileOutput":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "entryCount",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile.</p>"
+        },
+        "arn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile.</p>"
+        },
+        "entryCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of entries in this profile.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was last updated. Equal to createdAt until the first update.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A human-readable description of this profile's purpose or target environment.</p>"
+        },
+        "extensionDefaults":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>Default values used by the extensions in this profile. These can be overridden at the profile entry level.</p>"
+        }
+      },
+      "documentation":"<p>A profile represents a deployment target — the configuration context in which extensions run. Profiles own profile entries that bind specific extensions to the profile's execution environment.</p>"
+    },
+    "GroupSetting":{
+      "type":"structure",
+      "required":["settings"],
+      "members":{
+        "settings":{
+          "shape":"SettingList",
+          "documentation":"<p>The settings within this group.</p>"
+        },
+        "capabilities":{
+          "shape":"CapabilityList",
+          "documentation":"<p>Optional capabilities scoped to this group.</p>"
+        }
+      },
+      "documentation":"<p>Specification for a group-typed setting. A group is a nested configuration block containing its own settings and optional capabilities, enabling hierarchical configuration.</p>"
+    },
+    "HttpInterfaceDefaults":{
+      "type":"structure",
+      "members":{
+        "authentication":{
+          "shape":"Authentication",
+          "documentation":"<p>The default authentication for clients calling an HTTP interface. Applies unless the profile entry sets authentication in that interface's options.</p>"
+        }
+      },
+      "documentation":"<p>Default options for the HTTP interfaces of the extensions in this profile.</p>"
+    },
+    "HttpInterfaceOptions":{
+      "type":"structure",
+      "members":{
+        "authentication":{
+          "shape":"Authentication",
+          "documentation":"<p>How clients authenticate when calling this interface. Overrides the authentication in the profile's interfaceDefaults.</p>"
+        },
+        "basePath":{
+          "shape":"BasePath",
+          "documentation":"<p>The path prefix under which this interface is served. Set by the service; a request that sets it is rejected.</p>"
+        }
+      },
+      "documentation":"<p>Options for an HTTP interface of an extension.</p>"
+    },
+    "Id":{
+      "type":"string",
+      "documentation":"<p>A service-generated unique identifier. Lowercase alphanumeric, between 10 and 63 characters.</p>",
+      "pattern":"[a-z0-9]{10,63}"
+    },
+    "Identifier":{
+      "type":"string",
+      "documentation":"<p>A value used to look up a resource. Accepts either the resource's id or name.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"([a-z0-9]{10,63}|[a-z][a-z0-9]+([_-][a-z0-9]+)*)"
+    },
+    "Integer":{
+      "type":"integer",
+      "box":true
+    },
+    "IntegerSetting":{
+      "type":"structure",
+      "members":{
+        "default":{
+          "shape":"Long",
+          "documentation":"<p>The default value used when the deployer does not provide one.</p>"
+        },
+        "min":{
+          "shape":"Long",
+          "documentation":"<p>The smallest allowed value, inclusive.</p>"
+        },
+        "max":{
+          "shape":"Long",
+          "documentation":"<p>The largest allowed value, inclusive. Must be at least min.</p>"
+        }
+      },
+      "documentation":"<p>Specification for an integer-typed setting.</p>"
+    },
+    "Integer_1_10":{
+      "type":"integer",
+      "box":true,
+      "max":10,
+      "min":1
+    },
+    "Interface":{
+      "type":"structure",
+      "required":["id"],
+      "members":{
+        "id":{
+          "shape":"InterfaceId",
+          "documentation":"<p>A unique identifier for this interface within the extension's configuration.</p>"
+        }
+      },
+      "documentation":"<p>Declares an HTTP interface that an extension serves to clients.</p>"
+    },
+    "InterfaceDefaults":{
+      "type":"structure",
+      "members":{
+        "http":{
+          "shape":"HttpInterfaceDefaults",
+          "documentation":"<p>Default options for HTTP interfaces.</p>"
+        }
+      },
+      "documentation":"<p>Default interface options, with one member per interface type. Each member applies to every interface of that type unless the profile entry sets the same option in that interface's options.</p>"
+    },
+    "InterfaceId":{
+      "type":"string",
+      "documentation":"<p>A camelCase identifier for an interface within an extension's configuration.</p>",
+      "pattern":"[a-z]([a-zA-Z0-9]{2,31})"
+    },
+    "InterfaceList":{
+      "type":"list",
+      "member":{"shape":"Interface"},
+      "documentation":"<p>The interfaces an extension declares. At most 10 entries.</p>",
+      "max":10,
+      "min":0
+    },
+    "InterfaceOptions":{
+      "type":"structure",
+      "members":{
+        "http":{
+          "shape":"HttpInterfaceOptions",
+          "documentation":"<p>Options for an HTTP interface.</p>"
+        }
+      },
+      "documentation":"<p>Options for one interface of an extension. Exactly one member must be set.</p>",
+      "union":true
+    },
+    "InterfaceOptionsMap":{
+      "type":"map",
+      "key":{
+        "shape":"InterfaceId",
+        "documentation":"<p>The id of an interface the extension declares.</p>"
+      },
+      "value":{
+        "shape":"InterfaceOptions",
+        "documentation":"<p>The options for the interface.</p>"
+      },
+      "documentation":"<p>A map of interface ids to the options for that interface. At most 10 entries.</p>",
+      "max":10,
+      "min":0
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A short summary that is the same for every InternalServerException.</p>"
+        },
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>When present, the number of seconds to wait before retrying, from the Retry-After header.</p>",
+          "location":"header",
+          "locationName":"Retry-After"
+        }
+      },
+      "documentation":"<p>The service couldn't process the request because of an internal error. Retry with capped exponential backoff and jitter.</p>",
+      "error":{"httpStatusCode":500},
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "IsoTimestamp":{
+      "type":"timestamp",
+      "timestampFormat":"iso8601"
+    },
+    "KeyId":{
+      "type":"string",
+      "documentation":"<p>A service-generated extension key access key id: CXEK followed by 16 uppercase letters or digits.</p>",
+      "pattern":"CXEK[A-Z0-9]{16}"
+    },
+    "ListExtensionVersionsInput":{
+      "type":"structure",
+      "required":["identifier"],
+      "members":{
+        "identifier":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The id of the extension whose versions to list.</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        },
+        "versionSelector":{
+          "shape":"SemanticVersionSelector",
+          "documentation":"<p>Optional selector that limits the results to matching versions, such as <code>1.x.x</code>.</p>",
+          "location":"querystring",
+          "locationName":"versionSelector"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of versions to return in one page.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>The extension whose versions to list, with an optional filter and pagination parameters.</p>"
+    },
+    "ListExtensionVersionsOutput":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"ExtensionSummaries",
+          "documentation":"<p>The versions in this page of results, newest first.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A token to retrieve the next page of results. Absent when there are no more results.</p>"
+        }
+      },
+      "documentation":"<p>A page of extension versions.</p>"
+    },
+    "ListExtensionsInput":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of extensions to return in one page.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>Pagination parameters.</p>"
+    },
+    "ListExtensionsOutput":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"ExtensionSummaries",
+          "documentation":"<p>The latest version of each extension in this page of results.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A token to retrieve the next page of results. Absent when there are no more results.</p>"
+        }
+      },
+      "documentation":"<p>A page of extensions.</p>"
+    },
+    "ListProfileEntriesInput":{
+      "type":"structure",
+      "required":["profileIdentifier"],
+      "members":{
+        "profileIdentifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier of the profile whose entries to list.</p>",
+          "location":"uri",
+          "locationName":"profileIdentifier"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of profile entries to return in one page.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>The profile whose entries to list, with pagination parameters.</p>"
+    },
+    "ListProfileEntriesOutput":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"ProfileEntrySummaries",
+          "documentation":"<p>The profile entries in this page of results.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A token to retrieve the next page of results. Absent when there are no more results.</p>"
+        }
+      },
+      "documentation":"<p>A page of profile entries.</p>"
+    },
+    "ListProfilesInput":{
+      "type":"structure",
+      "members":{
+        "name":{
+          "shape":"String_1_32",
+          "documentation":"<p>Optional filter to match profiles by name.</p>",
+          "location":"querystring",
+          "locationName":"name"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of profiles to return in one page.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>Optional filters and pagination parameters.</p>"
+    },
+    "ListProfilesOutput":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"ProfileSummaries",
+          "documentation":"<p>The profiles in this page of results.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A token to retrieve the next page of results. Absent when there are no more results.</p>"
+        }
+      },
+      "documentation":"<p>A page of profiles.</p>"
+    },
+    "ListTagsForResourceInput":{
+      "type":"structure",
+      "required":["resourceArn"],
+      "members":{
+        "resourceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the profile or profile entry whose tags to list.</p>",
+          "location":"uri",
+          "locationName":"resourceArn"
+        }
+      }
+    },
+    "ListTagsForResourceOutput":{
+      "type":"structure",
+      "members":{
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The resource's tags.</p>"
+        }
+      }
+    },
+    "Long":{
+      "type":"long",
+      "box":true
+    },
+    "MapServiceToOperationList":{
+      "type":"map",
+      "key":{
+        "shape":"String_1_32",
+        "documentation":"<p>The name of an AWS service.</p>"
+      },
+      "value":{
+        "shape":"OperationList",
+        "documentation":"<p>The API operations of the service the extension is allowed to invoke.</p>"
+      },
+      "documentation":"<p>A map of AWS service names to API operation names. Between 1 and 20 entries.</p>",
+      "max":20,
+      "min":1
+    },
+    "MaxResults":{
+      "type":"integer",
+      "documentation":"<p>The maximum number of results to return in one page, between 1 and 100.</p>",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "Name":{
+      "type":"string",
+      "documentation":"<p>A name used to identify a resource. Starts with a lowercase letter and contains lowercase letters, digits, and single underscores or hyphens between them; between 2 and 32 characters.</p>",
+      "max":32,
+      "min":2,
+      "pattern":"[a-z][a-z0-9]+([_-][a-z0-9]+)*"
+    },
+    "NextToken":{
+      "type":"string",
+      "documentation":"<p>An opaque token for retrieving the next page of results. Pass the value returned by the previous call.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"[A-Za-z0-9_-]+"
+    },
+    "NonNegativeInteger":{
+      "type":"integer",
+      "box":true,
+      "min":0
+    },
+    "OperationList":{
+      "type":"list",
+      "member":{
+        "shape":"String_1_128",
+        "documentation":"<p>The name of an API operation.</p>"
+      },
+      "documentation":"<p>A list of unique API operation names. Between 1 and 100 entries.</p>",
+      "max":100,
+      "min":1
+    },
+    "PathList":{
+      "type":"list",
+      "member":{
+        "shape":"String_1_255",
+        "documentation":"<p>A file path to grant access to.</p>"
+      },
+      "documentation":"<p>A list of file paths. At most 10 entries.</p>",
+      "max":10,
+      "min":0
+    },
+    "ProfileArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a Cloud Extensions profile.</p>",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:[a-z0-9-]+:cloudextensions:[a-z0-9-]*:([0-9]{0,12}|aws):[a-z]+/[a-zA-Z0-9/_:-]+"
+    },
+    "ProfileEntryArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a Cloud Extensions profile entry.</p>",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:[a-z0-9-]+:cloudextensions:[a-z0-9-]*:([0-9]{0,12}|aws):[a-z]+/[a-zA-Z0-9/_:-]+"
+    },
+    "ProfileEntrySummaries":{
+      "type":"list",
+      "member":{
+        "shape":"ProfileEntrySummary",
+        "documentation":"<p>A summary of one profile entry.</p>"
+      },
+      "documentation":"<p>A list of profile entry summaries.</p>"
+    },
+    "ProfileEntrySummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "profileId",
+        "profileName",
+        "extensionId",
+        "extensionDisplayName",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile entry.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile entry, unique within the profile. Defaults to the name in the extension's id.</p>"
+        },
+        "arn":{
+          "shape":"ProfileEntryArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile entry.</p>"
+        },
+        "profileId":{
+          "shape":"Id",
+          "documentation":"<p>The id of the profile this entry belongs to.</p>"
+        },
+        "profileName":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile this entry belongs to.</p>"
+        },
+        "extensionId":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The id of the extension this entry references, such as aws:secretsmanager.</p>"
+        },
+        "extensionDisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The display name of the extension this entry references.</p>"
+        },
+        "versionPolicy":{
+          "shape":"VersionPolicy",
+          "documentation":"<p>Controls which extension version this entry tracks and how it adopts new releases.</p>"
+        },
+        "resolvedVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension version the entry's version policy selects, which the Cloud Extensions Runtime runs.</p>"
+        },
+        "latestVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension's latest released version, whether or not the entry's version policy selects it.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was last updated. Equal to createdAt until the first update.</p>"
+        }
+      },
+      "documentation":"<p>A summary view of a profile entry.</p>"
+    },
+    "ProfileSummaries":{
+      "type":"list",
+      "member":{
+        "shape":"ProfileSummary",
+        "documentation":"<p>A summary of one profile.</p>"
+      },
+      "documentation":"<p>A list of profile summaries.</p>"
+    },
+    "ProfileSummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "entryCount",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile.</p>"
+        },
+        "arn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile.</p>"
+        },
+        "entryCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of entries in this profile.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was last updated. Equal to createdAt until the first update.</p>"
+        }
+      },
+      "documentation":"<p>A summary view of a profile, returned in list operations.</p>"
+    },
+    "ResourceNotFoundException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A short summary that is the same for every ResourceNotFoundException. Read resourceType and identifier for the details.</p>"
+        },
+        "resourceType":{
+          "shape":"String",
+          "documentation":"<p>The type of resource that was not found.</p>"
+        },
+        "identifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier that was used in the lookup.</p>"
+        }
+      },
+      "documentation":"<p>The specified resource does not exist or the caller does not have permission to access it.</p>",
+      "error":{
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ResourceStateConflict":{
+      "type":"structure",
+      "members":{
+        "state":{
+          "shape":"String",
+          "documentation":"<p>The state of the resource that conflicts with the request.</p>"
+        },
+        "problem":{
+          "shape":"String",
+          "documentation":"<p>The problem caused by the resource's state.</p>"
+        }
+      },
+      "documentation":"<p>The target resource's state doesn't allow the request.</p>"
+    },
+    "RoleArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an IAM role used for execution or cross-service access.</p>",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:[a-z0-9-]+:iam:[a-z0-9-]*:[0-9]{0,12}:role/[a-zA-Z0-9/_+=,.@-]+"
+    },
+    "RuntimeCredentials":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Verifies clients against the Cloud Extensions Runtime's own AWS credentials. Works only when the credential source returns the same credentials to every process that reads it, such as an instance profile, an ECS task role, a Lambda function's environment, or static keys in a shared credentials file. Credentials minted separately for each reader, such as from an assumed-role, IAM Identity Center, or web identity profile, can't be verified.</p>"
+    },
+    "SecretKey":{
+      "type":"structure",
+      "members":{
+        "literal":{
+          "shape":"SecretLiteral",
+          "documentation":"<p>The secret key value supplied inline. Returned unmasked only in the create or update response that sets or rotates it; masked everywhere else.</p>"
+        },
+        "reference":{
+          "shape":"SecretReference",
+          "documentation":"<p>The ARN of a Secrets Manager secret holding the secret key.</p>"
+        }
+      },
+      "documentation":"<p>A SigV4 secret key, supplied inline or by reference to a Secrets Manager secret. Exactly one member must be set.</p>",
+      "union":true
+    },
+    "SecretLiteral":{
+      "type":"string",
+      "documentation":"<p>A secret key value supplied inline: 16 to 36 letters, digits, or hyphens.</p>",
+      "pattern":"[a-zA-Z0-9-]{16,36}",
+      "sensitive":true
+    },
+    "SecretReference":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a Secrets Manager secret.</p>",
+      "max":566,
+      "min":54,
+      "pattern":"arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]*:[0-9]{0,12}:secret:[a-zA-Z0-9/_+=\\.@-]+"
+    },
+    "SemanticError":{
+      "type":"structure",
+      "required":["problem"],
+      "members":{
+        "problem":{
+          "shape":"String",
+          "documentation":"<p>An uppercase code naming the problem, such as <code>UNKNOWN_CAPABILITY</code> or <code>REQUIRES_EXACTLY_ONE_MEMBER</code>.</p>"
+        },
+        "item":{
+          "shape":"String",
+          "documentation":"<p>The field or item the problem applies to, such as <code>approve</code> or <code>nextToken</code>.</p>"
+        },
+        "value":{
+          "shape":"String",
+          "documentation":"<p>The value that caused the problem, when there is one.</p>"
+        }
+      },
+      "documentation":"<p>A problem with the request that a single field constraint doesn't describe.</p>"
+    },
+    "SemanticVersion":{
+      "type":"string",
+      "documentation":"<p>A version string following semantic versioning (major.minor.patch).</p>",
+      "pattern":"(0|[1-9]\\d{0,7})\\.(0|[1-9]\\d{0,7})\\.(0|[1-9]\\d{0,7})"
+    },
+    "SemanticVersionSelector":{
+      "type":"string",
+      "documentation":"<p>A version selector that supports wildcards. Use 'x' in the minor or patch position to match any value within that range (e.g. '1.x.x' matches all versions with a major version of 1).</p>",
+      "pattern":"(0|[1-9]\\d{0,7})(\\.[xX*](\\.[xX*])?|\\.(0|[1-9]\\d{0,7})(\\.([xX*]|0|[1-9]\\d{0,7}))?)?"
+    },
+    "ServiceQuotaExceededException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A short summary that is the same for every ServiceQuotaExceededException. Read resourceType and resourceId for the details.</p>"
+        },
+        "resourceType":{
+          "shape":"String",
+          "documentation":"<p>The type of resource whose quota would be exceeded, such as the account that holds a set of profiles.</p>"
+        },
+        "resourceId":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the resource whose quota would be exceeded.</p>"
+        },
+        "serviceCode":{
+          "shape":"String",
+          "documentation":"<p>The service code for quota lookup.</p>"
+        },
+        "quotaCode":{
+          "shape":"String",
+          "documentation":"<p>The quota code that would be exceeded.</p>"
+        }
+      },
+      "documentation":"<p>The request would exceed a service quota for the account.</p>",
+      "error":{
+        "httpStatusCode":402,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "Setting":{
+      "type":"structure",
+      "required":[
+        "id",
+        "displayName",
+        "description",
+        "definition"
+      ],
+      "members":{
+        "id":{
+          "shape":"ConfigurationId",
+          "documentation":"<p>A unique identifier for this setting within the extension's configuration.</p>"
+        },
+        "displayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>A short, human-readable label for this setting, suitable for display in a UI.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A description of what this setting controls and how it affects the extension's behavior.</p>"
+        },
+        "required":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether the deployer must provide a value for this setting. Defaults to false.</p>"
+        },
+        "activeWhen":{
+          "shape":"String_1_256",
+          "documentation":"<p>A conditional expression referencing another setting's id. When specified, this setting is only active (visible and applicable) when the referenced condition is met.</p>"
+        },
+        "definition":{
+          "shape":"SettingDefinition",
+          "documentation":"<p>The type and constraints for this setting's value.</p>"
+        }
+      },
+      "documentation":"<p>Defines a configurable setting that an extension exposes to deployers. Settings are part of an extension's declared configuration schema.</p>"
+    },
+    "SettingDefinition":{
+      "type":"structure",
+      "members":{
+        "string":{
+          "shape":"StringSetting",
+          "documentation":"<p>The setting's value is a string.</p>"
+        },
+        "integer":{
+          "shape":"IntegerSetting",
+          "documentation":"<p>The setting's value is a whole number.</p>"
+        },
+        "float":{
+          "shape":"FloatSetting",
+          "documentation":"<p>The setting's value is a number that may have a fractional part.</p>"
+        },
+        "boolean":{
+          "shape":"BooleanSetting",
+          "documentation":"<p>The setting's value is true or false.</p>"
+        },
+        "array":{
+          "shape":"ArraySetting",
+          "documentation":"<p>The setting's value is a JSON array whose items share one definition.</p>"
+        },
+        "group":{
+          "shape":"GroupSetting",
+          "documentation":"<p>The setting's value is a JSON object holding a nested set of settings.</p>"
+        }
+      },
+      "documentation":"<p>Defines the data type and validation constraints for a setting value. Exactly one member must be set.</p>",
+      "union":true
+    },
+    "SettingList":{
+      "type":"list",
+      "member":{"shape":"Setting"},
+      "max":20,
+      "min":0
+    },
+    "Settings":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The setting values for an extension, as free-form JSON keyed by the extension's setting ids. Setting values are sensitive, so they are redacted from logs.</p>",
+      "document":true,
+      "sensitive":true
+    },
+    "String":{"type":"string"},
+    "StringEnumList":{
+      "type":"list",
+      "member":{
+        "shape":"String_1_16",
+        "documentation":"<p>An allowed value, between 1 and 16 characters.</p>"
+      },
+      "max":10,
+      "min":1
+    },
+    "StringSetting":{
+      "type":"structure",
+      "members":{
+        "default":{
+          "shape":"String_1_256",
+          "documentation":"<p>The default value used when the deployer does not provide one.</p>"
+        },
+        "format":{
+          "shape":"FormatType",
+          "documentation":"<p>A named format constraint that implies additional validation (e.g. 'arn' or 'filepath').</p>"
+        },
+        "pattern":{
+          "shape":"String_1_256",
+          "documentation":"<p>A regular expression the value must match.</p>"
+        },
+        "enum":{
+          "shape":"StringEnumList",
+          "documentation":"<p>An explicit list of allowed values. The deployer must choose from this set.</p>"
+        },
+        "minLength":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The shortest length the value may have.</p>"
+        },
+        "maxLength":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The longest length the value may have. Must be greater than 0 and at least minLength.</p>"
+        }
+      },
+      "documentation":"<p>Specification for a string-typed setting.</p>"
+    },
+    "String_0_255":{
+      "type":"string",
+      "max":255,
+      "min":0
+    },
+    "String_12_512":{
+      "type":"string",
+      "max":512,
+      "min":12
+    },
+    "String_1_128":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "String_1_16":{
+      "type":"string",
+      "max":16,
+      "min":1
+    },
+    "String_1_255":{
+      "type":"string",
+      "max":255,
+      "min":1
+    },
+    "String_1_256":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "String_1_32":{
+      "type":"string",
+      "max":32,
+      "min":1
+    },
+    "String_1_512":{
+      "type":"string",
+      "max":512,
+      "min":1
+    },
+    "TagKey":{
+      "type":"string",
+      "documentation":"<p>The key of a tag, between 1 and 128 characters.</p>",
+      "max":128,
+      "min":1
+    },
+    "TagKeyList":{
+      "type":"list",
+      "member":{
+        "shape":"TagKey",
+        "documentation":"<p>The key of a tag.</p>"
+      },
+      "documentation":"<p>A list of tag keys. At most 50 entries.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagMap":{
+      "type":"map",
+      "key":{
+        "shape":"TagKey",
+        "documentation":"<p>The key of the tag.</p>"
+      },
+      "value":{
+        "shape":"TagValue",
+        "documentation":"<p>The value of the tag.</p>"
+      },
+      "documentation":"<p>A map of tag keys to tag values. At most 50 tags.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "tags"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the profile or profile entry to tag.</p>",
+          "location":"uri",
+          "locationName":"resourceArn"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add or replace.</p>"
+        }
+      }
+    },
+    "TagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "TagValue":{
+      "type":"string",
+      "documentation":"<p>The value of a tag, up to 256 characters.</p>",
+      "max":256,
+      "min":0
+    },
+    "ThrottlingException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A human-readable description of the error.</p>"
+        },
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>When present, the number of seconds to wait before retrying, from the Retry-After header.</p>",
+          "location":"header",
+          "locationName":"Retry-After"
+        }
+      },
+      "documentation":"<p>The request rate exceeded a limit. Retry with capped exponential backoff and jitter.</p>",
+      "error":{
+        "httpStatusCode":429,
+        "senderFault":true
+      },
+      "exception":true,
+      "retryable":{"throttling":true}
+    },
+    "UntagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "tagKeys"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the profile or profile entry to remove tags from.</p>",
+          "location":"uri",
+          "locationName":"resourceArn"
+        },
+        "tagKeys":{
+          "shape":"TagKeyList",
+          "documentation":"<p>The keys of the tags to remove.</p>",
+          "location":"querystring",
+          "locationName":"tagKeys"
+        }
+      }
+    },
+    "UntagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateProfileEntryInput":{
+      "type":"structure",
+      "required":[
+        "identifier",
+        "profileIdentifier"
+      ],
+      "members":{
+        "identifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier of the profile entry</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        },
+        "profileIdentifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier of the owning profile.</p>",
+          "location":"uri",
+          "locationName":"profileIdentifier"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>A new name for the entry, unique within the profile.</p>"
+        },
+        "description":{
+          "shape":"ClearableDescription_256",
+          "documentation":"<p>A new description of the entry's purpose. An empty string removes the description.</p>"
+        },
+        "interfaces":{
+          "shape":"InterfaceOptionsMap",
+          "documentation":"<p>Per-interface options, keyed by the id of an interface the extension declares.</p>"
+        },
+        "executionRole":{
+          "shape":"ClearableRoleArn",
+          "documentation":"<p>The IAM role an extension assumes when calling AWS services. The role must be assumable by the Cloud Extensions Runtime's principal. An empty string removes the entry's role, so the profile's default applies.</p>"
+        },
+        "versionPolicy":{
+          "shape":"VersionPolicy",
+          "documentation":"<p>Controls which extension version this entry tracks and how it adopts new releases.</p>"
+        },
+        "settings":{
+          "shape":"Settings",
+          "documentation":"<p>Changes to the entry's setting values, applied as a JSON merge patch (RFC 7396). An omitted setting is unchanged, null removes a setting so it takes its default if it has one, an object merges into a group's stored values, and any other value replaces the stored one. An array replaces the whole stored array, and a null inside an array is rejected. Keys are the extension's setting ids and the merged values are validated against the extension's settings definitions.</p>"
+        },
+        "approve":{
+          "shape":"CapabilityPathList",
+          "documentation":"<p>The complete list of capability paths to approve, replacing the entry's current approvals. A capability left out of the list is no longer approved. Omit approve to keep the current approvals.</p>"
+        }
+      },
+      "documentation":"<p>The identifier of the profile entry to update and the fields to change.</p>"
+    },
+    "UpdateProfileEntryOutput":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "profileId",
+        "profileName",
+        "extensionId",
+        "extensionDisplayName",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile entry.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile entry, unique within the profile. Defaults to the name in the extension's id.</p>"
+        },
+        "arn":{
+          "shape":"ProfileEntryArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile entry.</p>"
+        },
+        "profileId":{
+          "shape":"Id",
+          "documentation":"<p>The id of the profile this entry belongs to.</p>"
+        },
+        "profileName":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile this entry belongs to.</p>"
+        },
+        "extensionId":{
+          "shape":"ExtensionId",
+          "documentation":"<p>The id of the extension this entry references, such as aws:secretsmanager.</p>"
+        },
+        "extensionDisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The display name of the extension this entry references.</p>"
+        },
+        "versionPolicy":{
+          "shape":"VersionPolicy",
+          "documentation":"<p>Controls which extension version this entry tracks and how it adopts new releases.</p>"
+        },
+        "resolvedVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension version the entry's version policy selects, which the Cloud Extensions Runtime runs.</p>"
+        },
+        "latestVersion":{
+          "shape":"SemanticVersion",
+          "documentation":"<p>The extension's latest released version, whether or not the entry's version policy selects it.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile entry was last updated. Equal to createdAt until the first update.</p>"
+        },
+        "executionRole":{
+          "shape":"RoleArn",
+          "documentation":"<p>The IAM role an extension assumes when calling AWS services. The role must be assumable by the Cloud Extensions Runtime's principal.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A description of the entry's purpose.</p>"
+        },
+        "effectiveSettings":{
+          "shape":"Settings",
+          "documentation":"<p>The setting values to use for this extension, including any applied default values. The settings will be validated against the extension's settings' definitions.</p>"
+        },
+        "approvedCapabilities":{
+          "shape":"ApprovedCapabilities",
+          "documentation":"<p>A map of capability paths to their approved specifications. Capabilities must be explicitly approved before the extension can use them.</p>"
+        },
+        "inherited":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>The profile's extension defaults. An option set in an entry's interfaces overrides the same option in the inherited interfaceDefaults.</p>"
+        },
+        "interfaces":{
+          "shape":"InterfaceOptionsMap",
+          "documentation":"<p>Per-interface options for this entry, keyed by the id of an interface the extension declares.</p>"
+        }
+      },
+      "documentation":"<p>A profile entry binds an extension to a profile, defining which version to track and how the extension is configured for that deployment context. Each profile can have one entry per extension.</p>"
+    },
+    "UpdateProfileInput":{
+      "type":"structure",
+      "required":["identifier"],
+      "members":{
+        "identifier":{
+          "shape":"Identifier",
+          "documentation":"<p>The identifier (id or name) of the profile to update.</p>",
+          "location":"uri",
+          "locationName":"identifier"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The new name of the profile. Must be unique within the account.</p>"
+        },
+        "description":{
+          "shape":"ClearableDescription_256",
+          "documentation":"<p>A human-readable description of the profile's purpose or target environment. An empty string removes the description.</p>"
+        },
+        "extensionDefaults":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>Default values used by the extensions in this profile. These can be overridden at the profile entry level.</p>"
+        }
+      },
+      "documentation":"<p>The identifier of the profile to update and the fields to change.</p>"
+    },
+    "UpdateProfileOutput":{
+      "type":"structure",
+      "required":[
+        "id",
+        "name",
+        "arn",
+        "entryCount",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"Id",
+          "documentation":"<p>The service-generated id of the profile.</p>"
+        },
+        "name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the profile.</p>"
+        },
+        "arn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile.</p>"
+        },
+        "entryCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of entries in this profile.</p>"
+        },
+        "createdAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"IsoTimestamp",
+          "documentation":"<p>When the profile was last updated. Equal to createdAt until the first update.</p>"
+        },
+        "description":{
+          "shape":"Description_256",
+          "documentation":"<p>A human-readable description of this profile's purpose or target environment.</p>"
+        },
+        "extensionDefaults":{
+          "shape":"ExtensionDefaults",
+          "documentation":"<p>Default values used by the extensions in this profile. These can be overridden at the profile entry level.</p>"
+        }
+      },
+      "documentation":"<p>A profile represents a deployment target — the configuration context in which extensions run. Profiles own profile entries that bind specific extensions to the profile's execution environment.</p>"
+    },
+    "UpdateStrategy":{
+      "type":"string",
+      "documentation":"<p>Controls how a profile entry tracks new extension releases.</p>",
+      "enum":[
+        "AUTOMATIC",
+        "MANUAL"
+      ]
+    },
+    "Url":{
+      "type":"string",
+      "documentation":"<p>An HTTPS URL.</p>",
+      "max":256,
+      "min":12,
+      "pattern":"https://([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}(/[a-zA-Z0-9._~-]+)*/?"
+    },
+    "ValidationError":{
+      "type":"structure",
+      "members":{
+        "fieldConstraint":{
+          "shape":"FieldConstraint",
+          "documentation":"<p>A field's value failed a constraint, such as a length limit or a pattern.</p>"
+        },
+        "semanticError":{
+          "shape":"SemanticError",
+          "documentation":"<p>The request has a problem that a single constraint doesn't describe, such as an approve entry that names no capability, or an expired nextToken.</p>"
+        }
+      },
+      "documentation":"<p>One reason a request failed validation. Exactly one member is set.</p>",
+      "union":true
+    },
+    "ValidationErrors":{
+      "type":"list",
+      "member":{
+        "shape":"ValidationError",
+        "documentation":"<p>One reason the request failed validation.</p>"
+      }
+    },
+    "ValidationException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A short summary that is the same for every ValidationException. Read reason and errors for the details.</p>"
+        },
+        "reason":{
+          "shape":"ValidationExceptionReason",
+          "documentation":"<p>A machine-readable classification of the validation failure.</p>"
+        },
+        "errors":{
+          "shape":"ValidationErrors",
+          "documentation":"<p>A list of specific field-level validation errors, when available.</p>"
+        }
+      },
+      "documentation":"<p>The request was malformed or contained invalid parameter values.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ValidationExceptionReason":{
+      "type":"string",
+      "documentation":"<p>Why a request failed validation.</p>",
+      "enum":[
+        "FIELD_VALIDATION_FAILED",
+        "UNKNOWN_OPERATION",
+        "CANNOT_PARSE"
+      ]
+    },
+    "VersionPolicy":{
+      "type":"structure",
+      "members":{
+        "updateStrategy":{
+          "shape":"UpdateStrategy",
+          "documentation":"<p>The update strategy to use when a new extension version is available.</p>"
+        },
+        "versionSelector":{
+          "shape":"SemanticVersionSelector",
+          "documentation":"<p>An optional version selector that constrains which versions are eligible. If the strategy is AUTOMATIC, this allows limiting updates to patches within a minor version. When MANUAL, the value must correspond to a specific Extension version</p>"
+        }
+      },
+      "documentation":"<p>Specifies how a profile entry selects which extension version to use.</p>"
+    }
+  },
+  "documentation":"<p>AWS Cloud Extensions runs extensions on your hosts. An extension is a WebAssembly module that an AWS service publishes, and the Cloud Extensions Runtime runs it on a host and serves it to local clients. Use this API to find released extensions, add them to profiles as profile entries, and configure each entry's version policy, settings, approved capabilities, and authentication. A Cloud Extensions Runtime syncs one profile and runs that profile's entries.</p>"
+}

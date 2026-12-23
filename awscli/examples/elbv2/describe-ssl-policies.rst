@@ -35,7 +35,7 @@ The following ``describe-ssl-policies`` example displays the names of the police
 
     aws elbv2 describe-ssl-policies \
         --load-balancer-type application \
-        --query SslPolicies[?contains(SslProtocols,'TLSv1.3')].Name
+        --query "SslPolicies[?contains(SslProtocols,'TLSv1.3')].Name"
 
 Output::
 
@@ -73,4 +73,4 @@ Output::
         "ECDHE-RSA-AES256-SHA384"
     ]
 
-For more information, see `Security policies <https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html#describe-ssl-policies>`__ in the *User Guide for Application Load Balancers*.
+For more information, see `Security policies for your Application Load Balancer <https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html>`__ in the *Application Load Balancers Guide*.

@@ -124,11 +124,14 @@ FOLLOW_SYMLINKS = {
     'default': True,
     'group_name': 'follow_symlinks',
     'help_text': (
-        "Symbolic links are followed "
-        "only when uploading to S3 from the local filesystem. "
-        "Note that S3 does not support symbolic links, so the "
+        "Symbolic links are followed when uploading to S3 from the local "
+        "filesystem. Note that S3 does not support symbolic links, so the "
         "contents of the link target are uploaded under the "
-        "name of the link. When neither ``--follow-symlinks`` "
+        "name of the link. When downloading from S3, "
+        "``--no-follow-symlinks`` skips any object whose destination is a "
+        "symbolic link, or is located under one, starting at the destination "
+        "you specified. Symbolic links in the path leading up to that "
+        "destination are still followed. When neither ``--follow-symlinks`` "
         "nor ``--no-follow-symlinks`` is specified, the default "
         "is to follow symlinks."
     ),
@@ -452,7 +455,7 @@ METADATA_DIRECTIVE = {
 
 COPY_PROPS = {
     'name': 'copy-props',
-    'choices': ['none', 'metadata-directive', 'default'],
+    'choices': ['none', 'metadata-directive', 'default', 'all'],
     'default': 'default',
     'help_text': (
         'Determines which properties are copied from the source S3 object. '
@@ -468,6 +471,9 @@ COPY_PROPS = {
         '<li>``default`` - The default value. Copies tags and properties '
         'covered under the ``metadata-directive`` value from the '
         'source S3 object.</li>'
+        '<li>``all`` - Copies annotations in addition to the tags and '
+        'properties covered under the ``default`` value from the source '
+        'S3 object.</li>'
         '</ul>'
         'In order to copy the appropriate properties for multipart copies, '
         'some of the options may require additional API calls if a multipart '
@@ -476,8 +482,11 @@ COPY_PROPS = {
         '<li>``metadata-directive`` may require additional ``HeadObject`` '
         'API calls.</li>'
         '<li>``default`` may require additional ``HeadObject``, '
-        '``GetObjectTagging``, and ``PutObjectTagging`` API calls. Note this'
-        ' list of API calls may grow in the future in order to ensure '
+        '``GetObjectTagging``, and ``PutObjectTagging`` API calls.</li>'
+        '<li>``all`` may require the additional API calls covered under the '
+        '``default`` value, as well as ``ListObjectAnnotations``, '
+        '``GetObjectAnnotation``, and ``PutObjectAnnotation`` API calls. Note '
+        'this list of API calls may grow in the future in order to ensure '
         'multipart copies preserve the exact properties a ``CopyObject`` '
         'API call would preserve.</li>'
         '</ul>'
@@ -696,6 +705,20 @@ TAGS = {
     ),
 }
 
+OBJECT_TAGS = {
+    'name': 'tags',
+    'synopsis': '--tags <key> <value>',
+    'action': 'append',
+    'nargs': 2,
+    'help_text': (
+        'Tags to set on objects, in the format of ``--tags key value``. '
+        'You can specify this flag multiple times, once for each tag. '
+        'This parameter is only supported when transferring from a local '
+        'path to S3. For a ``sync``, tags are only set on objects that '
+        'are transferred.'
+    ),
+}
+
 
 CASE_CONFLICT = {
     'name': 'case-conflict',
@@ -741,6 +764,7 @@ TRANSFER_ARGS = [
     SSE_C_COPY_SOURCE,
     SSE_C_COPY_SOURCE_KEY,
     STORAGE_CLASS,
+    OBJECT_TAGS,
     GRANTS,
     WEBSITE_REDIRECT,
     CONTENT_TYPE,
@@ -1025,7 +1049,10 @@ class PresignCommand(S3Command):
         "Generate a pre-signed URL for an Amazon S3 object. This allows "
         "anyone who receives the pre-signed URL to retrieve the S3 object "
         "with an HTTP GET request. All presigned URL's now use sigv4 "
-        "so the region needs to be configured explicitly."
+        "so the region needs to be configured explicitly. If "
+        "``--upload-id`` and ``--part-number`` are specified, the "
+        "pre-signed URL retrieves a single part of a multipart upload "
+        "instead of the whole object."
     )
     USAGE = "<S3Uri>"
     ARG_TABLE = [
@@ -1039,6 +1066,24 @@ class PresignCommand(S3Command):
                 'URL expires.  Default is 3600 seconds. Maximum is 604800 seconds.'
             ),
         },
+        {
+            'name': 'upload-id',
+            'help_text': (
+                'Upload ID of the multipart upload containing the part to '
+                'retrieve. Must be specified with ``--part-number``. When '
+                'specified, the pre-signed URL is generated for the '
+                '``GetPart`` operation instead of ``GetObject``.'
+            ),
+        },
+        {
+            'name': 'part-number',
+            'cli_type_name': 'integer',
+            'help_text': (
+                'Part number of the part to retrieve. This is a positive '
+                'integer between 1 and 10,000. Must be specified with '
+                '``--upload-id``.'
+            ),
+        },
     ]
 
     def _run_main(self, parsed_args, parsed_globals):
@@ -1047,14 +1092,31 @@ class PresignCommand(S3Command):
         if path.startswith('s3://'):
             path = path[5:]
         bucket, key = find_bucket_key(path)
+        operation_name, params = self._get_operation_and_params(
+            parsed_args, bucket, key
+        )
         url = self.client.generate_presigned_url(
-            'get_object',
-            {'Bucket': bucket, 'Key': key},
+            operation_name,
+            params,
             ExpiresIn=parsed_args.expires_in,
         )
         uni_print(url)
         uni_print('\n')
         return 0
+
+    def _get_operation_and_params(self, parsed_args, bucket, key):
+        params = {'Bucket': bucket, 'Key': key}
+        upload_id = parsed_args.upload_id
+        part_number = parsed_args.part_number
+        if upload_id is None and part_number is None:
+            return 'get_object', params
+        if upload_id is None or part_number is None:
+            raise ParamValidationError(
+                '--upload-id and --part-number must be specified together.'
+            )
+        params['UploadId'] = upload_id
+        params['PartNumber'] = part_number
+        return 'get_part', params
 
 
 class S3TransferCommand(S3Command):
@@ -1233,7 +1295,12 @@ class SyncCommand(S3TransferCommand):
 
 class MbCommand(S3Command):
     NAME = 'mb'
-    DESCRIPTION = "Creates an S3 bucket."
+    DESCRIPTION = (
+        "Creates an S3 bucket. For information about bucket naming "
+        "restrictions, see `Bucket naming rules <https://docs.aws.amazon.com/"
+        "AmazonS3/latest/userguide/bucketnamingrules.html>`__ in the "
+        "Amazon S3 User Guide."
+    )
     USAGE = "<S3Uri>"
     ARG_TABLE = [
         {
@@ -1830,6 +1897,10 @@ class CommandParameters:
             self._raise_if_paths_type_incorrect_for_param(
                 CHECKSUM_MODE['name'], params['paths_type'], ['s3local']
             )
+        if params.get('tags'):
+            self._raise_if_paths_type_incorrect_for_param(
+                OBJECT_TAGS['name'], params['paths_type'], ['locals3']
+            )
 
         # If the user provided local path does not exist, hard fail because
         # we know that we will not be able to upload the file.
@@ -1849,6 +1920,10 @@ class CommandParameters:
         if not self.parameters['paths_type'] == 's3s3':
             return False
         elif src == dest:
+            return True
+        elif self.parameters['dir_op'] and (
+            src.removesuffix('/') == dest.removesuffix('/')
+        ):
             return True
         elif dest.endswith('/'):
             src_base = os.path.basename(src)

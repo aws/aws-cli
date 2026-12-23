@@ -233,7 +233,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Creates an association between a content resource in a knowledge base and <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/step-by-step-guided-experiences.html\">step-by-step guides</a>. Step-by-step guides offer instructions to agents for resolving common customer issues. You create a content association to integrate Amazon Q in Connect and step-by-step guides. </p> <p>After you integrate Amazon Q and step-by-step guides, when Amazon Q provides a recommendation to an agent based on the intent that it's detected, it also provides them with the option to start the step-by-step guide that you have associated with the content.</p> <p>Note the following limitations:</p> <ul> <li> <p>You can create only one content association for each content resource in a knowledge base.</p> </li> <li> <p>You can associate a step-by-step guide with multiple content resources.</p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Amazon Connect Administrator Guide</i>. </p>"
+      "documentation":"<p>Creates an association between a content resource in a knowledge base and <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/step-by-step-guided-experiences.html\">step-by-step guides</a>. Step-by-step guides offer instructions to agents for resolving common customer issues. You create a content association to integrate Amazon Q in Connect and step-by-step guides. </p> <p>After you integrate Amazon Q and step-by-step guides, when Amazon Q provides a recommendation to an agent based on the intent that it's detected, it also provides them with the option to start the step-by-step guide that you have associated with the content.</p> <p>Note the following limitations:</p> <ul> <li> <p>You can create only one content association for each content resource in a knowledge base.</p> </li> <li> <p>You can associate a step-by-step guide with multiple content resources.</p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Connect Customer Administrator Guide</i>. </p>"
     },
     "CreateKnowledgeBase":{
       "name":"CreateKnowledgeBase",
@@ -351,7 +351,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Creates a session. A session is a contextual container used for generating recommendations. Amazon Connect creates a new Amazon Q in Connect session for each contact on which Amazon Q in Connect is enabled.</p>",
+      "documentation":"<p>Creates a session. A session is a contextual container used for generating recommendations. Connect Customer creates a new Amazon Q in Connect session for each contact on which Amazon Q in Connect is enabled.</p>",
       "idempotent":true
     },
     "DeactivateMessageTemplate":{
@@ -560,7 +560,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Deletes the content association. </p> <p>For more information about content associations--what they are and when they are used--see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Amazon Connect Administrator Guide</i>. </p>",
+      "documentation":"<p>Deletes the content association. </p> <p>For more information about content associations--what they are and when they are used--see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Connect Customer Administrator Guide</i>. </p>",
       "idempotent":true
     },
     "DeleteImportJob":{
@@ -673,7 +673,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Gets an Amazon Q in Connect AI Agent.</p>"
+      "documentation":"<p>Gets an Amazon Q in Connect AI Agent.</p>",
+      "readonly":true
     },
     "GetAIGuardrail":{
       "name":"GetAIGuardrail",
@@ -691,7 +692,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Gets the Amazon Q in Connect AI Guardrail.</p>"
+      "documentation":"<p>Gets the Amazon Q in Connect AI Guardrail.</p>",
+      "readonly":true
     },
     "GetAIPrompt":{
       "name":"GetAIPrompt",
@@ -709,7 +711,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Gets and Amazon Q in Connect AI Prompt.</p>"
+      "documentation":"<p>Gets and Amazon Q in Connect AI Prompt.</p>",
+      "readonly":true
     },
     "GetAssistant":{
       "name":"GetAssistant",
@@ -726,7 +729,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves information about an assistant.</p>"
+      "documentation":"<p>Retrieves information about an assistant.</p>",
+      "readonly":true
     },
     "GetAssistantAssociation":{
       "name":"GetAssistantAssociation",
@@ -743,7 +747,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves information about an assistant association.</p>"
+      "documentation":"<p>Retrieves information about an assistant association.</p>",
+      "readonly":true
     },
     "GetContent":{
       "name":"GetContent",
@@ -760,7 +765,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves content, including a pre-signed URL to download the content.</p>"
+      "documentation":"<p>Retrieves content, including a pre-signed URL to download the content.</p>",
+      "readonly":true
     },
     "GetContentAssociation":{
       "name":"GetContentAssociation",
@@ -777,7 +783,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Returns the content association.</p> <p>For more information about content associations--what they are and when they are used--see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Amazon Connect Administrator Guide</i>.</p>"
+      "documentation":"<p>Returns the content association.</p> <p>For more information about content associations--what they are and when they are used--see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Connect Customer Administrator Guide</i>.</p>",
+      "readonly":true
     },
     "GetContentSummary":{
       "name":"GetContentSummary",
@@ -794,7 +801,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves summary information about the content.</p>"
+      "documentation":"<p>Retrieves summary information about the content.</p>",
+      "readonly":true
     },
     "GetImportJob":{
       "name":"GetImportJob",
@@ -810,7 +818,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves the started import job.</p>"
+      "documentation":"<p>Retrieves the started import job.</p>",
+      "readonly":true
     },
     "GetKnowledgeBase":{
       "name":"GetKnowledgeBase",
@@ -827,7 +836,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves information about the knowledge base.</p>"
+      "documentation":"<p>Retrieves information about the knowledge base.</p>",
+      "readonly":true
     },
     "GetMessageTemplate":{
       "name":"GetMessageTemplate",
@@ -845,7 +855,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Retrieves the Amazon Q in Connect message template. The message template identifier can contain an optional qualifier, for example, <code>&lt;message-template-id&gt;:&lt;qualifier&gt;</code>, which is either an actual version number or an Amazon Q Connect managed qualifier <code>$ACTIVE_VERSION</code> | <code>$LATEST</code>. If it is not supplied, then <code>$LATEST</code> is assumed implicitly.</p>"
+      "documentation":"<p>Retrieves the Amazon Q in Connect message template. The message template identifier can contain an optional qualifier, for example, <code>&lt;message-template-id&gt;:&lt;qualifier&gt;</code>, which is either an actual version number or an Amazon Q Connect managed qualifier <code>$ACTIVE_VERSION</code> | <code>$LATEST</code>. If it is not supplied, then <code>$LATEST</code> is assumed implicitly.</p>",
+      "readonly":true
     },
     "GetNextMessage":{
       "name":"GetNextMessage",
@@ -862,7 +873,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"UnprocessableContentException"}
       ],
-      "documentation":"<p>Retrieves next message on an Amazon Q in Connect session.</p>"
+      "documentation":"<p>Retrieves next message on an Amazon Q in Connect session.</p>",
+      "readonly":true
     },
     "GetQuickResponse":{
       "name":"GetQuickResponse",
@@ -879,7 +891,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves the quick response.</p>"
+      "documentation":"<p>Retrieves the quick response.</p>",
+      "readonly":true
     },
     "GetRecommendations":{
       "name":"GetRecommendations",
@@ -895,9 +908,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p><important> <p>This API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024, you will need to create a new Assistant in the Amazon Connect console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications.</p> </important> <p>Retrieves recommendations for the specified session. To avoid retrieving the same recommendations in subsequent calls, use <a href=\"https://docs.aws.amazon.com/amazon-q-connect/latest/APIReference/API_NotifyRecommendationsReceived.html\">NotifyRecommendationsReceived</a>. This API supports long-polling behavior with the <code>waitTimeSeconds</code> parameter. Short poll is the default behavior and only returns recommendations already available. To perform a manual query against an assistant, use <a href=\"https://docs.aws.amazon.com/amazon-q-connect/latest/APIReference/API_QueryAssistant.html\">QueryAssistant</a>.</p></p>",
+      "documentation":"<p><important> <p>This API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024, you will need to create a new Assistant in the Connect Customer console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications.</p> </important> <p>Retrieves recommendations for the specified session. To avoid retrieving the same recommendations in subsequent calls, use <a href=\"https://docs.aws.amazon.com/amazon-q-connect/latest/APIReference/API_NotifyRecommendationsReceived.html\">NotifyRecommendationsReceived</a>. This API supports long-polling behavior with the <code>waitTimeSeconds</code> parameter. Short poll is the default behavior and only returns recommendations already available. To perform a manual query against an assistant, use <a href=\"https://docs.aws.amazon.com/amazon-q-connect/latest/APIReference/API_QueryAssistant.html\">QueryAssistant</a>.</p></p>",
       "deprecated":true,
-      "deprecatedMessage":"GetRecommendations API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024 you will need to create a new Assistant in the Connect console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications."
+      "deprecatedMessage":"GetRecommendations API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024 you will need to create a new Assistant in the Connect console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications.",
+      "readonly":true
     },
     "GetSession":{
       "name":"GetSession",
@@ -914,7 +928,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves information for a specified session.</p>"
+      "documentation":"<p>Retrieves information for a specified session.</p>",
+      "readonly":true
     },
     "ListAIAgentVersions":{
       "name":"ListAIAgentVersions",
@@ -932,7 +947,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>List AI Agent versions.</p>"
+      "documentation":"<p>List AI Agent versions.</p>",
+      "readonly":true
     },
     "ListAIAgents":{
       "name":"ListAIAgents",
@@ -950,7 +966,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists AI Agents.</p>"
+      "documentation":"<p>Lists AI Agents.</p>",
+      "readonly":true
     },
     "ListAIGuardrailVersions":{
       "name":"ListAIGuardrailVersions",
@@ -968,7 +985,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists AI Guardrail versions.</p>"
+      "documentation":"<p>Lists AI Guardrail versions.</p>",
+      "readonly":true
     },
     "ListAIGuardrails":{
       "name":"ListAIGuardrails",
@@ -986,7 +1004,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Lists the AI Guardrails available on the Amazon Q in Connect assistant.</p>"
+      "documentation":"<p>Lists the AI Guardrails available on the Amazon Q in Connect assistant.</p>",
+      "readonly":true
     },
     "ListAIPromptVersions":{
       "name":"ListAIPromptVersions",
@@ -1004,7 +1023,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists AI Prompt versions.</p>"
+      "documentation":"<p>Lists AI Prompt versions.</p>",
+      "readonly":true
     },
     "ListAIPrompts":{
       "name":"ListAIPrompts",
@@ -1022,7 +1042,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists the AI Prompts available on the Amazon Q in Connect assistant.</p>"
+      "documentation":"<p>Lists the AI Prompts available on the Amazon Q in Connect assistant.</p>",
+      "readonly":true
     },
     "ListAssistantAssociations":{
       "name":"ListAssistantAssociations",
@@ -1038,7 +1059,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists information about assistant associations.</p>"
+      "documentation":"<p>Lists information about assistant associations.</p>",
+      "readonly":true
     },
     "ListAssistants":{
       "name":"ListAssistants",
@@ -1054,7 +1076,8 @@
         {"shape":"UnauthorizedException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Lists information about assistants.</p>"
+      "documentation":"<p>Lists information about assistants.</p>",
+      "readonly":true
     },
     "ListContentAssociations":{
       "name":"ListContentAssociations",
@@ -1071,7 +1094,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists the content associations.</p> <p>For more information about content associations--what they are and when they are used--see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Amazon Connect Administrator Guide</i>.</p>"
+      "documentation":"<p>Lists the content associations.</p> <p>For more information about content associations--what they are and when they are used--see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/integrate-q-with-guides.html\">Integrate Amazon Q in Connect with step-by-step guides</a> in the <i>Connect Customer Administrator Guide</i>.</p>",
+      "readonly":true
     },
     "ListContents":{
       "name":"ListContents",
@@ -1087,7 +1111,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists the content.</p>"
+      "documentation":"<p>Lists the content.</p>",
+      "readonly":true
     },
     "ListImportJobs":{
       "name":"ListImportJobs",
@@ -1102,7 +1127,8 @@
         {"shape":"ValidationException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Lists information about import jobs.</p>"
+      "documentation":"<p>Lists information about import jobs.</p>",
+      "readonly":true
     },
     "ListKnowledgeBases":{
       "name":"ListKnowledgeBases",
@@ -1117,7 +1143,8 @@
         {"shape":"ValidationException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Lists the knowledge bases.</p>"
+      "documentation":"<p>Lists the knowledge bases.</p>",
+      "readonly":true
     },
     "ListMessageTemplateVersions":{
       "name":"ListMessageTemplateVersions",
@@ -1134,7 +1161,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Lists all the available versions for the specified Amazon Q in Connect message template.</p>"
+      "documentation":"<p>Lists all the available versions for the specified Amazon Q in Connect message template.</p>",
+      "readonly":true
     },
     "ListMessageTemplates":{
       "name":"ListMessageTemplates",
@@ -1151,7 +1179,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Lists all the available Amazon Q in Connect message templates for the specified knowledge base.</p>"
+      "documentation":"<p>Lists all the available Amazon Q in Connect message templates for the specified knowledge base.</p>",
+      "readonly":true
     },
     "ListMessages":{
       "name":"ListMessages",
@@ -1167,7 +1196,28 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists messages on an Amazon Q in Connect session.</p>"
+      "documentation":"<p>Lists messages on an Amazon Q in Connect session.</p>",
+      "readonly":true
+    },
+    "ListModels":{
+      "name":"ListModels",
+      "http":{
+        "method":"GET",
+        "requestUri":"/assistants/{assistantId}/models",
+        "responseCode":200
+      },
+      "input":{"shape":"ListModelsRequest"},
+      "output":{"shape":"ListModelsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"UnauthorizedException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the models available to an Amazon Q in Connect assistant in the assistant's Amazon Web Services Region. The available models are determined by the region of the specified assistant.</p>",
+      "readonly":true
     },
     "ListQuickResponses":{
       "name":"ListQuickResponses",
@@ -1183,7 +1233,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists information about quick response.</p>"
+      "documentation":"<p>Lists information about quick response.</p>",
+      "readonly":true
     },
     "ListSpans":{
       "name":"ListSpans",
@@ -1199,7 +1250,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves AI agent execution traces for a session, providing granular visibility into agent orchestration flows, LLM interactions, and tool invocations.</p>"
+      "documentation":"<p>Retrieves AI agent execution traces for a session, providing granular visibility into agent orchestration flows, LLM interactions, and tool invocations.</p>",
+      "readonly":true
     },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
@@ -1213,7 +1265,8 @@
       "errors":[
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Lists the tags for the specified resource.</p>"
+      "documentation":"<p>Lists the tags for the specified resource.</p>",
+      "readonly":true
     },
     "NotifyRecommendationsReceived":{
       "name":"NotifyRecommendationsReceived",
@@ -1264,9 +1317,50 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p><important> <p>This API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024, you will need to create a new Assistant in the Amazon Connect console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications.</p> </important> <p>Performs a manual search against the specified assistant. To retrieve recommendations for an assistant, use <a href=\"https://docs.aws.amazon.com/amazon-q-connect/latest/APIReference/API_GetRecommendations.html\">GetRecommendations</a>. </p></p>",
+      "documentation":"<p><important> <p>This API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024, you will need to create a new Assistant in the Connect Customer console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications.</p> </important> <p>Performs a manual search against the specified assistant. To retrieve recommendations for an assistant, use <a href=\"https://docs.aws.amazon.com/amazon-q-connect/latest/APIReference/API_GetRecommendations.html\">GetRecommendations</a>. </p></p>",
       "deprecated":true,
-      "deprecatedMessage":"QueryAssistant API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024 you will need to create a new Assistant in the Connect console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications."
+      "deprecatedMessage":"QueryAssistant API will be discontinued starting June 1, 2024. To receive generative responses after March 1, 2024 you will need to create a new Assistant in the Connect console and integrate the Amazon Q in Connect JavaScript library (amazon-q-connectjs) into your applications.",
+      "readonly":true
+    },
+    "RegisterAssistantReplicaKey":{
+      "name":"RegisterAssistantReplicaKey",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/assistants/{assistantId}/replicaKey",
+        "responseCode":200
+      },
+      "input":{"shape":"RegisterAssistantReplicaKeyRequest"},
+      "output":{"shape":"RegisterAssistantReplicaKeyResponse"},
+      "errors":[
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"UnauthorizedException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Registers a replica Region KMS key for an Amazon Q in Connect assistant. To use this operation, you must have <code>kms:GenerateDataKey</code> permission on the replica key.</p>",
+      "idempotent":true
+    },
+    "RegisterKnowledgeBaseReplicaKey":{
+      "name":"RegisterKnowledgeBaseReplicaKey",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/knowledgeBases/{knowledgeBaseId}/replicaKey",
+        "responseCode":200
+      },
+      "input":{"shape":"RegisterKnowledgeBaseReplicaKeyRequest"},
+      "output":{"shape":"RegisterKnowledgeBaseReplicaKeyResponse"},
+      "errors":[
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"UnauthorizedException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Registers a replica Region KMS key for an Amazon Q in Connect knowledge base. To use this operation, you must have <code>kms:GenerateDataKey</code> permission on the replica key. You must also have <code>kms:CreateGrant</code> permission on the primary key.</p>",
+      "idempotent":true
     },
     "RemoveAssistantAIAgent":{
       "name":"RemoveAssistantAIAgent",
@@ -1279,6 +1373,7 @@
       "output":{"shape":"RemoveAssistantAIAgentResponse"},
       "errors":[
         {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
@@ -1338,7 +1433,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Retrieves content from knowledge sources based on a query.</p>"
+      "documentation":"<p>Retrieves content from knowledge sources based on a query.</p>",
+      "readonly":true
     },
     "SearchContent":{
       "name":"SearchContent",
@@ -1355,7 +1451,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Searches for content in a specified knowledge base. Can be used to get a specific content resource by its name.</p>"
+      "documentation":"<p>Searches for content in a specified knowledge base. Can be used to get a specific content resource by its name.</p>",
+      "readonly":true
     },
     "SearchMessageTemplates":{
       "name":"SearchMessageTemplates",
@@ -1373,7 +1470,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Searches for Amazon Q in Connect message templates in the specified knowledge base.</p>"
+      "documentation":"<p>Searches for Amazon Q in Connect message templates in the specified knowledge base.</p>",
+      "readonly":true
     },
     "SearchQuickResponses":{
       "name":"SearchQuickResponses",
@@ -1391,7 +1489,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Searches existing Amazon Q in Connect quick responses in an Amazon Q in Connect knowledge base.</p>"
+      "documentation":"<p>Searches existing Amazon Q in Connect quick responses in an Amazon Q in Connect knowledge base.</p>",
+      "readonly":true
     },
     "SearchSessions":{
       "name":"SearchSessions",
@@ -1408,7 +1507,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Searches for sessions.</p>"
+      "documentation":"<p>Searches for sessions.</p>",
+      "readonly":true
     },
     "SendMessage":{
       "name":"SendMessage",
@@ -1571,6 +1671,7 @@
       "output":{"shape":"UpdateAssistantAIAgentResponse"},
       "errors":[
         {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
@@ -1681,7 +1782,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Updates a session. A session is a contextual container used for generating recommendations. Amazon Connect updates the existing Amazon Q in Connect session for each contact on which Amazon Q in Connect is enabled.</p>"
+      "documentation":"<p>Updates a session. A session is a contextual container used for generating recommendations. Connect Customer updates the existing Amazon Q in Connect session for each contact on which Amazon Q in Connect is enabled.</p>"
     },
     "UpdateSessionData":{
       "name":"UpdateSessionData",
@@ -1756,6 +1857,10 @@
         "aiAgentId":{
           "shape":"UuidWithQualifier",
           "documentation":"<p>The ID of the AI Agent to be configured.</p>"
+        },
+        "enabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether the AI Agent configured for this AI Agent type is enabled. When this value is omitted or set to true, the configured AI Agent runs; when set to false, the AI Agent ID is retained but no AI Agent runs for the AI Agent type. Setting this value to false is currently supported only for the <code>ANSWER_RECOMMENDATION</code> AI Agent type; other requests to set it to false are rejected with a validation error.</p>"
         }
       },
       "documentation":"<p>A type that specifies the AI Agent ID configuration data when mapping an AI Agents to be used for an AI Agent type on a session or assistant.</p>"
@@ -1809,6 +1914,14 @@
         "modifiedTime":{
           "shape":"Timestamp",
           "documentation":"<p>The time the AI Agent was last modified.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the AI Agent was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the AI Agent was last modified.</p>"
         },
         "description":{
           "shape":"Description",
@@ -1872,6 +1985,14 @@
         "modifiedTime":{
           "shape":"Timestamp",
           "documentation":"<p>The time the AI Agent was last modified.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the AI Agent was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the AI Agent was last modified.</p>"
         },
         "visibilityStatus":{
           "shape":"VisibilityStatus",
@@ -2056,6 +2177,14 @@
         "modifiedTime":{
           "shape":"Timestamp",
           "documentation":"<p>The time the AI Guardrail was last modified.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the AI Guardrail was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the AI Guardrail was last modified.</p>"
         }
       },
       "documentation":"<p>The data for the AI Guardrail</p>"
@@ -2119,6 +2248,14 @@
         "modifiedTime":{
           "shape":"Timestamp",
           "documentation":"<p>The time the AI Guardrail was last modified.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the AI Guardrail was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the AI Guardrail was last modified.</p>"
         },
         "visibilityStatus":{
           "shape":"VisibilityStatus",
@@ -2255,6 +2392,14 @@
           "shape":"Timestamp",
           "documentation":"<p>The time the AI Prompt was last modified.</p>"
         },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the AI Prompt was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the AI Prompt was last modified.</p>"
+        },
         "description":{
           "shape":"Description",
           "documentation":"<p>The description of the AI Prompt.</p>"
@@ -2348,6 +2493,14 @@
           "shape":"Timestamp",
           "documentation":"<p>The time the AI Prompt was last modified.</p>"
         },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the AI Prompt was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the AI Prompt was last modified.</p>"
+        },
         "templateType":{
           "shape":"AIPromptTemplateType",
           "documentation":"<p>The type of the prompt template for this AI Prompt.</p>"
@@ -2418,6 +2571,10 @@
         "NOTE_TAKING",
         "CASE_SUMMARIZATION"
       ]
+    },
+    "AIPromptTypeList":{
+      "type":"list",
+      "member":{"shape":"AIPromptType"}
     },
     "AIPromptVersionSummariesList":{
       "type":"list",
@@ -2517,12 +2674,27 @@
       },
       "documentation":"<p>Information about an agent.</p>"
     },
+    "AgentTarget":{
+      "type":"structure",
+      "members":{
+        "aiAgentId":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The identifier of an Amazon Connect AI Agent to use as the collaborator agent.</p>"
+        },
+        "applicationId":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The identifier of a third-party agent to use as the collaborator agent.</p>"
+        }
+      },
+      "documentation":"<p>A union that identifies a collaborator agent to engage. Specify either an Amazon Connect AI Agent or a third-party agent.</p>",
+      "union":true
+    },
     "AmazonConnectGuideAssociationData":{
       "type":"structure",
       "members":{
         "flowId":{
           "shape":"GenericArn",
-          "documentation":"<p> The Amazon Resource Name (ARN) of an Amazon Connect flow. Step-by-step guides are a type of flow.</p>"
+          "documentation":"<p> The Amazon Resource Name (ARN) of an Connect Customer flow. Step-by-step guides are a type of flow.</p>"
         }
       },
       "documentation":"<p>Content association data for a <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/step-by-step-guided-experiences.html\">step-by-step guide</a>.</p>"
@@ -2641,6 +2813,14 @@
         "tags":{
           "shape":"Tags",
           "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the assistant association was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the assistant association was last modified.</p>"
         }
       },
       "documentation":"<p>Information about the assistant association.</p>"
@@ -2648,7 +2828,7 @@
     "AssistantAssociationIdList":{
       "type":"list",
       "member":{"shape":"UuidOrArn"},
-      "max":1,
+      "max":5,
       "min":1
     },
     "AssistantAssociationInputData":{
@@ -2719,6 +2899,14 @@
         "tags":{
           "shape":"Tags",
           "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the assistant association was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the assistant association was last modified.</p>"
         }
       },
       "documentation":"<p>Summary information about the assistant association.</p>"
@@ -2801,9 +2989,29 @@
         "orchestratorConfigurationList":{
           "shape":"OrchestratorConfigurationList",
           "documentation":"<p>The list of orchestrator configurations for the assistant.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the assistant was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the assistant was last modified.</p>"
+        },
+        "assistantGlobalResiliencyStatus":{
+          "shape":"AssistantGlobalResiliencyStatus",
+          "documentation":"<p>Whether Amazon Connect Global Resiliency replicates the Connect instance this assistant is associated with, and so whether resources created under this assistant must satisfy the replication group's model parity constraint. Answered from the ACGR side per request rather than stored, so it reflects the customer's replication state now.</p> <p>Absent means &quot;not applicable or not known&quot; - never read an absent field as DISABLED. It is absent on the operations that return an assistant which is not yet associated with a Connect instance, because replication cannot be established until it is.</p>"
         }
       },
       "documentation":"<p>The assistant data.</p>"
+    },
+    "AssistantGlobalResiliencyStatus":{
+      "type":"string",
+      "documentation":"<p>Whether an assistant's Connect instance is replicated by Amazon Connect Global Resiliency.</p> <p>Distinct from <code>GlobalResiliencyStatus</code> on <code>ModelSummary</code>, which answers a different question - is this <em>model</em> published across the replication group. This one answers whether <em>this assistant</em> is subject to that constraint at all.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
     },
     "AssistantIntegrationConfiguration":{
       "type":"structure",
@@ -2887,6 +3095,14 @@
         "orchestratorConfigurationList":{
           "shape":"OrchestratorConfigurationList",
           "documentation":"<p>The list of orchestrator configurations for the assistant.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the assistant was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the assistant was last modified.</p>"
         }
       },
       "documentation":"<p>Summary information about the assistant.</p>"
@@ -2942,6 +3158,12 @@
       "pattern":"[\\p{L}\\p{M}\\p{N}_\\s&@()+,;=\\-]+\\.[A-Za-z0-9]+",
       "sensitive":true
     },
+    "AwsRegion":{
+      "type":"string",
+      "max":31,
+      "min":8,
+      "pattern":"[a-z]{2}(-[a-z]+){1,2}(-[0-9])?"
+    },
     "BedrockFoundationModelConfigurationForParsing":{
       "type":"structure",
       "required":["modelArn"],
@@ -2973,9 +3195,27 @@
       "type":"boolean",
       "box":true
     },
+    "CalculatedAttributes":{
+      "type":"map",
+      "key":{"shape":"MessageTemplateAttributeKey"},
+      "value":{"shape":"MessageTemplateAttributeValue"},
+      "documentation":"<p>The calculated attributes that are used with the message template. Each key is a calculated attribute name and each value is the corresponding value.</p>",
+      "max":100,
+      "min":0,
+      "sensitive":true
+    },
     "CaseArn":{
       "type":"string",
       "pattern":"arn:[a-z-]*?:cases:[a-z0-9-]*?:[0-9]{12}:domain/.{1,500}/case/[A-Za-z0-9\\-._/:#=+-]{1,500}"
+    },
+    "CaseAttributes":{
+      "type":"map",
+      "key":{"shape":"MessageTemplateAttributeKey"},
+      "value":{"shape":"MessageTemplateAttributeValue"},
+      "documentation":"<p>The case attributes that are used with the message template. Each key is a case field identifier and each value is the corresponding field value.</p>",
+      "max":220,
+      "min":0,
+      "sensitive":true
     },
     "CaseSummarizationAIAgentConfiguration":{
       "type":"structure",
@@ -3131,7 +3371,7 @@
       "members":{
         "connectConfiguration":{
           "shape":"ConnectConfiguration",
-          "documentation":"<p>The configuration information of the Amazon Connect data source.</p>"
+          "documentation":"<p>The configuration information of the Connect Customer data source.</p>"
         }
       },
       "documentation":"<p>The configuration information of the external data source.</p>",
@@ -3154,10 +3394,10 @@
       "members":{
         "instanceId":{
           "shape":"NonEmptyString",
-          "documentation":"<p>The identifier of the Amazon Connect instance. You can find the instanceId in the ARN of the instance.</p>"
+          "documentation":"<p>The identifier of the Connect Customer instance. You can find the instanceId in the ARN of the instance.</p>"
         }
       },
-      "documentation":"<p>The configuration information of the Amazon Connect data source.</p>"
+      "documentation":"<p>The configuration information of the Connect Customer data source.</p>"
     },
     "ContactAttributeKey":{"type":"string"},
     "ContactAttributeKeys":{
@@ -3367,6 +3607,18 @@
         "urlExpiry":{
           "shape":"SyntheticTimestamp_epoch_seconds",
           "documentation":"<p>The expiration time of the URL as an epoch timestamp.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the content was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the content was last modified.</p>"
+        },
+        "fileHash":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The Base64-encoded SHA-256 hash of the content file. Amazon Connect Global Resiliency returns this field only for replicated content.</p>"
         }
       },
       "documentation":"<p>Information about the content.</p>"
@@ -3511,6 +3763,18 @@
         "tags":{
           "shape":"Tags",
           "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the content was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the content was last modified.</p>"
+        },
+        "fileHash":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The Base64-encoded SHA-256 hash of the content file. Amazon Connect Global Resiliency returns this field only for replicated content.</p>"
         }
       },
       "documentation":"<p>Summary information about the content.</p>"
@@ -3527,6 +3791,79 @@
     "ContentType":{
       "type":"string",
       "pattern":"(text/(plain|html|csv))|(application/(pdf|vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document))|(application/x\\.wisdom-json;source=(salesforce|servicenow|zendesk))"
+    },
+    "ContextConfiguration":{
+      "type":"structure",
+      "required":["entries"],
+      "members":{
+        "entries":{
+          "shape":"ContextConfigurationList",
+          "documentation":"<p>The context sources for the AI Agent. You can configure between 1 and 20 context sources.</p>"
+        },
+        "maxMergedContextCharacters":{
+          "shape":"MaxMergedContextCharacters",
+          "documentation":"<p>Maximum size in characters of the merged context. Absent means the service merged-context default of 150000 characters applies</p>"
+        }
+      },
+      "documentation":"<p>Agent-level context configuration: the set of context sources plus list-level settings such as the merged context size cap.</p>"
+    },
+    "ContextConfigurationEntry":{
+      "type":"structure",
+      "required":[
+        "destinationConfiguration",
+        "dataConfiguration"
+      ],
+      "members":{
+        "destinationConfiguration":{
+          "shape":"DestinationConfiguration",
+          "documentation":"<p>The destination that this hydrated context is written to.</p>"
+        },
+        "dataConfiguration":{
+          "shape":"DataConfiguration",
+          "documentation":"<p>The timing and the fulfillment method for this context source.</p>"
+        }
+      },
+      "documentation":"<p>A single self-contained context source: its destination, fulfillment timing, and fulfillment.</p>"
+    },
+    "ContextConfigurationList":{
+      "type":"list",
+      "member":{"shape":"ContextConfigurationEntry"},
+      "max":20,
+      "min":1
+    },
+    "ContextDataDestinationConfiguration":{
+      "type":"structure",
+      "required":["key"],
+      "members":{
+        "key":{
+          "shape":"ContextDataDestinationKey",
+          "documentation":"<p>The SessionData system-variable name this context is written under.</p>"
+        }
+      },
+      "documentation":"<p>The destination configuration for context that is written to session data.</p>"
+    },
+    "ContextDataDestinationKey":{
+      "type":"string",
+      "pattern":"[A-Za-z0-9_]{1,64}",
+      "sensitive":true
+    },
+    "ContextFulfillmentConfiguration":{
+      "type":"structure",
+      "members":{
+        "dataRequestFulfillmentConfiguration":{
+          "shape":"DataRequestFulfillmentConfiguration",
+          "documentation":"<p>1P fulfillment via the system-provided context-fetch API.</p>"
+        }
+      },
+      "documentation":"<p>How the context is fetched.</p>",
+      "union":true
+    },
+    "ContextFulfillmentTiming":{
+      "type":"string",
+      "enum":[
+        "SESSION_INITIALIZATION",
+        "BEFORE_EACH_TURN"
+      ]
     },
     "ConversationContext":{
       "type":"structure",
@@ -4338,7 +4675,7 @@
         },
         "channels":{
           "shape":"Channels",
-          "documentation":"<p>The Amazon Connect channels this quick response applies to.</p>"
+          "documentation":"<p>The Connect Customer channels this quick response applies to.</p>"
         },
         "language":{
           "shape":"LanguageCode",
@@ -4404,7 +4741,7 @@
         },
         "contactArn":{
           "shape":"GenericArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the email contact in Amazon Connect. Used to retrieve email content and establish session context for AI-powered email assistance.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the email contact in Connect Customer. Used to retrieve email content and establish session context for AI-powered email assistance.</p>"
         },
         "orchestratorConfigurationList":{
           "shape":"OrchestratorConfigurationList",
@@ -4424,6 +4761,14 @@
           "documentation":"<p>The session.</p>"
         }
       }
+    },
+    "CrossRegionStatus":{
+      "type":"string",
+      "enum":[
+        "NONE",
+        "REGIONAL",
+        "GLOBAL"
+      ]
     },
     "CustomAttributes":{
       "type":"map",
@@ -4665,9 +5010,35 @@
         "custom":{
           "shape":"CustomAttributes",
           "documentation":"<p>The custom attributes in customer profile attributes.</p>"
+        },
+        "recommendations":{
+          "shape":"ProfileRecommendations",
+          "documentation":"<p>The recommendations that are associated with the customer profile.</p>"
+        },
+        "calculatedAttributes":{
+          "shape":"CalculatedAttributes",
+          "documentation":"<p>The calculated attributes from the customer profile that are used with the message template.</p>"
         }
       },
       "documentation":"<p>The customer profile attributes that are used with the message template.</p>"
+    },
+    "DataConfiguration":{
+      "type":"structure",
+      "required":[
+        "contextFulfillmentTiming",
+        "contextFulfillmentConfiguration"
+      ],
+      "members":{
+        "contextFulfillmentTiming":{
+          "shape":"ContextFulfillmentTiming",
+          "documentation":"<p>When the context is hydrated. Context can be hydrated once when the session is initialized, or before each turn.</p>"
+        },
+        "contextFulfillmentConfiguration":{
+          "shape":"ContextFulfillmentConfiguration",
+          "documentation":"<p>How the context is fetched.</p>"
+        }
+      },
+      "documentation":"<p>The timing and the fulfillment method for a context source.</p>"
     },
     "DataDetails":{
       "type":"structure",
@@ -4719,6 +5090,10 @@
         "notesChunkData":{
           "shape":"NotesChunkDataDetails",
           "documentation":"<p>Details about notes chunk data.</p>"
+        },
+        "proactiveRecommendationData":{
+          "shape":"ProactiveRecommendationDataDetails",
+          "documentation":"<p>Details about a proactive recommendation, including the token used to retrieve its chunked response with <code>GetNextMessage</code>.</p>"
         }
       },
       "documentation":"<p>Details about the data.</p>",
@@ -4739,6 +5114,31 @@
       },
       "documentation":"<p>Reference data.</p>",
       "union":true
+    },
+    "DataRequestFulfillmentConfiguration":{
+      "type":"structure",
+      "required":["dataRequestType"],
+      "members":{
+        "dataRequestType":{
+          "shape":"DataRequestType",
+          "documentation":"<p>The data source that the context is fetched from.</p>"
+        },
+        "maxSingleContextCharacters":{
+          "shape":"MaxSingleContextCharacters",
+          "documentation":"<p>Maximum size in characters of this context when it is referenced individually in the prompt. Absent means the service per-context default of 100000 characters applies</p>"
+        }
+      },
+      "documentation":"<p>The fulfillment configuration for context that is fetched by the system-provided context fetch API.</p>"
+    },
+    "DataRequestType":{
+      "type":"string",
+      "documentation":"<p>The 1P data source to fetch</p>",
+      "enum":[
+        "CUSTOMER_PROFILE",
+        "CASES",
+        "EMAIL",
+        "TASK"
+      ]
     },
     "DataSummary":{
       "type":"structure",
@@ -4809,6 +5209,21 @@
           "documentation":"<p>The version number of the message template version that has been deactivated.</p>"
         }
       }
+    },
+    "DelegateAgentConfiguration":{
+      "type":"structure",
+      "required":["agentTarget"],
+      "members":{
+        "agentTarget":{
+          "shape":"AgentTarget",
+          "documentation":"<p>The collaborator agent to delegate to.</p>"
+        },
+        "instruction":{
+          "shape":"MultiAgentInstruction",
+          "documentation":"<p>The instruction that tells the Orchestration AI Agent when and how to delegate to this collaborator agent.</p>"
+        }
+      },
+      "documentation":"<p>A collaborator agent configuration in which the Orchestration AI Agent invokes the collaborator, resuming when the collaborator returns.</p>"
     },
     "DeleteAIAgentRequest":{
       "type":"structure",
@@ -5219,6 +5634,39 @@
       "max":255,
       "min":1,
       "pattern":"[a-zA-Z0-9\\s_.,-]+.*"
+    },
+    "DestinationConfiguration":{
+      "type":"structure",
+      "required":[
+        "destinationType",
+        "destination"
+      ],
+      "members":{
+        "destinationType":{
+          "shape":"DestinationType",
+          "documentation":"<p>The type of destination that the hydrated context is written to.</p>"
+        },
+        "destination":{
+          "shape":"DestinationTypeConfiguration",
+          "documentation":"<p>The destination that the hydrated context is written to.</p>"
+        }
+      },
+      "documentation":"<p>Where hydrated context is written.</p>"
+    },
+    "DestinationType":{
+      "type":"string",
+      "enum":["CONTEXT_DATA"]
+    },
+    "DestinationTypeConfiguration":{
+      "type":"structure",
+      "members":{
+        "contextData":{
+          "shape":"ContextDataDestinationConfiguration",
+          "documentation":"<p>The configuration for context that is written to session data.</p>"
+        }
+      },
+      "documentation":"<p>A union that specifies where hydrated context is written. Specify exactly one member.</p>",
+      "union":true
     },
     "Document":{
       "type":"structure",
@@ -6245,6 +6693,13 @@
         }
       }
     },
+    "GlobalResiliencyStatus":{
+      "type":"string",
+      "enum":[
+        "SUPPORTED",
+        "UNSUPPORTED"
+      ]
+    },
     "GroupingConfiguration":{
       "type":"structure",
       "members":{
@@ -6254,7 +6709,7 @@
         },
         "values":{
           "shape":"GroupingValues",
-          "documentation":"<p>The list of values that define different groups of Amazon Q in Connect users.</p> <ul> <li> <p>When setting <code>criteria</code> to <code>RoutingProfileArn</code>, you need to provide a list of ARNs of <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_RoutingProfile.html\">Amazon Connect routing profiles</a> as values of this parameter.</p> </li> </ul>"
+          "documentation":"<p>The list of values that define different groups of Amazon Q in Connect users.</p> <ul> <li> <p>When setting <code>criteria</code> to <code>RoutingProfileArn</code>, you need to provide a list of ARNs of <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_RoutingProfile.html\">Connect Customer routing profiles</a> as values of this parameter.</p> </li> </ul>"
         }
       },
       "documentation":"<p>The configuration information of the grouping of Amazon Q in Connect users.</p>"
@@ -6274,6 +6729,15 @@
     "GroupingValues":{
       "type":"list",
       "member":{"shape":"GroupingValue"}
+    },
+    "GuardrailAction":{
+      "type":"string",
+      "documentation":"<p>The outcome of a guardrail assessment.</p>",
+      "enum":[
+        "NONE",
+        "BLOCKED",
+        "MASKED"
+      ]
     },
     "GuardrailContentFilterConfig":{
       "type":"structure",
@@ -6405,7 +6869,7 @@
       "members":{
         "type":{
           "shape":"GuardrailPiiEntityType",
-          "documentation":"<p>Configure AI Guardrail type when the PII entity is detected.</p> <p>The following PIIs are used to block or mask sensitive information:</p> <ul> <li> <p> <b>General</b> </p> <ul> <li> <p> <b>ADDRESS</b> </p> <p>A physical address, such as \"100 Main Street, Anytown, USA\" or \"Suite #12, Building 123\". An address can include information such as the street, building, location, city, state, country, county, zip code, precinct, and neighborhood. </p> </li> <li> <p> <b>AGE</b> </p> <p>An individual's age, including the quantity and unit of time. For example, in the phrase \"I am 40 years old,\" Guarrails recognizes \"40 years\" as an age. </p> </li> <li> <p> <b>NAME</b> </p> <p>An individual's name. This entity type does not include titles, such as Dr., Mr., Mrs., or Miss. AI Guardrail doesn't apply this entity type to names that are part of organizations or addresses. For example, AI Guardrail recognizes the \"John Doe Organization\" as an organization, and it recognizes \"Jane Doe Street\" as an address. </p> </li> <li> <p> <b>EMAIL</b> </p> <p>An email address, such as <i>marymajor@email.com</i>.</p> </li> <li> <p> <b>PHONE</b> </p> <p>A phone number. This entity type also includes fax and pager numbers. </p> </li> <li> <p> <b>USERNAME</b> </p> <p>A user name that identifies an account, such as a login name, screen name, nick name, or handle. </p> </li> <li> <p> <b>PASSWORD</b> </p> <p>An alphanumeric string that is used as a password, such as \"*<i> very20special#pass*</i>\". </p> </li> <li> <p> <b>DRIVER_ID</b> </p> <p>The number assigned to a driver's license, which is an official document permitting an individual to operate one or more motorized vehicles on a public road. A driver's license number consists of alphanumeric characters. </p> </li> <li> <p> <b>LICENSE_PLATE</b> </p> <p>A license plate for a vehicle is issued by the state or country where the vehicle is registered. The format for passenger vehicles is typically five to eight digits, consisting of upper-case letters and numbers. The format varies depending on the location of the issuing state or country. </p> </li> <li> <p> <b>VEHICLE_IDENTIFICATION_NUMBER</b> </p> <p>A Vehicle Identification Number (VIN) uniquely identifies a vehicle. VIN content and format are defined in the <i>ISO 3779</i> specification. Each country has specific codes and formats for VINs. </p> </li> </ul> </li> <li> <p> <b>Finance</b> </p> <ul> <li> <p> <b>CREDIT_DEBIT_CARD_CVV</b> </p> <p>A three-digit card verification code (CVV) that is present on VISA, MasterCard, and Discover credit and debit cards. For American Express credit or debit cards, the CVV is a four-digit numeric code. </p> </li> <li> <p> <b>CREDIT_DEBIT_CARD_EXPIRY</b> </p> <p>The expiration date for a credit or debit card. This number is usually four digits long and is often formatted as <i>month/year</i> or <i>MM/YY</i>. AI Guardrail recognizes expiration dates such as <i>01/21</i>, <i>01/2021</i>, and <i>Jan 2021</i>. </p> </li> <li> <p> <b>CREDIT_DEBIT_CARD_NUMBER</b> </p> <p>The number for a credit or debit card. These numbers can vary from 13 to 16 digits in length. However, Amazon Comprehend also recognizes credit or debit card numbers when only the last four digits are present. </p> </li> <li> <p> <b>PIN</b> </p> <p>A four-digit personal identification number (PIN) with which you can access your bank account. </p> </li> <li> <p> <b>INTERNATIONAL_BANK_ACCOUNT_NUMBER</b> </p> <p>An International Bank Account Number has specific formats in each country. For more information, see <a href=\"https://www.iban.com/structure\"> www.iban.com/structure</a>.</p> </li> <li> <p> <b>SWIFT_CODE</b> </p> <p>A SWIFT code is a standard format of Bank Identifier Code (BIC) used to specify a particular bank or branch. Banks use these codes for money transfers such as international wire transfers.</p> <p>SWIFT codes consist of eight or 11 characters. The 11-digit codes refer to specific branches, while eight-digit codes (or 11-digit codes ending in 'XXX') refer to the head or primary office.</p> </li> </ul> </li> <li> <p> <b>IT</b> </p> <ul> <li> <p> <b>IP_ADDRESS</b> </p> <p>An IPv4 address, such as <i>198.51.100.0</i>. </p> </li> <li> <p> <b>MAC_ADDRESS</b> </p> <p>A <i>media access control</i> (MAC) address is a unique identifier assigned to a network interface controller (NIC). </p> </li> <li> <p> <b>URL</b> </p> <p>A web address, such as <i>www.example.com</i>. </p> </li> <li> <p> <b>AWS_ACCESS_KEY</b> </p> <p>A unique identifier that's associated with a secret access key; you use the access key ID and secret access key to sign programmatic Amazon Web Services requests cryptographically. </p> </li> <li> <p> <b>AWS_SECRET_KEY</b> </p> <p>A unique identifier that's associated with an access key. You use the access key ID and secret access key to sign programmatic Amazon Web Services requests cryptographically. </p> </li> </ul> </li> <li> <p> <b>USA specific</b> </p> <ul> <li> <p> <b>US_BANK_ACCOUNT_NUMBER</b> </p> <p>A US bank account number, which is typically 10 to 12 digits long. </p> </li> <li> <p> <b>US_BANK_ROUTING_NUMBER</b> </p> <p>A US bank account routing number. These are typically nine digits long, </p> </li> <li> <p> <b>US_INDIVIDUAL_TAX_IDENTIFICATION_NUMBER</b> </p> <p>A US Individual Taxpayer Identification Number (ITIN) is a nine-digit number that starts with a \"9\" and contain a \"7\" or \"8\" as the fourth digit. An ITIN can be formatted with a space or a dash after the third and forth digits. </p> </li> <li> <p> <b>US_PASSPORT_NUMBER</b> </p> <p>A US passport number. Passport numbers range from six to nine alphanumeric characters. </p> </li> <li> <p> <b>US_SOCIAL_SECURITY_NUMBER</b> </p> <p>A US Social Security Number (SSN) is a nine-digit number that is issued to US citizens, permanent residents, and temporary working residents. </p> </li> </ul> </li> <li> <p> <b>Canada specific</b> </p> <ul> <li> <p> <b>CA_HEALTH_NUMBER</b> </p> <p>A Canadian Health Service Number is a 10-digit unique identifier, required for individuals to access healthcare benefits. </p> </li> <li> <p> <b>CA_SOCIAL_INSURANCE_NUMBER</b> </p> <p>A Canadian Social Insurance Number (SIN) is a nine-digit unique identifier, required for individuals to access government programs and benefits.</p> <p>The SIN is formatted as three groups of three digits, such as <i> 123-456-789</i>. A SIN can be validated through a simple check-digit process called the <a href=\"https://www.wikipedia.org/wiki/Luhn_algorithm\">Luhn algorithm</a> .</p> </li> </ul> </li> <li> <p> <b>UK Specific</b> </p> <ul> <li> <p> <b>UK_NATIONAL_HEALTH_SERVICE_NUMBER</b> </p> <p>A UK National Health Service Number is a 10-17 digit number, such as <i>485 555 3456</i>. The current system formats the 10-digit number with spaces after the third and sixth digits. The final digit is an error-detecting checksum.</p> </li> <li> <p> <b>UK_NATIONAL_INSURANCE_NUMBER</b> </p> <p>A UK National Insurance Number (NINO) provides individuals with access to National Insurance (social security) benefits. It is also used for some purposes in the UK tax system.</p> <p>The number is nine digits long and starts with two letters, followed by six numbers and one letter. A NINO can be formatted with a space or a dash after the two letters and after the second, forth, and sixth digits.</p> </li> <li> <p> <b>UK_UNIQUE_TAXPAYER_REFERENCE_NUMBER</b> </p> <p>A UK Unique Taxpayer Reference (UTR) is a 10-digit number that identifies a taxpayer or a business. </p> </li> </ul> </li> <li> <p> <b>Custom</b> </p> <ul> <li> <p> <b>Regex filter</b> - You can use a regular expressions to define patterns for an AI Guardrail to recognize and act upon such as serial number, booking ID etc..</p> </li> </ul> </li> </ul>"
+          "documentation":"<p>Configure AI Guardrail type when the PII entity is detected.</p> <p>The following PIIs are used to block or mask sensitive information:</p> <ul> <li> <p> <b>General</b> </p> <ul> <li> <p> <b>ADDRESS</b> </p> <p>A physical address, such as \"100 Main Street, Anytown, USA\" or \"Suite #12, Building 123\". An address can include information such as the street, building, location, city, state, country, county, zip code, precinct, and neighborhood. </p> </li> <li> <p> <b>AGE</b> </p> <p>An individual's age, including the quantity and unit of time. For example, in the phrase \"I am 40 years old,\" Guarrails recognizes \"40 years\" as an age. </p> </li> <li> <p> <b>NAME</b> </p> <p>An individual's name. This entity type does not include titles, such as Dr., Mr., Mrs., or Miss. AI Guardrail doesn't apply this entity type to names that are part of organizations or addresses. For example, AI Guardrail recognizes the \"John Doe Organization\" as an organization, and it recognizes \"Jane Doe Street\" as an address. </p> </li> <li> <p> <b>EMAIL</b> </p> <p>An email address, such as <i>marymajor@email.com</i>.</p> </li> <li> <p> <b>PHONE</b> </p> <p>A phone number. This entity type also includes fax and pager numbers. </p> </li> <li> <p> <b>USERNAME</b> </p> <p>A user name that identifies an account, such as a login name, screen name, nick name, or handle. </p> </li> <li> <p> <b>PASSWORD</b> </p> <p>An alphanumeric string that is used as a password, such as \"*<i> very20special#pass*</i>\". </p> </li> <li> <p> <b>DRIVER_ID</b> </p> <p>The number assigned to a driver's license, which is an official document permitting an individual to operate one or more motorized vehicles on a public road. A driver's license number consists of alphanumeric characters. </p> </li> <li> <p> <b>LICENSE_PLATE</b> </p> <p>A license plate for a vehicle is issued by the state or country where the vehicle is registered. The format for passenger vehicles is typically five to eight digits, consisting of upper-case letters and numbers. The format varies depending on the location of the issuing state or country. </p> </li> <li> <p> <b>VEHICLE_IDENTIFICATION_NUMBER</b> </p> <p>A Vehicle Identification Number (VIN) uniquely identifies a vehicle. VIN content and format are defined in the <i>ISO 3779</i> specification. Each country has specific codes and formats for VINs. </p> </li> </ul> </li> <li> <p> <b>Finance</b> </p> <ul> <li> <p> <b>CREDIT_DEBIT_CARD_CVV</b> </p> <p>A three-digit card verification code (CVV) that is present on VISA, MasterCard, and Discover credit and debit cards. For American Express credit or debit cards, the CVV is a four-digit numeric code. </p> </li> <li> <p> <b>CREDIT_DEBIT_CARD_EXPIRY</b> </p> <p>The expiration date for a credit or debit card. This number is usually four digits long and is often formatted as <i>month/year</i> or <i>MM/YY</i>. AI Guardrail recognizes expiration dates such as <i>01/21</i>, <i>01/2021</i>, and <i>Jan 2021</i>. </p> </li> <li> <p> <b>CREDIT_DEBIT_CARD_NUMBER</b> </p> <p>The number for a credit or debit card. These numbers can vary from 13 to 16 digits in length. However, Amazon Comprehend also recognizes credit or debit card numbers when only the last four digits are present. </p> </li> <li> <p> <b>PIN</b> </p> <p>A four-digit personal identification number (PIN) with which you can access your bank account. </p> </li> <li> <p> <b>INTERNATIONAL_BANK_ACCOUNT_NUMBER</b> </p> <p>An International Bank Account Number has specific formats in each country. For more information, see <a href=\"https://www.iban.com/structure\"> www.iban.com/structure</a>.</p> </li> <li> <p> <b>SWIFT_CODE</b> </p> <p>A SWIFT code is a standard format of Bank Identifier Code (BIC) used to specify a particular bank or branch. Banks use these codes for money transfers such as international wire transfers.</p> <p>SWIFT codes consist of eight or 11 characters. The 11-digit codes refer to specific branches, while eight-digit codes (or 11-digit codes ending in 'XXX') refer to the head or primary office.</p> </li> </ul> </li> <li> <p> <b>IT</b> </p> <ul> <li> <p> <b>IP_ADDRESS</b> </p> <p>An IPv4 address, such as <i>198.51.100.0</i>. </p> </li> <li> <p> <b>MAC_ADDRESS</b> </p> <p>A <i>media access control</i> (MAC) address is a unique identifier assigned to a network interface controller (NIC). </p> </li> <li> <p> <b>URL</b> </p> <p>A web address, such as <i>www.example.com</i>. </p> </li> <li> <p> <b>AWS_ACCESS_KEY</b> </p> <p>A unique identifier that's associated with a secret access key; you use the access key ID and secret access key to sign programmatic Amazon Web Services requests cryptographically. </p> </li> <li> <p> <b>AWS_SECRET_KEY</b> </p> <p>A unique identifier that's associated with an access key. You use the access key ID and secret access key to sign programmatic Amazon Web Services requests cryptographically. </p> </li> </ul> </li> <li> <p> <b>USA specific</b> </p> <ul> <li> <p> <b>US_BANK_ACCOUNT_NUMBER</b> </p> <p>A US bank account number, which is typically 10 to 12 digits long. </p> </li> <li> <p> <b>US_BANK_ROUTING_NUMBER</b> </p> <p>A US bank account routing number. These are typically nine digits long, </p> </li> <li> <p> <b>US_INDIVIDUAL_TAX_IDENTIFICATION_NUMBER</b> </p> <p>A US Individual Taxpayer Identification Number (ITIN) is a nine-digit number that starts with a \"9\" and contain a \"7\" or \"8\" as the fourth digit. An ITIN can be formatted with a space or a dash after the third and forth digits. </p> </li> <li> <p> <b>US_PASSPORT_NUMBER</b> </p> <p>A US passport number. Passport numbers range from six to nine alphanumeric characters. </p> </li> <li> <p> <b>US_SOCIAL_SECURITY_NUMBER</b> </p> <p>A US Social Security Number (SSN) is a nine-digit number that is issued to US citizens, permanent residents, and temporary working residents. </p> </li> </ul> </li> <li> <p> <b>Canada specific</b> </p> <ul> <li> <p> <b>CA_HEALTH_NUMBER</b> </p> <p>A Canadian Health Service Number is a 10-digit unique identifier, required for individuals to access healthcare benefits. </p> </li> <li> <p> <b>CA_SOCIAL_INSURANCE_NUMBER</b> </p> <p>A Canadian Social Insurance Number (SIN) is a nine-digit unique identifier, required for individuals to access government programs and benefits.</p> <p>The SIN is formatted as three groups of three digits, such as <i> 123-456-789</i>. A SIN can be validated through a simple check-digit process called the Luhn algorithm. For more information, see <a href=\"https://www.wikipedia.org/wiki/Luhn_algorithm\">Luhn algorithm</a> on the Wikipedia website.</p> </li> </ul> </li> <li> <p> <b>UK Specific</b> </p> <ul> <li> <p> <b>UK_NATIONAL_HEALTH_SERVICE_NUMBER</b> </p> <p>A UK National Health Service Number is a 10-17 digit number, such as <i>485 555 3456</i>. The current system formats the 10-digit number with spaces after the third and sixth digits. The final digit is an error-detecting checksum.</p> </li> <li> <p> <b>UK_NATIONAL_INSURANCE_NUMBER</b> </p> <p>A UK National Insurance Number (NINO) provides individuals with access to National Insurance (social security) benefits. It is also used for some purposes in the UK tax system.</p> <p>The number is nine digits long and starts with two letters, followed by six numbers and one letter. A NINO can be formatted with a space or a dash after the two letters and after the second, forth, and sixth digits.</p> </li> <li> <p> <b>UK_UNIQUE_TAXPAYER_REFERENCE_NUMBER</b> </p> <p>A UK Unique Taxpayer Reference (UTR) is a 10-digit number that identifies a taxpayer or a business. </p> </li> </ul> </li> <li> <p> <b>Custom</b> </p> <ul> <li> <p> <b>Regex filter</b> - You can use a regular expressions to define patterns for an AI Guardrail to recognize and act upon such as serial number, booking ID etc..</p> </li> </ul> </li> </ul>"
         },
         "action":{
           "shape":"GuardrailSensitiveInformationAction",
@@ -6451,6 +6915,46 @@
         "VEHICLE_IDENTIFICATION_NUMBER"
       ],
       "sensitive":true
+    },
+    "GuardrailPolicyResult":{
+      "type":"structure",
+      "required":[
+        "policyType",
+        "action"
+      ],
+      "members":{
+        "policyType":{
+          "shape":"GuardrailPolicyType",
+          "documentation":"<p>The type of guardrail policy that was evaluated.</p>"
+        },
+        "action":{
+          "shape":"GuardrailAction",
+          "documentation":"<p>Outcome of this specific policy.</p>"
+        },
+        "details":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>Policy-specific detail.</p>"
+        }
+      },
+      "documentation":"<p>Per-policy guardrail assessment result. Captures which policy triggered, its outcome, and a policy-specific detail string.</p>"
+    },
+    "GuardrailPolicyResultList":{
+      "type":"list",
+      "member":{"shape":"GuardrailPolicyResult"},
+      "max":50,
+      "min":0
+    },
+    "GuardrailPolicyType":{
+      "type":"string",
+      "documentation":"<p>Classification of a guardrail policy.</p>",
+      "enum":[
+        "CONTENT_FILTER",
+        "TOPIC",
+        "WORD",
+        "SENSITIVE_INFORMATION_PII",
+        "SENSITIVE_INFORMATION_REGEX",
+        "CONTEXTUAL_GROUNDING"
+      ]
     },
     "GuardrailRegexConfig":{
       "type":"structure",
@@ -6513,6 +7017,14 @@
         "ANONYMIZE"
       ],
       "sensitive":true
+    },
+    "GuardrailSource":{
+      "type":"string",
+      "documentation":"<p>Content source for a guardrail assessment.</p>",
+      "enum":[
+        "INPUT",
+        "OUTPUT"
+      ]
     },
     "GuardrailTopicConfig":{
       "type":"structure",
@@ -6603,6 +7115,29 @@
       "member":{"shape":"GuardrailWordConfig"},
       "documentation":"<p>List of custom word configs.</p>",
       "min":1
+    },
+    "HandoffAgentConfiguration":{
+      "type":"structure",
+      "required":["agentTarget"],
+      "members":{
+        "agentTarget":{
+          "shape":"AgentTarget",
+          "documentation":"<p>The collaborator agent to hand off to.</p>"
+        },
+        "instruction":{
+          "shape":"MultiAgentInstruction",
+          "documentation":"<p>The instruction that tells the Orchestration AI Agent when and how to hand off to this collaborator agent.</p>"
+        },
+        "audioStreamingEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the caller's audio is streamed directly to the collaborator agent and the collaborator's audio response is played back during the handoff. This applies only to voice handoffs.</p>"
+        },
+        "immediateHandoff":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the conversation is handed off to this collaborator agent immediately on the first turn, without any orchestration reasoning. At most one handoff in an AI Agent's configuration can set this to <code>true</code>.</p>"
+        }
+      },
+      "documentation":"<p>A collaborator agent configuration in which the Orchestration AI Agent transfers control of the conversation to the collaborator agent.</p>"
     },
     "Headers":{
       "type":"map",
@@ -6853,6 +7388,14 @@
       },
       "documentation":"<p>Information about the Amazon Q intent.</p>"
     },
+    "InteractionMode":{
+      "type":"string",
+      "documentation":"<p>How an orchestrator agent engaged a collaborator agent.</p> <ul> <li> <p> <code>DELEGATE</code> indicates that the orchestrator invoked the collaborator agent and retained control of the conversation, resuming when the collaborator returns.</p> </li> <li> <p> <code>HANDOFF</code> indicates that the orchestrator transferred control of the conversation to the collaborator agent.</p> </li> </ul>",
+      "enum":[
+        "DELEGATE",
+        "HANDOFF"
+      ]
+    },
     "JSONDocument":{
       "type":"structure",
       "members":{},
@@ -6953,6 +7496,14 @@
         "ingestionFailureReasons":{
           "shape":"FailureReason",
           "documentation":"<p>List of failure reasons on ingestion per file.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the knowledge base was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the knowledge base was last modified.</p>"
         }
       },
       "documentation":"<p>Information about the knowledge base.</p>"
@@ -7032,6 +7583,14 @@
         "tags":{
           "shape":"Tags",
           "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the knowledge base was last modified.</p>"
+        },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the knowledge base was last modified.</p>"
         }
       },
       "documentation":"<p>Summary information about the knowledge base.</p>"
@@ -7702,6 +8261,56 @@
         }
       }
     },
+    "ListModelsRequest":{
+      "type":"structure",
+      "required":["assistantId"],
+      "members":{
+        "assistantId":{
+          "shape":"UuidOrArn",
+          "documentation":"<p>The identifier of the Amazon Q in Connect assistant. Can be either the ID or the ARN. URLs cannot contain the ARN. The assistant's region determines which models are available.</p>",
+          "location":"uri",
+          "locationName":"assistantId"
+        },
+        "aiPromptType":{
+          "shape":"AIPromptType",
+          "documentation":"<p>The type of the AI Prompt to filter models by. When specified, only models that support the given AI Prompt type are returned.</p>",
+          "location":"querystring",
+          "locationName":"aiPromptType"
+        },
+        "modelLifecycle":{
+          "shape":"ModelLifecycle",
+          "documentation":"<p>The lifecycle status of models to filter by. When specified, only models with the given lifecycle status are returned.</p>",
+          "location":"querystring",
+          "locationName":"modelLifecycle"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        }
+      }
+    },
+    "ListModelsResponse":{
+      "type":"structure",
+      "required":["modelSummaries"],
+      "members":{
+        "modelSummaries":{
+          "shape":"ModelSummaryList",
+          "documentation":"<p>The summaries of the models available to the assistant.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
+        }
+      }
+    },
     "ListQuickResponsesRequest":{
       "type":"structure",
       "required":["knowledgeBaseId"],
@@ -7846,10 +8455,22 @@
       },
       "documentation":"<p>The configuration for the <code>MANUAL_SEARCH</code> AI Agent type.</p>"
     },
+    "MaxMergedContextCharacters":{
+      "type":"integer",
+      "box":true,
+      "max":200000,
+      "min":1
+    },
     "MaxResults":{
       "type":"integer",
       "box":true,
       "max":100,
+      "min":1
+    },
+    "MaxSingleContextCharacters":{
+      "type":"integer",
+      "box":true,
+      "max":150000,
       "min":1
     },
     "MaxTokensToSample":{
@@ -7883,6 +8504,10 @@
         "toolUseResult":{
           "shape":"ToolUseResultData",
           "documentation":"<p>The result of tool usage in the message.</p>"
+        },
+        "data":{
+          "shape":"JSONDocument",
+          "documentation":"<p>The message data as a structured JSON document. This is the payload for a message of type <code>DATA</code>, and must be a JSON object at the root level.</p>"
         }
       },
       "documentation":"<p>The message data.</p>",
@@ -8001,7 +8626,8 @@
         "SYSTEM",
         "AGENT",
         "CUSTOMER_PROFILE",
-        "CUSTOM"
+        "CUSTOM",
+        "CASE"
       ]
     },
     "MessageTemplateAttributeTypeList":{
@@ -8032,6 +8658,10 @@
         "customAttributes":{
           "shape":"CustomAttributes",
           "documentation":"<p>The custom attributes that are used with the message template.</p>"
+        },
+        "caseAttributes":{
+          "shape":"CaseAttributes",
+          "documentation":"<p>The case attributes that are used with the message template.</p>"
         }
       },
       "documentation":"<p>The attributes that are used with the message template.</p>"
@@ -8544,8 +9174,114 @@
       "type":"string",
       "enum":[
         "TEXT",
-        "TOOL_USE_RESULT"
+        "TOOL_USE_RESULT",
+        "DATA"
       ]
+    },
+    "ModelDisplayName":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "ModelId":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "ModelLifecycle":{
+      "type":"string",
+      "enum":[
+        "ACTIVE",
+        "LEGACY"
+      ]
+    },
+    "ModelSummary":{
+      "type":"structure",
+      "required":[
+        "modelId",
+        "displayName"
+      ],
+      "members":{
+        "modelId":{
+          "shape":"ModelId",
+          "documentation":"<p>The identifier of the model.</p>"
+        },
+        "displayName":{
+          "shape":"ModelDisplayName",
+          "documentation":"<p>The display name of the model.</p>"
+        },
+        "crossRegionStatus":{
+          "shape":"CrossRegionStatus",
+          "documentation":"<p>The cross-region availability status of the model. <code>NONE</code> indicates the model is only available in a single region, <code>REGIONAL</code> indicates the model is available through regional inference, and <code>GLOBAL</code> indicates the model is available through global cross-region inference.</p>"
+        },
+        "supportsPromptCaching":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether the model supports prompt caching.</p>"
+        },
+        "supportedAIPromptTypes":{
+          "shape":"AIPromptTypeList",
+          "documentation":"<p>The list of AI Prompt types that the model supports.</p>"
+        },
+        "modelLifecycle":{
+          "shape":"ModelLifecycle",
+          "documentation":"<p>The current lifecycle of the model. <code>ACTIVE</code> indicates the model is recommended for use and <code>LEGACY</code> indicates the model is still usable but is deprecated.</p>"
+        },
+        "legacyTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the model lifecycle will transition from <code>ACTIVE</code> to <code>LEGACY</code>.</p>"
+        },
+        "endOfLifeTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the model will reach end of life and no longer be available for use.</p>"
+        },
+        "globalResiliencyStatus":{
+          "shape":"GlobalResiliencyStatus",
+          "documentation":"<p>Whether this model is published in every Region of the caller's Amazon Connect Global Resiliency replication group, and so can be referenced by an AI Prompt that replicates. Present only for callers to which global resiliency applies.</p>"
+        }
+      },
+      "documentation":"<p>The summary of a model available to an Amazon Q in Connect assistant.</p>"
+    },
+    "ModelSummaryList":{
+      "type":"list",
+      "member":{"shape":"ModelSummary"}
+    },
+    "MultiAgentConfiguration":{
+      "type":"structure",
+      "members":{
+        "delegateAgentConfiguration":{
+          "shape":"DelegateAgentConfiguration",
+          "documentation":"<p>Configures the collaborator agent as a delegate that the Orchestration AI Agent invokes while retaining control of the conversation.</p>"
+        },
+        "handoffAgentConfiguration":{
+          "shape":"HandoffAgentConfiguration",
+          "documentation":"<p>Configures the collaborator agent as a handoff target that the Orchestration AI Agent transfers control of the conversation to.</p>"
+        }
+      },
+      "documentation":"<p>A union that configures a single collaborator agent for an Orchestration AI Agent, as either a delegate or a handoff.</p>",
+      "union":true
+    },
+    "MultiAgentConfigurationList":{
+      "type":"list",
+      "member":{"shape":"MultiAgentConfiguration"}
+    },
+    "MultiAgentExampleList":{
+      "type":"list",
+      "member":{"shape":"String"}
+    },
+    "MultiAgentInstruction":{
+      "type":"structure",
+      "members":{
+        "instruction":{
+          "shape":"String",
+          "documentation":"<p>The natural-language instruction that tells the Orchestration AI Agent when and how to engage the collaborator agent.</p>"
+        },
+        "examples":{
+          "shape":"MultiAgentExampleList",
+          "documentation":"<p>Example interactions that illustrate when the Orchestration AI Agent should engage the collaborator agent.</p>"
+        }
+      },
+      "documentation":"<p>The instruction that guides how the Orchestration AI Agent works with a collaborator agent.</p>",
+      "sensitive":true
     },
     "Name":{
       "type":"string",
@@ -8701,7 +9437,6 @@
     },
     "OrchestrationAIAgentConfiguration":{
       "type":"structure",
-      "required":["orchestrationAIPromptId"],
       "members":{
         "orchestrationAIPromptId":{
           "shape":"UuidWithQualifier",
@@ -8715,6 +9450,14 @@
           "shape":"ToolConfigurationList",
           "documentation":"<p>The tool configurations used by the Orchestration AI Agent.</p>"
         },
+        "contextConfiguration":{
+          "shape":"ContextConfiguration",
+          "documentation":"<p>The context sources that are hydrated before the reasoning loop runs.</p>"
+        },
+        "multiAgentConfigurations":{
+          "shape":"MultiAgentConfigurationList",
+          "documentation":"<p>The collaborator agents that the Orchestration AI Agent can work with. Each entry defines another agent that the orchestrator either delegates to or hands the conversation off to.</p>"
+        },
         "connectInstanceArn":{
           "shape":"GenericArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Connect instance used by the Orchestration AI Agent.</p>"
@@ -8722,9 +9465,29 @@
         "locale":{
           "shape":"NonEmptyString",
           "documentation":"<p>The locale setting for the Orchestration AI Agent.</p>"
+        },
+        "inputSchemas":{
+          "shape":"OrchestrationAIAgentConfigurationInputSchemasList",
+          "documentation":"<p>The JSON schemas that define the structure of the structured data input accepted by the Orchestration AI Agent. The data in a <code>DATA</code> message sent to the agent is validated against these schemas. You can specify at most one schema.</p>"
+        },
+        "outputSchemas":{
+          "shape":"OrchestrationAIAgentConfigurationOutputSchemasList",
+          "documentation":"<p>The JSON schemas that define the structure of the structured output generated by the Orchestration AI Agent. You can specify at most one schema.</p>"
         }
       },
       "documentation":"<p>The configuration for AI Agents of type <code>ORCHESTRATION</code>.</p>"
+    },
+    "OrchestrationAIAgentConfigurationInputSchemasList":{
+      "type":"list",
+      "member":{"shape":"JSONDocument"},
+      "max":1,
+      "min":0
+    },
+    "OrchestrationAIAgentConfigurationOutputSchemasList":{
+      "type":"list",
+      "member":{"shape":"JSONDocument"},
+      "max":1,
+      "min":0
     },
     "OrchestratorConfigurationEntry":{
       "type":"structure",
@@ -8822,12 +9585,114 @@
         "LOW"
       ]
     },
+    "ProactiveRecommendationDataDetails":{
+      "type":"structure",
+      "required":["nextMessageToken"],
+      "members":{
+        "nextMessageToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token used to retrieve the next message in the proactive recommendation. Pass this token in a <code>GetNextMessage</code> request to continue receiving the chunked proactive response. Each response returns the next token to use until the chunked response is complete.</p>"
+        }
+      },
+      "documentation":"<p>Details about a proactive recommendation, including the token used to retrieve its chunked response with <code>GetNextMessage</code>.</p>"
+    },
     "Probability":{
       "type":"float",
       "box":true,
       "max":1,
       "min":0,
       "sensitive":true
+    },
+    "ProfileCatalogItem":{
+      "type":"structure",
+      "members":{
+        "id":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The unique identifier of the catalog item.</p>"
+        },
+        "name":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The name of the catalog item.</p>"
+        },
+        "code":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The code of the catalog item.</p>"
+        },
+        "type":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The type of the catalog item.</p>"
+        },
+        "category":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The category of the catalog item.</p>"
+        },
+        "description":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The description of the catalog item.</p>"
+        },
+        "additionalInformation":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>Additional information about the catalog item.</p>"
+        },
+        "imageLink":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The URL of the image of the catalog item.</p>"
+        },
+        "link":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The URL of the catalog item.</p>"
+        },
+        "createdAt":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The timestamp when the catalog item was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The timestamp when the catalog item was last updated.</p>"
+        },
+        "price":{
+          "shape":"MessageTemplateAttributeValue",
+          "documentation":"<p>The price of the catalog item.</p>"
+        },
+        "attributes":{
+          "shape":"ProfileCatalogItemAttributes",
+          "documentation":"<p>The custom attributes of the catalog item.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a catalog item, including its identifier, name, price, and other attributes that are used in recommendations.</p>"
+    },
+    "ProfileCatalogItemAttributes":{
+      "type":"map",
+      "key":{"shape":"MessageTemplateAttributeKey"},
+      "value":{"shape":"MessageTemplateAttributeValue"},
+      "documentation":"<p>A map of custom attributes for a catalog item. Each key is an attribute name and each value is the corresponding attribute value.</p>"
+    },
+    "ProfileRecommendation":{
+      "type":"structure",
+      "members":{
+        "score":{
+          "shape":"ProfileRecommendationScore",
+          "documentation":"<p>The relevance score of the recommendation.</p>"
+        },
+        "catalogItem":{
+          "shape":"ProfileCatalogItem",
+          "documentation":"<p>The catalog item that is associated with the recommendation.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a recommendation that is associated with a customer profile, including the relevance score and the associated catalog item.</p>"
+    },
+    "ProfileRecommendationScore":{
+      "type":"double",
+      "documentation":"<p>The relevance score of a recommendation.</p>",
+      "min":0.0,
+      "sensitive":true
+    },
+    "ProfileRecommendations":{
+      "type":"list",
+      "member":{"shape":"ProfileRecommendation"},
+      "documentation":"<p>A list of recommendations that are associated with a customer profile.</p>",
+      "max":50,
+      "min":0
     },
     "PushADMMessageTemplateContent":{
       "type":"structure",
@@ -9254,7 +10119,7 @@
     },
     "QuickResponseContent":{
       "type":"string",
-      "max":1024,
+      "max":4000,
       "min":1,
       "sensitive":true
     },
@@ -9327,6 +10192,10 @@
           "shape":"SyntheticTimestamp_epoch_seconds",
           "documentation":"<p>The timestamp when the quick response data was last modified.</p>"
         },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the quick response was last modified.</p>"
+        },
         "contents":{
           "shape":"QuickResponseContents",
           "documentation":"<p>The contents of the quick response.</p>"
@@ -9353,7 +10222,7 @@
         },
         "channels":{
           "shape":"Channels",
-          "documentation":"<p>The Amazon Connect contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
+          "documentation":"<p>The Connect Customer contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
         },
         "language":{
           "shape":"LanguageCode",
@@ -9581,6 +10450,10 @@
           "shape":"SyntheticTimestamp_epoch_seconds",
           "documentation":"<p>The timestamp when the quick response search result data was last modified.</p>"
         },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the quick response was last modified.</p>"
+        },
         "isActive":{
           "shape":"Boolean",
           "documentation":"<p>Whether the quick response is active.</p>"
@@ -9603,7 +10476,7 @@
         },
         "channels":{
           "shape":"Channels",
-          "documentation":"<p>The Amazon Connect contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
+          "documentation":"<p>The Connect Customer contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
         },
         "language":{
           "shape":"LanguageCode",
@@ -9691,6 +10564,10 @@
           "shape":"SyntheticTimestamp_epoch_seconds",
           "documentation":"<p>The timestamp when the quick response summary was last modified.</p>"
         },
+        "lastModifiedRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region where the quick response was last modified.</p>"
+        },
         "description":{
           "shape":"QuickResponseDescription",
           "documentation":"<p>The description of the quick response.</p>"
@@ -9705,7 +10582,7 @@
         },
         "channels":{
           "shape":"Channels",
-          "documentation":"<p>The Amazon Connect contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
+          "documentation":"<p>The Connect Customer contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
         },
         "tags":{
           "shape":"Tags",
@@ -9863,7 +10740,8 @@
         "BLOCKED_CASE_SUMMARIZATION_CHUNK",
         "SUGGESTED_MESSAGE",
         "NOTES_CHUNK",
-        "BLOCKED_NOTES_CHUNK"
+        "BLOCKED_NOTES_CHUNK",
+        "PROACTIVE_RECOMMENDATION"
       ]
     },
     "ReferenceType":{
@@ -9880,6 +10758,68 @@
         "BEDROCK_KB_CUSTOM_DOCUMENT",
         "BEDROCK_KB_SQL"
       ]
+    },
+    "RegisterAssistantReplicaKeyRequest":{
+      "type":"structure",
+      "required":[
+        "assistantId",
+        "replicaKmsKey"
+      ],
+      "members":{
+        "assistantId":{
+          "shape":"UuidOrArn",
+          "documentation":"<p>The identifier of the Amazon Q in Connect assistant.</p>",
+          "location":"uri",
+          "locationName":"assistantId"
+        },
+        "replicaKmsKey":{
+          "shape":"ReplicaKmsKey",
+          "documentation":"<p>The replica Region KMS key to register for the assistant.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If not provided, the Amazon Web Services SDK populates this field. For more information about idempotency, see <a href=\"http://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/\">Making retries safe with idempotent APIs</a>..</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "RegisterAssistantReplicaKeyResponse":{
+      "type":"structure",
+      "required":["assistant"],
+      "members":{
+        "assistant":{"shape":"AssistantData"}
+      }
+    },
+    "RegisterKnowledgeBaseReplicaKeyRequest":{
+      "type":"structure",
+      "required":[
+        "knowledgeBaseId",
+        "replicaKmsKey"
+      ],
+      "members":{
+        "knowledgeBaseId":{
+          "shape":"UuidOrArn",
+          "documentation":"<p>The identifier of the knowledge base.</p>",
+          "location":"uri",
+          "locationName":"knowledgeBaseId"
+        },
+        "replicaKmsKey":{
+          "shape":"ReplicaKmsKey",
+          "documentation":"<p>The replica Region KMS key to register for the knowledge base.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If not provided, the Amazon Web Services SDK populates this field. For more information about idempotency, see <a href=\"http://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/\">Making retries safe with idempotent APIs</a>..</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "RegisterKnowledgeBaseReplicaKeyResponse":{
+      "type":"structure",
+      "required":["knowledgeBase"],
+      "members":{
+        "knowledgeBase":{"shape":"KnowledgeBaseData"}
+      }
     },
     "Relevance":{
       "type":"string",
@@ -10003,6 +10943,23 @@
         }
       },
       "documentation":"<p>Information about how to render the content.</p>"
+    },
+    "ReplicaKmsKey":{
+      "type":"structure",
+      "required":["arn"],
+      "members":{
+        "arn":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the KMS key in the replica Region.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about the KMS key used to encrypt data in a replica Amazon Web Services Region, including its Amazon Resource Name (ARN).</p>"
+    },
+    "ReplicaKmsKeyList":{
+      "type":"list",
+      "member":{"shape":"ReplicaKmsKey"},
+      "max":5,
+      "min":1
     },
     "RequestTimeoutException":{
       "type":"structure",
@@ -10147,6 +11104,52 @@
       "member":{"shape":"RetrievalFilterConfiguration"},
       "min":2
     },
+    "RetrieveError":{
+      "type":"structure",
+      "required":[
+        "associationId",
+        "code",
+        "message"
+      ],
+      "members":{
+        "associationId":{
+          "shape":"Uuid",
+          "documentation":"<p>The identifier of the assistant association whose knowledge base retrieval failed.</p>"
+        },
+        "code":{
+          "shape":"RetrieveErrorCode",
+          "documentation":"<p>The error code that categorizes the retrieval failure for the assistant association.</p>"
+        },
+        "message":{
+          "shape":"RetrieveErrorMessageString",
+          "documentation":"<p>A human-readable description of the retrieval failure for the assistant association.</p>"
+        }
+      },
+      "documentation":"<p>An error returned for a single assistant association whose knowledge base retrieval failed during a <code>Retrieve</code> operation. The overall operation still succeeds and returns the results from the associations that were queried successfully.</p>"
+    },
+    "RetrieveErrorCode":{
+      "type":"string",
+      "documentation":"<p>The error code that categorizes a per-association retrieval failure.</p> <ul> <li> <p> <code>ACCESS_DENIED</code> – you do not have permission to retrieve from the knowledge base for the assistant association.</p> </li> <li> <p> <code>RESOURCE_NOT_FOUND</code> – the assistant association or its knowledge base could not be found.</p> </li> <li> <p> <code>VALIDATION_ERROR</code> – the retrieval request or the knowledge base configuration for the assistant association was not valid.</p> </li> <li> <p> <code>THROTTLED</code> – the retrieval request for the assistant association was throttled.</p> </li> <li> <p> <code>DEPENDENCY_FAILED</code> – a dependency required to query the assistant association failed.</p> </li> <li> <p> <code>INTERNAL_SERVER_ERROR</code> – an internal error occurred while querying the assistant association.</p> </li> </ul>",
+      "enum":[
+        "ACCESS_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_ERROR",
+        "THROTTLED",
+        "DEPENDENCY_FAILED",
+        "INTERNAL_SERVER_ERROR"
+      ]
+    },
+    "RetrieveErrorList":{
+      "type":"list",
+      "member":{"shape":"RetrieveError"},
+      "max":5,
+      "min":0
+    },
+    "RetrieveErrorMessageString":{
+      "type":"string",
+      "max":1024,
+      "min":0
+    },
     "RetrieveRequest":{
       "type":"structure",
       "required":[
@@ -10178,6 +11181,10 @@
         "results":{
           "shape":"RetrieveResultList",
           "documentation":"<p>The results of the content retrieval operation.</p>"
+        },
+        "errors":{
+          "shape":"RetrieveErrorList",
+          "documentation":"<p>The per-association errors returned when one or more knowledge base associations fail during a <code>Retrieve</code> operation that spans multiple assistant associations. The overall operation still succeeds and returns the results from the associations that were queried successfully. This list contains one entry for each association that failed, up to a maximum of five.</p>"
         }
       }
     },
@@ -10212,6 +11219,16 @@
     "RetrieveResultList":{
       "type":"list",
       "member":{"shape":"RetrieveResult"}
+    },
+    "ReturnReason":{
+      "type":"string",
+      "documentation":"<p>The reason a sub-agent returned control to the calling agent.</p> <ul> <li> <p> <code>COMPLETE</code> – the request was fulfilled.</p> </li> <li> <p> <code>COMPLETE_WITH_ERROR</code> – the sub-agent attempted the request but could not fully complete it.</p> </li> <li> <p> <code>ESCALATE</code> – the conversation should be transferred to a human agent.</p> </li> <li> <p> <code>OUT_OF_DOMAIN</code> – the request fell outside the sub-agent's domain of expertise.</p> </li> </ul>",
+      "enum":[
+        "COMPLETE",
+        "COMPLETE_WITH_ERROR",
+        "ESCALATE",
+        "OUT_OF_DOMAIN"
+      ]
     },
     "RuntimeSessionData":{
       "type":"structure",
@@ -10400,7 +11417,7 @@
         },
         "attributes":{
           "shape":"ContactAttributes",
-          "documentation":"<p>The <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/connect-attrib-list.html#user-defined-attributes\">user-defined Amazon Connect contact attributes</a> to be resolved when search results are returned.</p>"
+          "documentation":"<p>The <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/connect-attrib-list.html#user-defined-attributes\">user-defined Connect Customer contact attributes</a> to be resolved when search results are returned.</p>"
         }
       }
     },
@@ -10666,6 +11683,10 @@
         "kmsKeyId":{
           "shape":"NonEmptyString",
           "documentation":"<p>The customer managed key used for encryption. For more information about setting up a customer managed key for Amazon Q in Connect, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/enable-q.html\">Enable Amazon Q in Connect for your instance</a>. For information about valid ID values, see <a href=\"https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html#key-id\">Key identifiers (KeyId)</a>.</p>"
+        },
+        "replicaKmsKeys":{
+          "shape":"ReplicaKmsKeyList",
+          "documentation":"<p>The list of KMS keys used to encrypt data for this resource's replicas in other Amazon Web Services Regions. Each entry corresponds to a Region where a replica is configured.</p>"
         }
       },
       "documentation":"<p>The configuration information for the customer managed key used for encryption.</p>"
@@ -10886,6 +11907,10 @@
           "shape":"SpanStatus",
           "documentation":"<p>Span completion status</p>"
         },
+        "statusDescription":{
+          "shape":"SpanStatusDescriptionString",
+          "documentation":"<p>Human-readable error description when status is ERROR or TIMEOUT</p>"
+        },
         "requestId":{
           "shape":"Uuid",
           "documentation":"<p>The service request ID that initiated the operation</p>"
@@ -10964,6 +11989,18 @@
           "shape":"NonEmptyString",
           "documentation":"<p>AI agent orchestrator use case</p>"
         },
+        "interactionMode":{
+          "shape":"InteractionMode",
+          "documentation":"<p>How the orchestrator engaged the collaborator agent. Present on spans that invoke a collaborator agent.</p>"
+        },
+        "targetAgentId":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>Identifier of the collaborator agent being invoked. For first-party collaborators this is the Amazon Connect AI agent ID; for third-party collaborators this is the external application ID.</p>"
+        },
+        "returnReason":{
+          "shape":"ReturnReason",
+          "documentation":"<p>Reason a sub-agent returned control to the calling agent. Present on return_to_agent spans.</p>"
+        },
         "requestModel":{
           "shape":"NonEmptyString",
           "documentation":"<p>LLM model ID for request (e.g., anthropic.claude-3-sonnet)</p>"
@@ -11039,6 +12076,14 @@
         "promptVersion":{
           "shape":"Integer",
           "documentation":"<p>AI prompt version number</p>"
+        },
+        "timeToFirstTokenMs":{
+          "shape":"Integer",
+          "documentation":"<p>Time to first token in milliseconds, measured from when Amazon Bedrock was invoked to when the first token was returned</p>"
+        },
+        "guardrailAssessments":{
+          "shape":"SpanGuardrailAssessmentList",
+          "documentation":"<p>Guardrail assessments for the inference span. Absent on other span types and when no AI Guardrail is attached to the AI Agent.</p>"
         }
       },
       "documentation":"<p>Contextual attributes capturing operation details, LLM configuration, usage metrics, and conversation data</p>"
@@ -11087,6 +12132,44 @@
       "max":10,
       "min":0
     },
+    "SpanGuardrailAssessment":{
+      "type":"structure",
+      "required":[
+        "guardrailId",
+        "guardrailName",
+        "source",
+        "action"
+      ],
+      "members":{
+        "guardrailId":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>Unique AI Guardrail identifier.</p>"
+        },
+        "guardrailName":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>Customer-defined display name of the AI Guardrail resource.</p>"
+        },
+        "source":{
+          "shape":"GuardrailSource",
+          "documentation":"<p>Content source the guardrail was evaluated against.</p>"
+        },
+        "action":{
+          "shape":"GuardrailAction",
+          "documentation":"<p>Outcome of the guardrail assessment.</p>"
+        },
+        "policies":{
+          "shape":"GuardrailPolicyResultList",
+          "documentation":"<p>Per-policy assessment results. Absent or empty when action is NONE.</p>"
+        }
+      },
+      "documentation":"<p>Result of a single guardrail assessment, covering either the input (customer/user message) or the output (LLM response) of a Bedrock Converse call.</p>"
+    },
+    "SpanGuardrailAssessmentList":{
+      "type":"list",
+      "member":{"shape":"SpanGuardrailAssessment"},
+      "max":10,
+      "min":0
+    },
     "SpanList":{
       "type":"list",
       "member":{"shape":"Span"},
@@ -11116,7 +12199,7 @@
         },
         "values":{
           "shape":"SpanMessageValueList",
-          "documentation":"<p>Message content values (text, tool use, tool result)</p>"
+          "documentation":"<p>Message content values (text, tool use, tool result, reasoning)</p>"
         }
       },
       "documentation":"<p>A message in the conversation history with participant role and content values</p>"
@@ -11141,9 +12224,10 @@
         "toolResult":{
           "shape":"SpanToolResultValue",
           "documentation":"<p>Tool result message content</p>"
-        }
+        },
+        "reasoning":{"shape":"SpanReasoningValue"}
       },
-      "documentation":"<p>Message content value - can be text, tool invocation, or tool result</p>",
+      "documentation":"<p>Message content value - can be text, tool invocation, tool result, or reasoning</p>",
       "union":true
     },
     "SpanMessageValueList":{
@@ -11157,6 +12241,17 @@
       "max":256,
       "min":1
     },
+    "SpanReasoningValue":{
+      "type":"structure",
+      "required":["value"],
+      "members":{
+        "value":{
+          "shape":"NonEmptySensitiveString",
+          "documentation":"<p>The reasoning text content</p>"
+        }
+      },
+      "documentation":"<p>Model reasoning and it's internal decision making process</p>"
+    },
     "SpanStatus":{
       "type":"string",
       "enum":[
@@ -11164,6 +12259,11 @@
         "ERROR",
         "TIMEOUT"
       ]
+    },
+    "SpanStatusDescriptionString":{
+      "type":"string",
+      "max":1024,
+      "min":1
     },
     "SpanTextValue":{
       "type":"structure",
@@ -11828,7 +12928,11 @@
     "UnprocessableContentException":{
       "type":"structure",
       "members":{
-        "message":{"shape":"String"}
+        "message":{"shape":"String"},
+        "reason":{
+          "shape":"UnprocessableContentReason",
+          "documentation":"<p>The reason the content could not be processed.</p>"
+        }
       },
       "documentation":"<p>The server has a failure of processing the message</p>",
       "error":{
@@ -11836,6 +12940,13 @@
         "senderFault":true
       },
       "exception":true
+    },
+    "UnprocessableContentReason":{
+      "type":"string",
+      "enum":[
+        "ORCHESTRATION_ERROR",
+        "AI_INFERENCE_MODEL_UNAVAILABLE"
+      ]
     },
     "UntagResourceRequest":{
       "type":"structure",
@@ -12302,7 +13413,7 @@
         },
         "channels":{
           "shape":"Channels",
-          "documentation":"<p>The Amazon Connect contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
+          "documentation":"<p>The Connect Customer contact channels this quick response applies to. The supported contact channel types include <code>Chat</code>.</p>"
         },
         "language":{
           "shape":"LanguageCode",
@@ -12701,5 +13812,5 @@
       ]
     }
   },
-  "documentation":"<ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Operations_Amazon_Q_Connect.html\">Amazon Q actions</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Types_Amazon_Q_Connect.html\">Amazon Q data types</a> </p> </li> </ul> <note> <p> <b>Powered by Amazon Bedrock</b>: Amazon Web Services implements <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/abuse-detection.html\">automated abuse detection</a>. Because Amazon Q in Connect is built on Amazon Bedrock, users can take full advantage of the controls implemented in Amazon Bedrock to enforce safety, security, and the responsible use of artificial intelligence (AI).</p> </note> <p>Amazon Q in Connect is a generative AI customer service assistant. It is an LLM-enhanced evolution of Amazon Connect Wisdom that delivers real-time recommendations to help contact center agents resolve customer issues quickly and accurately.</p> <p>Amazon Q in Connect automatically detects customer intent during calls and chats using conversational analytics and natural language understanding (NLU). It then provides agents with immediate, real-time generative responses and suggested actions, and links to relevant documents and articles. Agents can also query Amazon Q in Connect directly using natural language or keywords to answer customer requests.</p> <p>Use the Amazon Q in Connect APIs to create an assistant and a knowledge base, for example, or manage content by uploading custom files.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-q-connect.html\">Use Amazon Q in Connect for generative AI powered agent assistance in real-time</a> in the <i>Amazon Connect Administrator Guide</i>.</p>"
+  "documentation":"<ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Operations_Amazon_Q_Connect.html\">Amazon Q actions</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Types_Amazon_Q_Connect.html\">Amazon Q data types</a> </p> </li> </ul> <note> <p> <b>Powered by Amazon Bedrock</b>: Amazon Web Services implements <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/abuse-detection.html\">automated abuse detection</a>. Because Amazon Q in Connect is built on Amazon Bedrock, users can take full advantage of the controls implemented in Amazon Bedrock to enforce safety, security, and the responsible use of artificial intelligence (AI).</p> </note> <p>Amazon Q in Connect is a generative AI customer service assistant. It is an LLM-enhanced evolution of Connect Customer Wisdom that delivers real-time recommendations to help contact center agents resolve customer issues quickly and accurately.</p> <p>Amazon Q in Connect automatically detects customer intent during calls and chats using conversational analytics and natural language understanding (NLU). It then provides agents with immediate, real-time generative responses and suggested actions, and links to relevant documents and articles. Agents can also query Amazon Q in Connect directly using natural language or keywords to answer customer requests.</p> <p>Use the Amazon Q in Connect APIs to create an assistant and a knowledge base, for example, or manage content by uploading custom files.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-q-connect.html\">Use Amazon Q in Connect for generative AI powered agent assistance in real-time</a> in the <i>Connect Customer Administrator Guide</i>.</p>"
 }

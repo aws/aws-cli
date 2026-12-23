@@ -1,6 +1,6 @@
 **To get the information about an IoT Device Advisor test suite**
 
-The following ``get-suite-definition`` example get the information about a aevice advisor test suite with the specified suite definition ID. ::
+The following ``get-suite-definition`` example gets the information about a device advisor test suite with the specified suite definition ID. ::
 
     aws iotdeviceadvisor get-suite-definition \
         --suite-definition-id qqcsmtyyjabl
@@ -9,7 +9,7 @@ Output::
 
     {
         "suiteDefinitionId": "qqcsmtyyjabl",
-        "suiteDefinitionArn": "arn:aws:iotdeviceadvisor:us-east-1:123456789012:suitedefinition/qqcsmtyyjabl",
+        "suiteDefinitionArn": "arn:aws:iotdeviceadvisor:us-west-2:123456789012:suitedefinition/qqcsmtyyjabl",
         "suiteDefinitionVersion": "v1",
         "latestVersion": "v1",
         "suiteDefinitionConfiguration": {

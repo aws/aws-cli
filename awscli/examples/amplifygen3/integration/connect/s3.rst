@@ -1,0 +1,40 @@
+**Example 1: To connect an S3 bucket to an environment**
+
+The following ``integration connect s3`` example registers an existing bucket
+as an integration and connects it to an app environment. Your app gets
+``BUCKET_NAME`` and ``BUCKET_REGION``, and its IAM role is allowed to read,
+write, delete, and list the objects in the bucket.
+
+Identify the bucket with ``--id`` (its name) or ``--arn``; one of them is
+required. ::
+
+    aws amplifygen3 integration connect s3 \
+        --name uploads-bucket \
+        --id amzn-s3-demo-bucket \
+        --app my-app \
+        --env preview
+
+Output::
+
+    Created S3 integration 'uploads-bucket'
+    Connected to preview
+
+**Example 2: To rename the variables your app receives**
+
+The following ``integration connect s3`` example adds a prefix, so the app
+receives ``UPLOADS_BUCKET_NAME`` and ``UPLOADS_BUCKET_REGION`` instead. Use
+this when an app connects to more than one bucket. ::
+
+    aws amplifygen3 integration connect s3 \
+        --name uploads-bucket \
+        --arn arn:aws:s3:::amzn-s3-demo-bucket \
+        --app my-app \
+        --env preview \
+        --prefix UPLOADS
+
+Output::
+
+    Created S3 integration 'uploads-bucket'
+    Connected to preview
+
+The app receives the variables the next time the environment is deployed.

@@ -130,6 +130,25 @@
       ],
       "documentation":"<p> Adds VPC interfaces to a flow.</p>"
     },
+    "BatchGetDestinationEndpoint":{
+      "name":"BatchGetDestinationEndpoint",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/destinationEndpoints",
+        "responseCode":200
+      },
+      "input":{"shape":"BatchGetDestinationEndpointRequest"},
+      "output":{"shape":"BatchGetDestinationEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Retrieves information about multiple destination endpoints in a single request.</p>",
+      "readonly":true
+    },
     "BatchGetRouterInput":{
       "name":"BatchGetRouterInput",
       "http":{
@@ -186,6 +205,46 @@
       ],
       "documentation":"<p>Retrieves information about multiple router outputs in AWS Elemental MediaConnect.</p>",
       "readonly":true
+    },
+    "BatchGetSourceEndpoint":{
+      "name":"BatchGetSourceEndpoint",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/sourceEndpoints",
+        "responseCode":200
+      },
+      "input":{"shape":"BatchGetSourceEndpointRequest"},
+      "output":{"shape":"BatchGetSourceEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Retrieves information about multiple source endpoints in a single request.</p>",
+      "readonly":true
+    },
+    "ConnectEndpoints":{
+      "name":"ConnectEndpoints",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/connectEndpoints/{DestinationEndpointArn}",
+        "responseCode":202
+      },
+      "input":{"shape":"ConnectEndpointsRequest"},
+      "output":{"shape":"ConnectEndpointsResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Connects a source endpoint to a destination endpoint.</p>",
+      "idempotent":true
     },
     "CreateBridge":{
       "name":"CreateBridge",
@@ -431,6 +490,27 @@
       "documentation":"<p>Deletes a router output from AWS Elemental MediaConnect.</p>",
       "idempotent":true
     },
+    "DeregisterDestinationEndpoint":{
+      "name":"DeregisterDestinationEndpoint",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/v1/destinationEndpoint/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeregisterDestinationEndpointRequest"},
+      "output":{"shape":"DeregisterDestinationEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Deregisters a destination endpoint from MediaConnect.</p>",
+      "idempotent":true
+    },
     "DeregisterGatewayInstance":{
       "name":"DeregisterGatewayInstance",
       "http":{
@@ -450,6 +530,27 @@
         {"shape":"ServiceUnavailableException"}
       ],
       "documentation":"<p> Deregisters an instance. Before you deregister an instance, all bridges running on the instance must be stopped. If you want to deregister an instance without stopping the bridges, you must use the --force option.</p>",
+      "idempotent":true
+    },
+    "DeregisterSourceEndpoint":{
+      "name":"DeregisterSourceEndpoint",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/v1/sourceEndpoint/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeregisterSourceEndpointRequest"},
+      "output":{"shape":"DeregisterSourceEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Deregisters a source endpoint from MediaConnect.</p>",
       "idempotent":true
     },
     "DescribeBridge":{
@@ -613,6 +714,48 @@
       "documentation":"<p> Displays the details of a reservation. The response includes the reservation name, state, start date and time, and the details of the offering that make up the rest of the reservation (such as price, duration, and outbound bandwidth).</p>",
       "readonly":true
     },
+    "DisconnectEndpoints":{
+      "name":"DisconnectEndpoints",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/disconnectEndpoints/{DestinationEndpointArn}",
+        "responseCode":202
+      },
+      "input":{"shape":"DisconnectEndpointsRequest"},
+      "output":{"shape":"DisconnectEndpointsResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Disconnects a source endpoint from a destination endpoint.</p>",
+      "idempotent":true
+    },
+    "GetDestinationEndpoint":{
+      "name":"GetDestinationEndpoint",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/destinationEndpoint/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetDestinationEndpointRequest"},
+      "output":{"shape":"GetDestinationEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Retrieves information about a destination endpoint.</p>",
+      "readonly":true
+    },
     "GetRouterInput":{
       "name":"GetRouterInput",
       "http":{
@@ -716,6 +859,26 @@
       "documentation":"<p>Retrieves information about a specific router output in AWS Elemental MediaConnect.</p>",
       "readonly":true
     },
+    "GetSourceEndpoint":{
+      "name":"GetSourceEndpoint",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/sourceEndpoint/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetSourceEndpointRequest"},
+      "output":{"shape":"GetSourceEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Retrieves information about a source endpoint.</p>",
+      "readonly":true
+    },
     "GrantFlowEntitlements":{
       "name":"GrantFlowEntitlements",
       "http":{
@@ -753,6 +916,25 @@
         {"shape":"ServiceUnavailableException"}
       ],
       "documentation":"<p> Displays a list of bridges that are associated with this account and an optionally specified Amazon Resource Name (ARN). This request returns a paginated result.</p>",
+      "readonly":true
+    },
+    "ListDestinationEndpoints":{
+      "name":"ListDestinationEndpoints",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/destinationEndpoints",
+        "responseCode":200
+      },
+      "input":{"shape":"ListDestinationEndpointsRequest"},
+      "output":{"shape":"ListDestinationEndpointsResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Retrieves a list of the destination endpoints in your account. The results are paginated. Use the NextToken value that's returned to retrieve additional results.</p>",
       "readonly":true
     },
     "ListEntitlements":{
@@ -922,6 +1104,25 @@
       "documentation":"<p>Retrieves a list of router outputs in AWS Elemental MediaConnect.</p>",
       "readonly":true
     },
+    "ListSourceEndpoints":{
+      "name":"ListSourceEndpoints",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/sourceEndpoints",
+        "responseCode":200
+      },
+      "input":{"shape":"ListSourceEndpointsRequest"},
+      "output":{"shape":"ListSourceEndpointsResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Retrieves a list of the source endpoints in your account. The results are paginated. Use the NextToken value that's returned to retrieve additional results.</p>",
+      "readonly":true
+    },
     "ListTagsForGlobalResource":{
       "name":"ListTagsForGlobalResource",
       "http":{
@@ -974,6 +1175,46 @@
         {"shape":"ServiceUnavailableException"}
       ],
       "documentation":"<p> Submits a request to purchase an offering. If you already have an active reservation, you can't purchase another offering.</p>"
+    },
+    "RegisterDestinationEndpoint":{
+      "name":"RegisterDestinationEndpoint",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/destinationEndpoint",
+        "responseCode":201
+      },
+      "input":{"shape":"RegisterDestinationEndpointRequest"},
+      "output":{"shape":"RegisterDestinationEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"DestinationEndpointServiceQuotaExceededException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Registers a new destination endpoint in MediaConnect.</p>"
+    },
+    "RegisterSourceEndpoint":{
+      "name":"RegisterSourceEndpoint",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/sourceEndpoint",
+        "responseCode":201
+      },
+      "input":{"shape":"RegisterSourceEndpointRequest"},
+      "output":{"shape":"RegisterSourceEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"SourceEndpointServiceQuotaExceededException"}
+      ],
+      "documentation":"<p>Registers a new source endpoint in MediaConnect.</p>"
     },
     "RemoveBridgeOutput":{
       "name":"RemoveBridgeOutput",
@@ -1442,6 +1683,27 @@
       "documentation":"<p> Updates the bridge state. </p>",
       "idempotent":true
     },
+    "UpdateDestinationEndpoint":{
+      "name":"UpdateDestinationEndpoint",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/destinationEndpoint/{Arn}",
+        "responseCode":202
+      },
+      "input":{"shape":"UpdateDestinationEndpointRequest"},
+      "output":{"shape":"UpdateDestinationEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Updates the configuration of a destination endpoint.</p>",
+      "idempotent":true
+    },
     "UpdateFlow":{
       "name":"UpdateFlow",
       "http":{
@@ -1624,9 +1886,35 @@
       ],
       "documentation":"<p>Updates the configuration of an existing router output in AWS Elemental MediaConnect.</p>",
       "idempotent":true
+    },
+    "UpdateSourceEndpoint":{
+      "name":"UpdateSourceEndpoint",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/sourceEndpoint/{Arn}",
+        "responseCode":202
+      },
+      "input":{"shape":"UpdateSourceEndpointRequest"},
+      "output":{"shape":"UpdateSourceEndpointResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Updates the configuration of a source endpoint.</p>",
+      "idempotent":true
     }
   },
   "shapes":{
+    "ActionString":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
     "AddBridgeFlowSourceRequest":{
       "type":"structure",
       "required":[
@@ -2225,6 +2513,21 @@
         "RouterIntegrationTransitEncryption":{
           "shape":"FlowTransitEncryption",
           "locationName":"routerIntegrationTransitEncryption"
+        },
+        "NdiOutputTimecodeSource":{
+          "shape":"NdiOutputTimecodeSource",
+          "documentation":"<p>Controls how MediaConnect generates timecodes for NDI output frames. If you don't specify this field, MediaConnect uses <code>EMBEDDED_TIMECODE</code>.</p> <ul> <li> <p> <code>EMBEDDED_TIMECODE</code> (default) - Preserves timecodes from the input transport stream. The timecodes must be embedded in the video stream as SEI timing messages. If no embedded timecode is detected, MediaConnect uses the UTC system time instead.</p> </li> <li> <p> <code>UTC_SYSTEM_TIME</code> - Generates timecodes based on the system clock time when each frame is sent.</p> </li> </ul>",
+          "locationName":"ndiOutputTimecodeSource"
+        },
+        "NdiAudioReferenceLevel":{
+          "shape":"NdiAudioReferenceLevel",
+          "documentation":"<p>The audio reference level of the NDI receiver, in decibels relative to full scale (dBFS). Common values are <code>-20</code> (NDI and SMPTE) and <code>-18</code> (EBU). If you don't specify this field, MediaConnect uses <code>-20</code>.</p>",
+          "locationName":"ndiAudioReferenceLevel"
+        },
+        "RtmpPushSettings":{
+          "shape":"RtmpPushOutputSettings",
+          "documentation":"<p>The settings for an output that pushes a stream to a destination using the RTMP (Real-Time Messaging Protocol) protocol, or RTMPS (RTMP over TLS) when TLS encryption is specified.</p>",
+          "locationName":"rtmpPushSettings"
         }
       },
       "documentation":"<p> A request to add an output to a flow.</p>"
@@ -2248,10 +2551,46 @@
       },
       "documentation":"<p> Specifies the configuration for audio stream metrics monitoring.</p>"
     },
+    "AutoPidMapConfiguration":{
+      "type":"structure",
+      "required":[
+        "StartPid",
+        "PidsPerProgram"
+      ],
+      "members":{
+        "StartPid":{
+          "shape":"Pid",
+          "documentation":"<p>The first PID in the range for automatic PID assignment.</p>",
+          "locationName":"startPid"
+        },
+        "PidsPerProgram":{
+          "shape":"AutoPidMapConfigurationPidsPerProgramInteger",
+          "documentation":"<p>The number of PIDs in the range for automatic PID assignment.</p>",
+          "locationName":"pidsPerProgram"
+        }
+      },
+      "documentation":"<p>The configuration settings for automatic Packet ID (PID) assignment. These settings apply to any PID mapping rule that uses the <code>auto</code> action, including the default action.</p>"
+    },
+    "AutoPidMapConfigurationPidsPerProgramInteger":{
+      "type":"integer",
+      "box":true,
+      "max":8158,
+      "min":1
+    },
     "AutomaticEncryptionKeyConfiguration":{
       "type":"structure",
       "members":{},
       "documentation":"<p>Configuration settings for automatic encryption key management, where MediaConnect handles key creation and rotation.</p>"
+    },
+    "AutomaticEndpointEncryptionConfiguration":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The configuration for automatic endpoint encryption. In this mode, MediaConnect determines the encryption key when the endpoint connects. This type does not require any additional settings.</p>"
+    },
+    "AutomaticRtmpPushNamingConfiguration":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The automatic RTMP naming configuration, where MediaConnect generates the application and stream names. This type does not require any additional settings.</p>"
     },
     "BadRequestException":{
       "type":"structure",
@@ -2268,6 +2607,73 @@
         "senderFault":true
       },
       "exception":true
+    },
+    "BatchGetDestinationEndpointError":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Code",
+        "Message"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint that MediaConnect couldn't retrieve.</p>",
+          "locationName":"arn"
+        },
+        "Code":{
+          "shape":"String",
+          "documentation":"<p>The error code.</p>",
+          "locationName":"code"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>An error for a destination endpoint that MediaConnect couldn't retrieve in a <code>BatchGetDestinationEndpoint</code> request.</p>"
+    },
+    "BatchGetDestinationEndpointErrorList":{
+      "type":"list",
+      "member":{"shape":"BatchGetDestinationEndpointError"}
+    },
+    "BatchGetDestinationEndpointRequest":{
+      "type":"structure",
+      "required":["Arns"],
+      "members":{
+        "Arns":{
+          "shape":"BatchGetDestinationEndpointRequestArnsList",
+          "documentation":"<p>The Amazon Resource Names (ARNs) of one or more destination endpoints to retrieve. You can specify from 1 to 20 ARNs.</p>",
+          "location":"querystring",
+          "locationName":"arns"
+        }
+      }
+    },
+    "BatchGetDestinationEndpointRequestArnsList":{
+      "type":"list",
+      "member":{"shape":"DestinationEndpointArn"},
+      "max":20,
+      "min":1
+    },
+    "BatchGetDestinationEndpointResponse":{
+      "type":"structure",
+      "required":[
+        "DestinationEndpoints",
+        "Errors"
+      ],
+      "members":{
+        "DestinationEndpoints":{
+          "shape":"DestinationEndpointList",
+          "documentation":"<p>The destination endpoints that MediaConnect successfully retrieved.</p>",
+          "locationName":"destinationEndpoints"
+        },
+        "Errors":{
+          "shape":"BatchGetDestinationEndpointErrorList",
+          "documentation":"<p>The errors for any destination endpoints that MediaConnect couldn't retrieve.</p>",
+          "locationName":"errors"
+        }
+      }
     },
     "BatchGetRouterInputError":{
       "type":"structure",
@@ -2470,12 +2876,79 @@
         }
       }
     },
+    "BatchGetSourceEndpointError":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Code",
+        "Message"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint that MediaConnect couldn't retrieve.</p>",
+          "locationName":"arn"
+        },
+        "Code":{
+          "shape":"String",
+          "documentation":"<p>The error code.</p>",
+          "locationName":"code"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>An error for a source endpoint that MediaConnect couldn't retrieve in a <code>BatchGetSourceEndpoint</code> request.</p>"
+    },
+    "BatchGetSourceEndpointErrorList":{
+      "type":"list",
+      "member":{"shape":"BatchGetSourceEndpointError"}
+    },
+    "BatchGetSourceEndpointRequest":{
+      "type":"structure",
+      "required":["Arns"],
+      "members":{
+        "Arns":{
+          "shape":"BatchGetSourceEndpointRequestArnsList",
+          "documentation":"<p>The Amazon Resource Names (ARNs) of one or more source endpoints to retrieve. You can specify from 1 to 20 ARNs.</p>",
+          "location":"querystring",
+          "locationName":"arns"
+        }
+      }
+    },
+    "BatchGetSourceEndpointRequestArnsList":{
+      "type":"list",
+      "member":{"shape":"SourceEndpointArn"},
+      "max":20,
+      "min":1
+    },
+    "BatchGetSourceEndpointResponse":{
+      "type":"structure",
+      "required":[
+        "SourceEndpoints",
+        "Errors"
+      ],
+      "members":{
+        "SourceEndpoints":{
+          "shape":"SourceEndpointList",
+          "documentation":"<p>The source endpoints that MediaConnect successfully retrieved.</p>",
+          "locationName":"sourceEndpoints"
+        },
+        "Errors":{
+          "shape":"BatchGetSourceEndpointErrorList",
+          "documentation":"<p>The errors for any source endpoints that MediaConnect couldn't retrieve.</p>",
+          "locationName":"errors"
+        }
+      }
+    },
     "BlackFrames":{
       "type":"structure",
       "members":{
         "State":{
           "shape":"State",
-          "documentation":"<p> Indicates whether the <code>BlackFrames</code> metric is enabled or disabled..</p>",
+          "documentation":"<p> Indicates whether the <code>BlackFrames</code> metric is enabled or disabled.</p>",
           "locationName":"state"
         },
         "ThresholdSeconds":{
@@ -2485,6 +2958,26 @@
         }
       },
       "documentation":"<p> Configures settings for the <code>BlackFrames</code> metric.</p>"
+    },
+    "BlackFramesConfiguration":{
+      "type":"structure",
+      "required":[
+        "State",
+        "ThresholdSeconds"
+      ],
+      "members":{
+        "State":{
+          "shape":"ContentQualityAnalysisState",
+          "documentation":"<p>Indicates whether black frames detection is enabled or disabled.</p>",
+          "locationName":"state"
+        },
+        "ThresholdSeconds":{
+          "shape":"RouterCqaThresholdSeconds",
+          "documentation":"<p>The number of consecutive seconds of black frames that MediaConnect must detect before it reports an issue.</p>",
+          "locationName":"thresholdSeconds"
+        }
+      },
+      "documentation":"<p>Detects black frames in the router input's source content and reports them through a CloudWatch metric, an EventBridge event, and a router input message.</p>"
     },
     "Blob":{"type":"blob"},
     "Boolean":{
@@ -2753,6 +3246,33 @@
         "UPDATING"
       ]
     },
+    "ClientToken":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"[!-~]+"
+    },
+    "ColorInformation":{
+      "type":"structure",
+      "members":{
+        "Colorimetry":{
+          "shape":"VideoColorimetry",
+          "documentation":"<p>The color primaries that the video stream uses (for example, <code>BT709</code> or <code>BT2020</code>).</p>",
+          "locationName":"colorimetry"
+        },
+        "TransferCharacteristics":{
+          "shape":"VideoTransferCharacteristics",
+          "documentation":"<p>The transfer characteristics that the video stream uses (for example, <code>BT601</code>, <code>BT709</code>, <code>BT2100_PQ</code>, or <code>BT2100_HLG</code>).</p>",
+          "locationName":"transferCharacteristics"
+        },
+        "MatrixCoefficients":{
+          "shape":"VideoMatrixCoefficients",
+          "documentation":"<p>The YCbCr matrix coefficients that the video stream uses (for example, <code>BT709</code> or <code>BT2020_NCL</code>).</p>",
+          "locationName":"matrixCoefficients"
+        }
+      },
+      "documentation":"<p>The color signaling of the video stream.</p>"
+    },
     "Colorimetry":{
       "type":"string",
       "enum":[
@@ -2782,12 +3302,96 @@
       "exception":true,
       "retryable":{"throttling":false}
     },
+    "ConnectEndpointsRequest":{
+      "type":"structure",
+      "required":[
+        "DestinationEndpointArn",
+        "SourceEndpointArn"
+      ],
+      "members":{
+        "DestinationEndpointArn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint to connect.</p>",
+          "location":"uri",
+          "locationName":"DestinationEndpointArn"
+        },
+        "SourceEndpointArn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint to connect.</p>",
+          "locationName":"sourceEndpointArn"
+        }
+      }
+    },
+    "ConnectEndpointsResponse":{
+      "type":"structure",
+      "required":[
+        "DestinationEndpointArn",
+        "DestinationEndpointName",
+        "SourceEndpointArn",
+        "SourceEndpointName"
+      ],
+      "members":{
+        "DestinationEndpointArn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the connected destination endpoint.</p>",
+          "locationName":"destinationEndpointArn"
+        },
+        "DestinationEndpointName":{
+          "shape":"String",
+          "documentation":"<p>The name of the connected destination endpoint.</p>",
+          "locationName":"destinationEndpointName"
+        },
+        "SourceEndpointArn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the connected source endpoint.</p>",
+          "locationName":"sourceEndpointArn"
+        },
+        "SourceEndpointName":{
+          "shape":"String",
+          "documentation":"<p>The name of the connected source endpoint.</p>",
+          "locationName":"sourceEndpointName"
+        }
+      }
+    },
     "ConnectionStatus":{
       "type":"string",
       "enum":[
         "CONNECTED",
         "DISCONNECTED"
       ]
+    },
+    "ConsumedResourceShareDetails":{
+      "type":"structure",
+      "required":["OwnerAccountId"],
+      "members":{
+        "OwnerAccountId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the Amazon Web Services account that owns the shared endpoint.</p>",
+          "locationName":"ownerAccountId"
+        }
+      },
+      "documentation":"<p>The cross-account sharing details for an endpoint that another account shares with this account.</p>"
+    },
+    "ContentQualityAnalysisFeatureConfiguration":{
+      "type":"structure",
+      "members":{
+        "BlackFrames":{
+          "shape":"BlackFramesConfiguration",
+          "documentation":"<p>Settings for black frames detection.</p>",
+          "locationName":"blackFrames"
+        },
+        "FrozenFrames":{
+          "shape":"FrozenFramesConfiguration",
+          "documentation":"<p>Settings for frozen frames detection.</p>",
+          "locationName":"frozenFrames"
+        },
+        "SilentAudio":{
+          "shape":"SilentAudioConfiguration",
+          "documentation":"<p>Settings for silent audio detection.</p>",
+          "locationName":"silentAudio"
+        }
+      },
+      "documentation":"<p>Configures the content quality analysis features for the router input.</p>"
     },
     "ContentQualityAnalysisState":{
       "type":"string",
@@ -3056,7 +3660,7 @@
         },
         "Tier":{
           "shape":"RouterInputTier",
-          "documentation":"<p>The tier level for the router input.</p>",
+          "documentation":"<p>The tier level for the router input. The tier sets the maximum bitrate, in Mbps, for the router input. Valid values include the following:</p> <ul> <li> <p> <code>INPUT_20</code> – 20 Mbps</p> </li> <li> <p> <code>INPUT_50</code> – 50 Mbps</p> </li> <li> <p> <code>INPUT_100</code> – 100 Mbps</p> </li> <li> <p> <code>INPUT_250</code> – 250 Mbps</p> </li> <li> <p> <code>INPUT_500</code> – 500 Mbps</p> </li> </ul> <p>The 250 Mbps and 500 Mbps tiers are high-bitrate tiers that support TR-07 (JPEG XS) workflows.</p>",
           "locationName":"tier"
         },
         "RegionName":{
@@ -3085,10 +3689,15 @@
           "locationName":"tags"
         },
         "ClientToken":{
-          "shape":"String",
+          "shape":"ClientToken",
           "documentation":"<p>A unique identifier for the request to ensure idempotency.</p>",
           "idempotencyToken":true,
           "locationName":"clientToken"
+        },
+        "ContentQualityAnalysisConfiguration":{
+          "shape":"RouterContentQualityAnalysisConfiguration",
+          "documentation":"<p>The content quality analysis configuration for the router input.</p>",
+          "locationName":"contentQualityAnalysisConfiguration"
         }
       }
     },
@@ -3136,7 +3745,7 @@
           "locationName":"tags"
         },
         "ClientToken":{
-          "shape":"String",
+          "shape":"ClientToken",
           "documentation":"<p>A unique identifier for the request to ensure idempotency.</p>",
           "idempotencyToken":true,
           "locationName":"clientToken"
@@ -3146,7 +3755,8 @@
     "CreateRouterNetworkInterfaceRequestNameString":{
       "type":"string",
       "max":128,
-      "min":1
+      "min":1,
+      "pattern":"[a-zA-Z0-9]([a-zA-Z0-9\\-_]*[a-zA-Z0-9])?"
     },
     "CreateRouterNetworkInterfaceResponse":{
       "type":"structure",
@@ -3191,7 +3801,7 @@
         },
         "Tier":{
           "shape":"RouterOutputTier",
-          "documentation":"<p>The tier level for the router output.</p>",
+          "documentation":"<p>The tier level for the router output. The tier sets the maximum bitrate, in Mbps, for the router output. Valid values include the following:</p> <ul> <li> <p> <code>OUTPUT_20</code> – 20 Mbps</p> </li> <li> <p> <code>OUTPUT_50</code> – 50 Mbps</p> </li> <li> <p> <code>OUTPUT_100</code> – 100 Mbps</p> </li> <li> <p> <code>OUTPUT_250</code> – 250 Mbps</p> </li> <li> <p> <code>OUTPUT_500</code> – 500 Mbps</p> </li> </ul> <p>The 250 Mbps and 500 Mbps tiers are high-bitrate tiers that support TR-07 (JPEG XS) workflows.</p>",
           "locationName":"tier"
         },
         "RegionName":{
@@ -3214,11 +3824,21 @@
           "documentation":"<p>Key-value pairs that can be used to tag this router output.</p>",
           "locationName":"tags"
         },
+        "FabricConfiguration":{
+          "shape":"FabricConfiguration",
+          "documentation":"<p>The fabric configuration settings for the router output.</p>",
+          "locationName":"fabricConfiguration"
+        },
         "ClientToken":{
-          "shape":"String",
+          "shape":"ClientToken",
           "documentation":"<p>A unique identifier for the request to ensure idempotency.</p>",
           "idempotencyToken":true,
           "locationName":"clientToken"
+        },
+        "Processors":{
+          "shape":"RouterOutputProcessors",
+          "documentation":"<p>The processor settings for the router output.</p>",
+          "locationName":"processors"
         }
       }
     },
@@ -3449,6 +4069,37 @@
         }
       }
     },
+    "DeregisterDestinationEndpointRequest":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint to deregister.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "DeregisterDestinationEndpointResponse":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Name"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint that was deregistered.</p>",
+          "locationName":"arn"
+        },
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the destination endpoint that was deregistered.</p>",
+          "locationName":"name"
+        }
+      }
+    },
     "DeregisterGatewayInstanceRequest":{
       "type":"structure",
       "required":["GatewayInstanceArn"],
@@ -3483,6 +4134,37 @@
           "shape":"InstanceState",
           "documentation":"<p> The status of the instance.</p>",
           "locationName":"instanceState"
+        }
+      }
+    },
+    "DeregisterSourceEndpointRequest":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint to deregister.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "DeregisterSourceEndpointResponse":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "Name"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint that was deregistered.</p>",
+          "locationName":"arn"
+        },
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the source endpoint that was deregistered.</p>",
+          "locationName":"name"
         }
       }
     },
@@ -3582,6 +4264,11 @@
           "shape":"NdiSourceMetadataInfo",
           "documentation":"<p> The NDI® specific information about the flow's source. This includes the current active NDI sender, a list of all discovered NDI senders, the associated media streams for the active NDI sender, and any relevant status messages. </p>",
           "locationName":"ndiInfo"
+        },
+        "RtmpInfo":{
+          "shape":"RtmpSourceMetadataInfo",
+          "documentation":"<p>The RTMP (Real-Time Messaging Protocol) specific information about the flow's source. This includes the application name, the stream name, and the associated audio and video streams.</p>",
+          "locationName":"rtmpInfo"
         }
       }
     },
@@ -3769,6 +4456,400 @@
       },
       "documentation":"<p>The definition of a media stream that you want to associate with the output. </p>"
     },
+    "DestinationEndpoint":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Arn",
+        "Id",
+        "Description",
+        "RegionName",
+        "CreatedAt",
+        "UpdatedAt",
+        "LifecycleManagement",
+        "Messages",
+        "DestinationType",
+        "Configuration",
+        "ResourceShareOwnership",
+        "ResourceShareDetails",
+        "RegistrationState",
+        "ConnectionState",
+        "AssociatedResourceDetails",
+        "Tags"
+      ],
+      "members":{
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the destination endpoint.</p>",
+          "locationName":"name"
+        },
+        "Arn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint.</p>",
+          "locationName":"arn"
+        },
+        "Id":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the destination endpoint.</p>",
+          "locationName":"id"
+        },
+        "Description":{
+          "shape":"String",
+          "documentation":"<p>The description of the destination endpoint.</p>",
+          "locationName":"description"
+        },
+        "RegionName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Amazon Web Services Region in which the destination endpoint is located.</p>",
+          "locationName":"regionName"
+        },
+        "AvailabilityZone":{
+          "shape":"String",
+          "documentation":"<p>The Availability Zone in which the destination endpoint is located.</p>",
+          "locationName":"availabilityZone"
+        },
+        "AvailabilityZoneId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the Availability Zone in which the destination endpoint is located.</p>",
+          "locationName":"availabilityZoneId"
+        },
+        "CreatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the destination endpoint was created.</p>",
+          "locationName":"createdAt"
+        },
+        "UpdatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the destination endpoint was last updated.</p>",
+          "locationName":"updatedAt"
+        },
+        "LifecycleManagement":{
+          "shape":"EndpointLifecycle",
+          "documentation":"<p>The entity that manages the lifecycle of the destination endpoint.</p>",
+          "locationName":"lifecycleManagement"
+        },
+        "Messages":{
+          "shape":"DestinationEndpointMessageList",
+          "documentation":"<p>The status messages for the destination endpoint.</p>",
+          "locationName":"messages"
+        },
+        "DestinationType":{
+          "shape":"DestinationEndpointType",
+          "documentation":"<p>The type of the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>STANDARD</code> – A destination endpoint that represents an external destination over a standard protocol, such as RTP, RIST, or SRT.</p> </li> <li> <p> <code>ROUTER_INPUT</code> – A destination endpoint that represents a router input.</p> </li> </ul>",
+          "locationName":"destinationType"
+        },
+        "Configuration":{
+          "shape":"DestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for the destination endpoint.</p>",
+          "locationName":"configuration"
+        },
+        "ResourceShareOwnership":{
+          "shape":"ResourceShareOwnership",
+          "documentation":"<p>Indicates whether this account owns the destination endpoint or consumes it from another account through RAM.</p>",
+          "locationName":"resourceShareOwnership"
+        },
+        "ResourceShareDetails":{
+          "shape":"ResourceShareDetails",
+          "locationName":"resourceShareDetails"
+        },
+        "RegistrationState":{
+          "shape":"DestinationEndpointRegistrationState",
+          "documentation":"<p>The registration state of the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>REGISTERED</code> – The destination endpoint is registered and ready to use.</p> </li> <li> <p> <code>REGISTERING</code> – MediaConnect is registering the destination endpoint.</p> </li> <li> <p> <code>DEREGISTERING</code> – MediaConnect is deregistering the destination endpoint.</p> </li> <li> <p> <code>REGISTRATION_FAILED</code> – MediaConnect couldn't register the destination endpoint.</p> </li> </ul>",
+          "locationName":"registrationState"
+        },
+        "ConnectionDetails":{
+          "shape":"DestinationEndpointConnectionDetails",
+          "documentation":"<p>The connection details for the destination endpoint.</p>",
+          "locationName":"connectionDetails"
+        },
+        "ConnectionState":{
+          "shape":"DestinationEndpointConnectionState",
+          "documentation":"<p>The connection state of the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>CONNECTED</code> – The destination endpoint is connected to a source endpoint.</p> </li> <li> <p> <code>DISCONNECTED</code> – The destination endpoint isn't connected to a source endpoint.</p> </li> <li> <p> <code>CONNECTING</code> – The destination endpoint is connecting to a source endpoint.</p> </li> <li> <p> <code>DISCONNECTING</code> – The destination endpoint is disconnecting from a source endpoint.</p> </li> </ul>",
+          "locationName":"connectionState"
+        },
+        "ConnectedSource":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint that is connected to the destination endpoint.</p>",
+          "locationName":"connectedSource"
+        },
+        "DecryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of decryption used for the destination endpoint connection.</p>",
+          "locationName":"decryptionType"
+        },
+        "DecryptionConfiguration":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"decryptionConfiguration"
+        },
+        "AssociatedResourceDetails":{
+          "shape":"DestinationEndpointAssociatedResourceDetails",
+          "documentation":"<p>The details of the resource that is associated with the destination endpoint.</p>",
+          "locationName":"associatedResourceDetails"
+        },
+        "Tags":{
+          "shape":"__mapOfString",
+          "documentation":"<p>The tags associated with the destination endpoint. Each tag is a key-value pair.</p>",
+          "locationName":"tags"
+        }
+      },
+      "documentation":"<p>The details of a destination endpoint in MediaConnect, including its configuration, state, and connection details.</p>"
+    },
+    "DestinationEndpointArn":{
+      "type":"string",
+      "max":128,
+      "min":64,
+      "pattern":"arn:(aws[a-zA-Z-]*):mediaconnect:[a-z0-9-]+:[0-9]{12}:destinationEndpoint:[a-z0-9]{12}"
+    },
+    "DestinationEndpointArnList":{
+      "type":"list",
+      "member":{"shape":"DestinationEndpointArn"}
+    },
+    "DestinationEndpointAssociatedResourceDetails":{
+      "type":"structure",
+      "members":{
+        "Standard":{
+          "shape":"StandardDestinationEndpointAssociatedResourceDetails",
+          "documentation":"<p>The associated resource details for a standard destination endpoint.</p>",
+          "locationName":"standard"
+        },
+        "RouterInput":{
+          "shape":"RouterInputDestinationEndpointAssociatedResourceDetails",
+          "documentation":"<p>The associated resource details for a destination endpoint that represents a router input.</p>",
+          "locationName":"routerInput"
+        }
+      },
+      "documentation":"<p>The details of the resource that is associated with a destination endpoint. This is a union type, so exactly one of its members is set, depending on the type of the destination endpoint.</p>",
+      "union":true
+    },
+    "DestinationEndpointConfiguration":{
+      "type":"structure",
+      "members":{
+        "Standard":{
+          "shape":"StandardDestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a standard destination endpoint, which represents an external destination.</p>",
+          "locationName":"standard"
+        },
+        "RouterInput":{
+          "shape":"RouterInputDestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a destination endpoint that represents a router input.</p>",
+          "locationName":"routerInput"
+        }
+      },
+      "documentation":"<p>The configuration settings for a destination endpoint. This is a union type, so exactly one of its members is set, depending on the type of the destination endpoint.</p>",
+      "union":true
+    },
+    "DestinationEndpointConnectionDetails":{
+      "type":"structure",
+      "members":{
+        "Standard":{
+          "shape":"StandardDestinationEndpointConnectionDetails",
+          "documentation":"<p>The connection details for a standard destination endpoint.</p>",
+          "locationName":"standard"
+        },
+        "RouterInput":{
+          "shape":"RouterInputDestinationEndpointConnectionDetails",
+          "documentation":"<p>The connection details for a destination endpoint that represents a router input.</p>",
+          "locationName":"routerInput"
+        }
+      },
+      "documentation":"<p>The connection details for a destination endpoint. After the destination endpoint connects to a source endpoint, MediaConnect populates these details to describe the connected source. This is a union type, so exactly one of its members is set, depending on the destination endpoint type.</p>",
+      "union":true
+    },
+    "DestinationEndpointConnectionState":{
+      "type":"string",
+      "enum":[
+        "CONNECTED",
+        "DISCONNECTED",
+        "CONNECTING",
+        "DISCONNECTING"
+      ]
+    },
+    "DestinationEndpointFilter":{
+      "type":"structure",
+      "members":{
+        "RegionNames":{
+          "shape":"StringList",
+          "documentation":"<p>Filters the results to destination endpoints in the specified Amazon Web Services Regions.</p>",
+          "locationName":"regionNames"
+        },
+        "DestinationTypes":{
+          "shape":"DestinationEndpointTypeList",
+          "documentation":"<p>Filters the results to destination endpoints of the specified types.</p>",
+          "locationName":"destinationTypes"
+        },
+        "NameContains":{
+          "shape":"StringList",
+          "documentation":"<p>Filters the results to destination endpoints whose names contain the specified strings.</p>",
+          "locationName":"nameContains"
+        }
+      },
+      "documentation":"<p>A filter to apply when listing destination endpoints. This is a union type, so exactly one of its members is set.</p>",
+      "union":true
+    },
+    "DestinationEndpointFilterList":{
+      "type":"list",
+      "member":{"shape":"DestinationEndpointFilter"}
+    },
+    "DestinationEndpointList":{
+      "type":"list",
+      "member":{"shape":"DestinationEndpoint"}
+    },
+    "DestinationEndpointMessage":{
+      "type":"structure",
+      "required":[
+        "Code",
+        "Message"
+      ],
+      "members":{
+        "Code":{
+          "shape":"String",
+          "documentation":"<p>The message code.</p>",
+          "locationName":"code"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>The message text.</p>",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>A status message for a destination endpoint.</p>"
+    },
+    "DestinationEndpointMessageList":{
+      "type":"list",
+      "member":{"shape":"DestinationEndpointMessage"}
+    },
+    "DestinationEndpointNetworkingType":{
+      "type":"string",
+      "enum":[
+        "PUBLIC",
+        "VPC"
+      ]
+    },
+    "DestinationEndpointProtocol":{
+      "type":"string",
+      "enum":[
+        "RTP",
+        "RIST",
+        "SRT_CALLER",
+        "SRT_LISTENER"
+      ]
+    },
+    "DestinationEndpointRegistrationState":{
+      "type":"string",
+      "enum":[
+        "REGISTERED",
+        "REGISTERING",
+        "DEREGISTERING",
+        "REGISTRATION_FAILED"
+      ]
+    },
+    "DestinationEndpointRouterInputConfiguration":{
+      "type":"structure",
+      "required":[
+        "EndpointLifecycleManagement",
+        "SourceTransitDecryption"
+      ],
+      "members":{
+        "EndpointLifecycleManagement":{
+          "shape":"EndpointLifecycle",
+          "documentation":"<p>The entity that manages the lifecycle of the associated destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>MANAGED</code> – MediaConnect manages the lifecycle of the associated destination endpoint.</p> </li> <li> <p> <code>UNMANAGED</code> – You manage the lifecycle of the associated destination endpoint.</p> </li> </ul>",
+          "locationName":"endpointLifecycleManagement"
+        },
+        "SourceTransitDecryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of transit decryption applied to the source content that this router input receives. Valid values include the following:</p> <ul> <li> <p> <code>SECRETS_MANAGER</code> – The decryption key or passphrase is stored in Secrets Manager.</p> </li> <li> <p> <code>AUTOMATIC</code> – MediaConnect determines the decryption key when the endpoint connects.</p> </li> </ul>",
+          "locationName":"sourceTransitDecryptionType"
+        },
+        "SourceTransitDecryption":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"sourceTransitDecryption"
+        }
+      },
+      "documentation":"<p>Configuration settings for a router input that is represented by a destination endpoint.</p>"
+    },
+    "DestinationEndpointRouterInputStreamDetails":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Configuration details for a router input stream that is represented by a destination endpoint.</p>"
+    },
+    "DestinationEndpointServiceQuotaExceededException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"String",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>The request would cause you to exceed a service quota for destination endpoints. Delete unused destination endpoints or request a quota increase, then try your request again.</p>",
+      "error":{
+        "httpStatusCode":420,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DestinationEndpointType":{
+      "type":"string",
+      "enum":[
+        "STANDARD",
+        "ROUTER_INPUT"
+      ]
+    },
+    "DestinationEndpointTypeList":{
+      "type":"list",
+      "member":{"shape":"DestinationEndpointType"}
+    },
+    "DisconnectEndpointsRequest":{
+      "type":"structure",
+      "required":[
+        "DestinationEndpointArn",
+        "SourceEndpointArn"
+      ],
+      "members":{
+        "DestinationEndpointArn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint to disconnect.</p>",
+          "location":"uri",
+          "locationName":"DestinationEndpointArn"
+        },
+        "SourceEndpointArn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint to disconnect.</p>",
+          "locationName":"sourceEndpointArn"
+        }
+      }
+    },
+    "DisconnectEndpointsResponse":{
+      "type":"structure",
+      "required":[
+        "DestinationEndpointArn",
+        "DestinationEndpointName",
+        "SourceEndpointArn",
+        "SourceEndpointName"
+      ],
+      "members":{
+        "DestinationEndpointArn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the disconnected destination endpoint.</p>",
+          "locationName":"destinationEndpointArn"
+        },
+        "DestinationEndpointName":{
+          "shape":"String",
+          "documentation":"<p>The name of the disconnected destination endpoint.</p>",
+          "locationName":"destinationEndpointName"
+        },
+        "SourceEndpointArn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the disconnected source endpoint.</p>",
+          "locationName":"sourceEndpointArn"
+        },
+        "SourceEndpointName":{
+          "shape":"String",
+          "documentation":"<p>The name of the disconnected source endpoint.</p>",
+          "locationName":"sourceEndpointName"
+        }
+      }
+    },
     "Double":{
       "type":"double",
       "box":true
@@ -3925,6 +5006,58 @@
       },
       "documentation":"<p> Encryption information.</p>"
     },
+    "EndpointEncryptionConfiguration":{
+      "type":"structure",
+      "members":{
+        "SecretsManager":{
+          "shape":"SecretsManagerEndpointEncryptionConfiguration",
+          "documentation":"<p>The encryption configuration for a connection that uses a key or passphrase that you store in Secrets Manager.</p>",
+          "locationName":"secretsManager"
+        },
+        "Automatic":{
+          "shape":"AutomaticEndpointEncryptionConfiguration",
+          "documentation":"<p>The configuration for automatic encryption, where MediaConnect determines the encryption key when the endpoint connects.</p>",
+          "locationName":"automatic"
+        }
+      },
+      "documentation":"<p>The encryption settings for an endpoint connection. This is a union type, so exactly one of its members is set: <code>secretsManager</code> when you store the encryption key or passphrase in Secrets Manager, or <code>automatic</code> when you let MediaConnect determine the encryption key when the endpoint connects.</p>",
+      "union":true
+    },
+    "EndpointEncryptionSecretConfiguration":{
+      "type":"structure",
+      "required":["SecretArn"],
+      "members":{
+        "SecretArn":{
+          "shape":"SecretArn",
+          "documentation":"<p>The ARN of the Secrets Manager secret that holds the key or passphrase. The secret must be encrypted with a customer managed Amazon Web Services KMS key that is enabled and symmetric; it cannot use the Amazon Web Services managed key <code>aws/secretsmanager</code>. The secret must be in the same Amazon Web Services account and Region as the endpoint.</p>",
+          "locationName":"secretArn"
+        }
+      },
+      "documentation":"<p>The configuration for the Secrets Manager secret that holds the key or passphrase used to encrypt an endpoint connection.</p>"
+    },
+    "EndpointEncryptionSecretType":{
+      "type":"string",
+      "enum":[
+        "AES_128_KEY",
+        "AES_192_KEY",
+        "AES_256_KEY",
+        "SRT_PASSPHRASE"
+      ]
+    },
+    "EndpointEncryptionType":{
+      "type":"string",
+      "enum":[
+        "SECRETS_MANAGER",
+        "AUTOMATIC"
+      ]
+    },
+    "EndpointLifecycle":{
+      "type":"string",
+      "enum":[
+        "MANAGED",
+        "UNMANAGED"
+      ]
+    },
     "Entitlement":{
       "type":"structure",
       "required":[
@@ -3976,6 +5109,59 @@
       "enum":[
         "ENABLED",
         "DISABLED"
+      ]
+    },
+    "FabricConfiguration":{
+      "type":"structure",
+      "required":["RecoveryLatencyMode"],
+      "members":{
+        "RecoveryLatencyMode":{
+          "shape":"FabricLatencyMode",
+          "documentation":"<p>The recovery latency mode for the router fabric connection. Valid values include the following:</p> <ul> <li> <p> <code>BALANCED</code> (default) – Optimizes for stream quality.</p> </li> <li> <p> <code>LOW_LATENCY</code> – Reduces latency at the potential cost of stream quality under adverse network conditions.</p> </li> </ul>",
+          "locationName":"recoveryLatencyMode"
+        },
+        "SwitchingMode":{
+          "shape":"FabricSwitchingMode",
+          "documentation":"<p>The switching mode that the router output uses when it switches to a new router input. Valid values include the following:</p> <ul> <li> <p> <code>IMMEDIATE</code> (default) – Switches to the new router input immediately.</p> </li> <li> <p> <code>KEY_FRAME</code> – Waits for a key frame on the new router input before it switches.</p> </li> </ul> <p>If you specify it, it must match the switching configuration.</p>",
+          "locationName":"switchingMode"
+        },
+        "SwitchingConfiguration":{
+          "shape":"FabricSwitchingConfiguration",
+          "documentation":"<p>The configuration settings for the switching mode.</p>",
+          "locationName":"switchingConfiguration"
+        }
+      },
+      "documentation":"<p>The fabric configuration settings for the router output.</p>"
+    },
+    "FabricLatencyMode":{
+      "type":"string",
+      "enum":[
+        "BALANCED",
+        "LOW_LATENCY"
+      ]
+    },
+    "FabricSwitchingConfiguration":{
+      "type":"structure",
+      "members":{
+        "Immediate":{
+          "shape":"ImmediateFabricSwitchingConfiguration",
+          "documentation":"<p>The switching configuration where the router output switches to the new router input immediately.</p>",
+          "locationName":"immediate"
+        },
+        "KeyFrame":{
+          "shape":"KeyFrameFabricSwitchingConfiguration",
+          "documentation":"<p>The switching configuration where the router output waits for a key frame on the new router input before it switches.</p>",
+          "locationName":"keyFrame"
+        }
+      },
+      "documentation":"<p>The configuration settings for switching between router inputs.</p>",
+      "union":true
+    },
+    "FabricSwitchingMode":{
+      "type":"string",
+      "enum":[
+        "IMMEDIATE",
+        "KEY_FRAME"
       ]
     },
     "FailoverConfig":{
@@ -4068,6 +5254,11 @@
           "shape":"String",
           "documentation":"<p>The IP address of the source for this indexed stream.</p>",
           "locationName":"sourceIpAddress"
+        },
+        "RtmpPush":{
+          "shape":"RtmpPushStreamDetails",
+          "documentation":"<p>The RTMP stream details for this indexed stream, including the application and stream names.</p>",
+          "locationName":"rtmpPush"
         }
       },
       "documentation":"<p>Configuration details for an indexed stream in a failover router input setup.</p>"
@@ -4082,6 +5273,11 @@
         "SrtListener":{
           "shape":"SrtListenerRouterInputConfiguration",
           "locationName":"srtListener"
+        },
+        "RtmpPush":{
+          "shape":"RtmpPushRouterInputConfiguration",
+          "documentation":"<p>The configuration settings for a failover router input that uses the RTMP protocol.</p>",
+          "locationName":"rtmpPush"
         },
         "SrtCaller":{
           "shape":"SrtCallerRouterInputConfiguration",
@@ -4424,6 +5620,26 @@
       },
       "documentation":"<p> Configures settings for the <code>FrozenFrames</code> metric.</p>"
     },
+    "FrozenFramesConfiguration":{
+      "type":"structure",
+      "required":[
+        "State",
+        "ThresholdSeconds"
+      ],
+      "members":{
+        "State":{
+          "shape":"ContentQualityAnalysisState",
+          "documentation":"<p>Indicates whether frozen frames detection is enabled or disabled.</p>",
+          "locationName":"state"
+        },
+        "ThresholdSeconds":{
+          "shape":"RouterCqaThresholdSeconds",
+          "documentation":"<p>The number of consecutive seconds of a frozen frame that MediaConnect must detect before it reports an issue.</p>",
+          "locationName":"thresholdSeconds"
+        }
+      },
+      "documentation":"<p>Detects frozen video frames in the router input's source content and reports them through a CloudWatch metric, an EventBridge event, and a router input message.</p>"
+    },
     "Gateway":{
       "type":"structure",
       "required":[
@@ -4569,6 +5785,29 @@
         "DELETED"
       ]
     },
+    "GetDestinationEndpointRequest":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint to retrieve.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "GetDestinationEndpointResponse":{
+      "type":"structure",
+      "required":["DestinationEndpoint"],
+      "members":{
+        "DestinationEndpoint":{
+          "shape":"DestinationEndpoint",
+          "documentation":"<p>The details of the destination endpoint.</p>",
+          "locationName":"destinationEndpoint"
+        }
+      }
+    },
     "GetRouterInputRequest":{
       "type":"structure",
       "required":["Arn"],
@@ -4712,6 +5951,29 @@
         }
       }
     },
+    "GetSourceEndpointRequest":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint to retrieve.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "GetSourceEndpointResponse":{
+      "type":"structure",
+      "required":["SourceEndpoint"],
+      "members":{
+        "SourceEndpoint":{
+          "shape":"SourceEndpoint",
+          "documentation":"<p>The details of the source endpoint.</p>",
+          "locationName":"sourceEndpoint"
+        }
+      }
+    },
     "GrantEntitlementRequest":{
       "type":"structure",
       "required":["Subscribers"],
@@ -4808,6 +6070,11 @@
           "locationName":"flowArn"
         }
       }
+    },
+    "ImmediateFabricSwitchingConfiguration":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The switching configuration where the router output switches to the new router input immediately. This type does not require any additional settings.</p>"
     },
     "IngressGatewayBridge":{
       "type":"structure",
@@ -4934,6 +6201,23 @@
       "fault":true,
       "retryable":{"throttling":false}
     },
+    "KeyFrameFabricSwitchingConfiguration":{
+      "type":"structure",
+      "members":{
+        "KeyFrameWaitMilliseconds":{
+          "shape":"KeyFrameFabricSwitchingConfigurationKeyFrameWaitMillisecondsLong",
+          "documentation":"<p>The maximum time, in milliseconds, that the router output waits for a key frame on the new input before it switches. Set this value to at least the GOP (Group of Pictures) duration of your content, which your upstream encoder determines. If the wait time is shorter than the GOP duration, MediaConnect makes a best effort to switch without a key frame. The default is 3000.</p>",
+          "locationName":"keyFrameWaitMilliseconds"
+        }
+      },
+      "documentation":"<p>The switching configuration where the router output waits for a key frame on the new router input before it switches.</p>"
+    },
+    "KeyFrameFabricSwitchingConfigurationKeyFrameWaitMillisecondsLong":{
+      "type":"long",
+      "box":true,
+      "max":10000,
+      "min":0
+    },
     "KeyType":{
       "type":"string",
       "enum":[
@@ -4976,6 +6260,50 @@
         "NextToken":{
           "shape":"String",
           "documentation":"<p> The token that identifies the batch of results that you want to see. </p> <p>For example, you submit a <code>ListBridges</code> request with <code>MaxResults</code> set at 5. The service returns the first batch of results (up to 5) and a <code>NextToken</code> value. To see the next batch of results, you can submit the <code>ListBridges</code> request a second time and specify the <code>NextToken</code> value.</p>",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListDestinationEndpointsRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListDestinationEndpointsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in a single request. The valid range is 1 to 100. If you don't specify a value, the service returns up to 100 results.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token that identifies the next page of results to return. Use the token that a previous request returned.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        },
+        "Filters":{
+          "shape":"DestinationEndpointFilterList",
+          "documentation":"<p>The filters to apply to the list of destination endpoints.</p>",
+          "locationName":"filters"
+        }
+      }
+    },
+    "ListDestinationEndpointsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListDestinationEndpointsResponse":{
+      "type":"structure",
+      "required":["DestinationEndpoints"],
+      "members":{
+        "DestinationEndpoints":{
+          "shape":"ListedDestinationEndpointList",
+          "documentation":"<p>The destination endpoints that match the request.</p>",
+          "locationName":"destinationEndpoints"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token to use in the next request to retrieve the next page of results. This value is null when there are no more results to return.</p>",
           "locationName":"nextToken"
         }
       }
@@ -5310,6 +6638,50 @@
         }
       }
     },
+    "ListSourceEndpointsRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListSourceEndpointsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in a single request. The valid range is 1 to 100. If you don't specify a value, the service returns up to 100 results.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token that identifies the next page of results to return. Use the token that a previous request returned.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        },
+        "Filters":{
+          "shape":"SourceEndpointFilterList",
+          "documentation":"<p>The filters to apply to the list of source endpoints.</p>",
+          "locationName":"filters"
+        }
+      }
+    },
+    "ListSourceEndpointsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListSourceEndpointsResponse":{
+      "type":"structure",
+      "required":["SourceEndpoints"],
+      "members":{
+        "SourceEndpoints":{
+          "shape":"ListedSourceEndpointList",
+          "documentation":"<p>The source endpoints that match the request.</p>",
+          "locationName":"sourceEndpoints"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token to use in the next request to retrieve the next page of results. This value is null when there are no more results to return.</p>",
+          "locationName":"nextToken"
+        }
+      }
+    },
     "ListTagsForGlobalResourceRequest":{
       "type":"structure",
       "required":["ResourceArn"],
@@ -5391,6 +6763,121 @@
         }
       },
       "documentation":"<p> Displays details of the selected bridge.</p>"
+    },
+    "ListedDestinationEndpoint":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Arn",
+        "Id",
+        "DestinationType",
+        "RegionName",
+        "CreatedAt",
+        "UpdatedAt",
+        "LifecycleManagement",
+        "MessageCount",
+        "ResourceShareOwnership",
+        "ResourceShareState",
+        "RegistrationState",
+        "ConnectionState"
+      ],
+      "members":{
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the destination endpoint.</p>",
+          "locationName":"name"
+        },
+        "Arn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint.</p>",
+          "locationName":"arn"
+        },
+        "Id":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the destination endpoint.</p>",
+          "locationName":"id"
+        },
+        "DestinationType":{
+          "shape":"DestinationEndpointType",
+          "documentation":"<p>The type of the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>STANDARD</code> – A destination endpoint that represents an external destination over a standard protocol, such as RTP, RIST, or SRT.</p> </li> <li> <p> <code>ROUTER_INPUT</code> – A destination endpoint that represents a router input.</p> </li> </ul>",
+          "locationName":"destinationType"
+        },
+        "RegionName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Amazon Web Services Region in which the destination endpoint is located.</p>",
+          "locationName":"regionName"
+        },
+        "AvailabilityZone":{
+          "shape":"String",
+          "documentation":"<p>The Availability Zone in which the destination endpoint is located.</p>",
+          "locationName":"availabilityZone"
+        },
+        "AvailabilityZoneId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the Availability Zone in which the destination endpoint is located.</p>",
+          "locationName":"availabilityZoneId"
+        },
+        "CreatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the destination endpoint was created.</p>",
+          "locationName":"createdAt"
+        },
+        "UpdatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the destination endpoint was last updated.</p>",
+          "locationName":"updatedAt"
+        },
+        "LifecycleManagement":{
+          "shape":"EndpointLifecycle",
+          "documentation":"<p>The entity that manages the lifecycle of the destination endpoint.</p>",
+          "locationName":"lifecycleManagement"
+        },
+        "MessageCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of status messages for the destination endpoint.</p>",
+          "locationName":"messageCount"
+        },
+        "ResourceShareOwnership":{
+          "shape":"ResourceShareOwnership",
+          "documentation":"<p>Indicates whether this account owns the destination endpoint or consumes it from another account through RAM.</p>",
+          "locationName":"resourceShareOwnership"
+        },
+        "ResourceShareState":{
+          "shape":"ResourceShareState",
+          "documentation":"<p>The sharing state of the destination endpoint.</p>",
+          "locationName":"resourceShareState"
+        },
+        "RegistrationState":{
+          "shape":"DestinationEndpointRegistrationState",
+          "documentation":"<p>The registration state of the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>REGISTERED</code> – The destination endpoint is registered and ready to use.</p> </li> <li> <p> <code>REGISTERING</code> – MediaConnect is registering the destination endpoint.</p> </li> <li> <p> <code>DEREGISTERING</code> – MediaConnect is deregistering the destination endpoint.</p> </li> <li> <p> <code>REGISTRATION_FAILED</code> – MediaConnect couldn't register the destination endpoint.</p> </li> </ul>",
+          "locationName":"registrationState"
+        },
+        "ConnectionState":{
+          "shape":"DestinationEndpointConnectionState",
+          "documentation":"<p>The connection state of the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>CONNECTED</code> – The destination endpoint is connected to a source endpoint.</p> </li> <li> <p> <code>DISCONNECTED</code> – The destination endpoint isn't connected to a source endpoint.</p> </li> <li> <p> <code>CONNECTING</code> – The destination endpoint is connecting to a source endpoint.</p> </li> <li> <p> <code>DISCONNECTING</code> – The destination endpoint is disconnecting from a source endpoint.</p> </li> </ul>",
+          "locationName":"connectionState"
+        },
+        "DecryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of decryption used for the destination endpoint connection.</p>",
+          "locationName":"decryptionType"
+        },
+        "ConnectedSource":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint that is connected to the destination endpoint.</p>",
+          "locationName":"connectedSource"
+        },
+        "AssociatedResourceArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource that is associated with the destination endpoint.</p>",
+          "locationName":"associatedResourceArn"
+        }
+      },
+      "documentation":"<p>A summary of a destination endpoint that the <code>ListDestinationEndpoints</code> operation returns.</p>"
+    },
+    "ListedDestinationEndpointList":{
+      "type":"list",
+      "member":{"shape":"ListedDestinationEndpoint"}
     },
     "ListedEntitlement":{
       "type":"structure",
@@ -5810,6 +7297,122 @@
       "type":"list",
       "member":{"shape":"ListedRouterOutput"}
     },
+    "ListedSourceEndpoint":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Arn",
+        "Id",
+        "SourceType",
+        "RegionName",
+        "CreatedAt",
+        "UpdatedAt",
+        "LifecycleManagement",
+        "MessageCount",
+        "ResourceShareOwnership",
+        "ResourceShareState",
+        "RegistrationState",
+        "ConnectionState",
+        "ConnectedDestinationCount"
+      ],
+      "members":{
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the source endpoint.</p>",
+          "locationName":"name"
+        },
+        "Arn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint.</p>",
+          "locationName":"arn"
+        },
+        "Id":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the source endpoint.</p>",
+          "locationName":"id"
+        },
+        "SourceType":{
+          "shape":"SourceEndpointType",
+          "documentation":"<p>The type of the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>STANDARD</code> – A source endpoint that represents an external source over a standard protocol, such as RTP, RIST, or SRT.</p> </li> <li> <p> <code>ROUTER_OUTPUT</code> – A source endpoint that represents a router output.</p> </li> </ul>",
+          "locationName":"sourceType"
+        },
+        "RegionName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Amazon Web Services Region in which the source endpoint is located.</p>",
+          "locationName":"regionName"
+        },
+        "AvailabilityZone":{
+          "shape":"String",
+          "documentation":"<p>The Availability Zone in which the source endpoint is located.</p>",
+          "locationName":"availabilityZone"
+        },
+        "AvailabilityZoneId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the Availability Zone in which the source endpoint is located.</p>",
+          "locationName":"availabilityZoneId"
+        },
+        "CreatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the source endpoint was created.</p>",
+          "locationName":"createdAt"
+        },
+        "UpdatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the source endpoint was last updated.</p>",
+          "locationName":"updatedAt"
+        },
+        "LifecycleManagement":{
+          "shape":"EndpointLifecycle",
+          "documentation":"<p>The entity that manages the lifecycle of the source endpoint.</p>",
+          "locationName":"lifecycleManagement"
+        },
+        "MessageCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of status messages for the source endpoint.</p>",
+          "locationName":"messageCount"
+        },
+        "ResourceShareOwnership":{
+          "shape":"ResourceShareOwnership",
+          "documentation":"<p>Indicates whether this account owns the source endpoint or consumes it from another account through RAM.</p>",
+          "locationName":"resourceShareOwnership"
+        },
+        "ResourceShareState":{
+          "shape":"ResourceShareState",
+          "documentation":"<p>The sharing state of the source endpoint.</p>",
+          "locationName":"resourceShareState"
+        },
+        "RegistrationState":{
+          "shape":"SourceEndpointRegistrationState",
+          "documentation":"<p>The registration state of the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>REGISTERED</code> – The source endpoint is registered and ready to use.</p> </li> <li> <p> <code>REGISTERING</code> – MediaConnect is registering the source endpoint.</p> </li> <li> <p> <code>DEREGISTERING</code> – MediaConnect is deregistering the source endpoint.</p> </li> <li> <p> <code>REGISTRATION_FAILED</code> – MediaConnect couldn't register the source endpoint.</p> </li> </ul>",
+          "locationName":"registrationState"
+        },
+        "ConnectionState":{
+          "shape":"SourceEndpointConnectionState",
+          "documentation":"<p>The connection state of the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>CONNECTED</code> – The source endpoint is connected to a destination endpoint.</p> </li> <li> <p> <code>DISCONNECTED</code> – The source endpoint isn't connected to a destination endpoint.</p> </li> <li> <p> <code>CONNECTING</code> – The source endpoint is connecting to a destination endpoint.</p> </li> <li> <p> <code>DISCONNECTING</code> – The source endpoint is disconnecting from a destination endpoint.</p> </li> </ul>",
+          "locationName":"connectionState"
+        },
+        "EncryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of encryption used for the source endpoint connection.</p>",
+          "locationName":"encryptionType"
+        },
+        "ConnectedDestinationCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of destination endpoints that are connected to the source endpoint.</p>",
+          "locationName":"connectedDestinationCount"
+        },
+        "AssociatedResourceArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource that is associated with the source endpoint.</p>",
+          "locationName":"associatedResourceArn"
+        }
+      },
+      "documentation":"<p>A summary of a source endpoint that the <code>ListSourceEndpoints</code> operation returns.</p>"
+    },
+    "ListedSourceEndpointList":{
+      "type":"list",
+      "member":{"shape":"ListedSourceEndpoint"}
+    },
     "Long":{
       "type":"long",
       "box":true
@@ -5891,6 +7494,26 @@
         "DEFAULT"
       ]
     },
+    "ManualRtmpPushNamingConfiguration":{
+      "type":"structure",
+      "required":[
+        "ApplicationName",
+        "StreamName"
+      ],
+      "members":{
+        "ApplicationName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP application. Together with the stream name, the application name forms the RTMP URL path, in the pattern <code>rtmp://ingestAddress/applicationName/streamName</code>.</p>",
+          "locationName":"applicationName"
+        },
+        "StreamName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP stream. The stream name forms the final segment of the RTMP URL path.</p>",
+          "locationName":"streamName"
+        }
+      },
+      "documentation":"<p>The manual RTMP naming configuration, where you specify the application and stream names.</p>"
+    },
     "MaxResults":{
       "type":"integer",
       "box":true,
@@ -5917,7 +7540,7 @@
           "locationName":"sourceTransitDecryption"
         }
       },
-      "documentation":"<p>Configuration settings for connecting a router input to a flow output.</p>"
+      "documentation":"<p>Configuration settings for connecting a router input to a flow output.</p> <p>To connect the router input to the flow output, provide both <code>flowArn</code> and <code>flowOutputArn</code>. To disconnect it, call the update operation and omit both fields while keeping this configuration object.</p> <note> <p>You can't change <code>sourceTransitDecryption</code> while the router input is connected to a flow output. To change it, first disconnect the router input, then update the decryption.</p> </note>"
     },
     "MediaConnectFlowRouterInputStreamDetails":{
       "type":"structure",
@@ -5944,7 +7567,7 @@
           "locationName":"destinationTransitEncryption"
         }
       },
-      "documentation":"<p>Configuration settings for connecting a router output to a MediaConnect flow source.</p>"
+      "documentation":"<p>Configuration settings for connecting a router output to a MediaConnect flow source.</p> <p>To connect the router output to the flow source, provide both <code>flowArn</code> and <code>flowSourceArn</code>. To disconnect it, call the update operation and omit both fields while keeping this configuration object.</p> <note> <p>You can't change <code>destinationTransitEncryption</code> while the router output is connected to a flow source. To change it, first disconnect the router output, then update the encryption.</p> </note>"
     },
     "MediaConnectFlowRouterOutputStreamDetails":{
       "type":"structure",
@@ -5986,7 +7609,7 @@
           "locationName":"sourceTransitDecryption"
         }
       },
-      "documentation":"<p>Configuration settings for connecting a router input to a MediaLive channel output.</p>"
+      "documentation":"<p>Configuration settings for connecting a router input to a MediaLive channel output.</p> <p>To connect the router input to the MediaLive channel output, provide all three of <code>mediaLiveChannelArn</code>, <code>mediaLivePipelineId</code>, and <code>mediaLiveChannelOutputName</code>. To disconnect it, call the update operation and omit all three fields while keeping this configuration object.</p> <note> <p>You can't change <code>sourceTransitDecryption</code> while the router input is connected to a MediaLive channel output. To change it, first disconnect the router input, then update the decryption.</p> </note>"
     },
     "MediaLiveChannelRouterInputStreamDetails":{
       "type":"structure",
@@ -6024,7 +7647,7 @@
           "locationName":"destinationTransitEncryption"
         }
       },
-      "documentation":"<p>Configuration settings for connecting a router output to a MediaLive input.</p>"
+      "documentation":"<p>Configuration settings for connecting a router output to a MediaLive input.</p> <p>To connect the router output to the MediaLive input, provide both <code>mediaLiveInputArn</code> and <code>mediaLivePipelineId</code>. To disconnect it, call the update operation and omit both fields while keeping this configuration object.</p> <note> <p>You can't change <code>destinationTransitEncryption</code> while the router output is connected to a MediaLive input. To change it, first disconnect the router output, then update the encryption.</p> </note>"
     },
     "MediaLiveInputRouterOutputStreamDetails":{
       "type":"structure",
@@ -6326,6 +7949,14 @@
         "Rist":{
           "shape":"RistRouterInputConfiguration",
           "locationName":"rist"
+        },
+        "SrtListener":{
+          "shape":"SrtListenerRouterInputConfiguration",
+          "locationName":"srtListener"
+        },
+        "SrtCaller":{
+          "shape":"SrtCallerRouterInputConfiguration",
+          "locationName":"srtCaller"
         }
       },
       "documentation":"<p>Protocol configuration settings for merge router inputs.</p>",
@@ -6429,6 +8060,12 @@
       },
       "documentation":"<p> The settings related to the multicast source. </p>"
     },
+    "NdiAudioReferenceLevel":{
+      "type":"integer",
+      "box":true,
+      "max":0,
+      "min":-40
+    },
     "NdiConfig":{
       "type":"structure",
       "members":{
@@ -6515,6 +8152,11 @@
           "documentation":"<p> The method used to display video frames. Used when the <code>streamType</code> is <code>Video</code>.</p>",
           "locationName":"scanMode"
         },
+        "Color":{
+          "shape":"ColorInformation",
+          "documentation":"<p> The color signaling of the video stream. Used when the <code>streamType</code> is <code>Video</code>. </p>",
+          "locationName":"color"
+        },
         "FrameResolution":{
           "shape":"FrameResolution",
           "documentation":"<p> The width and height dimensions of the video frame in pixels. Used when the <code>streamType</code> is <code>Video</code>. </p>",
@@ -6537,6 +8179,13 @@
         }
       },
       "documentation":"<p> Detailed information about a single media stream that is part of an NDI® source. This includes details about the stream type, codec, resolution, frame rate, audio channels, and sample rate. </p>"
+    },
+    "NdiOutputTimecodeSource":{
+      "type":"string",
+      "enum":[
+        "EMBEDDED_TIMECODE",
+        "UTC_SYSTEM_TIME"
+      ]
     },
     "NdiSourceInfo":{
       "type":"structure",
@@ -6588,9 +8237,14 @@
           "shape":"String",
           "documentation":"<p> The exact name of an existing NDI sender that's registered with your discovery server. If included, the format of this name must be <code>MACHINENAME (ProgramName)</code>. </p>",
           "locationName":"sourceName"
+        },
+        "AudioReferenceLevel":{
+          "shape":"NdiAudioReferenceLevel",
+          "documentation":"<p>The audio reference level of the NDI sender, in decibels relative to full scale (dBFS). Common values are <code>-20</code> (NDI and SMPTE) and <code>-18</code> (EBU). If you don't specify this field, MediaConnect uses <code>-20</code>.</p>",
+          "locationName":"audioReferenceLevel"
         }
       },
-      "documentation":"<p> The settings for the NDI® source. This includes the exact name of the upstream NDI sender that you want to connect to your source. </p>"
+      "documentation":"<p> The settings for the NDI® source. This includes the exact name of the upstream NDI sender that you want to connect to your source. </p> <note> <p>When you update the NDI source, include only the members you want to change. MediaConnect leaves the members that you don't specify unchanged.</p> </note>"
     },
     "NdiState":{
       "type":"string",
@@ -6796,6 +8450,60 @@
         "DISABLED"
       ]
     },
+    "OwnedResourceShareDetails":{
+      "type":"structure",
+      "required":["ShareState"],
+      "members":{
+        "ShareState":{
+          "shape":"ResourceShareState",
+          "documentation":"<p>The sharing state of the endpoint. Valid values include the following:</p> <ul> <li> <p> <code>SHARED</code> – The endpoint is shared with one or more accounts.</p> </li> <li> <p> <code>UNSHARED</code> – The endpoint is not shared with other accounts.</p> </li> </ul>",
+          "locationName":"shareState"
+        }
+      },
+      "documentation":"<p>The cross-account sharing details for an endpoint that this account owns and shares with other accounts.</p>"
+    },
+    "Passthrough":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The configuration that passes through the value from the source. This type does not require any additional settings.</p>"
+    },
+    "Pid":{
+      "type":"integer",
+      "box":true,
+      "max":8190,
+      "min":32
+    },
+    "PidMapRule":{
+      "type":"structure",
+      "required":[
+        "MatchExpression",
+        "Action"
+      ],
+      "members":{
+        "MatchExpression":{
+          "shape":"PidMapRuleMatchExpressionString",
+          "documentation":"<p>An expression that selects the elementary streams that this rule applies to.</p>",
+          "locationName":"matchExpression"
+        },
+        "Action":{
+          "shape":"ActionString",
+          "documentation":"<p>The action to apply to the elementary streams that match this rule.</p>",
+          "locationName":"action"
+        }
+      },
+      "documentation":"<p>A rule that selects elementary streams and specifies the action to apply to them.</p>"
+    },
+    "PidMapRuleMatchExpressionString":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "PidMapRules":{
+      "type":"list",
+      "member":{"shape":"PidMapRule"},
+      "max":32,
+      "min":0
+    },
     "PreferredDayTimeMaintenanceConfiguration":{
       "type":"structure",
       "required":[
@@ -6820,6 +8528,63 @@
       "type":"string",
       "enum":["HOURLY"]
     },
+    "ProgramClockReferencePidConfiguration":{
+      "type":"structure",
+      "members":{
+        "Passthrough":{
+          "shape":"Passthrough",
+          "documentation":"<p>The PCR PID configuration that passes through the PCR PID from the source.</p>",
+          "locationName":"passthrough"
+        },
+        "Set":{
+          "shape":"Pid",
+          "documentation":"<p>The PCR PID to use for the router output. MediaConnect applies this value only when the PCR is carried on its own PID. If the PCR is carried on an elementary stream, this value has no effect. If you also set the PMT PID, the two values must be different.</p>",
+          "locationName":"set"
+        }
+      },
+      "documentation":"<p>The configuration settings for the Program Clock Reference (PCR) Packet ID (PID).</p>",
+      "union":true
+    },
+    "ProgramMapTablePidConfiguration":{
+      "type":"structure",
+      "members":{
+        "Passthrough":{
+          "shape":"Passthrough",
+          "documentation":"<p>The PMT PID configuration that passes through the PMT PID from the source.</p>",
+          "locationName":"passthrough"
+        },
+        "Set":{
+          "shape":"Pid",
+          "documentation":"<p>The PMT PID to use for the router output. If you also set the PCR PID, the two values must be different.</p>",
+          "locationName":"set"
+        }
+      },
+      "documentation":"<p>The configuration settings for the Program Map Table (PMT) Packet ID (PID).</p>",
+      "union":true
+    },
+    "ProgramNumberConfiguration":{
+      "type":"structure",
+      "members":{
+        "Passthrough":{
+          "shape":"Passthrough",
+          "documentation":"<p>The program number configuration that passes through the program number from the source.</p>",
+          "locationName":"passthrough"
+        },
+        "Set":{
+          "shape":"ProgramNumberConfigurationSetInteger",
+          "documentation":"<p>The program number to use for the router output.</p>",
+          "locationName":"set"
+        }
+      },
+      "documentation":"<p>The configuration settings for the program number.</p>",
+      "union":true
+    },
+    "ProgramNumberConfigurationSetInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65535,
+      "min":1
+    },
     "Protocol":{
       "type":"string",
       "enum":[
@@ -6834,8 +8599,43 @@
         "srt-caller",
         "fujitsu-qos",
         "udp",
-        "ndi-speed-hq"
+        "ndi-speed-hq",
+        "rtmp-push"
       ]
+    },
+    "PublicDestinationEndpointNetworkingConfiguration":{
+      "type":"structure",
+      "required":["DestinationAllowRules"],
+      "members":{
+        "DestinationAllowRules":{
+          "shape":"PublicDestinationEndpointNetworkingConfigurationDestinationAllowRulesList",
+          "documentation":"<p>The rules that specify which CIDR blocks can connect to the destination endpoint. You can specify up to 10 rules.</p>",
+          "locationName":"destinationAllowRules"
+        }
+      },
+      "documentation":"<p>The networking configuration for a publicly accessible destination endpoint, including the CIDR blocks that are allowed to connect.</p>"
+    },
+    "PublicDestinationEndpointNetworkingConfigurationAllowRule":{
+      "type":"structure",
+      "required":["Cidr"],
+      "members":{
+        "Cidr":{
+          "shape":"PublicDestinationEndpointNetworkingConfigurationAllowRuleCidrString",
+          "documentation":"<p>The CIDR block that is allowed to connect to the destination endpoint, in CIDR notation.</p>",
+          "locationName":"cidr"
+        }
+      },
+      "documentation":"<p>A rule that allows a specific CIDR block to connect to the public destination endpoint.</p>"
+    },
+    "PublicDestinationEndpointNetworkingConfigurationAllowRuleCidrString":{
+      "type":"string",
+      "pattern":"(?:[0-9]{1,3}\\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])"
+    },
+    "PublicDestinationEndpointNetworkingConfigurationDestinationAllowRulesList":{
+      "type":"list",
+      "member":{"shape":"PublicDestinationEndpointNetworkingConfigurationAllowRule"},
+      "max":10,
+      "min":0
     },
     "PublicRouterNetworkInterfaceConfiguration":{
       "type":"structure",
@@ -6860,12 +8660,55 @@
       "required":["Cidr"],
       "members":{
         "Cidr":{
-          "shape":"String",
+          "shape":"PublicRouterNetworkInterfaceRuleCidrString",
           "documentation":"<p>The CIDR block that is allowed to access the public router network interface.</p>",
           "locationName":"cidr"
         }
       },
       "documentation":"<p>A rule that allows a specific CIDR block to access the public router network interface.</p>"
+    },
+    "PublicRouterNetworkInterfaceRuleCidrString":{
+      "type":"string",
+      "pattern":"(?:[0-9]{1,3}\\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])"
+    },
+    "PublicSourceEndpointNetworkingConfiguration":{
+      "type":"structure",
+      "required":["SourceAllowRules"],
+      "members":{
+        "SourceAllowRules":{
+          "shape":"PublicSourceEndpointNetworkingConfigurationSourceAllowRulesList",
+          "documentation":"<p>The rules that specify which CIDR blocks can connect to the source endpoint. You can specify up to 10 rules.</p>",
+          "locationName":"sourceAllowRules"
+        }
+      },
+      "documentation":"<p>The networking configuration for a publicly accessible source endpoint, including the CIDR blocks that are allowed to connect.</p>"
+    },
+    "PublicSourceEndpointNetworkingConfigurationAllowRule":{
+      "type":"structure",
+      "required":["Cidr"],
+      "members":{
+        "Cidr":{
+          "shape":"PublicSourceEndpointNetworkingConfigurationAllowRuleCidrString",
+          "documentation":"<p>The CIDR block that is allowed to connect to the source endpoint, in CIDR notation.</p>",
+          "locationName":"cidr"
+        }
+      },
+      "documentation":"<p>A rule that allows a specific CIDR block to connect to the public source endpoint.</p>"
+    },
+    "PublicSourceEndpointNetworkingConfigurationAllowRuleCidrString":{
+      "type":"string",
+      "pattern":"(?:[0-9]{1,3}\\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])"
+    },
+    "PublicSourceEndpointNetworkingConfigurationSourceAllowRulesList":{
+      "type":"list",
+      "member":{"shape":"PublicSourceEndpointNetworkingConfigurationAllowRule"},
+      "max":10,
+      "min":0
+    },
+    "PublicTlsEncryptionConfiguration":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The TLS encryption configuration for destinations that present a certificate from a publicly trusted certificate authority. This type does not require any additional settings.</p>"
     },
     "PurchaseOfferingRequest":{
       "type":"structure",
@@ -6910,6 +8753,104 @@
         "FULL",
         "FULLPROTECT"
       ]
+    },
+    "RegisterDestinationEndpointRequest":{
+      "type":"structure",
+      "required":["Configuration"],
+      "members":{
+        "Description":{
+          "shape":"RegisterDestinationEndpointRequestDescriptionString",
+          "documentation":"<p>A description to help you identify the destination endpoint.</p>",
+          "locationName":"description"
+        },
+        "Configuration":{
+          "shape":"DestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for the destination endpoint.</p>",
+          "locationName":"configuration"
+        },
+        "RegionName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Amazon Web Services Region in which to register the destination endpoint. Defaults to the current region if not specified.</p>",
+          "locationName":"regionName"
+        },
+        "Tags":{
+          "shape":"__mapOfString",
+          "documentation":"<p>The tags to apply to the destination endpoint. Each tag is a key-value pair.</p>",
+          "locationName":"tags"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If this token matches a previous request, the service ignores the request, but does not return an error.</p>",
+          "idempotencyToken":true,
+          "locationName":"clientToken"
+        }
+      }
+    },
+    "RegisterDestinationEndpointRequestDescriptionString":{
+      "type":"string",
+      "max":1000,
+      "min":0,
+      "pattern":"[ a-zA-Z_0-9\\-.',@:;\\(\\)]*"
+    },
+    "RegisterDestinationEndpointResponse":{
+      "type":"structure",
+      "required":["DestinationEndpoint"],
+      "members":{
+        "DestinationEndpoint":{
+          "shape":"DestinationEndpoint",
+          "documentation":"<p>The details of the destination endpoint that was registered.</p>",
+          "locationName":"destinationEndpoint"
+        }
+      }
+    },
+    "RegisterSourceEndpointRequest":{
+      "type":"structure",
+      "required":["Configuration"],
+      "members":{
+        "RegionName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Amazon Web Services Region in which to register the source endpoint. Defaults to the current region if not specified.</p>",
+          "locationName":"regionName"
+        },
+        "Description":{
+          "shape":"RegisterSourceEndpointRequestDescriptionString",
+          "documentation":"<p>A description to help you identify the source endpoint.</p>",
+          "locationName":"description"
+        },
+        "Configuration":{
+          "shape":"SourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for the source endpoint.</p>",
+          "locationName":"configuration"
+        },
+        "Tags":{
+          "shape":"__mapOfString",
+          "documentation":"<p>The tags to apply to the source endpoint. Each tag is a key-value pair.</p>",
+          "locationName":"tags"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If this token matches a previous request, the service ignores the request, but does not return an error.</p>",
+          "idempotencyToken":true,
+          "locationName":"clientToken"
+        }
+      }
+    },
+    "RegisterSourceEndpointRequestDescriptionString":{
+      "type":"string",
+      "max":1000,
+      "min":0,
+      "pattern":"[ a-zA-Z_0-9\\-.',@:;\\(\\)]*"
+    },
+    "RegisterSourceEndpointResponse":{
+      "type":"structure",
+      "required":["SourceEndpoint"],
+      "members":{
+        "SourceEndpoint":{
+          "shape":"SourceEndpoint",
+          "documentation":"<p>The details of the source endpoint that was registered.</p>",
+          "locationName":"sourceEndpoint"
+        }
+      }
     },
     "RemoveBridgeOutputRequest":{
       "type":"structure",
@@ -7260,6 +9201,37 @@
         "CANCELED"
       ]
     },
+    "ResourceShareDetails":{
+      "type":"structure",
+      "members":{
+        "Owned":{
+          "shape":"OwnedResourceShareDetails",
+          "documentation":"<p>The sharing details for an endpoint that this account owns and shares with other accounts through RAM.</p>",
+          "locationName":"owned"
+        },
+        "Consumed":{
+          "shape":"ConsumedResourceShareDetails",
+          "documentation":"<p>The sharing details for an endpoint that another account shares with this account through RAM.</p>",
+          "locationName":"consumed"
+        }
+      },
+      "documentation":"<p>The cross-account sharing details for an endpoint. Endpoints are shared through Resource Access Manager (RAM). This is a union type, so exactly one of its members is set: <code>owned</code> when this account owns the endpoint and shares it with other accounts, or <code>consumed</code> when this account consumes an endpoint that another account shares. To change how an endpoint is shared, use RAM.</p>",
+      "union":true
+    },
+    "ResourceShareOwnership":{
+      "type":"string",
+      "enum":[
+        "OWNED",
+        "CONSUMED"
+      ]
+    },
+    "ResourceShareState":{
+      "type":"string",
+      "enum":[
+        "SHARED",
+        "UNSHARED"
+      ]
+    },
     "ResourceSpecification":{
       "type":"structure",
       "required":["ResourceType"],
@@ -7457,9 +9429,89 @@
       "max":65535,
       "min":1024
     },
+    "RistStandardDestinationEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "DestinationAddress",
+        "DestinationIngestPort"
+      ],
+      "members":{
+        "DestinationAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address on which the destination endpoint receives content.</p>",
+          "locationName":"destinationAddress"
+        },
+        "DestinationIngestPort":{
+          "shape":"RistStandardDestinationEndpointConfigurationDestinationIngestPortInteger",
+          "documentation":"<p>The port on which the destination endpoint receives content. The valid range is 1024 to 65531.</p>",
+          "locationName":"destinationIngestPort"
+        }
+      },
+      "documentation":"<p>The configuration settings for a destination endpoint that uses the RIST protocol.</p>"
+    },
+    "RistStandardDestinationEndpointConfigurationDestinationIngestPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65531,
+      "min":1024
+    },
+    "RistStandardSourceEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "DestinationIngestPort",
+        "RecoveryLatencyMilliseconds"
+      ],
+      "members":{
+        "DestinationIngestPort":{
+          "shape":"RistStandardSourceEndpointConfigurationDestinationIngestPortInteger",
+          "documentation":"<p>The port on the destination that receives the content. The valid range is 3000 to 30000.</p>",
+          "locationName":"destinationIngestPort"
+        },
+        "RecoveryLatencyMilliseconds":{
+          "shape":"RistStandardSourceEndpointConfigurationRecoveryLatencyMillisecondsLong",
+          "documentation":"<p>The amount of time, in milliseconds, that the source endpoint allows for recovering lost packets. The valid range is 10 to 10000.</p>",
+          "locationName":"recoveryLatencyMilliseconds"
+        }
+      },
+      "documentation":"<p>The configuration settings for a source endpoint that uses the RIST protocol.</p>"
+    },
+    "RistStandardSourceEndpointConfigurationDestinationIngestPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":30000,
+      "min":3000
+    },
+    "RistStandardSourceEndpointConfigurationRecoveryLatencyMillisecondsLong":{
+      "type":"long",
+      "box":true,
+      "max":10000,
+      "min":10
+    },
     "RoleArn":{
       "type":"string",
       "pattern":"arn:(aws[a-zA-Z-]*):iam::[0-9]{12}:role/[a-zA-Z0-9_+=,.@-]+"
+    },
+    "RouterContentQualityAnalysisConfiguration":{
+      "type":"structure",
+      "members":{
+        "ContentLevel":{
+          "shape":"ContentQualityAnalysisFeatureConfiguration",
+          "documentation":"<p>The content quality analysis configuration.</p>",
+          "locationName":"contentLevel"
+        }
+      },
+      "documentation":"<p>The content quality analysis configuration for the router input.</p> <important> <p>The content quality analysis feature only monitors the first video stream and the first audio stream it encounters within the router input source.</p> </important>",
+      "union":true
+    },
+    "RouterContentQualityAnalysisType":{
+      "type":"string",
+      "enum":["CONTENT_LEVEL"]
+    },
+    "RouterCqaThresholdSeconds":{
+      "type":"integer",
+      "box":true,
+      "max":60,
+      "min":10
     },
     "RouterInput":{
       "type":"structure",
@@ -7483,7 +9535,9 @@
         "Tags",
         "StreamDetails",
         "MaintenanceType",
-        "MaintenanceConfiguration"
+        "MaintenanceConfiguration",
+        "ContentQualityAnalysisType",
+        "ContentQualityAnalysisConfiguration"
       ],
       "members":{
         "Name":{
@@ -7542,7 +9596,7 @@
         },
         "Tier":{
           "shape":"RouterInputTier",
-          "documentation":"<p>The tier level of the router input.</p>",
+          "documentation":"<p>The tier level for the router input. The tier sets the maximum bitrate, in Mbps, for the router input. Valid values include the following:</p> <ul> <li> <p> <code>INPUT_20</code> – 20 Mbps</p> </li> <li> <p> <code>INPUT_50</code> – 50 Mbps</p> </li> <li> <p> <code>INPUT_100</code> – 100 Mbps</p> </li> <li> <p> <code>INPUT_250</code> – 250 Mbps</p> </li> <li> <p> <code>INPUT_500</code> – 500 Mbps</p> </li> </ul> <p>The 250 Mbps and 500 Mbps tiers are high-bitrate tiers that support TR-07 (JPEG XS) workflows.</p>",
           "locationName":"tier"
         },
         "RoutingScope":{
@@ -7602,6 +9656,21 @@
           "shape":"MaintenanceSchedule",
           "documentation":"<p>The current maintenance schedule details for this router input.</p>",
           "locationName":"maintenanceSchedule"
+        },
+        "ContentQualityAnalysisType":{
+          "shape":"RouterContentQualityAnalysisType",
+          "documentation":"<p>The type of content quality analysis applied to the router input.</p>",
+          "locationName":"contentQualityAnalysisType"
+        },
+        "ContentQualityAnalysisConfiguration":{
+          "shape":"RouterContentQualityAnalysisConfiguration",
+          "documentation":"<p>The content quality analysis configuration for the router input.</p>",
+          "locationName":"contentQualityAnalysisConfiguration"
+        },
+        "AssociatedDestinationEndpointArns":{
+          "shape":"DestinationEndpointArnList",
+          "documentation":"<p>The Amazon Resource Names (ARNs) of one or more destination endpoints that are associated with this router input.</p>",
+          "locationName":"associatedDestinationEndpointArns"
         }
       },
       "documentation":"<p>A router input in AWS Elemental MediaConnect. A router input is a source of media content that can be routed to one or more router outputs.</p>"
@@ -7617,6 +9686,11 @@
     "RouterInputConfiguration":{
       "type":"structure",
       "members":{
+        "DestinationEndpoint":{
+          "shape":"DestinationEndpointRouterInputConfiguration",
+          "documentation":"<p>Configuration settings for a router input that is represented by a destination endpoint.</p>",
+          "locationName":"destinationEndpoint"
+        },
         "Standard":{
           "shape":"StandardRouterInputConfiguration",
           "locationName":"standard"
@@ -7640,6 +9714,70 @@
       },
       "documentation":"<p>The configuration settings for a router input.</p>",
       "union":true
+    },
+    "RouterInputDestinationEndpointAssociatedResourceDetails":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "MaximumBitrate",
+        "State",
+        "Messages"
+      ],
+      "members":{
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the router input.</p>",
+          "locationName":"name"
+        },
+        "MaximumBitrate":{
+          "shape":"Long",
+          "documentation":"<p>The maximum bitrate of the router input, in bits per second.</p>",
+          "locationName":"maximumBitrate"
+        },
+        "State":{
+          "shape":"RouterInputState",
+          "documentation":"<p>The state of the router input.</p>",
+          "locationName":"state"
+        },
+        "Messages":{
+          "shape":"RouterInputMessages",
+          "documentation":"<p>The status messages for the router input.</p>",
+          "locationName":"messages"
+        }
+      },
+      "documentation":"<p>The details of the router input that is associated with a destination endpoint.</p>"
+    },
+    "RouterInputDestinationEndpointConfiguration":{
+      "type":"structure",
+      "required":["RouterInputArn"],
+      "members":{
+        "RouterInputArn":{
+          "shape":"RouterInputArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the router input that the destination endpoint represents.</p>",
+          "locationName":"routerInputArn"
+        }
+      },
+      "documentation":"<p>The configuration settings for a destination endpoint that represents a router input.</p>"
+    },
+    "RouterInputDestinationEndpointConnectionDetails":{
+      "type":"structure",
+      "members":{
+        "SourceEncryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of encryption that the source uses for the connection.</p>",
+          "locationName":"sourceEncryptionType"
+        },
+        "SourceEncryptionConfiguration":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"sourceEncryptionConfiguration"
+        },
+        "SourceEndpointType":{
+          "shape":"SourceEndpointType",
+          "documentation":"<p>The type of the connected source endpoint.</p>",
+          "locationName":"sourceEndpointType"
+        }
+      },
+      "documentation":"<p>The connection details for a destination endpoint that represents a router input.</p>"
     },
     "RouterInputFilter":{
       "type":"structure",
@@ -7711,6 +9849,11 @@
         "TransportStreamMediaInfo":{
           "shape":"TransportMediaInfo",
           "locationName":"transportStreamMediaInfo"
+        },
+        "RtmpInfo":{
+          "shape":"RtmpSourceMetadataInfo",
+          "documentation":"<p>The RTMP (Real-Time Messaging Protocol) specific information about the router input's source. This includes the application name, the stream name, and the associated audio and video streams.</p>",
+          "locationName":"rtmpInfo"
         }
       },
       "documentation":"<p>Metadata information associated with the router input, including stream details and connection state.</p>",
@@ -7722,7 +9865,8 @@
         "RTP",
         "RIST",
         "SRT_CALLER",
-        "SRT_LISTENER"
+        "SRT_LISTENER",
+        "RTMP_PUSH"
       ]
     },
     "RouterInputProtocolConfiguration":{
@@ -7735,6 +9879,11 @@
         "SrtListener":{
           "shape":"SrtListenerRouterInputConfiguration",
           "locationName":"srtListener"
+        },
+        "RtmpPush":{
+          "shape":"RtmpPushRouterInputConfiguration",
+          "documentation":"<p>The configuration settings for a router input that uses the RTMP protocol.</p>",
+          "locationName":"rtmpPush"
         },
         "SrtCaller":{
           "shape":"SrtCallerRouterInputConfiguration",
@@ -7807,6 +9956,11 @@
     "RouterInputStreamDetails":{
       "type":"structure",
       "members":{
+        "DestinationEndpoint":{
+          "shape":"DestinationEndpointRouterInputStreamDetails",
+          "documentation":"<p>Configuration details for a router input stream that is represented by a destination endpoint.</p>",
+          "locationName":"destinationEndpoint"
+        },
         "Standard":{
           "shape":"StandardRouterInputStreamDetails",
           "locationName":"standard"
@@ -7863,7 +10017,9 @@
       "enum":[
         "INPUT_100",
         "INPUT_50",
-        "INPUT_20"
+        "INPUT_20",
+        "INPUT_500",
+        "INPUT_250"
       ]
     },
     "RouterInputTransitEncryption":{
@@ -7912,7 +10068,8 @@
         "FAILOVER",
         "MERGE",
         "MEDIACONNECT_FLOW",
-        "MEDIALIVE_CHANNEL"
+        "MEDIALIVE_CHANNEL",
+        "DESTINATION_ENDPOINT"
       ]
     },
     "RouterInputTypeList":{
@@ -8110,7 +10267,8 @@
         "Tags",
         "StreamDetails",
         "MaintenanceType",
-        "MaintenanceConfiguration"
+        "MaintenanceConfiguration",
+        "FabricConfiguration"
       ],
       "members":{
         "Name":{
@@ -8169,7 +10327,7 @@
         },
         "Tier":{
           "shape":"RouterOutputTier",
-          "documentation":"<p>The tier level of the router output.</p>",
+          "documentation":"<p>The tier level for the router output. The tier sets the maximum bitrate, in Mbps, for the router output. Valid values include the following:</p> <ul> <li> <p> <code>OUTPUT_20</code> – 20 Mbps</p> </li> <li> <p> <code>OUTPUT_50</code> – 50 Mbps</p> </li> <li> <p> <code>OUTPUT_100</code> – 100 Mbps</p> </li> <li> <p> <code>OUTPUT_250</code> – 250 Mbps</p> </li> <li> <p> <code>OUTPUT_500</code> – 500 Mbps</p> </li> </ul> <p>The 250 Mbps and 500 Mbps tiers are high-bitrate tiers that support TR-07 (JPEG XS) workflows.</p>",
           "locationName":"tier"
         },
         "CreatedAt":{
@@ -8225,6 +10383,21 @@
           "shape":"MaintenanceSchedule",
           "documentation":"<p>The current maintenance schedule details for this router output.</p>",
           "locationName":"maintenanceSchedule"
+        },
+        "FabricConfiguration":{
+          "shape":"FabricConfiguration",
+          "documentation":"<p>The fabric configuration settings for the router output.</p>",
+          "locationName":"fabricConfiguration"
+        },
+        "Processors":{
+          "shape":"RouterOutputProcessors",
+          "documentation":"<p>The processor settings for the router output.</p>",
+          "locationName":"processors"
+        },
+        "AssociatedSourceEndpointArns":{
+          "shape":"SourceEndpointArnList",
+          "documentation":"<p>The Amazon Resource Names (ARNs) of one or more source endpoints that are associated with this router output.</p>",
+          "locationName":"associatedSourceEndpointArns"
         }
       },
       "documentation":"<p>A router output in AWS Elemental MediaConnect. A router output is a destination for media content that can receive input from one or more router inputs.</p>"
@@ -8247,6 +10420,11 @@
         "MediaLiveInput":{
           "shape":"MediaLiveInputRouterOutputConfiguration",
           "locationName":"mediaLiveInput"
+        },
+        "SourceEndpoint":{
+          "shape":"SourceEndpointRouterOutputConfiguration",
+          "documentation":"<p>Configuration settings for a router output that is represented by a source endpoint.</p>",
+          "locationName":"sourceEndpoint"
         }
       },
       "documentation":"<p>The configuration settings for a router output.</p>",
@@ -8321,13 +10499,25 @@
       "type":"list",
       "member":{"shape":"RouterOutputMessage"}
     },
+    "RouterOutputProcessors":{
+      "type":"structure",
+      "members":{
+        "SingleProgramTransportStreamPidMap":{
+          "shape":"SingleProgramTransportStreamPidMapConfiguration",
+          "documentation":"<p>The configuration settings for remapping the identification numbers of elementary streams and program identifiers of a single-program transport stream.</p>",
+          "locationName":"singleProgramTransportStreamPidMap"
+        }
+      },
+      "documentation":"<p>The processor settings for a router output.</p>"
+    },
     "RouterOutputProtocol":{
       "type":"string",
       "enum":[
         "RTP",
         "RIST",
         "SRT_CALLER",
-        "SRT_LISTENER"
+        "SRT_LISTENER",
+        "RTMP_PUSH"
       ]
     },
     "RouterOutputProtocolConfiguration":{
@@ -8340,6 +10530,10 @@
         "SrtListener":{
           "shape":"SrtListenerRouterOutputConfiguration",
           "locationName":"srtListener"
+        },
+        "RtmpPush":{
+          "shape":"RtmpPushRouterOutputConfiguration",
+          "locationName":"rtmpPush"
         },
         "SrtCaller":{
           "shape":"SrtCallerRouterOutputConfiguration",
@@ -8377,6 +10571,70 @@
       },
       "exception":true
     },
+    "RouterOutputSourceEndpointAssociatedResourceDetails":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "MaximumBitrate",
+        "State",
+        "Messages"
+      ],
+      "members":{
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the router output.</p>",
+          "locationName":"name"
+        },
+        "MaximumBitrate":{
+          "shape":"Long",
+          "documentation":"<p>The maximum bitrate of the router output, in bits per second.</p>",
+          "locationName":"maximumBitrate"
+        },
+        "State":{
+          "shape":"RouterOutputState",
+          "documentation":"<p>The state of the router output.</p>",
+          "locationName":"state"
+        },
+        "Messages":{
+          "shape":"RouterOutputMessages",
+          "documentation":"<p>The status messages for the router output.</p>",
+          "locationName":"messages"
+        }
+      },
+      "documentation":"<p>The details of the router output that is associated with a source endpoint.</p>"
+    },
+    "RouterOutputSourceEndpointConfiguration":{
+      "type":"structure",
+      "required":["RouterOutputArn"],
+      "members":{
+        "RouterOutputArn":{
+          "shape":"RouterOutputArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the router output that the source endpoint represents.</p>",
+          "locationName":"routerOutputArn"
+        }
+      },
+      "documentation":"<p>The configuration settings for a source endpoint that represents a router output.</p>"
+    },
+    "RouterOutputSourceEndpointConnectionDetails":{
+      "type":"structure",
+      "members":{
+        "DestinationDecryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of decryption that the destination uses for the connection.</p>",
+          "locationName":"destinationDecryptionType"
+        },
+        "DestinationDecryptionConfiguration":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"destinationDecryptionConfiguration"
+        },
+        "DestinationEndpointType":{
+          "shape":"DestinationEndpointType",
+          "documentation":"<p>The type of the connected destination endpoint.</p>",
+          "locationName":"destinationEndpointType"
+        }
+      },
+      "documentation":"<p>The connection details for a source endpoint that represents a router output.</p>"
+    },
     "RouterOutputState":{
       "type":"string",
       "enum":[
@@ -8406,6 +10664,11 @@
         "MediaLiveInput":{
           "shape":"MediaLiveInputRouterOutputStreamDetails",
           "locationName":"mediaLiveInput"
+        },
+        "SourceEndpoint":{
+          "shape":"SourceEndpointRouterOutputStreamDetails",
+          "documentation":"<p>Configuration details for a router output stream that is represented by a source endpoint.</p>",
+          "locationName":"sourceEndpoint"
         }
       },
       "documentation":"<p>Information about the router output's stream, including connection state and destination details. The specific details provided vary based on the router output type.</p>",
@@ -8416,7 +10679,9 @@
       "enum":[
         "OUTPUT_100",
         "OUTPUT_50",
-        "OUTPUT_20"
+        "OUTPUT_20",
+        "OUTPUT_500",
+        "OUTPUT_250"
       ]
     },
     "RouterOutputType":{
@@ -8424,7 +10689,8 @@
       "enum":[
         "STANDARD",
         "MEDIACONNECT_FLOW",
-        "MEDIALIVE_INPUT"
+        "MEDIALIVE_INPUT",
+        "SOURCE_ENDPOINT"
       ]
     },
     "RouterOutputTypeList":{
@@ -8441,6 +10707,279 @@
     "RoutingScopeList":{
       "type":"list",
       "member":{"shape":"RoutingScope"}
+    },
+    "RtmpMediaInfo":{
+      "type":"structure",
+      "required":["Streams"],
+      "members":{
+        "Streams":{
+          "shape":"RtmpMediaStreamInfoList",
+          "documentation":"<p>A list of the individual audio and video streams that make up the RTMP source. This includes details about each stream's codec, resolution, frame rate, audio channels, and other parameters.</p>",
+          "locationName":"streams"
+        }
+      },
+      "documentation":"<p>Metadata about the audio and video media that is part of the RTMP source content. This includes details about the individual streams.</p>"
+    },
+    "RtmpMediaStreamInfo":{
+      "type":"structure",
+      "required":[
+        "StreamId",
+        "StreamType",
+        "Codec"
+      ],
+      "members":{
+        "StreamId":{
+          "shape":"Integer",
+          "documentation":"<p>A unique identifier for the stream.</p>",
+          "locationName":"streamId"
+        },
+        "StreamType":{
+          "shape":"SourceMediaStreamType",
+          "documentation":"<p>The type of stream (for example, <code>VIDEO</code> or <code>AUDIO</code>).</p>",
+          "locationName":"streamType"
+        },
+        "Codec":{
+          "shape":"String",
+          "documentation":"<p>The codec used for the stream.</p>",
+          "locationName":"codec"
+        },
+        "FrameRate":{
+          "shape":"String",
+          "documentation":"<p>The number of video frames displayed per second. Used when the <code>streamType</code> is <code>VIDEO</code>.</p>",
+          "locationName":"frameRate"
+        },
+        "FrameResolution":{
+          "shape":"FrameResolution",
+          "documentation":"<p>The width and height dimensions of the video frame in pixels. Used when the <code>streamType</code> is <code>VIDEO</code>.</p>",
+          "locationName":"frameResolution"
+        },
+        "ScanMode":{
+          "shape":"ScanMode",
+          "documentation":"<p>The method used to display video frames. Used when the <code>streamType</code> is <code>VIDEO</code>.</p>",
+          "locationName":"scanMode"
+        },
+        "Color":{
+          "shape":"ColorInformation",
+          "documentation":"<p>The color signaling of the video stream. Used when the <code>streamType</code> is <code>VIDEO</code>.</p>",
+          "locationName":"color"
+        },
+        "Channels":{
+          "shape":"Integer",
+          "documentation":"<p>The number of audio channels in the stream. Used when the <code>streamType</code> is <code>AUDIO</code>.</p>",
+          "locationName":"channels"
+        },
+        "SampleRate":{
+          "shape":"Integer",
+          "documentation":"<p>The number of audio samples captured per second. Used when the <code>streamType</code> is <code>AUDIO</code>.</p>",
+          "locationName":"sampleRate"
+        },
+        "SampleSize":{
+          "shape":"Integer",
+          "documentation":"<p>The sample bit size used by the audio stream. Used when the <code>streamType</code> is <code>AUDIO</code>.</p>",
+          "locationName":"sampleSize"
+        },
+        "Language":{
+          "shape":"String",
+          "documentation":"<p>The language of the audio stream. Used when the <code>streamType</code> is <code>AUDIO</code>.</p>",
+          "locationName":"language"
+        }
+      },
+      "documentation":"<p>Information about a single audio or video stream that is part of an RTMP source. This includes details about the stream type, codec, resolution, frame rate, audio channels, and sample rate.</p>"
+    },
+    "RtmpMediaStreamInfoList":{
+      "type":"list",
+      "member":{"shape":"RtmpMediaStreamInfo"}
+    },
+    "RtmpPushNamingConfiguration":{
+      "type":"structure",
+      "members":{
+        "Manual":{
+          "shape":"ManualRtmpPushNamingConfiguration",
+          "documentation":"<p>The naming configuration where you specify the application and stream names.</p>",
+          "locationName":"manual"
+        },
+        "Automatic":{
+          "shape":"AutomaticRtmpPushNamingConfiguration",
+          "documentation":"<p>The naming configuration where MediaConnect generates the application and stream names.</p>",
+          "locationName":"automatic"
+        }
+      },
+      "documentation":"<p>The configuration settings for the RTMP (Real-Time Messaging Protocol) application and stream names.</p>",
+      "union":true
+    },
+    "RtmpPushNamingType":{
+      "type":"string",
+      "enum":[
+        "MANUAL",
+        "AUTOMATIC"
+      ]
+    },
+    "RtmpPushOutputSettings":{
+      "type":"structure",
+      "required":[
+        "ApplicationName",
+        "StreamName"
+      ],
+      "members":{
+        "ApplicationName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP application on the destination server. Together with the stream name, the application name forms the RTMP URL path, in the pattern <code>rtmp://destinationAddress/applicationName/streamName</code>.</p>",
+          "locationName":"applicationName"
+        },
+        "StreamName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP stream that the output publishes to the destination application. The stream name forms the final segment of the RTMP URL path.</p>",
+          "locationName":"streamName"
+        },
+        "TlsEncryption":{
+          "shape":"TlsEncryption",
+          "documentation":"<p>The TLS encryption settings for the output. When you specify these settings, the output uses RTMPS (RTMP over TLS) to establish a secure, encrypted connection to the destination server.</p>",
+          "locationName":"tlsEncryption"
+        }
+      },
+      "documentation":"<p>The settings for an output that pushes a stream to a destination using the RTMP (Real-Time Messaging Protocol) protocol, or RTMPS (RTMP over TLS) when TLS encryption is specified. These settings include the application and stream names, and optional TLS encryption configuration.</p>"
+    },
+    "RtmpPushRouterInputConfiguration":{
+      "type":"structure",
+      "required":[
+        "Port",
+        "NamingConfiguration"
+      ],
+      "members":{
+        "Port":{
+          "shape":"RtmpPushRouterInputConfigurationPortInteger",
+          "documentation":"<p>The port number for the RTMP protocol. The only valid value is <code>1935</code>.</p>",
+          "locationName":"port"
+        },
+        "NamingType":{
+          "shape":"RtmpPushNamingType",
+          "documentation":"<p>The naming type. If you specify it, it must match the naming configuration.</p>",
+          "locationName":"namingType"
+        },
+        "NamingConfiguration":{
+          "shape":"RtmpPushNamingConfiguration",
+          "documentation":"<p>The configuration settings for the application and stream names.</p>",
+          "locationName":"namingConfiguration"
+        }
+      },
+      "documentation":"<p>The configuration settings for a router input using the RTMP (Real-Time Messaging Protocol) protocol.</p>"
+    },
+    "RtmpPushRouterInputConfigurationPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":1935,
+      "min":1935
+    },
+    "RtmpPushRouterOutputConfiguration":{
+      "type":"structure",
+      "required":[
+        "DestinationAddress",
+        "DestinationPort",
+        "ApplicationName",
+        "StreamName"
+      ],
+      "members":{
+        "DestinationAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address or hostname of the destination RTMP server that the router output pushes the stream to. Provide only the server address; specify the application and stream names separately.</p>",
+          "locationName":"destinationAddress"
+        },
+        "DestinationPort":{
+          "shape":"RtmpPushRouterOutputConfigurationDestinationPortInteger",
+          "documentation":"<p>The TCP port on the destination RTMP server. For RTMP, valid values range from <code>1024</code> to <code>65535</code>. For RTMPS (RTMP over TLS), valid values are <code>443</code> or <code>1024</code> to <code>65535</code>. RTMP typically uses port <code>1935</code>, and RTMPS typically uses port <code>443</code>.</p>",
+          "locationName":"destinationPort"
+        },
+        "ApplicationName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP application on the destination server. Together with the stream name, the application name forms the RTMP URL path, in the pattern <code>rtmp://destinationAddress/applicationName/streamName</code>.</p>",
+          "locationName":"applicationName"
+        },
+        "StreamName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP stream that the output publishes to the destination application. The stream name forms the final segment of the RTMP URL path.</p>",
+          "locationName":"streamName"
+        },
+        "TlsEncryption":{
+          "shape":"TlsEncryption",
+          "documentation":"<p>The TLS encryption settings for the output. When you specify these settings, the output uses RTMPS (RTMP over TLS) to establish a secure, encrypted connection to the destination server.</p>",
+          "locationName":"tlsEncryption"
+        }
+      },
+      "documentation":"<p>The configuration settings for a router output that pushes a stream to a destination using the RTMP (Real-Time Messaging Protocol) protocol, or RTMPS (RTMP over TLS) when TLS encryption is specified. These settings include the destination address and port, the application and stream names, and optional TLS encryption configuration.</p>"
+    },
+    "RtmpPushRouterOutputConfigurationDestinationPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65535,
+      "min":443
+    },
+    "RtmpPushSourceSettings":{
+      "type":"structure",
+      "required":[
+        "ApplicationName",
+        "StreamName",
+        "NamingType"
+      ],
+      "members":{
+        "ApplicationName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP application. Together with the stream name, the application name forms the RTMP URL path, in the pattern <code>rtmp://ingestAddress/applicationName/streamName</code>.</p>",
+          "locationName":"applicationName"
+        },
+        "StreamName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP stream. The stream name forms the final segment of the RTMP URL path.</p>",
+          "locationName":"streamName"
+        },
+        "NamingType":{
+          "shape":"RtmpPushNamingType",
+          "documentation":"<p>The naming type that the source uses. With <code>AUTOMATIC</code> naming, MediaConnect generates the application and stream names.</p>",
+          "locationName":"namingType"
+        }
+      },
+      "documentation":"<p>The settings for the RTMP (Real-Time Messaging Protocol) source.</p>"
+    },
+    "RtmpPushStreamDetails":{
+      "type":"structure",
+      "required":[
+        "ApplicationName",
+        "StreamName"
+      ],
+      "members":{
+        "ApplicationName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP application.</p>",
+          "locationName":"applicationName"
+        },
+        "StreamName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP stream.</p>",
+          "locationName":"streamName"
+        }
+      },
+      "documentation":"<p>Configuration details for an RTMP (Real-Time Messaging Protocol) router input stream, including the application and stream names.</p>"
+    },
+    "RtmpSourceMetadataInfo":{
+      "type":"structure",
+      "required":["MediaInfo"],
+      "members":{
+        "ApplicationName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP application.</p>",
+          "locationName":"applicationName"
+        },
+        "StreamName":{
+          "shape":"String",
+          "documentation":"<p>The name of the RTMP stream.</p>",
+          "locationName":"streamName"
+        },
+        "MediaInfo":{
+          "shape":"RtmpMediaInfo",
+          "documentation":"<p>Information about the audio and video streams that are part of the RTMP source.</p>",
+          "locationName":"mediaInfo"
+        }
+      },
+      "documentation":"<p>Information about the RTMP (Real-Time Messaging Protocol) source. This includes the application name, the stream name, and metadata about the audio and video streams.</p>"
     },
     "RtpRouterInputConfiguration":{
       "type":"structure",
@@ -8496,6 +11035,64 @@
       "max":65531,
       "min":1024
     },
+    "RtpStandardDestinationEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "DestinationAddress",
+        "DestinationIngestPort",
+        "ForwardErrorCorrectionState"
+      ],
+      "members":{
+        "DestinationAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address on which the destination endpoint receives content.</p>",
+          "locationName":"destinationAddress"
+        },
+        "DestinationIngestPort":{
+          "shape":"RtpStandardDestinationEndpointConfigurationDestinationIngestPortInteger",
+          "documentation":"<p>The port on which the destination endpoint receives content. The valid range is 1024 to 65531.</p>",
+          "locationName":"destinationIngestPort"
+        },
+        "ForwardErrorCorrectionState":{
+          "shape":"ForwardErrorCorrectionState",
+          "documentation":"<p>Indicates whether forward error correction (FEC) is enabled for the destination endpoint.</p>",
+          "locationName":"forwardErrorCorrectionState"
+        }
+      },
+      "documentation":"<p>The configuration settings for a destination endpoint that uses the RTP protocol.</p>"
+    },
+    "RtpStandardDestinationEndpointConfigurationDestinationIngestPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65531,
+      "min":1024
+    },
+    "RtpStandardSourceEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "DestinationIngestPort",
+        "ForwardErrorCorrectionState"
+      ],
+      "members":{
+        "DestinationIngestPort":{
+          "shape":"RtpStandardSourceEndpointConfigurationDestinationIngestPortInteger",
+          "documentation":"<p>The port on the destination that receives the content. The valid range is 3000 to 30000.</p>",
+          "locationName":"destinationIngestPort"
+        },
+        "ForwardErrorCorrectionState":{
+          "shape":"ForwardErrorCorrectionState",
+          "documentation":"<p>Indicates whether forward error correction (FEC) is enabled for the source endpoint.</p>",
+          "locationName":"forwardErrorCorrectionState"
+        }
+      },
+      "documentation":"<p>The configuration settings for a source endpoint that uses the RTP protocol.</p>"
+    },
+    "RtpStandardSourceEndpointConfigurationDestinationIngestPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":30000,
+      "min":3000
+    },
     "ScanMode":{
       "type":"string",
       "enum":[
@@ -8527,6 +11124,23 @@
         }
       },
       "documentation":"<p>The configuration settings for transit encryption using Secrets Manager, including the secret ARN and role ARN.</p>"
+    },
+    "SecretsManagerEndpointEncryptionConfiguration":{
+      "type":"structure",
+      "required":["EncryptionSecret"],
+      "members":{
+        "EncryptionSecretType":{
+          "shape":"EndpointEncryptionSecretType",
+          "documentation":"<p>The type of secret used to encrypt the connection. Valid values include the following:</p> <ul> <li> <p> <code>AES_128_KEY</code> – A 128-bit AES encryption key.</p> </li> <li> <p> <code>AES_192_KEY</code> – A 192-bit AES encryption key.</p> </li> <li> <p> <code>AES_256_KEY</code> – A 256-bit AES encryption key.</p> </li> <li> <p> <code>SRT_PASSPHRASE</code> – An SRT passphrase.</p> </li> </ul>",
+          "locationName":"encryptionSecretType"
+        },
+        "EncryptionSecret":{
+          "shape":"EndpointEncryptionSecretConfiguration",
+          "documentation":"<p>The Secrets Manager secret that holds the key or passphrase used to encrypt the connection.</p>",
+          "locationName":"encryptionSecret"
+        }
+      },
+      "documentation":"<p>The endpoint encryption configuration for connections that use a key or passphrase that you store in Secrets Manager.</p>"
     },
     "ServiceUnavailableException":{
       "type":"structure",
@@ -8563,6 +11177,18 @@
     "SetGatewayBridgeSourceRequestBridgeArnString":{
       "type":"string",
       "pattern":"arn:.+:mediaconnect.+:bridge:.+"
+    },
+    "SetRtmpPushSourceSettings":{
+      "type":"structure",
+      "required":["NamingConfiguration"],
+      "members":{
+        "NamingConfiguration":{
+          "shape":"RtmpPushNamingConfiguration",
+          "documentation":"<p>The configuration settings for the application and stream names.</p>",
+          "locationName":"namingConfiguration"
+        }
+      },
+      "documentation":"<p>The settings for the RTMP (Real-Time Messaging Protocol) source.</p>"
     },
     "SetSourceRequest":{
       "type":"structure",
@@ -8681,6 +11307,11 @@
           "shape":"FlowTransitEncryption",
           "documentation":"<p>The decryption configuration for the flow source when router integration is enabled. Specifies how the source content should be decrypted when router integration is used.</p>",
           "locationName":"routerIntegrationTransitDecryption"
+        },
+        "RtmpPushSettings":{
+          "shape":"SetRtmpPushSourceSettings",
+          "documentation":"<p>The settings for the RTMP (Real-Time Messaging Protocol) source.</p>",
+          "locationName":"rtmpPushSettings"
         }
       },
       "documentation":"<p> The settings for the source of the flow.</p>"
@@ -8704,6 +11335,71 @@
         }
       },
       "documentation":"<p>Configures settings for the <code>SilentAudio</code> metric. </p>"
+    },
+    "SilentAudioConfiguration":{
+      "type":"structure",
+      "required":[
+        "State",
+        "ThresholdSeconds"
+      ],
+      "members":{
+        "State":{
+          "shape":"ContentQualityAnalysisState",
+          "documentation":"<p>Indicates whether silent audio detection is enabled or disabled.</p>",
+          "locationName":"state"
+        },
+        "ThresholdSeconds":{
+          "shape":"RouterCqaThresholdSeconds",
+          "documentation":"<p>The number of consecutive seconds of silence that MediaConnect must detect before it reports an issue.</p>",
+          "locationName":"thresholdSeconds"
+        }
+      },
+      "documentation":"<p>Detects silent audio in the router input's source content and reports it through a CloudWatch metric, an EventBridge event, and a router input message.</p>"
+    },
+    "SingleProgramTransportStreamPidMapConfiguration":{
+      "type":"structure",
+      "required":[
+        "Rules",
+        "DefaultAction"
+      ],
+      "members":{
+        "Rules":{
+          "shape":"PidMapRules",
+          "documentation":"<p>The ordered list of up to 32 rules that determine the action for each elementary stream. MediaConnect applies the first rule that matches.</p>",
+          "locationName":"rules"
+        },
+        "DefaultAction":{
+          "shape":"ActionString",
+          "documentation":"<p>The action to apply to an elementary stream that doesn't match any rule.</p>",
+          "locationName":"defaultAction"
+        },
+        "TransportStreamId":{
+          "shape":"TransportStreamIdConfiguration",
+          "documentation":"<p>The transport stream ID (TSID) settings for the router output. By default, the router output passes through the TSID from the source.</p>",
+          "locationName":"transportStreamId"
+        },
+        "ProgramNumber":{
+          "shape":"ProgramNumberConfiguration",
+          "documentation":"<p>The program number settings for the router output. By default, the router output passes through the program number from the source.</p>",
+          "locationName":"programNumber"
+        },
+        "ProgramMapTablePid":{
+          "shape":"ProgramMapTablePidConfiguration",
+          "documentation":"<p>The Program Map Table (PMT) PID settings for the router output. By default, the router output passes through the PMT PID from the source.</p>",
+          "locationName":"programMapTablePid"
+        },
+        "ProgramClockReferencePid":{
+          "shape":"ProgramClockReferencePidConfiguration",
+          "documentation":"<p>The Program Clock Reference (PCR) PID settings for the router output. By default, the router output passes through the PCR PID from the source.</p>",
+          "locationName":"programClockReferencePid"
+        },
+        "Auto":{
+          "shape":"AutoPidMapConfiguration",
+          "documentation":"<p>The settings for automatic Packet ID (PID) assignment. The default start PID is 512, with 32 PIDs per program.</p>",
+          "locationName":"auto"
+        }
+      },
+      "documentation":"<p>The configuration settings for remapping the identification numbers of elementary streams and program identifiers of a single-program transport stream.</p>"
     },
     "Source":{
       "type":"structure",
@@ -8754,12 +11450,12 @@
         },
         "SenderControlPort":{
           "shape":"Integer",
-          "documentation":"<p> The IP address that the flow communicates with to initiate connection with the sender.</p>",
+          "documentation":"<p> The port that the flow uses to send outbound requests to initiate connection with the sender.</p>",
           "locationName":"senderControlPort"
         },
         "SenderIpAddress":{
           "shape":"String",
-          "documentation":"<p> The port that the flow uses to send outbound requests to initiate connection with the sender.</p>",
+          "documentation":"<p> The IP address that the flow communicates with to initiate connection with the sender.</p>",
           "locationName":"senderIpAddress"
         },
         "SourceArn":{
@@ -8809,6 +11505,359 @@
         }
       },
       "documentation":"<p> The settings for the source of the flow.</p>"
+    },
+    "SourceEndpoint":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Arn",
+        "Id",
+        "Description",
+        "RegionName",
+        "CreatedAt",
+        "UpdatedAt",
+        "LifecycleManagement",
+        "Messages",
+        "SourceType",
+        "Configuration",
+        "ResourceShareOwnership",
+        "ResourceShareDetails",
+        "RegistrationState",
+        "ConnectionState",
+        "ConnectedDestinations",
+        "AssociatedResourceDetails",
+        "Tags"
+      ],
+      "members":{
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the source endpoint.</p>",
+          "locationName":"name"
+        },
+        "Arn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint.</p>",
+          "locationName":"arn"
+        },
+        "Id":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the source endpoint.</p>",
+          "locationName":"id"
+        },
+        "Description":{
+          "shape":"String",
+          "documentation":"<p>The description of the source endpoint.</p>",
+          "locationName":"description"
+        },
+        "RegionName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Amazon Web Services Region in which the source endpoint is located.</p>",
+          "locationName":"regionName"
+        },
+        "AvailabilityZone":{
+          "shape":"String",
+          "documentation":"<p>The Availability Zone in which the source endpoint is located.</p>",
+          "locationName":"availabilityZone"
+        },
+        "AvailabilityZoneId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the Availability Zone in which the source endpoint is located.</p>",
+          "locationName":"availabilityZoneId"
+        },
+        "CreatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the source endpoint was created.</p>",
+          "locationName":"createdAt"
+        },
+        "UpdatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The date and time when the source endpoint was last updated.</p>",
+          "locationName":"updatedAt"
+        },
+        "LifecycleManagement":{
+          "shape":"EndpointLifecycle",
+          "documentation":"<p>The entity that manages the lifecycle of the source endpoint.</p>",
+          "locationName":"lifecycleManagement"
+        },
+        "Messages":{
+          "shape":"SourceEndpointMessageList",
+          "documentation":"<p>The status messages for the source endpoint.</p>",
+          "locationName":"messages"
+        },
+        "SourceType":{
+          "shape":"SourceEndpointType",
+          "documentation":"<p>The type of the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>STANDARD</code> – A source endpoint that represents an external source over a standard protocol, such as RTP, RIST, or SRT.</p> </li> <li> <p> <code>ROUTER_OUTPUT</code> – A source endpoint that represents a router output.</p> </li> </ul>",
+          "locationName":"sourceType"
+        },
+        "Configuration":{
+          "shape":"SourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for the source endpoint.</p>",
+          "locationName":"configuration"
+        },
+        "ResourceShareOwnership":{
+          "shape":"ResourceShareOwnership",
+          "documentation":"<p>Indicates whether this account owns the source endpoint or consumes it from another account through RAM.</p>",
+          "locationName":"resourceShareOwnership"
+        },
+        "ResourceShareDetails":{
+          "shape":"ResourceShareDetails",
+          "locationName":"resourceShareDetails"
+        },
+        "RegistrationState":{
+          "shape":"SourceEndpointRegistrationState",
+          "documentation":"<p>The registration state of the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>REGISTERED</code> – The source endpoint is registered and ready to use.</p> </li> <li> <p> <code>REGISTERING</code> – MediaConnect is registering the source endpoint.</p> </li> <li> <p> <code>DEREGISTERING</code> – MediaConnect is deregistering the source endpoint.</p> </li> <li> <p> <code>REGISTRATION_FAILED</code> – MediaConnect couldn't register the source endpoint.</p> </li> </ul>",
+          "locationName":"registrationState"
+        },
+        "ConnectionState":{
+          "shape":"SourceEndpointConnectionState",
+          "documentation":"<p>The connection state of the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>CONNECTED</code> – The source endpoint is connected to a destination endpoint.</p> </li> <li> <p> <code>DISCONNECTED</code> – The source endpoint isn't connected to a destination endpoint.</p> </li> <li> <p> <code>CONNECTING</code> – The source endpoint is connecting to a destination endpoint.</p> </li> <li> <p> <code>DISCONNECTING</code> – The source endpoint is disconnecting from a destination endpoint.</p> </li> </ul>",
+          "locationName":"connectionState"
+        },
+        "ConnectionDetails":{
+          "shape":"SourceEndpointConnectionDetails",
+          "documentation":"<p>The connection details for the source endpoint.</p>",
+          "locationName":"connectionDetails"
+        },
+        "ConnectedDestinations":{
+          "shape":"DestinationEndpointArnList",
+          "documentation":"<p>The Amazon Resource Names (ARNs) of the destination endpoints that are connected to the source endpoint.</p>",
+          "locationName":"connectedDestinations"
+        },
+        "EncryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of encryption used for the source endpoint connection.</p>",
+          "locationName":"encryptionType"
+        },
+        "EncryptionConfiguration":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"encryptionConfiguration"
+        },
+        "AssociatedResourceDetails":{
+          "shape":"SourceEndpointAssociatedResourceDetails",
+          "documentation":"<p>The details of the resource that is associated with the source endpoint.</p>",
+          "locationName":"associatedResourceDetails"
+        },
+        "Tags":{
+          "shape":"__mapOfString",
+          "documentation":"<p>The tags associated with the source endpoint. Each tag is a key-value pair.</p>",
+          "locationName":"tags"
+        }
+      },
+      "documentation":"<p>The details of a source endpoint in MediaConnect, including its configuration, state, and connection details.</p>"
+    },
+    "SourceEndpointArn":{
+      "type":"string",
+      "max":128,
+      "min":64,
+      "pattern":"arn:(aws[a-zA-Z-]*):mediaconnect:[a-z0-9-]+:[0-9]{12}:sourceEndpoint:[a-z0-9]{12}"
+    },
+    "SourceEndpointArnList":{
+      "type":"list",
+      "member":{"shape":"SourceEndpointArn"}
+    },
+    "SourceEndpointAssociatedResourceDetails":{
+      "type":"structure",
+      "members":{
+        "Standard":{
+          "shape":"StandardSourceEndpointAssociatedResourceDetails",
+          "documentation":"<p>The associated resource details for a standard source endpoint.</p>",
+          "locationName":"standard"
+        },
+        "RouterOutput":{
+          "shape":"RouterOutputSourceEndpointAssociatedResourceDetails",
+          "documentation":"<p>The associated resource details for a source endpoint that represents a router output.</p>",
+          "locationName":"routerOutput"
+        }
+      },
+      "documentation":"<p>The details of the resource that is associated with a source endpoint. This is a union type, so exactly one of its members is set, depending on the type of the source endpoint.</p>",
+      "union":true
+    },
+    "SourceEndpointConfiguration":{
+      "type":"structure",
+      "members":{
+        "Standard":{
+          "shape":"StandardSourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a standard source endpoint, which represents an external source.</p>",
+          "locationName":"standard"
+        },
+        "RouterOutput":{
+          "shape":"RouterOutputSourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a source endpoint that represents a router output.</p>",
+          "locationName":"routerOutput"
+        }
+      },
+      "documentation":"<p>The configuration settings for a source endpoint. This is a union type, so exactly one of its members is set, depending on the type of the source endpoint.</p>",
+      "union":true
+    },
+    "SourceEndpointConnectionDetails":{
+      "type":"structure",
+      "members":{
+        "Standard":{
+          "shape":"StandardSourceEndpointConnectionDetails",
+          "documentation":"<p>The connection details for a standard source endpoint.</p>",
+          "locationName":"standard"
+        },
+        "RouterOutput":{
+          "shape":"RouterOutputSourceEndpointConnectionDetails",
+          "documentation":"<p>The connection details for a source endpoint that represents a router output.</p>",
+          "locationName":"routerOutput"
+        }
+      },
+      "documentation":"<p>The connection details for a source endpoint. After the source endpoint connects to a destination endpoint, MediaConnect populates these details to describe the connected destination and how the source delivers content to it. This is a union type, so exactly one of its members is set, depending on the source endpoint type.</p>",
+      "union":true
+    },
+    "SourceEndpointConnectionState":{
+      "type":"string",
+      "enum":[
+        "CONNECTED",
+        "DISCONNECTED",
+        "CONNECTING",
+        "DISCONNECTING"
+      ]
+    },
+    "SourceEndpointFilter":{
+      "type":"structure",
+      "members":{
+        "RegionNames":{
+          "shape":"StringList",
+          "documentation":"<p>Filters the results to source endpoints in the specified Amazon Web Services Regions.</p>",
+          "locationName":"regionNames"
+        },
+        "SourceTypes":{
+          "shape":"SourceEndpointTypeList",
+          "documentation":"<p>Filters the results to source endpoints of the specified types.</p>",
+          "locationName":"sourceTypes"
+        },
+        "NameContains":{
+          "shape":"StringList",
+          "documentation":"<p>Filters the results to source endpoints whose names contain the specified strings.</p>",
+          "locationName":"nameContains"
+        }
+      },
+      "documentation":"<p>A filter to apply when listing source endpoints. This is a union type, so exactly one of its members is set.</p>",
+      "union":true
+    },
+    "SourceEndpointFilterList":{
+      "type":"list",
+      "member":{"shape":"SourceEndpointFilter"}
+    },
+    "SourceEndpointList":{
+      "type":"list",
+      "member":{"shape":"SourceEndpoint"}
+    },
+    "SourceEndpointMessage":{
+      "type":"structure",
+      "required":[
+        "Code",
+        "Message"
+      ],
+      "members":{
+        "Code":{
+          "shape":"String",
+          "documentation":"<p>The message code.</p>",
+          "locationName":"code"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>The message text.</p>",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>A status message for a source endpoint.</p>"
+    },
+    "SourceEndpointMessageList":{
+      "type":"list",
+      "member":{"shape":"SourceEndpointMessage"}
+    },
+    "SourceEndpointNetworkingType":{
+      "type":"string",
+      "enum":[
+        "PUBLIC",
+        "VPC"
+      ]
+    },
+    "SourceEndpointProtocol":{
+      "type":"string",
+      "enum":[
+        "RTP",
+        "RIST",
+        "SRT_CALLER",
+        "SRT_LISTENER"
+      ]
+    },
+    "SourceEndpointRegistrationState":{
+      "type":"string",
+      "enum":[
+        "REGISTERED",
+        "REGISTERING",
+        "DEREGISTERING",
+        "REGISTRATION_FAILED"
+      ]
+    },
+    "SourceEndpointRouterOutputConfiguration":{
+      "type":"structure",
+      "required":[
+        "EndpointLifecycleManagement",
+        "DestinationTransitEncryption"
+      ],
+      "members":{
+        "EndpointLifecycleManagement":{
+          "shape":"EndpointLifecycle",
+          "documentation":"<p>The entity that manages the lifecycle of the associated source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>MANAGED</code> – MediaConnect manages the lifecycle of the associated source endpoint.</p> </li> <li> <p> <code>UNMANAGED</code> – You manage the lifecycle of the associated source endpoint.</p> </li> </ul>",
+          "locationName":"endpointLifecycleManagement"
+        },
+        "DestinationTransitEncryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of transit encryption applied to the destination content that this router output sends. Valid values include the following:</p> <ul> <li> <p> <code>SECRETS_MANAGER</code> – The encryption key or passphrase is stored in Secrets Manager.</p> </li> <li> <p> <code>AUTOMATIC</code> – MediaConnect determines the encryption key when the endpoint connects.</p> </li> </ul>",
+          "locationName":"destinationTransitEncryptionType"
+        },
+        "DestinationTransitEncryption":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"destinationTransitEncryption"
+        }
+      },
+      "documentation":"<p>Configuration settings for a router output that is represented by a source endpoint.</p>"
+    },
+    "SourceEndpointRouterOutputStreamDetails":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Configuration details for a router output stream that is represented by a source endpoint.</p>"
+    },
+    "SourceEndpointServiceQuotaExceededException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"String",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>The request would cause you to exceed a service quota for source endpoints. Delete unused source endpoints or request a quota increase, then try your request again.</p>",
+      "error":{
+        "httpStatusCode":420,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "SourceEndpointType":{
+      "type":"string",
+      "enum":[
+        "STANDARD",
+        "ROUTER_OUTPUT"
+      ]
+    },
+    "SourceEndpointTypeList":{
+      "type":"list",
+      "member":{"shape":"SourceEndpointType"}
+    },
+    "SourceMediaStreamType":{
+      "type":"string",
+      "enum":[
+        "VIDEO",
+        "AUDIO",
+        "DATA",
+        "UNKNOWN"
+      ]
     },
     "SourcePriority":{
       "type":"structure",
@@ -8924,6 +11973,78 @@
       "max":10000,
       "min":10
     },
+    "SrtCallerStandardDestinationEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "SourceListenerPort",
+        "MinimumLatencyMilliseconds"
+      ],
+      "members":{
+        "SourceListenerPort":{
+          "shape":"SrtCallerStandardDestinationEndpointConfigurationSourceListenerPortInteger",
+          "documentation":"<p>The port on which the source listens for the connection. The valid range is 3000 to 30000.</p>",
+          "locationName":"sourceListenerPort"
+        },
+        "MinimumLatencyMilliseconds":{
+          "shape":"SrtCallerStandardDestinationEndpointConfigurationMinimumLatencyMillisecondsLong",
+          "documentation":"<p>The minimum latency, in milliseconds, for the SRT connection. The valid range is 10 to 10000.</p>",
+          "locationName":"minimumLatencyMilliseconds"
+        },
+        "EncryptionPassphrase":{
+          "shape":"EndpointEncryptionSecretConfiguration",
+          "locationName":"encryptionPassphrase"
+        }
+      },
+      "documentation":"<p>The configuration settings for a destination endpoint that uses SRT in caller mode.</p>"
+    },
+    "SrtCallerStandardDestinationEndpointConfigurationMinimumLatencyMillisecondsLong":{
+      "type":"long",
+      "box":true,
+      "max":10000,
+      "min":10
+    },
+    "SrtCallerStandardDestinationEndpointConfigurationSourceListenerPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":30000,
+      "min":3000
+    },
+    "SrtCallerStandardSourceEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "DestinationIngestPort",
+        "MinimumLatencyMilliseconds"
+      ],
+      "members":{
+        "DestinationIngestPort":{
+          "shape":"SrtCallerStandardSourceEndpointConfigurationDestinationIngestPortInteger",
+          "documentation":"<p>The port on which the destination listens for the connection. The valid range is 3000 to 30000.</p>",
+          "locationName":"destinationIngestPort"
+        },
+        "MinimumLatencyMilliseconds":{
+          "shape":"SrtCallerStandardSourceEndpointConfigurationMinimumLatencyMillisecondsLong",
+          "documentation":"<p>The minimum latency, in milliseconds, for the SRT connection. The valid range is 10 to 10000.</p>",
+          "locationName":"minimumLatencyMilliseconds"
+        },
+        "EncryptionPassphrase":{
+          "shape":"EndpointEncryptionSecretConfiguration",
+          "locationName":"encryptionPassphrase"
+        }
+      },
+      "documentation":"<p>The configuration settings for a source endpoint that uses SRT in caller mode.</p>"
+    },
+    "SrtCallerStandardSourceEndpointConfigurationDestinationIngestPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":30000,
+      "min":3000
+    },
+    "SrtCallerStandardSourceEndpointConfigurationMinimumLatencyMillisecondsLong":{
+      "type":"long",
+      "box":true,
+      "max":10000,
+      "min":10
+    },
     "SrtDecryptionConfiguration":{
       "type":"structure",
       "required":["EncryptionKey"],
@@ -9022,6 +12143,221 @@
       "max":30000,
       "min":3000
     },
+    "SrtListenerStandardDestinationEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "DestinationAddress",
+        "DestinationIngestPort",
+        "MinimumLatencyMilliseconds"
+      ],
+      "members":{
+        "DestinationAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address on which the destination endpoint listens for incoming connections.</p>",
+          "locationName":"destinationAddress"
+        },
+        "DestinationIngestPort":{
+          "shape":"SrtListenerStandardDestinationEndpointConfigurationDestinationIngestPortInteger",
+          "documentation":"<p>The port on which the destination endpoint listens for incoming connections. The valid range is 0 to 65531.</p>",
+          "locationName":"destinationIngestPort"
+        },
+        "MinimumLatencyMilliseconds":{
+          "shape":"SrtListenerStandardDestinationEndpointConfigurationMinimumLatencyMillisecondsLong",
+          "documentation":"<p>The minimum latency, in milliseconds, for the SRT connection. The valid range is 10 to 10000.</p>",
+          "locationName":"minimumLatencyMilliseconds"
+        },
+        "StreamId":{
+          "shape":"String",
+          "documentation":"<p>The stream ID that identifies the content for the SRT connection.</p>",
+          "locationName":"streamId"
+        },
+        "EncryptionPassphrase":{
+          "shape":"EndpointEncryptionSecretConfiguration",
+          "locationName":"encryptionPassphrase"
+        }
+      },
+      "documentation":"<p>The configuration settings for a destination endpoint that uses SRT in listener mode.</p>"
+    },
+    "SrtListenerStandardDestinationEndpointConfigurationDestinationIngestPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65531,
+      "min":0
+    },
+    "SrtListenerStandardDestinationEndpointConfigurationMinimumLatencyMillisecondsLong":{
+      "type":"long",
+      "box":true,
+      "max":10000,
+      "min":10
+    },
+    "SrtListenerStandardSourceEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "SourceListenerPort",
+        "SourceAddress",
+        "MinimumLatencyMilliseconds"
+      ],
+      "members":{
+        "SourceListenerPort":{
+          "shape":"SrtListenerStandardSourceEndpointConfigurationSourceListenerPortInteger",
+          "documentation":"<p>The port that the source endpoint listens on for incoming connections. The valid range is 1024 to 65535.</p>",
+          "locationName":"sourceListenerPort"
+        },
+        "SourceAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address that the source endpoint listens on for incoming connections.</p>",
+          "locationName":"sourceAddress"
+        },
+        "MinimumLatencyMilliseconds":{
+          "shape":"SrtListenerStandardSourceEndpointConfigurationMinimumLatencyMillisecondsLong",
+          "documentation":"<p>The minimum latency, in milliseconds, for the SRT connection. The valid range is 10 to 10000.</p>",
+          "locationName":"minimumLatencyMilliseconds"
+        },
+        "StreamId":{
+          "shape":"String",
+          "documentation":"<p>The stream ID that identifies the content for the SRT connection.</p>",
+          "locationName":"streamId"
+        },
+        "EncryptionPassphrase":{
+          "shape":"EndpointEncryptionSecretConfiguration",
+          "locationName":"encryptionPassphrase"
+        }
+      },
+      "documentation":"<p>The configuration settings for a source endpoint that uses SRT in listener mode.</p>"
+    },
+    "SrtListenerStandardSourceEndpointConfigurationMinimumLatencyMillisecondsLong":{
+      "type":"long",
+      "box":true,
+      "max":10000,
+      "min":10
+    },
+    "SrtListenerStandardSourceEndpointConfigurationSourceListenerPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65535,
+      "min":1024
+    },
+    "StandardDestinationEndpointAssociatedResourceDetails":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The associated resource details for a standard destination endpoint. This type does not require any additional settings.</p>"
+    },
+    "StandardDestinationEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "DestinationNetworkingConfiguration",
+        "ProtocolConfiguration"
+      ],
+      "members":{
+        "Name":{
+          "shape":"StandardDestinationEndpointConfigurationNameString",
+          "documentation":"<p>The name of the destination endpoint.</p>",
+          "locationName":"name"
+        },
+        "DestinationNetworkingConfiguration":{
+          "shape":"StandardDestinationEndpointNetworkingConfiguration",
+          "documentation":"<p>The networking configuration for the destination endpoint, which determines whether it is publicly accessible or in a virtual private cloud (VPC).</p>",
+          "locationName":"destinationNetworkingConfiguration"
+        },
+        "ProtocolConfiguration":{
+          "shape":"StandardDestinationEndpointProtocolConfiguration",
+          "documentation":"<p>The protocol configuration for the destination endpoint.</p>",
+          "locationName":"protocolConfiguration"
+        },
+        "DestinationNetworkingType":{
+          "shape":"DestinationEndpointNetworkingType",
+          "documentation":"<p>The networking type of the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>PUBLIC</code> – The destination endpoint is publicly accessible.</p> </li> <li> <p> <code>VPC</code> – The destination endpoint is in a virtual private cloud (VPC).</p> </li> </ul>",
+          "locationName":"destinationNetworkingType"
+        },
+        "Protocol":{
+          "shape":"DestinationEndpointProtocol",
+          "documentation":"<p>The protocol used by the destination endpoint. Valid values include the following:</p> <ul> <li> <p> <code>RTP</code> – Real-time Transport Protocol.</p> </li> <li> <p> <code>RIST</code> – Reliable Internet Stream Transport.</p> </li> <li> <p> <code>SRT_CALLER</code> – Secure Reliable Transport (SRT) in caller mode.</p> </li> <li> <p> <code>SRT_LISTENER</code> – Secure Reliable Transport (SRT) in listener mode.</p> </li> </ul>",
+          "locationName":"protocol"
+        }
+      },
+      "documentation":"<p>The configuration settings for a standard destination endpoint.</p>"
+    },
+    "StandardDestinationEndpointConfigurationNameString":{
+      "type":"string",
+      "max":164,
+      "min":1,
+      "pattern":"[a-zA-Z0-9]([a-zA-Z0-9\\-_]*[a-zA-Z0-9])?"
+    },
+    "StandardDestinationEndpointConnectionDetails":{
+      "type":"structure",
+      "members":{
+        "SourceIpAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address of the source that is connected to the destination endpoint.</p>",
+          "locationName":"sourceIpAddress"
+        },
+        "SourceListenerPort":{
+          "shape":"Integer",
+          "documentation":"<p>The port on which the source listens for the connection.</p>",
+          "locationName":"sourceListenerPort"
+        },
+        "SourceEncryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of encryption that the source uses for the connection.</p>",
+          "locationName":"sourceEncryptionType"
+        },
+        "SourceEncryptionConfiguration":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"sourceEncryptionConfiguration"
+        },
+        "SourceEndpointType":{
+          "shape":"SourceEndpointType",
+          "documentation":"<p>The type of the connected source endpoint.</p>",
+          "locationName":"sourceEndpointType"
+        }
+      },
+      "documentation":"<p>The connection details for a standard destination endpoint.</p>"
+    },
+    "StandardDestinationEndpointNetworkingConfiguration":{
+      "type":"structure",
+      "members":{
+        "Public":{
+          "shape":"PublicDestinationEndpointNetworkingConfiguration",
+          "documentation":"<p>The configuration for a publicly accessible destination endpoint.</p>",
+          "locationName":"public"
+        },
+        "Vpc":{
+          "shape":"VpcDestinationEndpointNetworkingConfiguration",
+          "documentation":"<p>The configuration for a destination endpoint in a virtual private cloud (VPC).</p>",
+          "locationName":"vpc"
+        }
+      },
+      "documentation":"<p>The networking configuration for a standard destination endpoint. This is a union type, so exactly one of its members is set: <code>public</code> for a publicly accessible endpoint, or <code>vpc</code> for an endpoint in a virtual private cloud (VPC).</p>",
+      "union":true
+    },
+    "StandardDestinationEndpointProtocolConfiguration":{
+      "type":"structure",
+      "members":{
+        "Rist":{
+          "shape":"RistStandardDestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a destination endpoint that uses the RIST protocol.</p>",
+          "locationName":"rist"
+        },
+        "SrtListener":{
+          "shape":"SrtListenerStandardDestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a destination endpoint that uses SRT in listener mode.</p>",
+          "locationName":"srtListener"
+        },
+        "SrtCaller":{
+          "shape":"SrtCallerStandardDestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a destination endpoint that uses SRT in caller mode.</p>",
+          "locationName":"srtCaller"
+        },
+        "Rtp":{
+          "shape":"RtpStandardDestinationEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a destination endpoint that uses the RTP protocol.</p>",
+          "locationName":"rtp"
+        }
+      },
+      "documentation":"<p>The protocol configuration for a standard destination endpoint. This is a union type, so exactly one of its members is set, depending on the protocol that the destination endpoint uses.</p>",
+      "union":true
+    },
     "StandardRouterInputConfiguration":{
       "type":"structure",
       "required":[
@@ -9054,6 +12390,11 @@
           "shape":"String",
           "documentation":"<p>The source IP address for the standard router input stream.</p>",
           "locationName":"sourceIpAddress"
+        },
+        "RtmpPush":{
+          "shape":"RtmpPushStreamDetails",
+          "documentation":"<p>The RTMP stream details for the standard router input stream, including the application and stream names.</p>",
+          "locationName":"rtmpPush"
         }
       },
       "documentation":"<p>Configuration details for a standard router input stream type.</p>"
@@ -9093,6 +12434,127 @@
         }
       },
       "documentation":"<p>Configuration details for a standard router output stream type. Contains information about the destination IP address and connection state for basic output routing.</p>"
+    },
+    "StandardSourceEndpointAssociatedResourceDetails":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The associated resource details for a standard source endpoint. This type does not require any additional settings.</p>"
+    },
+    "StandardSourceEndpointConfiguration":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "SourceNetworkingConfiguration",
+        "ProtocolConfiguration"
+      ],
+      "members":{
+        "Name":{
+          "shape":"StandardSourceEndpointConfigurationNameString",
+          "documentation":"<p>The name of the source endpoint.</p>",
+          "locationName":"name"
+        },
+        "SourceNetworkingConfiguration":{
+          "shape":"StandardSourceEndpointNetworkingConfiguration",
+          "documentation":"<p>The networking configuration for the source endpoint, which determines whether it is publicly accessible or in a virtual private cloud (VPC).</p>",
+          "locationName":"sourceNetworkingConfiguration"
+        },
+        "ProtocolConfiguration":{
+          "shape":"StandardSourceEndpointProtocolConfiguration",
+          "documentation":"<p>The protocol configuration for the source endpoint.</p>",
+          "locationName":"protocolConfiguration"
+        },
+        "SourceNetworkingType":{
+          "shape":"SourceEndpointNetworkingType",
+          "documentation":"<p>The networking type of the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>PUBLIC</code> – The source endpoint is publicly accessible.</p> </li> <li> <p> <code>VPC</code> – The source endpoint is in a virtual private cloud (VPC).</p> </li> </ul>",
+          "locationName":"sourceNetworkingType"
+        },
+        "Protocol":{
+          "shape":"SourceEndpointProtocol",
+          "documentation":"<p>The protocol used by the source endpoint. Valid values include the following:</p> <ul> <li> <p> <code>RTP</code> – Real-time Transport Protocol.</p> </li> <li> <p> <code>RIST</code> – Reliable Internet Stream Transport.</p> </li> <li> <p> <code>SRT_CALLER</code> – Secure Reliable Transport (SRT) in caller mode.</p> </li> <li> <p> <code>SRT_LISTENER</code> – Secure Reliable Transport (SRT) in listener mode.</p> </li> </ul>",
+          "locationName":"protocol"
+        }
+      },
+      "documentation":"<p>The configuration settings for a standard source endpoint.</p>"
+    },
+    "StandardSourceEndpointConfigurationNameString":{
+      "type":"string",
+      "max":164,
+      "min":1,
+      "pattern":"[a-zA-Z0-9]([a-zA-Z0-9\\-_]*[a-zA-Z0-9])?"
+    },
+    "StandardSourceEndpointConnectionDetails":{
+      "type":"structure",
+      "members":{
+        "DestinationIpAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address of the destination that receives the content.</p>",
+          "locationName":"destinationIpAddress"
+        },
+        "DestinationIngestPort":{
+          "shape":"Integer",
+          "documentation":"<p>The port on the destination that receives the content.</p>",
+          "locationName":"destinationIngestPort"
+        },
+        "DestinationDecryptionType":{
+          "shape":"EndpointEncryptionType",
+          "documentation":"<p>The type of decryption that the destination uses for the connection.</p>",
+          "locationName":"destinationDecryptionType"
+        },
+        "DestinationDecryptionConfiguration":{
+          "shape":"EndpointEncryptionConfiguration",
+          "locationName":"destinationDecryptionConfiguration"
+        },
+        "DestinationEndpointType":{
+          "shape":"DestinationEndpointType",
+          "documentation":"<p>The type of the connected destination endpoint.</p>",
+          "locationName":"destinationEndpointType"
+        }
+      },
+      "documentation":"<p>The connection details for a standard source endpoint.</p>"
+    },
+    "StandardSourceEndpointNetworkingConfiguration":{
+      "type":"structure",
+      "members":{
+        "Public":{
+          "shape":"PublicSourceEndpointNetworkingConfiguration",
+          "documentation":"<p>The configuration for a publicly accessible source endpoint.</p>",
+          "locationName":"public"
+        },
+        "Vpc":{
+          "shape":"VpcSourceEndpointNetworkingConfiguration",
+          "documentation":"<p>The configuration for a source endpoint in a virtual private cloud (VPC).</p>",
+          "locationName":"vpc"
+        }
+      },
+      "documentation":"<p>The networking configuration for a standard source endpoint. This is a union type, so exactly one of its members is set: <code>public</code> for a publicly accessible endpoint, or <code>vpc</code> for an endpoint in a virtual private cloud (VPC).</p>",
+      "union":true
+    },
+    "StandardSourceEndpointProtocolConfiguration":{
+      "type":"structure",
+      "members":{
+        "Rist":{
+          "shape":"RistStandardSourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a source endpoint that uses the RIST protocol.</p>",
+          "locationName":"rist"
+        },
+        "SrtListener":{
+          "shape":"SrtListenerStandardSourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a source endpoint that uses SRT in listener mode.</p>",
+          "locationName":"srtListener"
+        },
+        "SrtCaller":{
+          "shape":"SrtCallerStandardSourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a source endpoint that uses SRT in caller mode.</p>",
+          "locationName":"srtCaller"
+        },
+        "Rtp":{
+          "shape":"RtpStandardSourceEndpointConfiguration",
+          "documentation":"<p>The configuration settings for a source endpoint that uses the RTP protocol.</p>",
+          "locationName":"rtp"
+        }
+      },
+      "documentation":"<p>The protocol configuration for a standard source endpoint. This is a union type, so exactly one of its members is set, depending on the protocol that the source endpoint uses.</p>",
+      "union":true
     },
     "StartFlowRequest":{
       "type":"structure",
@@ -9504,6 +12966,39 @@
         "DISABLED"
       ]
     },
+    "TlsEncryption":{
+      "type":"structure",
+      "required":["EncryptionConfiguration"],
+      "members":{
+        "EncryptionType":{
+          "shape":"TlsEncryptionType",
+          "documentation":"<p>The type of TLS encryption to use for the connection.</p>",
+          "locationName":"encryptionType"
+        },
+        "EncryptionConfiguration":{
+          "shape":"TlsEncryptionConfiguration",
+          "documentation":"<p>The configuration settings for the specified TLS encryption type.</p>",
+          "locationName":"encryptionConfiguration"
+        }
+      },
+      "documentation":"<p>The Transport Layer Security (TLS) encryption settings used to establish a secure connection to a destination.</p>"
+    },
+    "TlsEncryptionConfiguration":{
+      "type":"structure",
+      "members":{
+        "Public":{
+          "shape":"PublicTlsEncryptionConfiguration",
+          "documentation":"<p>The TLS encryption configuration that validates the destination by using a publicly trusted certificate authority.</p>",
+          "locationName":"public"
+        }
+      },
+      "documentation":"<p>The configuration settings for TLS encryption.</p>",
+      "union":true
+    },
+    "TlsEncryptionType":{
+      "type":"string",
+      "enum":["PUBLIC"]
+    },
     "TooManyRequestsException":{
       "type":"structure",
       "required":["Message"],
@@ -9604,6 +13099,26 @@
           "shape":"NdiSourceSettings",
           "documentation":"<p> The settings for the NDI source. This includes the exact name of the upstream NDI sender that you want to connect to your source. </p>",
           "locationName":"ndiSourceSettings"
+        },
+        "NdiOutputTimecodeSource":{
+          "shape":"NdiOutputTimecodeSource",
+          "documentation":"<p>The timecode source for NDI output frames. For NDI outputs, this field is always present and defaults to <code>EMBEDDED_TIMECODE</code>.</p> <ul> <li> <p> <code>EMBEDDED_TIMECODE</code> - Preserves timecodes from the input transport stream. The timecodes must be embedded in the video stream as SEI timing messages. If no embedded timecode is detected, MediaConnect uses the UTC system time instead.</p> </li> <li> <p> <code>UTC_SYSTEM_TIME</code> - Generates timecodes based on the system clock time when each frame is sent.</p> </li> </ul>",
+          "locationName":"ndiOutputTimecodeSource"
+        },
+        "NdiAudioReferenceLevel":{
+          "shape":"NdiAudioReferenceLevel",
+          "documentation":"<p>The audio reference level of the NDI receiver, in decibels relative to full scale (dBFS). Common values are <code>-20</code> (NDI and SMPTE) and <code>-18</code> (EBU). For NDI outputs, this field is always present and defaults to <code>-20</code>.</p>",
+          "locationName":"ndiAudioReferenceLevel"
+        },
+        "RtmpPushSourceSettings":{
+          "shape":"RtmpPushSourceSettings",
+          "documentation":"<p>The settings for the RTMP (Real-Time Messaging Protocol) source.</p>",
+          "locationName":"rtmpPushSourceSettings"
+        },
+        "RtmpPushOutputSettings":{
+          "shape":"RtmpPushOutputSettings",
+          "documentation":"<p>The settings for an output that pushes a stream to a destination using the RTMP (Real-Time Messaging Protocol) protocol, or RTMPS (RTMP over TLS) when TLS encryption is specified.</p>",
+          "locationName":"rtmpPushOutputSettings"
         }
       },
       "documentation":"<p> Attributes related to the transport stream that are used in a source or output.</p>"
@@ -9616,6 +13131,11 @@
           "shape":"__listOfTransportStreamProgram",
           "documentation":"<p> The list of transport stream programs in the current flow's source.</p>",
           "locationName":"programs"
+        },
+        "TsId":{
+          "shape":"Integer",
+          "documentation":"<p>The transport stream ID (TSID) of the source, from the Program Association Table (PAT).</p>",
+          "locationName":"tsId"
         }
       },
       "documentation":"<p> The metadata of the transport stream in the current flow's source.</p>"
@@ -9636,6 +13156,11 @@
           "shape":"String",
           "documentation":"<p> The codec used by the stream.</p>",
           "locationName":"codec"
+        },
+        "Color":{
+          "shape":"ColorInformation",
+          "documentation":"<p>The color signaling of the video stream.</p>",
+          "locationName":"color"
         },
         "FrameRate":{
           "shape":"String",
@@ -9662,13 +13187,46 @@
           "documentation":"<p> The sample bit size used by the audio stream.</p>",
           "locationName":"sampleSize"
         },
+        "ScanMode":{
+          "shape":"ScanMode",
+          "documentation":"<p>The scan mode used by the video stream.</p>",
+          "locationName":"scanMode"
+        },
         "StreamType":{
           "shape":"String",
           "documentation":"<p> The Stream Type as it is reported in the Program Map Table.</p>",
           "locationName":"streamType"
+        },
+        "Language":{
+          "shape":"String",
+          "documentation":"<p>The language of the elementary stream.</p>",
+          "locationName":"language"
         }
       },
       "documentation":"<p> The metadata of an elementary transport stream.</p>"
+    },
+    "TransportStreamIdConfiguration":{
+      "type":"structure",
+      "members":{
+        "Passthrough":{
+          "shape":"Passthrough",
+          "documentation":"<p>The TSID configuration that passes through the TSID from the source.</p>",
+          "locationName":"passthrough"
+        },
+        "Set":{
+          "shape":"TransportStreamIdConfigurationSetInteger",
+          "documentation":"<p>The TSID to use for the router output.</p>",
+          "locationName":"set"
+        }
+      },
+      "documentation":"<p>The configuration settings for the transport stream ID (TSID).</p>",
+      "union":true
+    },
+    "TransportStreamIdConfigurationSetInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65535,
+      "min":0
     },
     "TransportStreamProgram":{
       "type":"structure",
@@ -10006,6 +13564,45 @@
         }
       }
     },
+    "UpdateDestinationEndpointRequest":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"DestinationEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the destination endpoint to update.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        },
+        "Description":{
+          "shape":"UpdateDestinationEndpointRequestDescriptionString",
+          "documentation":"<p>A description to help you identify the destination endpoint.</p>",
+          "locationName":"description"
+        },
+        "Configuration":{
+          "shape":"DestinationEndpointConfiguration",
+          "documentation":"<p>The updated configuration settings for the destination endpoint.</p>",
+          "locationName":"configuration"
+        }
+      }
+    },
+    "UpdateDestinationEndpointRequestDescriptionString":{
+      "type":"string",
+      "max":1000,
+      "min":0,
+      "pattern":"[ a-zA-Z_0-9\\-.',@:;\\(\\)]*"
+    },
+    "UpdateDestinationEndpointResponse":{
+      "type":"structure",
+      "required":["DestinationEndpoint"],
+      "members":{
+        "DestinationEndpoint":{
+          "shape":"DestinationEndpoint",
+          "documentation":"<p>The details of the updated destination endpoint.</p>",
+          "locationName":"destinationEndpoint"
+        }
+      }
+    },
     "UpdateEgressGatewayBridgeRequest":{
       "type":"structure",
       "members":{
@@ -10340,6 +13937,21 @@
         "RouterIntegrationTransitEncryption":{
           "shape":"FlowTransitEncryption",
           "locationName":"routerIntegrationTransitEncryption"
+        },
+        "NdiOutputTimecodeSource":{
+          "shape":"NdiOutputTimecodeSource",
+          "documentation":"<p>Controls how MediaConnect generates timecodes for NDI output frames. If you don't specify this field, MediaConnect leaves the value unchanged.</p> <ul> <li> <p> <code>EMBEDDED_TIMECODE</code> - Preserves timecodes from the input transport stream. The timecodes must be embedded in the video stream as SEI timing messages. If no embedded timecode is detected, MediaConnect uses the UTC system time instead.</p> </li> <li> <p> <code>UTC_SYSTEM_TIME</code> - Generates timecodes based on the system clock time when each frame is sent.</p> </li> </ul>",
+          "locationName":"ndiOutputTimecodeSource"
+        },
+        "NdiAudioReferenceLevel":{
+          "shape":"NdiAudioReferenceLevel",
+          "documentation":"<p>The audio reference level of the NDI receiver, in decibels relative to full scale (dBFS). Common values are <code>-20</code> (NDI and SMPTE) and <code>-18</code> (EBU). If you don't specify this field, MediaConnect leaves the value unchanged.</p>",
+          "locationName":"ndiAudioReferenceLevel"
+        },
+        "RtmpPushSettings":{
+          "shape":"RtmpPushOutputSettings",
+          "documentation":"<p>The settings for an output that pushes a stream to a destination using the RTMP (Real-Time Messaging Protocol) protocol, or RTMPS (RTMP over TLS) when TLS encryption is specified.</p>",
+          "locationName":"rtmpPushSettings"
         }
       }
     },
@@ -10544,6 +14156,11 @@
           "shape":"FlowTransitEncryption",
           "documentation":"<p>The encryption configuration for the flow source when router integration is enabled.</p>",
           "locationName":"routerIntegrationTransitDecryption"
+        },
+        "RtmpPushSettings":{
+          "shape":"SetRtmpPushSourceSettings",
+          "documentation":"<p>The settings for the RTMP (Real-Time Messaging Protocol) source.</p>",
+          "locationName":"rtmpPushSettings"
         }
       }
     },
@@ -10699,7 +14316,7 @@
         },
         "Tier":{
           "shape":"RouterInputTier",
-          "documentation":"<p>The updated tier level for the router input.</p>",
+          "documentation":"<p>The updated tier level for the router input. The tier sets the maximum bitrate, in Mbps, for the router input. Valid values include the following:</p> <ul> <li> <p> <code>INPUT_20</code> – 20 Mbps</p> </li> <li> <p> <code>INPUT_50</code> – 50 Mbps</p> </li> <li> <p> <code>INPUT_100</code> – 100 Mbps</p> </li> <li> <p> <code>INPUT_250</code> – 250 Mbps</p> </li> <li> <p> <code>INPUT_500</code> – 500 Mbps</p> </li> </ul> <p>The 250 Mbps and 500 Mbps tiers are high-bitrate tiers that support TR-07 (JPEG XS) workflows.</p>",
           "locationName":"tier"
         },
         "TransitEncryption":{
@@ -10711,6 +14328,11 @@
           "shape":"MaintenanceConfiguration",
           "documentation":"<p>The updated maintenance configuration settings for the router input, including any changes to preferred maintenance windows and schedules.</p>",
           "locationName":"maintenanceConfiguration"
+        },
+        "ContentQualityAnalysisConfiguration":{
+          "shape":"RouterContentQualityAnalysisConfiguration",
+          "documentation":"<p>The content quality analysis configuration for the router input.</p>",
+          "locationName":"contentQualityAnalysisConfiguration"
         }
       }
     },
@@ -10755,7 +14377,8 @@
     "UpdateRouterNetworkInterfaceRequestNameString":{
       "type":"string",
       "max":128,
-      "min":1
+      "min":1,
+      "pattern":"[a-zA-Z0-9]([a-zA-Z0-9\\-_]*[a-zA-Z0-9])?"
     },
     "UpdateRouterNetworkInterfaceResponse":{
       "type":"structure",
@@ -10800,13 +14423,23 @@
         },
         "Tier":{
           "shape":"RouterOutputTier",
-          "documentation":"<p>The updated tier level for the router output.</p>",
+          "documentation":"<p>The updated tier level for the router output. The tier sets the maximum bitrate, in Mbps, for the router output. Valid values include the following:</p> <ul> <li> <p> <code>OUTPUT_20</code> – 20 Mbps</p> </li> <li> <p> <code>OUTPUT_50</code> – 50 Mbps</p> </li> <li> <p> <code>OUTPUT_100</code> – 100 Mbps</p> </li> <li> <p> <code>OUTPUT_250</code> – 250 Mbps</p> </li> <li> <p> <code>OUTPUT_500</code> – 500 Mbps</p> </li> </ul> <p>The 250 Mbps and 500 Mbps tiers are high-bitrate tiers that support TR-07 (JPEG XS) workflows.</p>",
           "locationName":"tier"
         },
         "MaintenanceConfiguration":{
           "shape":"MaintenanceConfiguration",
           "documentation":"<p>The updated maintenance configuration settings for the router output, including any changes to preferred maintenance windows and schedules.</p>",
           "locationName":"maintenanceConfiguration"
+        },
+        "FabricConfiguration":{
+          "shape":"FabricConfiguration",
+          "documentation":"<p>The updated fabric configuration settings for the router output. You cannot update the fabric configuration while the output has an active route. You must unroute the output before updating the fabric configuration.</p>",
+          "locationName":"fabricConfiguration"
+        },
+        "Processors":{
+          "shape":"RouterOutputProcessors",
+          "documentation":"<p>The updated processor settings for the router output. When you update the processors, include every setting that you want to keep. MediaConnect resets the settings that you don't specify to their defaults.</p>",
+          "locationName":"processors"
         }
       }
     },
@@ -10826,6 +14459,79 @@
         }
       }
     },
+    "UpdateSourceEndpointRequest":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"SourceEndpointArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source endpoint to update.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        },
+        "Description":{
+          "shape":"UpdateSourceEndpointRequestDescriptionString",
+          "documentation":"<p>A description to help you identify the source endpoint.</p>",
+          "locationName":"description"
+        },
+        "Configuration":{
+          "shape":"SourceEndpointConfiguration",
+          "documentation":"<p>The updated configuration settings for the source endpoint.</p>",
+          "locationName":"configuration"
+        }
+      }
+    },
+    "UpdateSourceEndpointRequestDescriptionString":{
+      "type":"string",
+      "max":1000,
+      "min":0,
+      "pattern":"[ a-zA-Z_0-9\\-.',@:;\\(\\)]*"
+    },
+    "UpdateSourceEndpointResponse":{
+      "type":"structure",
+      "required":["SourceEndpoint"],
+      "members":{
+        "SourceEndpoint":{
+          "shape":"SourceEndpoint",
+          "documentation":"<p>The details of the updated source endpoint.</p>",
+          "locationName":"sourceEndpoint"
+        }
+      }
+    },
+    "VideoColorimetry":{
+      "type":"string",
+      "enum":[
+        "BT709",
+        "BT470M",
+        "BT470BG",
+        "BT601",
+        "SMPTE240M",
+        "GENERIC_FILM",
+        "BT2020",
+        "SMPTE428",
+        "SMPTE431",
+        "SMPTE432"
+      ]
+    },
+    "VideoMatrixCoefficients":{
+      "type":"string",
+      "enum":[
+        "IDENTITY",
+        "BT709",
+        "FCC",
+        "BT470BG",
+        "BT601",
+        "SMPTE240M",
+        "YCGCO",
+        "BT2020_NCL",
+        "BT2020_CL",
+        "SMPTE2085",
+        "CHROMATICITY_DERIVED_NCL",
+        "CHROMATICITY_DERIVED_CL",
+        "BT2100_ICTCP",
+        "IPT_C2"
+      ]
+    },
     "VideoMonitoringSetting":{
       "type":"structure",
       "members":{
@@ -10841,6 +14547,53 @@
         }
       },
       "documentation":"<p>Specifies the configuration for video stream metrics monitoring.</p>"
+    },
+    "VideoTransferCharacteristics":{
+      "type":"string",
+      "enum":[
+        "BT709",
+        "BT470M",
+        "BT470BG",
+        "BT601",
+        "SMPTE240M",
+        "LINEAR",
+        "LOG100",
+        "LOG316",
+        "IEC61966_2_4",
+        "BT1361_ECG",
+        "IEC61966_2_1",
+        "BT2020_10",
+        "BT2020_12",
+        "BT2100_PQ",
+        "SMPTE428",
+        "BT2100_HLG"
+      ]
+    },
+    "VpcDestinationEndpointNetworkingConfiguration":{
+      "type":"structure",
+      "required":[
+        "SecurityGroupIds",
+        "SubnetId"
+      ],
+      "members":{
+        "SecurityGroupIds":{
+          "shape":"VpcDestinationEndpointNetworkingConfigurationSecurityGroupIdsList",
+          "documentation":"<p>The IDs of the security groups to associate with the destination endpoint. You can specify from 1 to 5 security groups.</p>",
+          "locationName":"securityGroupIds"
+        },
+        "SubnetId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the subnet to use for the destination endpoint.</p>",
+          "locationName":"subnetId"
+        }
+      },
+      "documentation":"<p>The networking configuration for a destination endpoint in a virtual private cloud (VPC).</p>"
+    },
+    "VpcDestinationEndpointNetworkingConfigurationSecurityGroupIdsList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "max":5,
+      "min":1
     },
     "VpcInterface":{
       "type":"structure",
@@ -10960,6 +14713,32 @@
       "documentation":"<p>The configuration settings for a router network interface within a VPC, including the security group IDs and subnet ID.</p>"
     },
     "VpcRouterNetworkInterfaceConfigurationSecurityGroupIdsList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "max":5,
+      "min":1
+    },
+    "VpcSourceEndpointNetworkingConfiguration":{
+      "type":"structure",
+      "required":[
+        "SecurityGroupIds",
+        "SubnetId"
+      ],
+      "members":{
+        "SecurityGroupIds":{
+          "shape":"VpcSourceEndpointNetworkingConfigurationSecurityGroupIdsList",
+          "documentation":"<p>The IDs of the security groups to associate with the source endpoint. You can specify from 1 to 5 security groups.</p>",
+          "locationName":"securityGroupIds"
+        },
+        "SubnetId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the subnet to use for the source endpoint.</p>",
+          "locationName":"subnetId"
+        }
+      },
+      "documentation":"<p>The networking configuration for a source endpoint in a virtual private cloud (VPC).</p>"
+    },
+    "VpcSourceEndpointNetworkingConfigurationSecurityGroupIdsList":{
       "type":"list",
       "member":{"shape":"String"},
       "max":5,

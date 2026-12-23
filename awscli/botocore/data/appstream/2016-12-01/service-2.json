@@ -4,8 +4,11 @@
     "apiVersion":"2016-12-01",
     "endpointPrefix":"appstream2",
     "jsonVersion":"1.1",
-    "protocol":"json",
-    "protocols":["json"],
+    "protocol":"smithy-rpc-v2-cbor",
+    "protocols":[
+      "smithy-rpc-v2-cbor",
+      "json"
+    ],
     "serviceFullName":"Amazon AppStream",
     "serviceId":"AppStream",
     "signatureVersion":"v4",
@@ -61,8 +64,7 @@
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"EntitlementNotFoundException"},
-        {"shape":"LimitExceededException"},
-        {"shape":"OperationNotPermittedException"}
+        {"shape":"LimitExceededException"}
       ],
       "documentation":"<p>Associates an application to entitle.</p>"
     },
@@ -143,7 +145,10 @@
         {"shape":"ResourceNotAvailableException"},
         {"shape":"LimitExceededException"},
         {"shape":"InvalidAccountStatusException"},
-        {"shape":"IncompatibleImageException"}
+        {"shape":"IncompatibleImageException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"OperationNotPermittedException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Copies the image within the same region or to a new region within the same AWS account. Note that any tags you added to the image will not be copied.</p>"
     },
@@ -230,7 +235,8 @@
         {"shape":"LimitExceededException"},
         {"shape":"InvalidAccountStatusException"},
         {"shape":"OperationNotPermittedException"},
-        {"shape":"InvalidRoleException"}
+        {"shape":"InvalidRoleException"},
+        {"shape":"InvalidParameterCombinationException"}
       ],
       "documentation":"<p>Creates a Directory Config object in WorkSpaces Applications. This object includes the configuration information required to join fleets and image builders to Microsoft Active Directory domains.</p>"
     },
@@ -265,7 +271,9 @@
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConcurrentModificationException"},
-        {"shape":"ResourceNotAvailableException"}
+        {"shape":"ResourceNotAvailableException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Creates a task to export a WorkSpaces Applications image to an EC2 AMI. This allows you to use your customized WorkSpaces Applications images with other AWS services or for backup purposes.</p>"
     },
@@ -325,6 +333,7 @@
       "output":{"shape":"CreateImageBuilderStreamingURLResult"},
       "errors":[
         {"shape":"OperationNotPermittedException"},
+        {"shape":"ResourceNotAvailableException"},
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Creates a URL to start an image builder streaming session.</p>"
@@ -345,7 +354,10 @@
         {"shape":"ResourceAlreadyExistsException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"IncompatibleImageException"},
-        {"shape":"DryRunOperationException"}
+        {"shape":"DryRunOperationException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"ResourceNotAvailableException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Creates a custom WorkSpaces Applications image by importing an EC2 AMI. This allows you to use your own customized AMI to create WorkSpaces Applications images that support additional instance types beyond the standard stream.* instances.</p>"
     },
@@ -418,7 +430,10 @@
         {"shape":"ResourceAlreadyExistsException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConcurrentModificationException"},
-        {"shape":"IncompatibleImageException"}
+        {"shape":"IncompatibleImageException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"ResourceNotAvailableException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Creates a new image with the latest Windows operating system updates, driver updates, and WorkSpaces Applications agent software.</p> <p>For more information, see the \"Update an Image by Using Managed WorkSpaces Applications Image Updates\" section in <a href=\"https://docs.aws.amazon.com/appstream2/latest/developerguide/administer-images.html\">Administer Your WorkSpaces Applications Images</a>, in the <i>Amazon WorkSpaces Applications Administration Guide</i>.</p>"
     },
@@ -527,7 +542,6 @@
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"EntitlementNotFoundException"},
-        {"shape":"OperationNotPermittedException"},
         {"shape":"ConcurrentModificationException"}
       ],
       "documentation":"<p>Deletes the specified entitlement.</p>"
@@ -787,7 +801,7 @@
       "errors":[
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Retrieves a list that describes one or more specified image builders, if the image builder names are provided. Otherwise, all image builders in the account are described.</p>"
+      "documentation":"<p>Retrieves a list that describes one or more specified image builders, if the image builder names are provided. Otherwise, all image builders in the account are described.</p> <p>The description of each image builder includes its agent access configuration, if agent access is enabled.</p>"
     },
     "DescribeImagePermissions":{
       "name":"DescribeImagePermissions",
@@ -968,8 +982,7 @@
       "errors":[
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"EntitlementNotFoundException"},
-        {"shape":"OperationNotPermittedException"}
+        {"shape":"EntitlementNotFoundException"}
       ],
       "documentation":"<p>Deletes the specified application from the specified entitlement.</p>"
     },
@@ -1171,7 +1184,10 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConcurrentModificationException"},
         {"shape":"InvalidAccountStatusException"},
-        {"shape":"IncompatibleImageException"}
+        {"shape":"IncompatibleImageException"},
+        {"shape":"OperationNotPermittedException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Starts the specified image builder.</p>"
     },
@@ -1313,6 +1329,7 @@
         {"shape":"ConcurrentModificationException"},
         {"shape":"OperationNotPermittedException"},
         {"shape":"InvalidRoleException"},
+        {"shape":"InvalidParameterCombinationException"},
         {"shape":"IncompatibleImageException"}
       ],
       "documentation":"<p>Updates the specified Directory Config object in WorkSpaces Applications. This object includes the configuration information required to join fleets and image builders to Microsoft Active Directory domains.</p>"
@@ -1354,7 +1371,26 @@
         {"shape":"IncompatibleImageException"},
         {"shape":"OperationNotPermittedException"}
       ],
-      "documentation":"<p>Updates the specified fleet.</p> <p>If the fleet is in the <code>STOPPED</code> state, you can update any attribute except the fleet name.</p> <p>If the fleet is in the <code>RUNNING</code> state, you can update the following based on the fleet type:</p> <ul> <li> <p>Always-On and On-Demand fleet types</p> <p>You can update the <code>DisplayName</code>, <code>ComputeCapacity</code>, <code>ImageARN</code>, <code>ImageName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, and <code>DisconnectTimeoutInSeconds</code> attributes.</p> </li> <li> <p>Elastic fleet type</p> <p>You can update the <code>DisplayName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, <code>DisconnectTimeoutInSeconds</code>, <code>MaxConcurrentSessions</code>, <code>SessionScriptS3Location</code> and <code>UsbDeviceFilterStrings</code> attributes.</p> </li> </ul> <p>If the fleet is in the <code>STARTING</code> or <code>STOPPED</code> state, you can't update it.</p>"
+      "documentation":"<p>Updates the specified fleet.</p> <p>If the fleet is in the <code>STOPPED</code> state, you can update any attribute except the fleet name.</p> <p>If the fleet is in the <code>RUNNING</code> state, you can update the following based on the fleet type:</p> <ul> <li> <p>Always-On and On-Demand fleet types</p> <p>You can update the <code>DisplayName</code>, <code>ComputeCapacity</code>, <code>ImageARN</code>, <code>ImageName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, and <code>RootVolumeConfig</code>, and <code>DisconnectTimeoutInSeconds</code> attributes.</p> </li> <li> <p>Elastic fleet type</p> <p>You can update the <code>DisplayName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, <code>DisconnectTimeoutInSeconds</code>, <code>MaxConcurrentSessions</code>, <code>SessionScriptS3Location</code> and <code>UsbDeviceFilterStrings</code> attributes.</p> </li> </ul> <p>If the fleet is in the <code>STARTING</code> or <code>STOPPED</code> state, you can't update it.</p>"
+    },
+    "UpdateImageBuilder":{
+      "name":"UpdateImageBuilder",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateImageBuilderRequest"},
+      "output":{"shape":"UpdateImageBuilderResult"},
+      "errors":[
+        {"shape":"ConcurrentModificationException"},
+        {"shape":"IncompatibleImageException"},
+        {"shape":"InvalidAccountStatusException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"OperationNotPermittedException"},
+        {"shape":"RequestLimitExceededException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Updates the specified fields for the specified image builder. The image builder must be in the STOPPED state.</p>"
     },
     "UpdateImagePermissions":{
       "name":"UpdateImagePermissions",
@@ -1458,7 +1494,8 @@
         "PRINTING_TO_LOCAL_DEVICE",
         "DOMAIN_PASSWORD_SIGNIN",
         "DOMAIN_SMART_CARD_SIGNIN",
-        "AUTO_TIME_ZONE_REDIRECTION"
+        "AUTO_TIME_ZONE_REDIRECTION",
+        "SMART_CARD_REDIRECTION"
       ]
     },
     "AdminAppLicenseUsageList":{
@@ -1508,9 +1545,123 @@
       },
       "documentation":"<p>The collection of license usage records.</p>"
     },
+    "AgentAccessConfig":{
+      "type":"structure",
+      "required":[
+        "Settings",
+        "ScreenResolution",
+        "ScreenImageFormat"
+      ],
+      "members":{
+        "Settings":{
+          "shape":"AgentAccessSettingList",
+          "documentation":"<p>The list of agent access settings that define permissions for each agent action. You must specify at least one setting, and at least one agent action must be enabled.</p>"
+        },
+        "S3BucketArn":{
+          "shape":"S3BucketArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 bucket where agent screenshots and Replay Session artifacts are stored. Required when ScreenshotsUploadEnabled or ReplaySessionEnabled is true.</p>"
+        },
+        "ScreenshotsUploadEnabled":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Indicates whether screenshot uploads to Amazon S3 are enabled for agent sessions.</p>"
+        },
+        "ReplaySessionEnabled":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Indicates whether Replay Session is enabled for agent sessions. WorkSpaces Applications delivers a video combining session screenshots, a transcript, and a report for each session. Requires the COMPUTER_VISION agent action.</p>"
+        },
+        "KmsKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the customer managed symmetric encryption KMS key that encrypts Replay Session artifacts while WorkSpaces Applications processes them. The key must be in the same Region as the stack, and ReplaySessionEnabled must be true.</p>"
+        },
+        "ScreenResolution":{
+          "shape":"ScreenResolution",
+          "documentation":"<p>The screen resolution for the agent streaming environment.</p>"
+        },
+        "ScreenImageFormat":{
+          "shape":"ScreenImageFormat",
+          "documentation":"<p>The image format for agent screen captures.</p>"
+        },
+        "UserControlMode":{
+          "shape":"UserControlMode",
+          "documentation":"<p>The user control mode for agent sessions. This setting determines how users can interact with agent sessions.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for agent access on a stack. Agent access enables AI agents to interact with desktop applications during streaming sessions.</p>"
+    },
+    "AgentAccessConfigForUpdate":{
+      "type":"structure",
+      "members":{
+        "Settings":{
+          "shape":"AgentAccessSettingList",
+          "documentation":"<p>The list of agent access settings that define permissions for each agent action. The merged settings must have at least one agent action enabled.</p>"
+        },
+        "S3BucketArn":{
+          "shape":"S3BucketArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 bucket where agent screenshots and Replay Session artifacts are stored.</p>"
+        },
+        "ScreenshotsUploadEnabled":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Indicates whether screenshot uploads to Amazon S3 are enabled for agent sessions.</p>"
+        },
+        "ReplaySessionEnabled":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Indicates whether Replay Session is enabled for agent sessions. Setting this attribute to false also removes the KmsKeyArn value from the stack.</p>"
+        },
+        "KmsKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the customer managed symmetric encryption KMS key that encrypts Replay Session artifacts while WorkSpaces Applications processes them. To remove the key, use AttributesToDelete with the AGENT_ACCESS_CONFIG_KMS_KEY_ARN value.</p>"
+        },
+        "ScreenResolution":{
+          "shape":"ScreenResolution",
+          "documentation":"<p>The screen resolution for the agent streaming environment.</p>"
+        },
+        "ScreenImageFormat":{
+          "shape":"ScreenImageFormat",
+          "documentation":"<p>The image format for agent screen captures.</p>"
+        },
+        "UserControlMode":{
+          "shape":"UserControlMode",
+          "documentation":"<p>The user control mode for agent sessions. This setting determines how users can interact with agent sessions.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for updating agent access on a stack. This type supports partial updates, so you only need to specify the fields you want to change.</p>"
+    },
+    "AgentAccessSetting":{
+      "type":"structure",
+      "required":[
+        "AgentAction",
+        "Permission"
+      ],
+      "members":{
+        "AgentAction":{
+          "shape":"AgentAction",
+          "documentation":"<p>The agent action to configure. Valid values are COMPUTER_VISION, COMPUTER_INPUT, and FORWARD_MCP_TOOLS. If you enable COMPUTER_INPUT, you must also enable COMPUTER_VISION.</p>"
+        },
+        "Permission":{
+          "shape":"Permission",
+          "documentation":"<p>Whether the agent action is enabled or disabled.</p>"
+        }
+      },
+      "documentation":"<p>A permission setting for an agent action. Each setting specifies an agent action and whether it is enabled or disabled.</p>"
+    },
+    "AgentAccessSettingList":{
+      "type":"list",
+      "member":{"shape":"AgentAccessSetting"},
+      "documentation":"<p>A list of AgentAccessSetting objects.</p>",
+      "min":1
+    },
+    "AgentAction":{
+      "type":"string",
+      "documentation":"<p>The type of agent action.</p> <ul> <li> <p>COMPUTER_VISION - Allows agents to take screenshots of the desktop.</p> </li> <li> <p>COMPUTER_INPUT - Allows agents to click, type, and scroll on the desktop. Requires COMPUTER_VISION to also be enabled.</p> </li> <li> <p>FORWARD_MCP_TOOLS - Allows agents to interact with applications and the desktop operating system through direct MCP calls rather than using computer use tools. Forwards MCP tools configured on the WorkSpaces application session to the agent.</p> </li> </ul>",
+      "enum":[
+        "COMPUTER_VISION",
+        "COMPUTER_INPUT",
+        "FORWARD_MCP_TOOLS"
+      ]
+    },
     "AgentSoftwareVersion":{
       "type":"string",
-      "documentation":"The image type is the type of AppStream image resource.",
+      "documentation":"<p>The image type is the type of AppStream image resource.</p>",
       "enum":[
         "CURRENT_LATEST",
         "ALWAYS_LATEST"
@@ -1573,6 +1724,10 @@
         }
       },
       "documentation":"<p>Describes an app block.</p> <p>App blocks are a WorkSpaces Applications resource that stores the details about the virtual hard disk in an S3 bucket. It also stores the setup script with details about how to mount the virtual hard disk. The virtual hard disk includes the application binaries and other files necessary to launch your applications. Multiple applications can be assigned to a single app block.</p> <p>This is only supported for Elastic fleets.</p>"
+    },
+    "AppBlockArn":{
+      "type":"string",
+      "pattern":"^arn:aws(?:\\-cn|\\-iso\\-b|\\-iso|\\-us\\-gov)?:[A-Za-z0-9][A-Za-z0-9_/.-]{0,62}:[A-Za-z0-9_/.-]{0,63}:[A-Za-z0-9_/.-]{0,63}:app-block/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}"
     },
     "AppBlockBuilder":{
       "type":"structure",
@@ -1656,7 +1811,7 @@
       ],
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -1738,11 +1893,13 @@
     "AppDisplayName":{
       "type":"string",
       "max":100,
+      "min":0,
       "pattern":"^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,99}$"
     },
     "AppName":{
       "type":"string",
       "max":100,
+      "min":0,
       "pattern":"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$"
     },
     "AppVisibility":{
@@ -1796,7 +1953,7 @@
           "documentation":"<p>The ARN of the application.</p>"
         },
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The app block ARN of the application.</p>"
         },
         "IconS3Location":{
@@ -1951,7 +2108,7 @@
       ],
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -2215,6 +2372,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>An API error occurred. Wait a few minutes and try again.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "ContentRedirection":{
@@ -2313,14 +2471,17 @@
         },
         "DisableIMDSV1":{
           "shape":"BooleanObject",
-          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p>"
+          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Starting July 8, 2026, app block builders default to IMDSv2 only when this parameter is not explicitly set. To retain IMDSv1 access, explicitly set this parameter to false.</p> </note>"
         }
       }
     },
     "CreateAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "CreateAppBlockBuilderStreamingURLRequest":{
@@ -2341,7 +2502,7 @@
       "type":"structure",
       "members":{
         "StreamingURL":{
-          "shape":"String",
+          "shape":"StreamingUrl",
           "documentation":"<p>The URL to start the streaming session.</p>"
         },
         "Expires":{
@@ -2448,7 +2609,7 @@
           "documentation":"<p>The instance families the application supports. Valid values are GENERAL_PURPOSE and GRAPHICS_G4.</p>"
         },
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The app block ARN to which the application should be associated</p>"
         },
         "Tags":{
@@ -2460,7 +2621,10 @@
     "CreateApplicationResult":{
       "type":"structure",
       "members":{
-        "Application":{"shape":"Application"}
+        "Application":{
+          "shape":"Application",
+          "documentation":"<p>The application.</p>"
+        }
       }
     },
     "CreateDirectoryConfigRequest":{
@@ -2597,7 +2761,7 @@
         },
         "InstanceType":{
           "shape":"String",
-          "documentation":"<p>The instance type to use when launching fleet instances. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> </ul> <p>The following instance types are available for Elastic fleets:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> </ul>"
+          "documentation":"<p>The instance type to use when launching fleet instances. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> <li> <p>stream.graphics.g7.2xlarge</p> </li> <li> <p>stream.graphics.g7.4xlarge</p> </li> <li> <p>stream.graphics.g7.8xlarge</p> </li> <li> <p>stream.graphics.g7.12xlarge</p> </li> <li> <p>stream.graphics.g7.24xlarge</p> </li> <li> <p>stream.graphics.g7.48xlarge</p> </li> </ul> <p>The following instance types are available for Elastic fleets:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> </ul>"
         },
         "FleetType":{
           "shape":"FleetType",
@@ -2617,7 +2781,7 @@
         },
         "DisconnectTimeoutInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 36000.</p>"
+          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 432000.</p>"
         },
         "Description":{
           "shape":"Description",
@@ -2671,13 +2835,13 @@
           "shape":"Integer",
           "documentation":"<p>The maximum number of user sessions on an instance. This only applies to multi-session fleets.</p>"
         },
+        "DisableIMDSV1":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Starting July 8, 2026, resources default to IMDSv2 only when this parameter is not explicitly set, if the fleet uses a compatible image or is an elastic fleet. A compatible image uses a base image or managed image update released on or after January 16, 2024. Elastic fleets always use compatible base images. To retain IMDSv1 access, explicitly set this parameter to false.</p> </note>"
+        },
         "RootVolumeConfig":{
           "shape":"VolumeConfig",
           "documentation":"<p>The configuration for the root volume of fleet instances. Use this to customize storage capacity from 200 GB up to 500 GB based on your application requirements.</p>"
-        },
-        "DisableIMDSV1":{
-          "shape":"BooleanObject",
-          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Before disabling IMDSv1, ensure your WorkSpaces Applications images are running the agent version or managed image update released on or after January 16, 2024 to support IMDSv2 enforcement.</p> </note>"
         }
       }
     },
@@ -2711,7 +2875,7 @@
         },
         "InstanceType":{
           "shape":"String",
-          "documentation":"<p>The instance type to use when launching the image builder. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> </ul>"
+          "documentation":"<p>The instance type to use when launching the image builder. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> <li> <p>stream.graphics.g7.2xlarge</p> </li> <li> <p>stream.graphics.g7.4xlarge</p> </li> <li> <p>stream.graphics.g7.8xlarge</p> </li> <li> <p>stream.graphics.g7.12xlarge</p> </li> <li> <p>stream.graphics.g7.24xlarge</p> </li> <li> <p>stream.graphics.g7.48xlarge</p> </li> </ul>"
         },
         "Description":{
           "shape":"Description",
@@ -2753,6 +2917,10 @@
           "shape":"VolumeConfig",
           "documentation":"<p>The configuration for the root volume of the image builder. Use this to customize storage capacity from 200 GB up to 500 GB based on your application installation requirements.</p>"
         },
+        "DisableIMDSV1":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Starting July 8, 2026, resources created with compatible images default to IMDSv2 only when this parameter is not explicitly set. A compatible image uses a base image or managed image update released on or after January 16, 2024. To retain IMDSv1 access, explicitly set this parameter to false.</p> </note>"
+        },
         "SoftwaresToInstall":{
           "shape":"StringList",
           "documentation":"<p>The list of license included applications to install on the image builder during creation.</p> <p>Possible values include the following:</p> <ul> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_64Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_64Bit</p> </li> </ul>"
@@ -2761,9 +2929,9 @@
           "shape":"StringList",
           "documentation":"<p>The list of license included applications to uninstall from the image builder during creation.</p> <p>Possible values include the following:</p> <ul> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_64Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_64Bit</p> </li> </ul>"
         },
-        "DisableIMDSV1":{
-          "shape":"BooleanObject",
-          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Before disabling IMDSv1, ensure your WorkSpaces Applications images are running the agent version or managed image update released on or after January 16, 2024 to support IMDSv2 enforcement.</p> </note>"
+        "AgentAccessConfig":{
+          "shape":"ImageBuilderAgentAccessConfig",
+          "documentation":"<p>The configuration for agent access on the image builder. If specified, agent access is enabled for the image builder.</p>"
         }
       }
     },
@@ -2794,7 +2962,7 @@
       "type":"structure",
       "members":{
         "StreamingURL":{
-          "shape":"String",
+          "shape":"StreamingUrl",
           "documentation":"<p>The URL to start the WorkSpaces Applications streaming session.</p>"
         },
         "Expires":{
@@ -2805,11 +2973,7 @@
     },
     "CreateImportedImageRequest":{
       "type":"structure",
-      "required":[
-        "Name",
-        "SourceAmiId",
-        "IamRoleArn"
-      ],
+      "required":["Name"],
       "members":{
         "Name":{
           "shape":"Name",
@@ -2817,7 +2981,11 @@
         },
         "SourceAmiId":{
           "shape":"PhotonAmiId",
-          "documentation":"<p>The ID of the EC2 AMI to import. The AMI must meet specific requirements including Windows Server 2022 Full Base, UEFI boot mode, TPM 2.0 support, and proper drivers.</p>"
+          "documentation":"<p>The ID of the EC2 AMI to import.</p>"
+        },
+        "WorkspaceImageId":{
+          "shape":"WorkspaceImageId",
+          "documentation":"<p>The ID of the Workspaces Image to import.</p>"
         },
         "IamRoleArn":{
           "shape":"Arn",
@@ -2856,7 +3024,10 @@
     "CreateImportedImageResult":{
       "type":"structure",
       "members":{
-        "Image":{"shape":"Image"}
+        "Image":{
+          "shape":"Image",
+          "documentation":"<p>Information about the image.</p>"
+        }
       }
     },
     "CreateStackRequest":{
@@ -2911,7 +3082,26 @@
           "shape":"StreamingExperienceSettings",
           "documentation":"<p>The streaming protocol you want your stack to prefer. This can be UDP or TCP. Currently, UDP is only supported in the Windows native client.</p>"
         },
-        "ContentRedirection":{"shape":"ContentRedirection"}
+        "ContentRedirection":{
+          "shape":"ContentRedirection",
+          "documentation":"<p>Configuration for bidirectional URL redirection between the streaming session and the local client. Use HostToClient to redirect URLs from the remote desktop to the local browser.</p>"
+        },
+        "WebAuthnRedirection":{
+          "shape":"WebAuthnRedirection",
+          "documentation":"<p>Configuration for WebAuthn redirection between the streaming session and the user's local device. Use ProcessCompatibilityList to specify which processes can use WebAuthn redirection on Windows fleets.</p>"
+        },
+        "AgentAccessConfig":{
+          "shape":"AgentAccessConfig",
+          "documentation":"<p>The configuration for agent access on the stack. If specified, agent access is enabled for the stack.</p>"
+        },
+        "StorageConnectorAuthentication":{
+          "shape":"StorageConnectorAuthentication",
+          "documentation":"<p>Specifies whether users' cloud storage authentication persists across streaming sessions. When you specify FORCE_REAUTHENTICATION, WorkSpaces Applications removes the stored authentication for the stack's OneDrive and Google Drive connectors when a user's session ends. The user links their cloud storage again on their next session. The default is REUSE_CREDENTIALS.</p>"
+        },
+        "NetworkOptimizerConfiguration":{
+          "shape":"NetworkOptimizerConfiguration",
+          "documentation":"<p>The network optimization configuration for the stack. If you omit this parameter, the AWS default applies. The AWS default is currently disabled.</p>"
+        }
       }
     },
     "CreateStackResult":{
@@ -2961,7 +3151,7 @@
       "type":"structure",
       "members":{
         "StreamingURL":{
-          "shape":"String",
+          "shape":"StreamingUrl",
           "documentation":"<p>The URL to start the WorkSpaces Applications streaming session.</p>"
         },
         "Expires":{
@@ -3051,7 +3241,10 @@
     "CreateUpdatedImageResult":{
       "type":"structure",
       "members":{
-        "image":{"shape":"Image"},
+        "image":{
+          "shape":"Image",
+          "documentation":"<p>Information about the image.</p>"
+        },
         "canUpdateImage":{
           "shape":"Boolean",
           "documentation":"<p>Indicates whether a new image can be created.</p>"
@@ -3319,7 +3512,7 @@
       "type":"structure",
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -4002,7 +4195,7 @@
       ],
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -4153,6 +4346,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The exception that is thrown when a dry run operation is requested. This indicates that the validation checks have been performed successfully, but no actual resources were created or modified.</p>",
+      "error":{"httpStatusCode":412},
       "exception":true
     },
     "DynamicAppProvidersEnabled":{
@@ -4171,7 +4365,7 @@
     "EmbedHostDomains":{
       "type":"list",
       "member":{"shape":"EmbedHostDomain"},
-      "max":20,
+      "max":3000,
       "min":1
     },
     "EnableUserRequest":{
@@ -4256,6 +4450,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The entitlement already exists.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "EntitlementAttribute":{
@@ -4291,6 +4486,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The entitlement can't be found.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "ErrorDetails":{
@@ -4382,7 +4578,8 @@
       "enum":[
         "EXPORTING",
         "COMPLETED",
-        "FAILED"
+        "FAILED",
+        "TIMED_OUT"
       ]
     },
     "ExportImageTasks":{
@@ -4396,6 +4593,7 @@
     "FilePath":{
       "type":"string",
       "max":32767,
+      "min":0,
       "sensitive":true
     },
     "Filter":{
@@ -4468,7 +4666,7 @@
         },
         "InstanceType":{
           "shape":"String",
-          "documentation":"<p>The instance type to use when launching fleet instances. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> </ul>"
+          "documentation":"<p>The instance type to use when launching fleet instances. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> <li> <p>stream.graphics.g7.2xlarge</p> </li> <li> <p>stream.graphics.g7.4xlarge</p> </li> <li> <p>stream.graphics.g7.8xlarge</p> </li> <li> <p>stream.graphics.g7.12xlarge</p> </li> <li> <p>stream.graphics.g7.24xlarge</p> </li> <li> <p>stream.graphics.g7.48xlarge</p> </li> </ul>"
         },
         "FleetType":{
           "shape":"FleetType",
@@ -4480,11 +4678,11 @@
         },
         "MaxUserDurationInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The maximum amount of time that a streaming session can remain active, in seconds. If users are still connected to a streaming instance five minutes before this limit is reached, they are prompted to save any open documents before being disconnected. After this time elapses, the instance is terminated and replaced by a new instance. </p> <p>Specify a value between 600 and 360000.</p>"
+          "documentation":"<p>The maximum amount of time that a streaming session can remain active, in seconds. If users are still connected to a streaming instance five minutes before this limit is reached, they are prompted to save any open documents before being disconnected. After this time elapses, the instance is terminated and replaced by a new instance. </p> <p>Specify a value between 600 and 432000.</p>"
         },
         "DisconnectTimeoutInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If they try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance.</p> <p>Specify a value between 60 and 36000.</p>"
+          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If they try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance.</p> <p>Specify a value between 60 and 432000.</p>"
         },
         "State":{
           "shape":"FleetState",
@@ -4542,13 +4740,13 @@
           "shape":"Integer",
           "documentation":"<p>The maximum number of user sessions on an instance. This only applies to multi-session fleets.</p>"
         },
-        "RootVolumeConfig":{
-          "shape":"VolumeConfig",
-          "documentation":"<p>The current configuration of the root volume for fleet instances, including the storage size in GB.</p>"
-        },
         "DisableIMDSV1":{
           "shape":"BooleanObject",
           "documentation":"<p>Indicates whether Instance Metadata Service Version 1 (IMDSv1) is disabled for the fleet.</p>"
+        },
+        "RootVolumeConfig":{
+          "shape":"VolumeConfig",
+          "documentation":"<p>The current configuration of the root volume for fleet instances, including the storage size in GB.</p>"
         }
       },
       "documentation":"<p>Describes a fleet.</p>"
@@ -4605,6 +4803,8 @@
         "SECURITY_GROUPS_NOT_FOUND",
         "IGW_NOT_ATTACHED",
         "IAM_SERVICE_ROLE_MISSING_DESCRIBE_SECURITY_GROUPS_ACTION",
+        "INSUFFICIENT_CAPACITY_ERROR_FLEET_AZ",
+        "ON_DEMAND_FLEET_SESSION_RESERVATION_ERROR",
         "FLEET_STOPPED",
         "FLEET_INSTANCE_PROVISIONING_FAILURE",
         "DOMAIN_JOIN_ERROR_FILE_NOT_FOUND",
@@ -4734,6 +4934,10 @@
           "shape":"ImagePermissions",
           "documentation":"<p>The permissions to provide to the destination AWS account for the specified image.</p>"
         },
+        "RootVolumeConfig":{
+          "shape":"VolumeConfig",
+          "documentation":"<p>The configuration of the root volume for the image, including the storage size in GB.</p>"
+        },
         "ImageErrors":{
           "shape":"ResourceErrors",
           "documentation":"<p>Describes the errors that are returned when a new image can't be created.</p>"
@@ -4754,13 +4958,17 @@
           "shape":"ImageSharedWithOthers",
           "documentation":"<p>Indicates whether the image is shared with another account ID.</p>"
         },
-        "ManagedSoftwareIncluded":{
-          "shape":"Boolean",
-          "documentation":"<p>Indicates whether the image includes license-included applications.</p>"
-        },
         "ImageType":{
           "shape":"ImageType",
           "documentation":"<p>The type of the image. Images created through AMI import have type \"custom\", while WorkSpaces Applications provided images have type \"native\". Custom images support additional instance types including GeneralPurpose, MemoryOptimized, ComputeOptimized, and Accelerated instance families.</p>"
+        },
+        "ImageSoftwareMetadata":{
+          "shape":"ImageSoftwareMetadata",
+          "documentation":"<p>The software metadata associated with the image.</p>"
+        },
+        "ManagedSoftwareIncluded":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether the image includes license-included applications.</p>"
         }
       },
       "documentation":"<p>Describes an image.</p>"
@@ -4795,7 +5003,7 @@
         },
         "InstanceType":{
           "shape":"String",
-          "documentation":"<p>The instance type for the image builder. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> </ul>"
+          "documentation":"<p>The instance type for the image builder. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> <li> <p>stream.graphics.g7.2xlarge</p> </li> <li> <p>stream.graphics.g7.4xlarge</p> </li> <li> <p>stream.graphics.g7.8xlarge</p> </li> <li> <p>stream.graphics.g7.12xlarge</p> </li> <li> <p>stream.graphics.g7.24xlarge</p> </li> <li> <p>stream.graphics.g7.48xlarge</p> </li> </ul>"
         },
         "Platform":{
           "shape":"PlatformType",
@@ -4825,7 +5033,10 @@
           "shape":"DomainJoinInfo",
           "documentation":"<p>The name of the directory and organizational unit (OU) to use to join the image builder to a Microsoft Active Directory domain. </p>"
         },
-        "NetworkAccessConfiguration":{"shape":"NetworkAccessConfiguration"},
+        "NetworkAccessConfiguration":{
+          "shape":"NetworkAccessConfiguration",
+          "documentation":"<p>The network details for the image builder.</p>"
+        },
         "ImageBuilderErrors":{
           "shape":"ResourceErrors",
           "documentation":"<p>The image builder errors.</p>"
@@ -4842,16 +5053,96 @@
           "shape":"VolumeConfig",
           "documentation":"<p>The current configuration of the root volume for the image builder, including the storage size in GB.</p>"
         },
+        "DisableIMDSV1":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Indicates whether Instance Metadata Service Version 1 (IMDSv1) is disabled for the image builder.</p>"
+        },
         "LatestAppstreamAgentVersion":{
           "shape":"LatestAppstreamAgentVersion",
           "documentation":"<p>Indicates whether the image builder is using the latest WorkSpaces Applications agent version or not.</p>"
         },
-        "DisableIMDSV1":{
-          "shape":"BooleanObject",
-          "documentation":"<p>Indicates whether Instance Metadata Service Version 1 (IMDSv1) is disabled for the image builder.</p>"
+        "AgentAccessConfig":{
+          "shape":"ImageBuilderAgentAccessConfig",
+          "documentation":"<p>The agent access configuration of the image builder, if agent access is enabled.</p>"
         }
       },
       "documentation":"<p>Describes a virtual machine that is used to create an image. </p>"
+    },
+    "ImageBuilderAgentAccessConfig":{
+      "type":"structure",
+      "required":[
+        "Settings",
+        "ScreenResolution",
+        "ScreenImageFormat"
+      ],
+      "members":{
+        "Settings":{
+          "shape":"AgentAccessSettingList",
+          "documentation":"<p>The list of agent access settings that define permissions for each agent action. You must specify at least one setting, and at least one agent action must be enabled.</p>"
+        },
+        "S3BucketArn":{
+          "shape":"S3BucketArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 bucket where agent screenshots are stored. Required when ScreenshotsUploadEnabled is true.</p>"
+        },
+        "ScreenshotsUploadEnabled":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Specifies whether screenshot uploads to Amazon S3 are enabled for agent sessions.</p>"
+        },
+        "ScreenResolution":{
+          "shape":"ScreenResolution",
+          "documentation":"<p>The screen resolution for the agent streaming environment.</p> <ul> <li> <p>W_1280xH_720 - 1280 x 720 pixels.</p> </li> </ul>"
+        },
+        "ScreenImageFormat":{
+          "shape":"ScreenImageFormat",
+          "documentation":"<p>The image format for agent screen captures.</p> <ul> <li> <p>PNG - PNG format.</p> </li> <li> <p>JPEG - JPEG format.</p> </li> </ul>"
+        },
+        "UserControlMode":{
+          "shape":"UserControlMode",
+          "documentation":"<p>The user control mode for agent sessions. This setting determines how users can interact with agent sessions.</p> <ul> <li> <p>VIEW_ONLY - Users can view and observe agent actions as they happen.</p> </li> <li> <p>VIEW_STOP - Users can view agent actions and stop the agent if needed.</p> </li> <li> <p>DISABLED - Users cannot view or stop the agent session.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for agent access on an image builder. Agent access enables AI agents to interact with desktop applications during streaming sessions to the image builder.</p>"
+    },
+    "ImageBuilderAgentAccessConfigForUpdate":{
+      "type":"structure",
+      "members":{
+        "Settings":{
+          "shape":"AgentAccessSettingList",
+          "documentation":"<p>The list of agent access settings that define permissions for each agent action. These settings are merged with the stored settings by agent action. A setting that you specify replaces the stored setting for the same agent action. The merged settings must have at least one agent action enabled.</p>"
+        },
+        "S3BucketArn":{
+          "shape":"S3BucketArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 bucket where agent screenshots are stored. If ScreenshotsUploadEnabled is false after the merge, the stored bucket ARN is removed.</p>"
+        },
+        "ScreenshotsUploadEnabled":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Specifies whether screenshot uploads to Amazon S3 are enabled for agent sessions.</p>"
+        },
+        "ScreenResolution":{
+          "shape":"ScreenResolution",
+          "documentation":"<p>The screen resolution for the agent streaming environment.</p> <ul> <li> <p>W_1280xH_720 - 1280 x 720 pixels.</p> </li> </ul>"
+        },
+        "ScreenImageFormat":{
+          "shape":"ScreenImageFormat",
+          "documentation":"<p>The image format for agent screen captures.</p> <ul> <li> <p>PNG - PNG format.</p> </li> <li> <p>JPEG - JPEG format.</p> </li> </ul>"
+        },
+        "UserControlMode":{
+          "shape":"UserControlMode",
+          "documentation":"<p>The user control mode for agent sessions. This setting determines how users can interact with agent sessions.</p> <ul> <li> <p>VIEW_ONLY - Users can view and observe agent actions as they happen.</p> </li> <li> <p>VIEW_STOP - Users can view agent actions and stop the agent if needed.</p> </li> <li> <p>DISABLED - Users cannot view or stop the agent session.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for updating agent access on an image builder. This type supports partial updates, so you only need to specify the fields you want to change. Fields that you omit keep their stored values.</p>"
+    },
+    "ImageBuilderAttribute":{
+      "type":"string",
+      "documentation":"<p>An image builder attribute that you can delete by using the AttributesToDelete parameter of UpdateImageBuilder.</p> <ul> <li> <p>AGENT_ACCESS_CONFIG - Removes the stored agent access configuration from the image builder.</p> </li> </ul>",
+      "enum":["AGENT_ACCESS_CONFIG"]
+    },
+    "ImageBuilderAttributes":{
+      "type":"list",
+      "member":{"shape":"ImageBuilderAttribute"},
+      "documentation":"<p>The image builder attributes.</p>",
+      "max":2
     },
     "ImageBuilderList":{
       "type":"list",
@@ -4900,11 +5191,13 @@
     "ImageImportDescription":{
       "type":"string",
       "max":256,
+      "min":0,
       "pattern":"^[a-zA-Z0-9_.() -]+$"
     },
     "ImageImportDisplayName":{
       "type":"string",
       "max":100,
+      "min":0,
       "pattern":"^[a-zA-Z0-9_.() -]+$"
     },
     "ImageList":{
@@ -4931,6 +5224,16 @@
         "TRUE",
         "FALSE"
       ]
+    },
+    "ImageSoftwareMetadata":{
+      "type":"structure",
+      "members":{
+        "nvidiaGridDriverVersion":{
+          "shape":"NvidiaGridDriverVersion",
+          "documentation":"<p>The version of the NVIDIA GRID driver installed on the image. This field is empty if no NVIDIA GRID driver is installed.</p>"
+        }
+      },
+      "documentation":"<p>Describes the software metadata for an image, such as the installed NVIDIA GRID driver version.</p>"
     },
     "ImageState":{
       "type":"string",
@@ -4971,10 +5274,11 @@
     },
     "ImageType":{
       "type":"string",
-      "documentation":"The image type is the type of AppStream image resource.",
+      "documentation":"<p>The image type is the type of AppStream image resource.</p>",
       "enum":[
         "CUSTOM",
-        "NATIVE"
+        "NATIVE",
+        "BYOL"
       ]
     },
     "IncompatibleImageException":{
@@ -4983,6 +5287,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The image can't be updated because it's not compatible for updates.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "InstanceDrainStatus":{
@@ -5005,6 +5310,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The resource cannot be created because your AWS account is suspended. For assistance, contact AWS Support. </p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "InvalidParameterCombinationException":{
@@ -5013,6 +5319,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>Indicates an incorrect combination of parameters, or a missing parameter.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "InvalidRoleException":{
@@ -5021,7 +5328,12 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The specified role is invalid.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
+    },
+    "KmsKeyArn":{
+      "type":"string",
+      "pattern":"^arn:aws(?:\\-cn|\\-iso\\-b|\\-iso|\\-us\\-gov)?:kms:[a-z0-9\\-]+:\\d{12}:key/[A-Za-z0-9\\-]+$"
     },
     "LastReportGenerationExecutionError":{
       "type":"structure",
@@ -5051,7 +5363,8 @@
     "LaunchParameters":{
       "type":"string",
       "max":1024,
-      "pattern":"[^\\x00]+",
+      "min":0,
+      "pattern":"^[^\\x00]+$",
       "sensitive":true
     },
     "LimitExceededException":{
@@ -5060,6 +5373,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The requested limit exceeds the permitted limit for an account.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "ListAssociatedFleetsRequest":{
@@ -5244,12 +5558,38 @@
       },
       "documentation":"<p>Describes the network details of the fleet or image builder instance.</p>"
     },
+    "NetworkOptimizerConfiguration":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"NetworkOptimizerStatus",
+          "documentation":"<p>Specifies whether network optimization is enabled for the stack. ENABLED corresponds to Always on in the console, and DISABLED corresponds to Always off.</p>"
+        }
+      },
+      "documentation":"<p>Describes the network optimization configuration for a stack. When network optimization is enabled, WorkSpaces Applications automatically routes streaming traffic over the AWS global network if the connection can benefit. Traffic may be routed through other AWS Regions, including commercial and opt-in Regions.</p> <p>If you don't specify a network optimization configuration for a stack, the AWS default applies. The AWS default is currently disabled.</p>"
+    },
+    "NetworkOptimizerStatus":{
+      "type":"string",
+      "documentation":"<p>The status of network optimization for a stack. Valid values are ENABLED (Always on in the console) and DISABLED (Always off in the console). To use the AWS default, don't specify a network optimization configuration.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "NvidiaGridDriverVersion":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"^[0-9]+(\\.[0-9]+){1,2}$"
+    },
     "OperationNotPermittedException":{
       "type":"structure",
       "members":{
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The attempted operation is not permitted.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "OrganizationalUnitDistinguishedName":{
@@ -5286,6 +5626,7 @@
         "WINDOWS_SERVER_2019",
         "WINDOWS_SERVER_2022",
         "WINDOWS_SERVER_2025",
+        "WINDOWS_11",
         "AMAZON_LINUX2",
         "RHEL8",
         "ROCKY_LINUX8",
@@ -5304,6 +5645,20 @@
         "UDP"
       ]
     },
+    "ProcessCompatibilityList":{
+      "type":"list",
+      "member":{"shape":"ProcessImageName"},
+      "documentation":"<p>The list of process executable names on the remote host for which you enable WebAuthn redirection. Matching is case-insensitive, and duplicates are not allowed.</p> <p>If you omit this field on a Windows fleet, WorkSpaces Applications uses a built-in default list of common browser and sign-in processes. If you specify a list, your list replaces the default list rather than adding to it. Include any default entries that your workloads still need.</p> <p>WorkSpaces Applications does not support this field on Linux fleets.</p>",
+      "max":100,
+      "min":1
+    },
+    "ProcessImageName":{
+      "type":"string",
+      "documentation":"<p>The file name of a process executable on the remote host for which you want to redirect WebAuthn requests. For example, chrome.exe.</p>",
+      "max":260,
+      "min":1,
+      "pattern":"^[\\p{L}0-9_](?:[\\p{L}0-9._ ()+-]*[\\p{L}0-9._()+-])?(?<!\\.[eE][xX][eE])\\.[eE][xX][eE]$"
+    },
     "RedirectURL":{
       "type":"string",
       "max":1000
@@ -5318,7 +5673,8 @@
       "members":{
         "Message":{"shape":"ErrorMessage"}
       },
-      "documentation":"<p>WorkSpaces Applications can’t process the request right now because the Describe calls from your AWS account are being throttled by Amazon EC2. Try again later.</p>",
+      "documentation":"<p>WorkSpaces Applications can't process the request right now because this operation is being throttled. Try again later.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "ResourceAlreadyExistsException":{
@@ -5327,6 +5683,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The specified resource already exists.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "ResourceError":{
@@ -5363,6 +5720,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The specified resource is in use.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "ResourceNotAvailableException":{
@@ -5371,6 +5729,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The specified resource exists and is not in use, but isn't available.</p>",
+      "error":{"httpStatusCode":400},
       "exception":true
     },
     "ResourceNotFoundException":{
@@ -5379,6 +5738,7 @@
         "Message":{"shape":"ErrorMessage"}
       },
       "documentation":"<p>The specified resource was not found.</p>",
+      "error":{"httpStatusCode":404},
       "exception":true
     },
     "RuntimeValidationConfig":{
@@ -5396,6 +5756,10 @@
       "max":63,
       "min":3,
       "pattern":"^[0-9a-z\\.\\-]*(?<!\\.)$"
+    },
+    "S3BucketArn":{
+      "type":"string",
+      "pattern":"^arn:aws(?:\\-cn|\\-iso\\-b|\\-iso|\\-us\\-gov)?:s3:::[a-z0-9][a-z0-9.\\-]{1,61}[a-z0-9]$"
     },
     "S3Key":{
       "type":"string",
@@ -5416,6 +5780,19 @@
         }
       },
       "documentation":"<p>Describes the S3 location.</p>"
+    },
+    "ScreenImageFormat":{
+      "type":"string",
+      "documentation":"<p>The image format for agent screen captures.</p> <ul> <li> <p>PNG - PNG format.</p> </li> <li> <p>JPEG - JPEG format.</p> </li> </ul>",
+      "enum":[
+        "PNG",
+        "JPEG"
+      ]
+    },
+    "ScreenResolution":{
+      "type":"string",
+      "documentation":"<p>The screen resolution for the agent streaming environment.</p> <ul> <li> <p>W_1280xH_720 - 1280 x 720 pixels.</p> </li> </ul>",
+      "enum":["W_1280xH_720"]
     },
     "ScriptDetails":{
       "type":"structure",
@@ -5673,12 +6050,29 @@
         "ContentRedirection":{
           "shape":"ContentRedirection",
           "documentation":"<p>Configuration for bidirectional URL redirection between the streaming session and the local client. Use HostToClient to redirect URLs from the remote desktop to the local browser.</p>"
+        },
+        "WebAuthnRedirection":{
+          "shape":"WebAuthnRedirection",
+          "documentation":"<p>Configuration for WebAuthn redirection between the streaming session and the user's local device. Use ProcessCompatibilityList to specify which processes can use WebAuthn redirection on Windows fleets.</p>"
+        },
+        "AgentAccessConfig":{
+          "shape":"AgentAccessConfig",
+          "documentation":"<p>The agent access configuration of the stack, if agent access is enabled.</p>"
+        },
+        "StorageConnectorAuthentication":{
+          "shape":"StorageConnectorAuthentication",
+          "documentation":"<p>Indicates whether users' cloud storage authentication persists across streaming sessions. When this attribute is FORCE_REAUTHENTICATION, WorkSpaces Applications removes the stored authentication for the stack's OneDrive and Google Drive connectors when a user's session ends. The user links their cloud storage again on their next session. The default is REUSE_CREDENTIALS.</p>"
+        },
+        "NetworkOptimizerConfiguration":{
+          "shape":"NetworkOptimizerConfiguration",
+          "documentation":"<p>The network optimization configuration of the stack. This value is returned only if network optimization is configured for the stack. If it isn't returned, the AWS default applies.</p>"
         }
       },
       "documentation":"<p>Describes a stack.</p>"
     },
     "StackAttribute":{
       "type":"string",
+      "documentation":"<p>The stack attributes to delete.</p> <ul> <li> <p>STORAGE_CONNECTORS</p> </li> <li> <p>STORAGE_CONNECTOR_HOMEFOLDERS</p> </li> <li> <p>STORAGE_CONNECTOR_GOOGLE_DRIVE</p> </li> <li> <p>STORAGE_CONNECTOR_ONE_DRIVE</p> </li> <li> <p>REDIRECT_URL</p> </li> <li> <p>FEEDBACK_URL</p> </li> <li> <p>THEME_NAME</p> </li> <li> <p>USER_SETTINGS</p> </li> <li> <p>EMBED_HOST_DOMAINS</p> </li> <li> <p>IAM_ROLE_ARN</p> </li> <li> <p>ACCESS_ENDPOINTS</p> </li> <li> <p>STREAMING_EXPERIENCE_SETTINGS</p> </li> <li> <p>AGENT_ACCESS_CONFIG</p> </li> <li> <p>AGENT_ACCESS_CONFIG_KMS_KEY_ARN</p> </li> <li> <p>STORAGE_CONNECTOR_AUTHENTICATION</p> </li> <li> <p>WEB_AUTHN_REDIRECTION</p> </li> <li> <p>NETWORK_OPTIMIZER_CONFIGURATION</p> </li> </ul>",
       "enum":[
         "STORAGE_CONNECTORS",
         "STORAGE_CONNECTOR_HOMEFOLDERS",
@@ -5692,7 +6086,12 @@
         "IAM_ROLE_ARN",
         "ACCESS_ENDPOINTS",
         "STREAMING_EXPERIENCE_SETTINGS",
-        "CONTENT_REDIRECTION"
+        "CONTENT_REDIRECTION",
+        "WEB_AUTHN_REDIRECTION",
+        "AGENT_ACCESS_CONFIG",
+        "AGENT_ACCESS_CONFIG_KMS_KEY_ARN",
+        "STORAGE_CONNECTOR_AUTHENTICATION",
+        "NETWORK_OPTIMIZER_CONFIGURATION"
       ]
     },
     "StackAttributes":{
@@ -5743,7 +6142,10 @@
     "StartAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "StartFleetRequest":{
@@ -5814,7 +6216,10 @@
     "StopAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "StopFleetRequest":{
@@ -5873,6 +6278,14 @@
       },
       "documentation":"<p>Describes a connector that enables persistent storage for users.</p>"
     },
+    "StorageConnectorAuthentication":{
+      "type":"string",
+      "documentation":"<p>Specifies whether users' cloud storage authentication persists across streaming sessions.</p>",
+      "enum":[
+        "FORCE_REAUTHENTICATION",
+        "REUSE_CREDENTIALS"
+      ]
+    },
     "StorageConnectorList":{
       "type":"list",
       "member":{"shape":"StorageConnector"},
@@ -5903,6 +6316,10 @@
         }
       },
       "documentation":"<p>The streaming protocol you want your stack to prefer. This can be UDP or TCP. Currently, UDP is only supported in the Windows native client.</p>"
+    },
+    "StreamingUrl":{
+      "type":"string",
+      "sensitive":true
     },
     "StreamingUrlUserId":{
       "type":"string",
@@ -6069,7 +6486,7 @@
     "Timestamp":{"type":"timestamp"},
     "UUID":{
       "type":"string",
-      "pattern":"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
+      "pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
     },
     "UntagResourceRequest":{
       "type":"structure",
@@ -6145,7 +6562,10 @@
     "UpdateAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "UpdateApplicationRequest":{
@@ -6181,7 +6601,7 @@
           "documentation":"<p>The launch parameters of the application.</p>"
         },
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AttributesToDelete":{
@@ -6193,7 +6613,10 @@
     "UpdateApplicationResult":{
       "type":"structure",
       "members":{
-        "Application":{"shape":"Application"}
+        "Application":{
+          "shape":"Application",
+          "documentation":"<p>The application.</p>"
+        }
       }
     },
     "UpdateDirectoryConfigRequest":{
@@ -6282,7 +6705,7 @@
         },
         "InstanceType":{
           "shape":"String",
-          "documentation":"<p>The instance type to use when launching fleet instances. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> </ul> <p>The following instance types are available for Elastic fleets:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> </ul>"
+          "documentation":"<p>The instance type to use when launching fleet instances. The following instance types are available:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> <li> <p>stream.compute.large</p> </li> <li> <p>stream.compute.xlarge</p> </li> <li> <p>stream.compute.2xlarge</p> </li> <li> <p>stream.compute.4xlarge</p> </li> <li> <p>stream.compute.8xlarge</p> </li> <li> <p>stream.memory.large</p> </li> <li> <p>stream.memory.xlarge</p> </li> <li> <p>stream.memory.2xlarge</p> </li> <li> <p>stream.memory.4xlarge</p> </li> <li> <p>stream.memory.8xlarge</p> </li> <li> <p>stream.memory.z1d.large</p> </li> <li> <p>stream.memory.z1d.xlarge</p> </li> <li> <p>stream.memory.z1d.2xlarge</p> </li> <li> <p>stream.memory.z1d.3xlarge</p> </li> <li> <p>stream.memory.z1d.6xlarge</p> </li> <li> <p>stream.memory.z1d.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.xlarge</p> </li> <li> <p>stream.graphics.g4dn.2xlarge</p> </li> <li> <p>stream.graphics.g4dn.4xlarge</p> </li> <li> <p>stream.graphics.g4dn.8xlarge</p> </li> <li> <p>stream.graphics.g4dn.12xlarge</p> </li> <li> <p>stream.graphics.g4dn.16xlarge</p> </li> <li> <p>stream.graphics.g5.xlarge</p> </li> <li> <p>stream.graphics.g5.2xlarge</p> </li> <li> <p>stream.graphics.g5.4xlarge</p> </li> <li> <p>stream.graphics.g5.8xlarge</p> </li> <li> <p>stream.graphics.g5.16xlarge</p> </li> <li> <p>stream.graphics.g5.12xlarge</p> </li> <li> <p>stream.graphics.g5.24xlarge</p> </li> <li> <p>stream.graphics.g6.xlarge</p> </li> <li> <p>stream.graphics.g6.2xlarge</p> </li> <li> <p>stream.graphics.g6.4xlarge</p> </li> <li> <p>stream.graphics.g6.8xlarge</p> </li> <li> <p>stream.graphics.g6.16xlarge</p> </li> <li> <p>stream.graphics.g6.12xlarge</p> </li> <li> <p>stream.graphics.g6.24xlarge</p> </li> <li> <p>stream.graphics.gr6.4xlarge</p> </li> <li> <p>stream.graphics.gr6.8xlarge</p> </li> <li> <p>stream.graphics.g6f.large</p> </li> <li> <p>stream.graphics.g6f.xlarge</p> </li> <li> <p>stream.graphics.g6f.2xlarge</p> </li> <li> <p>stream.graphics.g6f.4xlarge</p> </li> <li> <p>stream.graphics.gr6f.4xlarge</p> </li> <li> <p>stream.graphics.g7.2xlarge</p> </li> <li> <p>stream.graphics.g7.4xlarge</p> </li> <li> <p>stream.graphics.g7.8xlarge</p> </li> <li> <p>stream.graphics.g7.12xlarge</p> </li> <li> <p>stream.graphics.g7.24xlarge</p> </li> <li> <p>stream.graphics.g7.48xlarge</p> </li> </ul> <p>The following instance types are available for Elastic fleets:</p> <ul> <li> <p>stream.standard.small</p> </li> <li> <p>stream.standard.medium</p> </li> <li> <p>stream.standard.large</p> </li> <li> <p>stream.standard.xlarge</p> </li> <li> <p>stream.standard.2xlarge</p> </li> </ul>"
         },
         "ComputeCapacity":{
           "shape":"ComputeCapacity",
@@ -6298,7 +6721,7 @@
         },
         "DisconnectTimeoutInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 36000.</p>"
+          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 432000.</p>"
         },
         "DeleteVpcConfig":{
           "shape":"Boolean",
@@ -6357,13 +6780,13 @@
           "shape":"Integer",
           "documentation":"<p>The maximum number of user sessions on an instance. This only applies to multi-session fleets.</p>"
         },
-        "RootVolumeConfig":{
-          "shape":"VolumeConfig",
-          "documentation":"<p>The updated configuration for the root volume of fleet instances. Note that volume size cannot be decreased below the image volume size.</p>"
-        },
         "DisableIMDSV1":{
           "shape":"BooleanObject",
           "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Before disabling IMDSv1, ensure your WorkSpaces Applications images are running the agent version or managed image update released on or after January 16, 2024 to support IMDSv2 enforcement.</p> </note>"
+        },
+        "RootVolumeConfig":{
+          "shape":"VolumeConfig",
+          "documentation":"<p>The updated configuration for the root volume of fleet instances. Note that volume size cannot be decreased below the image volume size.</p>"
         }
       }
     },
@@ -6373,6 +6796,41 @@
         "Fleet":{
           "shape":"Fleet",
           "documentation":"<p>Information about the fleet.</p>"
+        }
+      }
+    },
+    "UpdateImageBuilderRequest":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "Name":{
+          "shape":"Name",
+          "documentation":"<p>The name of the image builder.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description to display.</p>"
+        },
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The image builder name to display.</p>"
+        },
+        "AgentAccessConfig":{
+          "shape":"ImageBuilderAgentAccessConfigForUpdate",
+          "documentation":"<p>The configuration for agent access on the image builder. Specify this to update agent access settings. To remove agent access, use AttributesToDelete with the AGENT_ACCESS_CONFIG value.</p>"
+        },
+        "AttributesToDelete":{
+          "shape":"ImageBuilderAttributes",
+          "documentation":"<p>The image builder attributes to delete.</p>"
+        }
+      }
+    },
+    "UpdateImageBuilderResult":{
+      "type":"structure",
+      "members":{
+        "ImageBuilder":{
+          "shape":"ImageBuilder",
+          "documentation":"<p>Information about the image builder.</p>"
         }
       }
     },
@@ -6459,7 +6917,26 @@
           "shape":"StreamingExperienceSettings",
           "documentation":"<p>The streaming protocol you want your stack to prefer. This can be UDP or TCP. Currently, UDP is only supported in the Windows native client.</p>"
         },
-        "ContentRedirection":{"shape":"ContentRedirection"}
+        "ContentRedirection":{
+          "shape":"ContentRedirection",
+          "documentation":"<p>Configuration for bidirectional URL redirection between the streaming session and the local client. Use HostToClient to redirect URLs from the remote desktop to the local browser.</p>"
+        },
+        "WebAuthnRedirection":{
+          "shape":"WebAuthnRedirection",
+          "documentation":"<p>Configuration for WebAuthn redirection between the streaming session and the user's local device. Use ProcessCompatibilityList to specify which processes can use WebAuthn redirection on Windows fleets. To remove WebAuthn redirection, use AttributesToDelete with the WEB_AUTHN_REDIRECTION value.</p>"
+        },
+        "AgentAccessConfig":{
+          "shape":"AgentAccessConfigForUpdate",
+          "documentation":"<p>The configuration for agent access on the stack. Specify this to update agent access settings. To remove agent access, use AttributesToDelete with the AGENT_ACCESS_CONFIG value.</p>"
+        },
+        "StorageConnectorAuthentication":{
+          "shape":"StorageConnectorAuthentication",
+          "documentation":"<p>Specifies whether users' cloud storage authentication persists across streaming sessions. When you specify FORCE_REAUTHENTICATION, WorkSpaces Applications removes the stored authentication for the stack's OneDrive and Google Drive connectors when a user's session ends. The user links their cloud storage again on their next session. To clear this attribute, add STORAGE_CONNECTOR_AUTHENTICATION to AttributesToDelete.</p>"
+        },
+        "NetworkOptimizerConfiguration":{
+          "shape":"NetworkOptimizerConfiguration",
+          "documentation":"<p>The network optimization configuration for the stack. If you omit this parameter, the current configuration is unchanged. To return the stack to the AWS default, use AttributesToDelete with the NETWORK_OPTIMIZER_CONFIGURATION value.</p>"
+        }
       }
     },
     "UpdateStackResult":{
@@ -6520,10 +6997,10 @@
     },
     "UrlPattern":{
       "type":"string",
-      "documentation":"<p>A glob pattern using wildcards (* for zero or more characters, ? for exactly one character) to match URLs for redirection rules. Patterns do not include a protocol prefix; HTTPS is enforced automatically. Valid examples: *, *.example.com, github.com/myorg/*, api?.example.com Invalid examples: https://example.com (no protocol), empty string</p>",
+      "documentation":"<p>A glob pattern using wildcards (* for zero or more characters, ? for exactly one character) to match URLs for redirection rules. The pattern must begin with a supported scheme prefix — http://, https://, ftp://, sftp://, or mailto: — and cannot contain whitespace, commas, semicolons, or angle brackets; maximum length 2048 characters. Valid examples: https://*.example.com, sftp://files.example.com/*, mailto:*@example.com. Invalid examples: *.example.com (no scheme), https://exam ple.com (contains whitespace), empty string.</p>",
       "max":2048,
       "min":1,
-      "pattern":"^(\\*|https?://[^\\s,;]+)$"
+      "pattern":"^((https?|ftp|sftp)://|mailto:)[^\\s,;<>]+$"
     },
     "UrlPatternList":{
       "type":"list",
@@ -6643,6 +7120,15 @@
       "pattern":"^[A-Za-z0-9_\\-\\s]+$",
       "sensitive":true
     },
+    "UserControlMode":{
+      "type":"string",
+      "documentation":"<p>The user control mode for agent sessions.</p> <ul> <li> <p>VIEW_ONLY - Users can view and observe agent actions as they happen.</p> </li> <li> <p>VIEW_STOP - Users can view agent actions and stop the agent if needed.</p> </li> <li> <p>DISABLED - Users cannot view or stop the agent session.</p> </li> </ul>",
+      "enum":[
+        "VIEW_ONLY",
+        "VIEW_STOP",
+        "DISABLED"
+      ]
+    },
     "UserId":{
       "type":"string",
       "max":128,
@@ -6661,11 +7147,11 @@
       "members":{
         "Action":{
           "shape":"Action",
-          "documentation":"<p>The action that is enabled or disabled.</p>"
+          "documentation":"<p>The action you want to enable or disable. Choose from the following:</p> <dl> <dt>AUTO_TIME_ZONE_REDIRECTION</dt> <dd> <p>Controls whether the streaming session's time zone matches the time zone of your local device.</p> </dd> <dt>CLIPBOARD_COPY_FROM_LOCAL_DEVICE</dt> <dd> <p>Controls whether you can copy data from your local device and paste it into the streaming session.</p> </dd> <dt>CLIPBOARD_COPY_TO_LOCAL_DEVICE</dt> <dd> <p>Controls whether you can copy data from the streaming session and paste it to your local device.</p> </dd> <dt>DOMAIN_PASSWORD_SIGNIN</dt> <dd> <p>Controls whether you can sign in to a domain-joined streaming session by using your password.</p> </dd> <dt>DOMAIN_SMART_CARD_SIGNIN</dt> <dd> <p>Controls whether you can sign in to a domain-joined streaming session by using a smart card.</p> </dd> <dt>FILE_DOWNLOAD</dt> <dd> <p>Controls whether you can download files from the streaming session to your local device.</p> </dd> <dt>FILE_UPLOAD</dt> <dd> <p>Controls whether you can upload files from your local device to the streaming session.</p> </dd> <dt>PRINTING_TO_LOCAL_DEVICE</dt> <dd> <p>Controls whether you can print from the streaming session to a printer on your local device.</p> </dd> <dt>SMART_CARD_REDIRECTION</dt> <dd> <p>Controls whether smart cards connected to your local device are redirected into the streaming session. Applications in the session can access the local smart card for use cases such as authentication, digital signing, and email encryption.</p> </dd> </dl> <note> <p>Smart card redirection was on by default for existing streaming sessions that use a Windows single-session fleet. To preserve that behavior, <code>SMART_CARD_REDIRECTION</code> is <code>ENABLED</code> by default on existing stacks associated with Windows single-session fleets. To turn it off, call <code>UpdateStack</code> with <code>SMART_CARD_REDIRECTION</code> set to <code>DISABLED</code>, and use an image that includes the latest WorkSpaces Applications agent version.</p> </note>"
         },
         "Permission":{
           "shape":"Permission",
-          "documentation":"<p>Indicates whether the action is enabled or disabled.</p>"
+          "documentation":"<p>Specifies whether to turn the action on or off.</p>"
         },
         "MaximumLength":{
           "shape":"Integer",
@@ -6781,6 +7267,28 @@
         }
       },
       "documentation":"<p>Describes VPC configuration information for fleets and image builders.</p>"
+    },
+    "WebAuthnRedirection":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Specifies whether WebAuthn redirection is enabled for the stack.</p>"
+        },
+        "ProcessCompatibilityList":{
+          "shape":"ProcessCompatibilityList",
+          "documentation":"<p>The list of process executable names for which you enable WebAuthn redirection. For example, chrome.exe.</p>"
+        }
+      },
+      "documentation":"<p>Describes the WebAuthn redirection configuration for a stack. With WebAuthn redirection, your users can complete passkey and security-key authentication from a streaming session by using an authenticator attached to their local device.</p>"
+    },
+    "WorkspaceImageId":{
+      "type":"string",
+      "documentation":"<p>WorkspaceImageId type with validation pattern</p>",
+      "max":67,
+      "min":12,
+      "pattern":"^wsi-[0-9a-z]{8,63}$"
     }
   },
   "documentation":"<fullname>Amazon WorkSpaces Applications</fullname> <p>This is the <i>Amazon WorkSpaces Applications API Reference</i>. This documentation provides descriptions and syntax for each of the actions and data types in WorkSpaces Applications. WorkSpaces Applications is a fully managed, secure application streaming service that lets you stream desktop applications to users without rewriting applications. WorkSpaces Applications manages the AWS resources that are required to host and run your applications, scales automatically, and provides access to your users on demand. </p> <note> <p>You can call the WorkSpaces Applications API operations by using an interface VPC endpoint (interface endpoint). For more information, see <a href=\"https://docs.aws.amazon.com/appstream2/latest/developerguide/access-api-cli-through-interface-vpc-endpoint.html\">Access WorkSpaces Applications API Operations and CLI Commands Through an Interface VPC Endpoint</a> in the <i>Amazon WorkSpaces Applications Administration Guide</i>.</p> </note> <p>To learn more about WorkSpaces Applications, see the following resources:</p> <ul> <li> <p> <a href=\"http://aws.amazon.com/appstream2\">Amazon WorkSpaces Applications product page</a> </p> </li> <li> <p> <a href=\"http://aws.amazon.com/documentation/appstream2\">Amazon WorkSpaces Applications documentation</a> </p> </li> </ul>"

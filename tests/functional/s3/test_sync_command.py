@@ -53,6 +53,29 @@ class TestSyncCommand(BaseS3TransferCommandTest):
             'http://someserver',
         )
 
+    def test_upload_with_tags(self):
+        self.files.create_file('foo.txt', 'mycontent')
+        cmdline = '%s %s s3://bucket/ --tags key1 value1 --tags key2 value2' % (
+            self.prefix,
+            self.files.rootdir,
+        )
+        self.parsed_responses = [
+            {"CommonPrefixes": [], "Contents": []},
+            {'ETag': '"c8afdb36c52cf4727836669019e69222"'},
+        ]
+        self.run_cmd(cmdline, expected_rc=0)
+
+        # Only ListObjectsV2/PutObject should have been called, and tags are
+        # set on the uploaded object.
+        self.assertEqual(
+            len(self.operations_called), 2, self.operations_called
+        )
+        self.assertEqual(self.operations_called[0][0].name, 'ListObjectsV2')
+        self.assertEqual(self.operations_called[1][0].name, 'PutObject')
+        self.assertEqual(
+            self.operations_called[1][1]['Tagging'], 'key1=value1&key2=value2'
+        )
+
     def test_no_recursive_option(self):
         cmdline = '. s3://mybucket --recursive'
         # Return code will be 252 for invalid parameter ``--recursive``
@@ -639,6 +662,7 @@ class TestSyncCommand(BaseS3TransferCommandTest):
                         'Bucket': 'dest-bucket',
                         'Key': 'mykey',
                         'ChecksumAlgorithm': 'SHA1',
+                        'AnnotationDirective': 'EXCLUDE',
                     },
                 ),
             ]
@@ -963,6 +987,84 @@ class TestSyncCommand(BaseS3TransferCommandTest):
         self.assertEqual(len(self.operations_called), 2)
         self.assertEqual(self.operations_called[0][0].name, 'ListObjectsV2')
         self.assertEqual(self.operations_called[1][0].name, 'ListObjectsV2')
+
+
+@skip_if_windows('Symlink tests only supported on mac/linux')
+class TestSyncDownloadNoFollowSymlinks(BaseS3TransferCommandTest):
+    prefix = 's3 sync'
+
+    def setUp(self):
+        super().setUp()
+        self.dest = os.path.join(self.files.rootdir, 'dest')
+        os.makedirs(self.dest)
+        self.outside = os.path.join(self.files.rootdir, 'outside')
+        os.makedirs(self.outside)
+        self.escaped = os.path.join(self.outside, 'escaped.txt')
+        with open(self.escaped, 'w') as f:
+            f.write('original')
+        # Object keys under 'sub/' resolve to self.outside.
+        self.symlink = os.path.join(self.dest, 'sub')
+        os.symlink(self.outside, self.symlink)
+        self.parsed_responses = [
+            {
+                'Contents': [
+                    {
+                        'Key': 'sub/escaped.txt',
+                        'Size': 8,
+                        'LastModified': '00:00:00Z',
+                        'ETag': '"foo-1"',
+                    },
+                ],
+                'CommonPrefixes': [],
+            },
+            {'ETag': '"foo-1"', 'Body': BytesIO(b'injected')},
+        ]
+
+    def assert_symlink_intact(self):
+        self.assertTrue(os.path.islink(self.symlink))
+
+    def test_skips_object_that_would_be_written_through_symlink(self):
+        cmdline = f'{self.prefix} s3://bucket {self.dest} --no-follow-symlinks'
+        self.run_cmd(cmdline, expected_rc=0)
+
+        self.assertEqual(
+            [op[0].name for op in self.operations_called], ['ListObjectsV2']
+        )
+        with open(self.escaped) as f:
+            self.assertEqual(f.read(), 'original')
+        self.assert_symlink_intact()
+
+    def test_follows_symlink_by_default(self):
+        cmdline = f'{self.prefix} s3://bucket {self.dest}'
+        self.run_cmd(cmdline, expected_rc=0)
+
+        self.assertEqual(
+            [op[0].name for op in self.operations_called],
+            ['ListObjectsV2', 'GetObject'],
+        )
+        with open(self.escaped) as f:
+            self.assertEqual(f.read(), 'injected')
+        self.assert_symlink_intact()
+
+    def assert_key_is_skipped(self, key):
+        self.parsed_responses[0]['Contents'][0]['Key'] = key
+        cmdline = f'{self.prefix} s3://bucket {self.dest} --no-follow-symlinks'
+        self.run_cmd(cmdline, expected_rc=0)
+
+        self.assertEqual(
+            [op[0].name for op in self.operations_called], ['ListObjectsV2']
+        )
+        with open(self.escaped) as f:
+            self.assertEqual(f.read(), 'original')
+
+    def test_skips_parent_reference_after_symlink(self):
+        self.assert_key_is_skipped('sub/../escaped.txt')
+        self.assertFalse(
+            os.path.exists(os.path.join(self.files.rootdir, 'escaped.txt'))
+        )
+
+    def test_skips_symlink_reached_through_missing_parent_reference(self):
+        self.assert_key_is_skipped('missing/../sub/escaped.txt')
 
 
 class TestSyncSourceRegion(BaseS3CLIRunnerTest):

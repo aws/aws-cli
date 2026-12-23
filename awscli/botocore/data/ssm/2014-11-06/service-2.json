@@ -143,6 +143,21 @@
       ],
       "documentation":"<p>Associates the specified Amazon Web Services Systems Manager document (SSM document) with the specified managed nodes or targets.</p> <p>When you associate a document with one or more managed nodes using IDs or tags, Amazon Web Services Systems Manager Agent (SSM Agent) running on the managed node processes the document and configures the node as specified.</p> <p>If you associate a document with a managed node that already has an associated document, the system returns the AssociationAlreadyExists exception.</p>"
     },
+    "CreateCloudConnector":{
+      "name":"CreateCloudConnector",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateCloudConnectorRequest"},
+      "output":{"shape":"CreateCloudConnectorResult"},
+      "errors":[
+        {"shape":"InternalServerError"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Creates a cloud connector that establishes a connection between Systems Manager and a third-party cloud environment.</p>"
+    },
     "CreateDocument":{
       "name":"CreateDocument",
       "http":{
@@ -276,6 +291,21 @@
       ],
       "documentation":"<p>Disassociates the specified Amazon Web Services Systems Manager document (SSM document) from the specified managed node. If you created the association by using the <code>Targets</code> parameter, then you must delete the association by using the association ID.</p> <p>When you disassociate a document from a managed node, it doesn't change the configuration of the node. To change the configuration state of a managed node after you disassociate a document, you must create a new document with the desired configuration and associate it with the node.</p>"
     },
+    "DeleteCloudConnector":{
+      "name":"DeleteCloudConnector",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteCloudConnectorRequest"},
+      "output":{"shape":"DeleteCloudConnectorResult"},
+      "errors":[
+        {"shape":"InternalServerError"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Deletes a cloud connector.</p>"
+    },
     "DeleteDocument":{
       "name":"DeleteDocument",
       "http":{
@@ -364,7 +394,7 @@
         {"shape":"InternalServerError"},
         {"shape":"ParameterNotFound"}
       ],
-      "documentation":"<p>Delete a parameter from the system. After deleting a parameter, wait for at least 30 seconds to create a parameter with the same name.</p>"
+      "documentation":"<p>Delete a parameter from the system. After deleting a parameter, wait for at least 30 seconds to create a parameter with the same name.</p> <note> <p>This operation is authorized against the <code>ssm:DeleteParameter</code> action. Denying that action alone doesn't restrict <a>DeleteParameters</a>, which is authorized against its own action. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-restrict-parameter-access.html\">Restricting access to specific parameters and paths</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </note>"
     },
     "DeleteParameters":{
       "name":"DeleteParameters",
@@ -377,7 +407,7 @@
       "errors":[
         {"shape":"InternalServerError"}
       ],
-      "documentation":"<p>Delete a list of parameters. After deleting a parameter, wait for at least 30 seconds to create a parameter with the same name.</p>"
+      "documentation":"<p>Delete a list of parameters. After deleting a parameter, wait for at least 30 seconds to create a parameter with the same name.</p> <important> <p>This operation is authorized against the <code>ssm:DeleteParameters</code> action, not against <code>ssm:DeleteParameter</code>. Denying <code>ssm:DeleteParameter</code> for a parameter doesn't prevent a principal from deleting that parameter with this operation. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-restrict-parameter-access.html\">Restricting access to specific parameters and paths</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </important>"
     },
     "DeletePatchBaseline":{
       "name":"DeletePatchBaseline",
@@ -424,7 +454,21 @@
         {"shape":"MalformedResourcePolicyDocumentException"},
         {"shape":"ResourcePolicyNotFoundException"}
       ],
-      "documentation":"<p>Deletes a Systems Manager resource policy. A resource policy helps you to define the IAM entity (for example, an Amazon Web Services account) that can manage your Systems Manager resources. The following resources support Systems Manager resource policies.</p> <ul> <li> <p> <code>OpsItemGroup</code> - The resource policy for <code>OpsItemGroup</code> enables Amazon Web Services accounts to view and interact with OpsCenter operational work items (OpsItems).</p> </li> <li> <p> <code>Parameter</code> - The resource policy is used to share a parameter with other accounts using Resource Access Manager (RAM). For more information about cross-account sharing of parameters, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-shared-parameters.html\">Working with shared parameters</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </li> </ul>"
+      "documentation":"<p>Deletes a Systems Manager resource policy. A resource policy helps you to define the IAM entity (for example, an Amazon Web Services account) that can manage your Systems Manager resources. The following resources support Systems Manager resource policies.</p> <ul> <li> <p> <code>OpsItemGroup</code> - The resource policy for <code>OpsItemGroup</code> enables Amazon Web Services accounts to view and interact with OpsCenter operational work items (OpsItems).</p> </li> <li> <p> <code>Parameter</code> - The resource policy is used to share a parameter with other accounts using Resource Access Manager (RAM). For more information about cross-account sharing of parameters, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-shared-parameters.html\">Working with shared parameters</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </li> <li> <p> <code>Document</code> – Shares the document using Resource Access Manager (RAM). For more information about sharing documents, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/documents-ssm-sharing.html\">Sharing Systems Manager documents</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </li> </ul>"
+    },
+    "DeregisterDefaultHostManagementConfiguration":{
+      "name":"DeregisterDefaultHostManagementConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeregisterDefaultHostManagementConfigurationRequest"},
+      "output":{"shape":"DeregisterDefaultHostManagementConfigurationResult"},
+      "errors":[
+        {"shape":"InternalServerError"}
+      ],
+      "documentation":"<p>Removes the Default Host Management Configuration (DHMC) for an Amazon Web Services account and Amazon Web Services Region. After you deregister DHMC, Amazon EC2 instances are no longer automatically managed as managed nodes by Amazon Web Services Systems Manager.</p> <p>To use this operation, you must have the following permissions:</p> <ul> <li> <p>You need the <code>ssm:GetServiceSetting</code> and <code>ssm:ResetServiceSetting</code> permissions for the <code>/ssm/managed-instance/default-ec2-instance-management-role</code> service setting.</p> </li> </ul> <p>If the registered role is service-managed, you also need the <code>iam:DeleteRole</code> permission so that Amazon Web Services Systems Manager can remove the role it created.</p>",
+      "idempotent":true
     },
     "DeregisterManagedInstance":{
       "name":"DeregisterManagedInstance",
@@ -1037,6 +1081,21 @@
       ],
       "documentation":"<p>Gets the state of a Amazon Web Services Systems Manager change calendar at the current time or a specified time. If you specify a time, <code>GetCalendarState</code> returns the state of the calendar at that specific time, and returns the next time that the change calendar state will transition. If you don't specify a time, <code>GetCalendarState</code> uses the current time. Change Calendar entries have two possible states: <code>OPEN</code> or <code>CLOSED</code>.</p> <p>If you specify more than one calendar in a request, the command returns the status of <code>OPEN</code> only if all calendars in the request are open. If one or more calendars in the request are closed, the status returned is <code>CLOSED</code>.</p> <p>For more information about Change Calendar, a tool in Amazon Web Services Systems Manager, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-change-calendar.html\">Amazon Web Services Systems Manager Change Calendar</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p>"
     },
+    "GetCloudConnector":{
+      "name":"GetCloudConnector",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetCloudConnectorRequest"},
+      "output":{"shape":"GetCloudConnectorResult"},
+      "errors":[
+        {"shape":"InternalServerError"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Returns detailed information about a cloud connector.</p>",
+      "readonly":true
+    },
     "GetCommandInvocation":{
       "name":"GetCommandInvocation",
       "http":{
@@ -1290,7 +1349,7 @@
         {"shape":"ParameterNotFound"},
         {"shape":"ParameterVersionNotFound"}
       ],
-      "documentation":"<p>Get information about a single parameter by specifying the parameter name.</p> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p> <note> <p>To get information about more than one parameter at a time, use the <a>GetParameters</a> operation.</p> </note>"
+      "documentation":"<p>Get information about a single parameter by specifying the parameter name.</p> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p> <note> <p>To get information about more than one parameter at a time, use the <a>GetParameters</a> operation.</p> </note> <note> <p>This operation is authorized against the <code>ssm:GetParameter</code> action. Denying that action alone doesn't restrict <a>GetParameters</a>, <a>GetParameterHistory</a>, or <a>GetParametersByPath</a>, each of which is authorized against its own action. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-retrieval-authorization.html\">How Parameter Store authorizes parameter retrieval</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </note> <note> <p>Parameter Store throughput defines the number of API transactions per second (TPS) that Systems Manager can process. This applies to <code>GetParameter</code>, <code>GetParameters</code>, and <code>PutParameter</code> API calls for your Amazon Web Services account and Amazon Web Services Region. By default, Parameter Store is configured with a standard throughput quota suitable for low- to moderate-volume workloads. Applications that retrieve configuration data infrequently or operate at smaller scale can use this default setting without additional cost.</p> <p>For higher-volume workloads, you can enable higher throughput. This increases the maximum number of supported transactions per second for your account and Region. Increased throughput supports applications and workloads that need concurrent access to multiple parameters. If you experience <code>ThrottlingException: Rate exceeded</code> errors, enable higher throughput. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-throughput.html\">Changing Parameter Store throughput</a>.</p> </note>"
     },
     "GetParameterHistory":{
       "name":"GetParameterHistory",
@@ -1306,7 +1365,7 @@
         {"shape":"InvalidNextToken"},
         {"shape":"InvalidKeyId"}
       ],
-      "documentation":"<p>Retrieves the history of all changes to a parameter.</p> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p> <important> <p>If you change the KMS key alias for the KMS key used to encrypt a parameter, then you must also update the key alias the parameter uses to reference KMS. Otherwise, <code>GetParameterHistory</code> retrieves whatever the original key alias was referencing.</p> </important>"
+      "documentation":"<p>Retrieves the history of all changes to a parameter.</p> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p> <important> <p>If you change the KMS key alias for the KMS key used to encrypt a parameter, then you must also update the key alias the parameter uses to reference KMS. Otherwise, <code>GetParameterHistory</code> retrieves whatever the original key alias was referencing.</p> </important> <important> <p>This operation is authorized against the <code>ssm:GetParameterHistory</code> action, not against <code>ssm:GetParameter</code>. Because parameter history includes every version of a parameter, including the current one, a principal who is denied <code>ssm:GetParameter</code>, <code>ssm:GetParameters</code>, and <code>ssm:GetParametersByPath</code> but allowed <code>ssm:GetParameterHistory</code> can still read the current value. To restrict access to a parameter value, deny every action that can return it. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-retrieval-authorization.html\">How Parameter Store authorizes parameter retrieval</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </important>"
     },
     "GetParameters":{
       "name":"GetParameters",
@@ -1320,7 +1379,7 @@
         {"shape":"InvalidKeyId"},
         {"shape":"InternalServerError"}
       ],
-      "documentation":"<p>Get information about one or more parameters by specifying multiple parameter names.</p> <note> <p>To get information about a single parameter, you can use the <a>GetParameter</a> operation instead.</p> </note> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p>"
+      "documentation":"<p>Get information about one or more parameters by specifying multiple parameter names.</p> <note> <p>To get information about a single parameter, you can use the <a>GetParameter</a> operation instead.</p> </note> <important> <p>This operation is authorized against the <code>ssm:GetParameters</code> action, not against <code>ssm:GetParameter</code>. Denying <code>ssm:GetParameter</code> for a parameter doesn't prevent a principal from retrieving that parameter with this operation. To restrict access to a parameter value, deny every action that can return it. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-retrieval-authorization.html\">How Parameter Store authorizes parameter retrieval</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </important> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p> <note> <p>Parameter Store throughput defines the number of API transactions per second (TPS) that Systems Manager can process. This applies to <code>GetParameter</code>, <code>GetParameters</code>, and <code>PutParameter</code> API calls for your Amazon Web Services account and Amazon Web Services Region. By default, Parameter Store is configured with a standard throughput quota suitable for low- to moderate-volume workloads. Applications that retrieve configuration data infrequently or operate at smaller scale can use this default setting without additional cost.</p> <p>For higher-volume workloads, you can enable higher throughput. This increases the maximum number of supported transactions per second for your account and Region. Increased throughput supports applications and workloads that need concurrent access to multiple parameters. If you experience <code>ThrottlingException: Rate exceeded</code> errors, enable higher throughput. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-throughput.html\">Changing Parameter Store throughput</a>.</p> </note>"
     },
     "GetParametersByPath":{
       "name":"GetParametersByPath",
@@ -1338,7 +1397,7 @@
         {"shape":"InvalidKeyId"},
         {"shape":"InvalidNextToken"}
       ],
-      "documentation":"<p>Retrieve information about one or more parameters under a specified level in a hierarchy. </p> <p>Request results are returned on a best-effort basis. If you specify <code>MaxResults</code> in the request, the response includes information up to the limit specified. The number of items returned, however, can be between zero and the value of <code>MaxResults</code>. If the service reaches an internal limit while processing the results, it stops the operation and returns the matching values up to that point and a <code>NextToken</code>. You can specify the <code>NextToken</code> in a subsequent call to get the next set of results.</p> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p>"
+      "documentation":"<p>Retrieve information about one or more parameters under a specified level in a hierarchy. </p> <important> <p>This operation is authorized against the <code>ssm:GetParametersByPath</code> action for the path that you specify in the request. It isn't authorized against the individual parameters that it returns, and it isn't authorized against <code>ssm:GetParameter</code>. A principal who is allowed to call this operation for the path <code>/a</code> with <code>Recursive</code> set to <code>true</code> receives every parameter under that path, including <code>/a/b</code>, even if a policy explicitly denies access to <code>/a/b</code>.</p> <p>To prevent a parameter from being returned by this operation, deny the <code>ssm:GetParametersByPath</code> action on every ancestor path that could include the parameter in its results. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-restrict-parameter-access.html\">Restricting access to specific parameters and paths</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </important> <p>Request results are returned on a best-effort basis. If you specify <code>MaxResults</code> in the request, the response includes information up to the limit specified. The number of items returned, however, can be between zero and the value of <code>MaxResults</code>. If the service reaches an internal limit while processing the results, it stops the operation and returns the matching values up to that point and a <code>NextToken</code>. You can specify the <code>NextToken</code> in a subsequent call to get the next set of results.</p> <p>Parameter names can't contain spaces. The service removes any spaces specified for the beginning or end of a parameter name. If the specified name for a parameter contains spaces between characters, the request fails with a <code>ValidationException</code> error.</p>"
     },
     "GetPatchBaseline":{
       "name":"GetPatchBaseline",
@@ -1442,6 +1501,20 @@
         {"shape":"InvalidNextToken"}
       ],
       "documentation":"<p>Returns all State Manager associations in the current Amazon Web Services account and Amazon Web Services Region. You can limit the results to a specific State Manager association document or managed node by specifying a filter. State Manager is a tool in Amazon Web Services Systems Manager.</p>"
+    },
+    "ListCloudConnectors":{
+      "name":"ListCloudConnectors",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListCloudConnectorsRequest"},
+      "output":{"shape":"ListCloudConnectorsResult"},
+      "errors":[
+        {"shape":"InternalServerError"}
+      ],
+      "documentation":"<p>Returns a list of cloud connectors in the current Amazon Web Services account and Amazon Web Services Region.</p>",
+      "readonly":true
     },
     "ListCommandInvocations":{
       "name":"ListCommandInvocations",
@@ -1781,7 +1854,7 @@
         {"shape":"InvalidPolicyAttributeException"},
         {"shape":"IncompatiblePolicyException"}
       ],
-      "documentation":"<p>Create or update a parameter in Parameter Store.</p>"
+      "documentation":"<p>Create or update a parameter in Parameter Store.</p> <note> <p>Parameter Store throughput defines the number of API transactions per second (TPS) that Systems Manager can process. This applies to <code>GetParameter</code>, <code>GetParameters</code>, and <code>PutParameter</code> API calls for your Amazon Web Services account and Amazon Web Services Region. By default, Parameter Store is configured with a standard throughput quota suitable for low- to moderate-volume workloads. Applications that retrieve configuration data infrequently or operate at smaller scale can use this default setting without additional cost.</p> <p>For higher-volume workloads, you can enable higher throughput. This increases the maximum number of supported transactions per second for your account and Region. Increased throughput supports applications and workloads that need concurrent access to multiple parameters. If you experience <code>ThrottlingException: Rate exceeded</code> errors, enable higher throughput. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-throughput.html\">Changing Parameter Store throughput</a>.</p> </note>"
     },
     "PutResourcePolicy":{
       "name":"PutResourcePolicy",
@@ -1800,7 +1873,21 @@
         {"shape":"MalformedResourcePolicyDocumentException"},
         {"shape":"ResourcePolicyNotFoundException"}
       ],
-      "documentation":"<p>Creates or updates a Systems Manager resource policy. A resource policy helps you to define the IAM entity (for example, an Amazon Web Services account) that can manage your Systems Manager resources. The following resources support Systems Manager resource policies.</p> <ul> <li> <p> <code>OpsItemGroup</code> - The resource policy for <code>OpsItemGroup</code> enables Amazon Web Services accounts to view and interact with OpsCenter operational work items (OpsItems).</p> </li> <li> <p> <code>Parameter</code> - The resource policy is used to share a parameter with other accounts using Resource Access Manager (RAM). </p> <p>To share a parameter, it must be in the advanced parameter tier. For information about parameter tiers, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html\">Managing parameter tiers</a>. For information about changing an existing standard parameter to an advanced parameter, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html#parameter-store-advanced-parameters-enabling\">Changing a standard parameter to an advanced parameter</a>.</p> <p>To share a <code>SecureString</code> parameter, it must be encrypted with a customer managed key, and you must share the key separately through Key Management Service. Amazon Web Services managed keys cannot be shared. Parameters encrypted with the default Amazon Web Services managed key can be updated to use a customer managed key instead. For KMS key definitions, see <a href=\"https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html\">KMS concepts</a> in the <i>Key Management Service Developer Guide</i>.</p> <important> <p>While you can share a parameter using the Systems Manager <code>PutResourcePolicy</code> operation, we recommend using Resource Access Manager (RAM) instead. This is because using <code>PutResourcePolicy</code> requires the extra step of promoting the parameter to a standard RAM Resource Share using the RAM <a href=\"https://docs.aws.amazon.com/ram/latest/APIReference/API_PromoteResourceShareCreatedFromPolicy.html\">PromoteResourceShareCreatedFromPolicy</a> API operation. Otherwise, the parameter won't be returned by the Systems Manager <a href=\"https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_DescribeParameters.html\">DescribeParameters</a> API operation using the <code>--shared</code> option.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-shared-parameters.html#share\">Sharing a parameter</a> in the <i>Amazon Web Services Systems Manager User Guide</i> </p> </important> </li> </ul>"
+      "documentation":"<p>Creates or updates a Systems Manager resource policy. A resource policy helps you to define the IAM entity (for example, an Amazon Web Services account) that can manage your Systems Manager resources. The following resources support Systems Manager resource policies.</p> <ul> <li> <p> <code>OpsItemGroup</code> - The resource policy for <code>OpsItemGroup</code> enables Amazon Web Services accounts to view and interact with OpsCenter operational work items (OpsItems).</p> </li> <li> <p> <code>Parameter</code> - The resource policy is used to share a parameter with other accounts using Resource Access Manager (RAM). </p> <p>To share a parameter, it must be in the advanced parameter tier. For information about parameter tiers, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html\">Managing parameter tiers</a>. For information about changing an existing standard parameter to an advanced parameter, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html#parameter-store-advanced-parameters-enabling\">Changing a standard parameter to an advanced parameter</a>.</p> <p>To share a <code>SecureString</code> parameter, it must be encrypted with a customer managed key, and you must share the key separately through Key Management Service. Amazon Web Services managed keys cannot be shared. Parameters encrypted with the default Amazon Web Services managed key can be updated to use a customer managed key instead. For KMS key definitions, see <a href=\"https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html\">KMS concepts</a> in the <i>Key Management Service Developer Guide</i>.</p> <important> <p>While you can share a parameter using the Systems Manager <code>PutResourcePolicy</code> operation, we recommend using Resource Access Manager (RAM) instead. This is because using <code>PutResourcePolicy</code> requires the extra step of promoting the parameter to a standard RAM Resource Share using the RAM <a href=\"https://docs.aws.amazon.com/ram/latest/APIReference/API_PromoteResourceShareCreatedFromPolicy.html\">PromoteResourceShareCreatedFromPolicy</a> API operation. Otherwise, the parameter won't be returned by the Systems Manager <a href=\"https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_DescribeParameters.html\">DescribeParameters</a> API operation using the <code>--shared</code> option.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-shared-parameters.html#share\">Sharing a parameter</a> in the <i>Amazon Web Services Systems Manager User Guide</i> </p> </important> </li> <li> <p> <code>Document</code> – Shares the document using Resource Access Manager (RAM). For more information about sharing documents, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/documents-ssm-sharing.html\">Sharing Systems Manager documents</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </li> </ul> <important> <p>While you can share a document using the Systems Manager <code>PutResourcePolicy</code> operation, we recommend using Resource Access Manager (RAM) instead. Using <code>PutResourcePolicy</code> requires an extra step. You must promote the document to a standard RAM Resource Share using the RAM <a href=\"https://docs.aws.amazon.com/ram/latest/APIReference/API_PromoteResourceShareCreatedFromPolicy.html\">PromoteResourceShareCreatedFromPolicy</a> API operation. Otherwise, the Systems Manager <a href=\"https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_ListDocuments.html\">ListDocuments</a> API operation won't return the document when filtering for shared documents. The Amazon Web Services Config <a href=\"https://docs.aws.amazon.com/config/latest/APIReference/API_PutRemediationConfigurations.html\">PutRemediationConfigurations</a> API operation also can't use the document.</p> </important>"
+    },
+    "RegisterDefaultHostManagementConfiguration":{
+      "name":"RegisterDefaultHostManagementConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RegisterDefaultHostManagementConfigurationRequest"},
+      "output":{"shape":"RegisterDefaultHostManagementConfigurationResult"},
+      "errors":[
+        {"shape":"InternalServerError"}
+      ],
+      "documentation":"<p>Enables Default Host Management Configuration (DHMC) for the current Amazon Web Services account and Amazon Web Services Region. With DHMC enabled, you don't need to configure additional resources, such as an instance profile, to use your Amazon EC2 instances as managed nodes in Amazon Web Services Systems Manager.</p> <p>To use this operation, you must have the following permissions:</p> <ul> <li> <p>You need the <code>ssm:GetServiceSetting</code> and <code>ssm:UpdateServiceSetting</code> permissions for the <code>/ssm/managed-instance/default-ec2-instance-management-role</code> service setting.</p> </li> <li> <p>You need the <code>iam:GetRole</code> and <code>iam:PassRole</code> permissions for the role used for Default Host Management Configuration.</p> </li> </ul> <p>If <code>PermissionModel</code> is <code>SERVICE_MANAGED</code>, you also need the <code>iam:CreateRole</code> and <code>iam:AttachRolePolicy</code> permissions so that Amazon Web Services Systems Manager can create and configure the role on your behalf.</p>",
+      "idempotent":true
     },
     "RegisterDefaultPatchBaseline":{
       "name":"RegisterDefaultPatchBaseline",
@@ -2138,6 +2225,22 @@
       ],
       "documentation":"<p>Updates the status of the Amazon Web Services Systems Manager document (SSM document) associated with the specified managed node.</p> <p> <code>UpdateAssociationStatus</code> is primarily used by the Amazon Web Services Systems Manager Agent (SSM Agent) to report status updates about your associations and is only used for associations created with the <code>InstanceId</code> legacy parameter.</p>"
     },
+    "UpdateCloudConnector":{
+      "name":"UpdateCloudConnector",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateCloudConnectorRequest"},
+      "output":{"shape":"UpdateCloudConnectorResult"},
+      "errors":[
+        {"shape":"InternalServerError"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Updates an existing cloud connector with new configuration details.</p>"
+    },
     "UpdateDocument":{
       "name":"UpdateDocument",
       "http":{
@@ -2329,6 +2432,21 @@
         {"shape":"TooManyUpdates"}
       ],
       "documentation":"<p> <code>ServiceSetting</code> is an account-level setting for an Amazon Web Services service. This setting defines how a user interacts with or uses a service or a feature of a service. For example, if an Amazon Web Services service charges money to the account based on feature or service usage, then the Amazon Web Services service team might create a default setting of \"false\". This means the user can't use this feature unless they change the setting to \"true\" and intentionally opt in for a paid feature.</p> <p>Services map a <code>SettingId</code> object to a setting value. Amazon Web Services services teams define the default value for a <code>SettingId</code>. You can't create a new <code>SettingId</code>, but you can overwrite the default value if you have the <code>ssm:UpdateServiceSetting</code> permission for the setting. Use the <a>GetServiceSetting</a> API operation to view the current value. Or, use the <a>ResetServiceSetting</a> to change the value back to the original value defined by the Amazon Web Services service team.</p> <p>Update the service setting for the account. </p>"
+    },
+    "ValidateCloudConnector":{
+      "name":"ValidateCloudConnector",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ValidateCloudConnectorRequest"},
+      "output":{"shape":"ValidateCloudConnectorResult"},
+      "errors":[
+        {"shape":"InternalServerError"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Validates the configuration and connectivity of a cloud connector.</p>",
+      "readonly":true
     }
   },
   "shapes":{
@@ -3066,7 +3184,8 @@
         "LastExecutedBefore",
         "LastExecutedAfter",
         "AssociationName",
-        "ResourceGroupName"
+        "ResourceGroupName",
+        "CloudConnectorId"
       ]
     },
     "AssociationFilterList":{
@@ -3187,7 +3306,7 @@
     },
     "AssociationVersion":{
       "type":"string",
-      "pattern":"([$]LATEST)|([1-9][0-9]*)"
+      "pattern":"^(([$]LATEST)|([1-9][0-9]*))$"
     },
     "AssociationVersionInfo":{
       "type":"structure",
@@ -3412,7 +3531,7 @@
     },
     "AutomationActionName":{
       "type":"string",
-      "pattern":"^aws:[a-zA-Z]{3,25}$"
+      "pattern":"^aws:[a-zA-Z]{3,40}$"
     },
     "AutomationDefinitionNotApprovedException":{
       "type":"structure",
@@ -3484,6 +3603,10 @@
         "FailureMessage":{
           "shape":"String",
           "documentation":"<p>A message describing why an execution has failed, if the status is set to Failed.</p>"
+        },
+        "WarningMessage":{
+          "shape":"String",
+          "documentation":"<p>A message that describes a non-critical issue that occurred during the automation execution.</p>"
         },
         "Mode":{
           "shape":"ExecutionMode",
@@ -3581,6 +3704,10 @@
         "Variables":{
           "shape":"AutomationParameterMap",
           "documentation":"<p>Variables defined for the automation.</p>"
+        },
+        "TargetsSummary":{
+          "shape":"TargetsSummary",
+          "documentation":"<p>A summary of the child executions that a rate control execution started for its targets. This field is returned only for rate control executions.</p>"
         }
       },
       "documentation":"<p>Detailed information about the current state of an individual Automation execution.</p>"
@@ -3654,7 +3781,7 @@
           "documentation":"<p>The name of the parameter used as the target resource for the rate-controlled execution. Required if you specify targets.</p>"
         },
         "Targets":{
-          "shape":"Targets",
+          "shape":"AutomationTargets",
           "documentation":"<p>Information about the resources that would be included in the actual runbook execution, if it were to be run. Both Targets and TargetMaps can't be specified together.</p>"
         },
         "TargetMaps":{
@@ -3737,7 +3864,11 @@
         },
         "FailureMessage":{
           "shape":"String",
-          "documentation":"<p>The list of execution outputs as defined in the Automation runbook.</p>"
+          "documentation":"<p>A message that describes a failure that occurred during the automation execution.</p>"
+        },
+        "WarningMessage":{
+          "shape":"String",
+          "documentation":"<p>A message that describes a non-critical issue that occurred during the automation execution.</p>"
         },
         "TargetParameterName":{
           "shape":"AutomationParameterKey",
@@ -3911,12 +4042,113 @@
       "max":50,
       "min":1
     },
+    "AutomationTargets":{
+      "type":"list",
+      "member":{"shape":"Target"},
+      "max":1,
+      "min":0
+    },
     "AutomationType":{
       "type":"string",
       "enum":[
         "CrossAccount",
         "Local"
       ]
+    },
+    "AvailabilityZone":{
+      "type":"string",
+      "max":120
+    },
+    "AvailabilityZoneId":{
+      "type":"string",
+      "max":50
+    },
+    "AzureApplicationDisplayName":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"^([\\p{L}\\p{Z}\\p{N}\\p{P}\\p{M}]*)$"
+    },
+    "AzureApplicationId":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "AzureConfiguration":{
+      "type":"structure",
+      "required":[
+        "TenantId",
+        "ApplicationId"
+      ],
+      "members":{
+        "TenantId":{
+          "shape":"AzureTenantId",
+          "documentation":"<p>The ID of the Azure tenant.</p>"
+        },
+        "TenantDisplayName":{
+          "shape":"AzureTenantDisplayName",
+          "documentation":"<p>The display name of the Azure tenant.</p>"
+        },
+        "ApplicationId":{
+          "shape":"AzureApplicationId",
+          "documentation":"<p>The ID of the Azure application registration used for authentication.</p>"
+        },
+        "ApplicationDisplayName":{
+          "shape":"AzureApplicationDisplayName",
+          "documentation":"<p>The display name of the Azure application registration.</p>"
+        },
+        "Targets":{
+          "shape":"ConfigurationTargets",
+          "documentation":"<p>The target Azure subscriptions for the cloud connector.</p>"
+        }
+      },
+      "documentation":"<p>The access details and targets for connecting to a Microsoft Azure tenant, including the application registration used for authentication and the subscriptions to target.</p>"
+    },
+    "AzureSubscription":{
+      "type":"structure",
+      "required":["Id"],
+      "members":{
+        "Id":{
+          "shape":"AzureSubscriptionId",
+          "documentation":"<p>The ID of the Azure subscription.</p>"
+        },
+        "DisplayName":{
+          "shape":"AzureSubscriptionDisplayName",
+          "documentation":"<p>The display name of the Azure subscription.</p>"
+        }
+      },
+      "documentation":"<p>Information about an Azure subscription targeted by the cloud connector.</p>"
+    },
+    "AzureSubscriptionDisplayName":{
+      "type":"string",
+      "max":128,
+      "min":0,
+      "pattern":"^([\\p{L}\\p{Z}\\p{N}\\p{P}\\p{M}]*)$"
+    },
+    "AzureSubscriptionId":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "AzureSubscriptionList":{
+      "type":"list",
+      "member":{"shape":"AzureSubscription"},
+      "max":75,
+      "min":1
+    },
+    "AzureTenantDisplayName":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"^([\\p{L}\\p{Z}\\p{N}\\p{P}\\p{M}]*)$"
+    },
+    "AzureTenantId":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
     },
     "BaselineDescription":{
       "type":"string",
@@ -4057,6 +4289,146 @@
     "ClientToken":{
       "type":"string",
       "max":64,
+      "min":1
+    },
+    "CloudConnectorArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"^arn:aws(-cn|-us-gov)?:ssm:([^:]+):\\d{12}:cloud-connector/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "CloudConnectorConfiguration":{
+      "type":"structure",
+      "members":{
+        "AzureConfiguration":{
+          "shape":"AzureConfiguration",
+          "documentation":"<p>The access details and targets for connecting to a Microsoft Azure environment.</p>"
+        },
+        "GcpConfiguration":{
+          "shape":"GcpConfiguration",
+          "documentation":"<p>The access details and targets for connecting to a Google Cloud Platform (GCP) environment.</p>"
+        }
+      },
+      "documentation":"<p>The configuration that provides access details and targets for connecting to a third-party cloud environment.</p>",
+      "union":true
+    },
+    "CloudConnectorDescription":{
+      "type":"string",
+      "max":1024,
+      "min":0,
+      "pattern":"^([\\p{L}\\p{Z}\\p{N}\\p{P}\\p{M}]*)$"
+    },
+    "CloudConnectorFilter":{
+      "type":"structure",
+      "members":{
+        "FilterKey":{
+          "shape":"CloudConnectorFilterKey",
+          "documentation":"<p>The name of the filter key.</p>"
+        },
+        "FilterValues":{
+          "shape":"CloudConnectorFilterValues",
+          "documentation":"<p>The filter values. Valid values for each filter key are as follows:</p> <dl> <dt>SubscriptionId</dt> <dd> <p>The Azure subscription ID to filter by. To return only tenant-level connectors, specify <code>NONE</code>.</p> </dd> <dt>TenantId</dt> <dd> <p>The Azure tenant ID to filter by. Filters the results to connectors that target the specified tenant.</p> </dd> <dt>ProjectId</dt> <dd> <p>The Google Cloud Platform (GCP) project ID to filter by. Filters the results to connectors that target the specified project.</p> </dd> <dt>OrganizationId</dt> <dd> <p>The GCP organization ID to filter by. Filters the results to connectors that target the entire specified organization.</p> </dd> </dl> <p>You can't combine Azure filter keys (<code>SubscriptionId</code> and <code>TenantId</code>) with GCP filter keys (<code>ProjectId</code> and <code>OrganizationId</code>) in the same request.</p>"
+        }
+      },
+      "documentation":"<p>A filter for listing cloud connectors.</p>"
+    },
+    "CloudConnectorFilterKey":{
+      "type":"string",
+      "enum":[
+        "SubscriptionId",
+        "TenantId",
+        "ProjectId",
+        "OrganizationId"
+      ]
+    },
+    "CloudConnectorFilterList":{
+      "type":"list",
+      "member":{"shape":"CloudConnectorFilter"},
+      "max":2,
+      "min":1
+    },
+    "CloudConnectorFilterValue":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "CloudConnectorFilterValues":{
+      "type":"list",
+      "member":{"shape":"CloudConnectorFilterValue"},
+      "max":1,
+      "min":1
+    },
+    "CloudConnectorIamRoleArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"^arn:aws[a-z0-9-]*:iam::\\d{12}:role\\/[\\w-\\/.@+=,]{1,1017}$"
+    },
+    "CloudConnectorId":{
+      "type":"string",
+      "max":36,
+      "min":36,
+      "pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "CloudConnectorMaxResults":{
+      "type":"integer",
+      "max":10,
+      "min":0
+    },
+    "CloudConnectorSummary":{
+      "type":"structure",
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector.</p>"
+        },
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The friendly name of the cloud connector.</p>"
+        },
+        "Description":{
+          "shape":"CloudConnectorDescription",
+          "documentation":"<p>The description of the cloud connector.</p>"
+        },
+        "RoleArn":{
+          "shape":"CloudConnectorIamRoleArn",
+          "documentation":"<p>The ARN of the IAM role used by the cloud connector.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time the cloud connector was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time the cloud connector was last updated.</p>"
+        },
+        "Provider":{
+          "shape":"Provider",
+          "documentation":"<p>The third-party cloud provider that the cloud connector connects to. Valid values: <code>Azure</code> | <code>GCP</code>.</p>"
+        },
+        "ConfigConnectorArn":{
+          "shape":"ConfigConnectorArn",
+          "documentation":"<p>The ARN of the Amazon Web Services Config connector associated with this cloud connector. This value is returned only if the cloud connector was created with an Amazon Web Services Config connector.</p>"
+        }
+      },
+      "documentation":"<p>Summary information about a cloud connector.</p>"
+    },
+    "CloudConnectorSummaryList":{
+      "type":"list",
+      "member":{"shape":"CloudConnectorSummary"}
+    },
+    "CloudProvider":{
+      "type":"string",
+      "enum":[
+        "AWS",
+        "Azure",
+        "GCP"
+      ]
+    },
+    "CloudProviderList":{
+      "type":"list",
+      "member":{"shape":"CloudProvider"},
+      "max":10,
       "min":1
     },
     "CloudWatchLogGroupName":{
@@ -4663,7 +5035,7 @@
       "type":"string",
       "max":100,
       "min":1,
-      "pattern":"[A-Za-z0-9_\\-]\\w+|Custom:[a-zA-Z0-9_\\-]\\w+"
+      "pattern":"^([A-Za-z0-9_\\-]\\w+|Custom:[a-zA-Z0-9_\\-]\\w+)$"
     },
     "ComplianceUploadType":{
       "type":"string",
@@ -4690,6 +5062,31 @@
       "type":"string",
       "max":255,
       "min":1
+    },
+    "ConfigConnectorArn":{
+      "type":"string",
+      "max":512,
+      "min":1,
+      "pattern":"^arn:aws(-cn|-us-gov)?:config:([^:]+):\\d{12}:connector/.+$"
+    },
+    "ConfigurationTargets":{
+      "type":"structure",
+      "members":{
+        "Subscriptions":{
+          "shape":"AzureSubscriptionList",
+          "documentation":"<p>A list of Azure subscriptions to target.</p>"
+        }
+      },
+      "documentation":"<p>The target resources in the third-party cloud environment.</p>",
+      "union":true
+    },
+    "ConflictException":{
+      "type":"structure",
+      "members":{
+        "Message":{"shape":"String"}
+      },
+      "documentation":"<p>An error occurred because of a conflict with a concurrent request or the current state of the resource. Retry your request.</p>",
+      "exception":true
     },
     "ConnectionStatus":{
       "type":"string",
@@ -4933,7 +5330,7 @@
         },
         "TargetLocations":{
           "shape":"TargetLocations",
-          "documentation":"<p>A location is a combination of Amazon Web Services Regions and Amazon Web Services accounts where you want to run the association. Use this action to create an association in multiple Regions and multiple accounts.</p> <note> <p>The <code>IncludeChildOrganizationUnits</code> parameter is not supported by State Manager.</p> </note>"
+          "documentation":"<p>A location is a combination of Amazon Web Services Regions and Amazon Web Services accounts where you want to run the association. Use this action to create an association in multiple Regions and multiple accounts.</p> <note> <p>The <code>TargetLocationAlarmConfiguration</code> parameter is not supported by State Manager.</p> </note>"
         },
         "ScheduleOffset":{
           "shape":"ScheduleOffset",
@@ -4969,6 +5366,49 @@
         "AssociationDescription":{
           "shape":"AssociationDescription",
           "documentation":"<p>Information about the association.</p>"
+        }
+      }
+    },
+    "CreateCloudConnectorRequest":{
+      "type":"structure",
+      "required":[
+        "DisplayName",
+        "RoleArn",
+        "Configuration"
+      ],
+      "members":{
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>A friendly name for the cloud connector.</p>"
+        },
+        "RoleArn":{
+          "shape":"CloudConnectorIamRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that the cloud connector uses to communicate with the third-party cloud environment.</p>"
+        },
+        "Description":{
+          "shape":"CloudConnectorDescription",
+          "documentation":"<p>A description for the cloud connector.</p>"
+        },
+        "Configuration":{
+          "shape":"CloudConnectorConfiguration",
+          "documentation":"<p>The configuration details for connecting to the third-party cloud environment.</p>"
+        },
+        "ConfigConnectorArn":{
+          "shape":"ConfigConnectorArn",
+          "documentation":"<p>The ARN of the Amazon Web Services Config connector to associate with this cloud connector. If you omit it, the cloud connector is created without Amazon Web Services Config integration.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Optional metadata that you assign to a resource. Tags enable you to categorize a resource in different ways, such as by purpose, owner, or environment.</p>"
+        }
+      }
+    },
+    "CreateCloudConnectorResult":{
+      "type":"structure",
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector that was created.</p>"
         }
       }
     },
@@ -5018,6 +5458,10 @@
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>Optional metadata that you assign to a resource. Tags enable you to categorize a resource in different ways, such as by purpose, owner, or environment. For example, you might want to tag an SSM document to identify the types of targets or the environment where it will run. In this case, you could specify the following key-value pairs:</p> <ul> <li> <p> <code>Key=OS,Value=Windows</code> </p> </li> <li> <p> <code>Key=Environment,Value=Production</code> </p> </li> </ul> <note> <p>To add tags to an existing SSM document, use the <a>AddTagsToResource</a> operation.</p> </note>"
+        },
+        "CloudProviders":{
+          "shape":"CloudProviderList",
+          "documentation":"<p>The cloud providers that the document can run against. Valid values include the following:</p> <ul> <li> <p> <code>AWS</code> - The document runs against Amazon Web Services resources.</p> </li> <li> <p> <code>Azure</code> - The document runs against Microsoft Azure resources.</p> </li> <li> <p> <code>GCP</code> - The document runs against Google Cloud resources.</p> </li> </ul> <p>If you don't specify a value, the default is <code>AWS</code>.</p>"
         }
       }
     },
@@ -5351,6 +5795,19 @@
       "documentation":"<p>You have exceeded the limit for custom schemas. Delete one or more custom schemas and try again.</p>",
       "exception":true
     },
+    "DHMCPermissionModel":{
+      "type":"string",
+      "enum":[
+        "SERVICE_MANAGED",
+        "SELF_MANAGED"
+      ]
+    },
+    "DHMCRoleArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"^arn:aws[a-z0-9-]*:iam::\\d{12}:role/[\\w+=,.@/-]+$"
+    },
     "DateTime":{"type":"timestamp"},
     "DefaultBaseline":{"type":"boolean"},
     "DefaultInstanceName":{
@@ -5393,6 +5850,25 @@
     "DeleteAssociationResult":{
       "type":"structure",
       "members":{}
+    },
+    "DeleteCloudConnectorRequest":{
+      "type":"structure",
+      "required":["CloudConnectorId"],
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector to delete.</p>"
+        }
+      }
+    },
+    "DeleteCloudConnectorResult":{
+      "type":"structure",
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector that was deleted.</p>"
+        }
+      }
     },
     "DeleteDocumentRequest":{
       "type":"structure",
@@ -5600,6 +6076,10 @@
         "PolicyHash":{
           "shape":"PolicyHash",
           "documentation":"<p>ID of the current policy version. The hash helps to prevent multiple calls from attempting to overwrite a policy.</p>"
+        },
+        "DeletionMode":{
+          "shape":"DeletionMode",
+          "documentation":"<p>Specifies the intended outcome of the operation. Applies only to the <code>Document</code> resource type. The operation ignores this parameter for other resource types. Optional. Defaults to <code>RemoveSharing</code>.</p> <ul> <li> <p> <code>RemoveSharing</code> – Deletes the resource policy and removes sharing of the document.</p> </li> <li> <p> <code>RollbackMigration</code> – Reverts the document to Custom sharing, preserving existing consumer access, instead of removing the policy.</p> </li> </ul>"
         }
       }
     },
@@ -5607,7 +6087,22 @@
       "type":"structure",
       "members":{}
     },
+    "DeletionMode":{
+      "type":"string",
+      "enum":[
+        "RemoveSharing",
+        "RollbackMigration"
+      ]
+    },
     "DeliveryTimedOutCount":{"type":"integer"},
+    "DeregisterDefaultHostManagementConfigurationRequest":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeregisterDefaultHostManagementConfigurationResult":{
+      "type":"structure",
+      "members":{}
+    },
     "DeregisterManagedInstanceRequest":{
       "type":"structure",
       "required":["InstanceId"],
@@ -6970,6 +7465,12 @@
       "type":"structure",
       "members":{}
     },
+    "DisplayName":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"^([\\p{L}\\p{Z}\\p{N}\\p{P}\\p{M}]*)$"
+    },
     "DocumentARN":{
       "type":"string",
       "pattern":"^[a-zA-Z0-9_\\-.:/]{3,128}$"
@@ -7127,6 +7628,10 @@
         "CategoryEnum":{
           "shape":"CategoryEnumList",
           "documentation":"<p>The value that identifies a document's category.</p>"
+        },
+        "CloudProviders":{
+          "shape":"CloudProviderList",
+          "documentation":"<p>This field specifies the cloud providers that the returned version of the document can run against.</p>"
         }
       },
       "documentation":"<p>Describes an Amazon Web Services Systems Manager document (SSM document). </p>"
@@ -7253,6 +7758,10 @@
         "Author":{
           "shape":"DocumentAuthor",
           "documentation":"<p>The user in your organization who created the document.</p>"
+        },
+        "CloudProviders":{
+          "shape":"CloudProviderList",
+          "documentation":"<p>This field specifies the cloud providers that the default version of the document can run against.</p>"
         }
       },
       "documentation":"<p>Describes the name of a SSM document.</p>"
@@ -7273,7 +7782,7 @@
           "documentation":"<p>The value for the filter key.</p>"
         }
       },
-      "documentation":"<p>One or more filters. Use a filter to return a more specific list of documents.</p> <p>For keys, you can specify one or more tags that have been applied to a document. </p> <p>You can also use Amazon Web Services-provided keys, some of which have specific allowed values. These keys and their associated values are as follows:</p> <dl> <dt>DocumentType</dt> <dd> <ul> <li> <p> <code>ApplicationConfiguration</code> </p> </li> <li> <p> <code>ApplicationConfigurationSchema</code> </p> </li> <li> <p> <code>Automation</code> </p> </li> <li> <p> <code>ChangeCalendar</code> </p> </li> <li> <p> <code>Command</code> </p> </li> <li> <p> <code>Package</code> </p> </li> <li> <p> <code>Policy</code> </p> </li> <li> <p> <code>Session</code> </p> </li> </ul> </dd> <dt>Owner</dt> <dd> <p>Note that only one <code>Owner</code> can be specified in a request. For example: <code>Key=Owner,Values=Self</code>.</p> <ul> <li> <p> <code>Amazon</code> </p> </li> <li> <p> <code>Private</code> </p> </li> <li> <p> <code>Public</code> </p> </li> <li> <p> <code>Self</code> </p> </li> <li> <p> <code>ThirdParty</code> </p> </li> </ul> </dd> <dt>PlatformTypes</dt> <dd> <ul> <li> <p> <code>Linux</code> </p> </li> <li> <p> <code>Windows</code> </p> </li> </ul> </dd> </dl> <p> <code>Name</code> is another Amazon Web Services-provided key. If you use <code>Name</code> as a key, you can use a name prefix to return a list of documents. For example, in the Amazon Web Services CLI, to return a list of all documents that begin with <code>Te</code>, run the following command:</p> <p> <code>aws ssm list-documents --filters Key=Name,Values=Te</code> </p> <p>You can also use the <code>TargetType</code> Amazon Web Services-provided key. For a list of valid resource type values that can be used with this key, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-template-resource-type-ref.html\">Amazon Web Services resource and property types reference</a> in the <i>CloudFormation User Guide</i>.</p> <p>If you specify more than two keys, only documents that are identified by all the tags are returned in the results. If you specify more than two values for a key, documents that are identified by any of the values are returned in the results.</p> <p>To specify a custom key-value pair, use the format <code>Key=tag:tagName,Values=valueName</code>.</p> <p>For example, if you created a key called region and are using the Amazon Web Services CLI to call the <code>list-documents</code> command: </p> <p> <code>aws ssm list-documents --filters Key=tag:region,Values=east,west Key=Owner,Values=Self</code> </p>"
+      "documentation":"<p>One or more filters. Use a filter to return a more specific list of documents.</p> <p>For keys, you can specify one or more tags that have been applied to a document. </p> <p>You can also use Amazon Web Services-provided keys, some of which have specific allowed values. These keys and their associated values are as follows:</p> <dl> <dt>CloudProviders</dt> <dd> <p>Returns documents whose default version can run against any of the specified cloud providers. The <code>CloudProviders</code> key supports the following values:</p> <ul> <li> <p> <code>AWS</code> - Documents that run against Amazon Web Services resources.</p> </li> <li> <p> <code>Azure</code> - Documents that run against Microsoft Azure resources.</p> </li> <li> <p> <code>GCP</code> - Documents that run against Google Cloud resources.</p> </li> </ul> <p>If you created a document before Systems Manager supported cloud providers, the document runs against <code>AWS</code>.</p> </dd> <dt>DocumentType</dt> <dd> <ul> <li> <p> <code>ApplicationConfiguration</code> </p> </li> <li> <p> <code>ApplicationConfigurationSchema</code> </p> </li> <li> <p> <code>Automation</code> </p> </li> <li> <p> <code>ChangeCalendar</code> </p> </li> <li> <p> <code>Command</code> </p> </li> <li> <p> <code>Package</code> </p> </li> <li> <p> <code>Policy</code> </p> </li> <li> <p> <code>Session</code> </p> </li> </ul> </dd> <dt>Owner</dt> <dd> <p>Note that only one <code>Owner</code> can be specified in a request. For example: <code>Key=Owner,Values=Self</code>.</p> <ul> <li> <p> <code>Amazon</code> </p> </li> <li> <p> <code>Private</code> </p> </li> <li> <p> <code>Public</code> </p> </li> <li> <p> <code>Self</code> </p> </li> <li> <p> <code>ThirdParty</code> </p> </li> </ul> </dd> <dt>PlatformTypes</dt> <dd> <ul> <li> <p> <code>Linux</code> </p> </li> <li> <p> <code>Windows</code> </p> </li> </ul> </dd> </dl> <p> <code>Name</code> is another Amazon Web Services-provided key. If you use <code>Name</code> as a key, you can use a name prefix to return a list of documents. For example, in the Amazon Web Services CLI, to return a list of all documents that begin with <code>Te</code>, run the following command:</p> <p> <code>aws ssm list-documents --filters Key=Name,Values=Te</code> </p> <p>You can also use the <code>TargetType</code> Amazon Web Services-provided key. For a list of valid resource type values that can be used with this key, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-template-resource-type-ref.html\">Amazon Web Services resource and property types reference</a> in the <i>CloudFormation User Guide</i>.</p> <p>If you specify more than two keys, only documents that are identified by all the tags are returned in the results. If you specify more than two values for a key, documents that are identified by any of the values are returned in the results.</p> <p>To specify a custom key-value pair, use the format <code>Key=tag:tagName,Values=valueName</code>.</p> <p>For example, if you created a key called region and are using the Amazon Web Services CLI to call the <code>list-documents</code> command: </p> <p> <code>aws ssm list-documents --filters Key=tag:region,Values=east,west Key=Owner,Values=Self</code> </p>"
     },
     "DocumentKeyValuesFilterKey":{
       "type":"string",
@@ -7572,6 +8081,10 @@
         "ReviewStatus":{
           "shape":"ReviewStatus",
           "documentation":"<p>The current status of the approval review for the latest version of the document.</p>"
+        },
+        "CloudProviders":{
+          "shape":"CloudProviderList",
+          "documentation":"<p>This field specifies the cloud providers that this version of the document can run against.</p>"
         }
       },
       "documentation":"<p>Version information about the document.</p>"
@@ -7662,7 +8175,7 @@
       "type":"string",
       "max":68,
       "min":6,
-      "pattern":"^(ou-[a-z0-9]{4,32}-[a-z0-9]{8,32})|(\\d{12})$"
+      "pattern":"^((ou-[a-z0-9]{4,32}-[a-z0-9]{8,32})|(\\d{12}))$"
     },
     "ExcludeAccounts":{
       "type":"list",
@@ -7784,6 +8297,94 @@
       "documentation":"<p>You attempted to register a <code>LAMBDA</code> or <code>STEP_FUNCTIONS</code> task in a region where the corresponding service isn't available. </p>",
       "exception":true
     },
+    "GcpConfiguration":{
+      "type":"structure",
+      "required":[
+        "WorkloadIdentityPoolProvider",
+        "ServiceAccountEmail"
+      ],
+      "members":{
+        "OrganizationId":{
+          "shape":"GcpOrganizationId",
+          "documentation":"<p>The ID of the GCP organization.</p>"
+        },
+        "WorkloadIdentityPoolProvider":{
+          "shape":"GcpWorkloadIdentityPoolProvider",
+          "documentation":"<p>The full resource name of the GCP workload identity pool provider used for authentication.</p>"
+        },
+        "ServiceAccountEmail":{
+          "shape":"GcpServiceAccountEmail",
+          "documentation":"<p>The email address of the GCP service account used for authentication.</p>"
+        },
+        "Targets":{
+          "shape":"GcpConfigurationTargets",
+          "documentation":"<p>The target GCP projects for the cloud connector.</p>"
+        }
+      },
+      "documentation":"<p>The access details and targets for connecting to a Google Cloud Platform (GCP) environment, including the workload identity pool provider and service account used for authentication and the projects to target.</p>"
+    },
+    "GcpConfigurationTargets":{
+      "type":"structure",
+      "members":{
+        "Projects":{
+          "shape":"GcpProjectList",
+          "documentation":"<p>A list of GCP projects to target.</p>"
+        }
+      },
+      "documentation":"<p>The target resources in the GCP environment.</p>",
+      "union":true
+    },
+    "GcpOrganizationId":{
+      "type":"string",
+      "max":19,
+      "min":1,
+      "pattern":"^[1-9][0-9]{0,18}$"
+    },
+    "GcpProject":{
+      "type":"structure",
+      "required":["ProjectId"],
+      "members":{
+        "ProjectId":{
+          "shape":"GcpProjectId",
+          "documentation":"<p>The ID of the GCP project.</p>"
+        },
+        "ProjectDisplayName":{
+          "shape":"GcpProjectDisplayName",
+          "documentation":"<p>The display name of the GCP project.</p>"
+        }
+      },
+      "documentation":"<p>Information about a GCP project targeted by the cloud connector.</p>"
+    },
+    "GcpProjectDisplayName":{
+      "type":"string",
+      "max":128,
+      "min":0,
+      "pattern":"^([\\p{L}\\p{Z}\\p{N}\\p{P}\\p{M}]*)$"
+    },
+    "GcpProjectId":{
+      "type":"string",
+      "max":30,
+      "min":6,
+      "pattern":"^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+    },
+    "GcpProjectList":{
+      "type":"list",
+      "member":{"shape":"GcpProject"},
+      "max":75,
+      "min":1
+    },
+    "GcpServiceAccountEmail":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"^[a-z][a-z0-9\\-]*[a-z0-9]@[a-z][a-z0-9\\-]*[a-z0-9]\\.iam\\.gserviceaccount\\.com$"
+    },
+    "GcpWorkloadIdentityPoolProvider":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"^projects/[1-9][0-9]{0,18}/locations/global/workloadIdentityPools\\/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}$"
+    },
     "GetAccessTokenRequest":{
       "type":"structure",
       "required":["AccessRequestId"],
@@ -7854,6 +8455,53 @@
         "NextTransitionTime":{
           "shape":"ISO8601String",
           "documentation":"<p>The time, as an <a href=\"https://en.wikipedia.org/wiki/ISO_8601\">ISO 8601</a> string, that the calendar state will change. If the current calendar state is <code>OPEN</code>, <code>NextTransitionTime</code> indicates when the calendar state changes to <code>CLOSED</code>, and vice-versa.</p>"
+        }
+      }
+    },
+    "GetCloudConnectorRequest":{
+      "type":"structure",
+      "required":["CloudConnectorId"],
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector to retrieve information about.</p>"
+        }
+      }
+    },
+    "GetCloudConnectorResult":{
+      "type":"structure",
+      "members":{
+        "CloudConnectorArn":{
+          "shape":"CloudConnectorArn",
+          "documentation":"<p>The ARN of the cloud connector.</p>"
+        },
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The friendly name of the cloud connector.</p>"
+        },
+        "Description":{
+          "shape":"CloudConnectorDescription",
+          "documentation":"<p>The description of the cloud connector.</p>"
+        },
+        "RoleArn":{
+          "shape":"CloudConnectorIamRoleArn",
+          "documentation":"<p>The ARN of the IAM role used by the cloud connector.</p>"
+        },
+        "Configuration":{
+          "shape":"CloudConnectorConfiguration",
+          "documentation":"<p>The configuration details for the third-party cloud environment connection.</p>"
+        },
+        "ConfigConnectorArn":{
+          "shape":"ConfigConnectorArn",
+          "documentation":"<p>The ARN of the Amazon Web Services Config connector associated with this cloud connector. This value is returned only if the cloud connector was created with an Amazon Web Services Config connector.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time the cloud connector was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time the cloud connector was last updated.</p>"
         }
       }
     },
@@ -8779,7 +9427,7 @@
         },
         "Recursive":{
           "shape":"Boolean",
-          "documentation":"<p>Retrieve all parameters within a hierarchy.</p> <important> <p>If a user has access to a path, then the user can access all levels of that path. For example, if a user has permission to access path <code>/a</code>, then the user can also access <code>/a/b</code>. Even if a user has explicitly been denied access in IAM for parameter <code>/a/b</code>, they can still call the GetParametersByPath API operation recursively for <code>/a</code> and view <code>/a/b</code>.</p> </important>",
+          "documentation":"<p>Retrieve all parameters within a hierarchy.</p>",
           "box":true
         },
         "ParameterFilters":{
@@ -8853,7 +9501,7 @@
         },
         "OperatingSystem":{
           "shape":"OperatingSystem",
-          "documentation":"<p>Returns the operating system rule specified for patch groups using the patch baseline.</p>"
+          "documentation":"<p>Returns the operating system rule specified for patch groups using the patch baseline. The default value is <code>WINDOWS</code>. </p>"
         }
       }
     },
@@ -9263,6 +9911,10 @@
           "shape":"ManagedStatus",
           "documentation":"<p>Indicates whether the node is managed by Systems Manager.</p>"
         },
+        "Name":{
+          "shape":"NodeName",
+          "documentation":"<p>The name assigned to the managed node.</p>"
+        },
         "PlatformType":{
           "shape":"PlatformType",
           "documentation":"<p>The operating system platform type of the managed node.</p>"
@@ -9278,6 +9930,26 @@
         "ResourceType":{
           "shape":"ResourceType",
           "documentation":"<p>The type of instance, either an EC2 instance or another supported machine type in a hybrid fleet.</p>"
+        },
+        "SourceType":{
+          "shape":"SourceType",
+          "documentation":"<p>The type of the source resource. For IoT Greengrass devices, <code>SourceType</code> is <code>AWS::IoT::Thing</code>. For Azure Virtual Machines, <code>SourceType</code> is <code>Microsoft.Compute/virtualMachines</code>. For Google Cloud Platform (GCP) Compute Engine Virtual Machines, <code>SourceType</code> is <code>compute.googleapis.com/Instance</code>.</p>"
+        },
+        "SourceId":{
+          "shape":"SourceId",
+          "documentation":"<p>The ID of the source resource. For IoT Greengrass devices, <code>SourceId</code> is the Thing name.</p>"
+        },
+        "SourceLocation":{
+          "shape":"SourceLocation",
+          "documentation":"<p>The location of the source resource in the third-party cloud environment.</p>"
+        },
+        "AvailabilityZone":{
+          "shape":"AvailabilityZone",
+          "documentation":"<p>The Availability Zone where the managed node is located.</p>"
+        },
+        "AvailabilityZoneId":{
+          "shape":"AvailabilityZoneId",
+          "documentation":"<p>The Availability Zone ID where the managed node is located.</p>"
         }
       },
       "documentation":"<p>Details about a specific managed node.</p>"
@@ -9370,7 +10042,11 @@
         },
         "SourceType":{
           "shape":"SourceType",
-          "documentation":"<p>The type of the source resource. For IoT Greengrass devices, <code>SourceType</code> is <code>AWS::IoT::Thing</code>. </p>"
+          "documentation":"<p>The type of the source resource. For IoT Greengrass devices, <code>SourceType</code> is <code>AWS::IoT::Thing</code>. For Azure Virtual Machines, <code>SourceType</code> is <code>Microsoft.Compute/virtualMachines</code>. For Google Cloud Platform (GCP) Compute Engine Virtual Machines, <code>SourceType</code> is <code>compute.googleapis.com/Instance</code>.</p>"
+        },
+        "SourceLocation":{
+          "shape":"SourceLocation",
+          "documentation":"<p>The location of the source resource in the third-party cloud environment.</p>"
         }
       },
       "documentation":"<p>Describes a filter for a specific list of managed nodes. </p>"
@@ -9434,7 +10110,7 @@
       "members":{
         "Key":{
           "shape":"InstanceInformationStringFilterKey",
-          "documentation":"<p>The filter key name to describe your managed nodes.</p> <p>Valid filter key values: ActivationIds | AgentVersion | AssociationStatus | IamRole | InstanceIds | PingStatus | PlatformType | ResourceType | SourceIds | SourceTypes | \"tag-key\" | \"tag:<code>{keyname}</code> </p> <ul> <li> <p>Valid values for the <code>AssociationStatus</code> filter key: Success | Pending | Failed</p> </li> <li> <p>Valid values for the <code>PingStatus</code> filter key: Online | ConnectionLost | Inactive (deprecated)</p> </li> <li> <p>Valid values for the <code>PlatformType</code> filter key: Windows | Linux | MacOS</p> </li> <li> <p>Valid values for the <code>ResourceType</code> filter key: EC2Instance | ManagedInstance</p> </li> <li> <p>Valid values for the <code>SourceType</code> filter key: AWS::EC2::Instance | AWS::SSM::ManagedInstance | AWS::IoT::Thing</p> </li> <li> <p>Valid tag examples: <code>Key=tag-key,Values=Purpose</code> | <code>Key=tag:Purpose,Values=Test</code>.</p> </li> </ul>"
+          "documentation":"<p>The filter key name to describe your managed nodes.</p> <p>Valid filter key values: ActivationIds | AgentVersion | AssociationStatus | IamRole | InstanceIds | PingStatus | PlatformTypes | ResourceType | SourceIds | SourceTypes | \"tag-key\" | \"tag:<code>{keyname}</code> </p> <ul> <li> <p>Valid values for the <code>AssociationStatus</code> filter key: Success | Pending | Failed</p> </li> <li> <p>Valid values for the <code>PingStatus</code> filter key: Online | ConnectionLost | Inactive (deprecated)</p> </li> <li> <p>Valid values for the <code>PlatformTypes</code> filter key: Windows | Linux | MacOS</p> </li> <li> <p>Valid values for the <code>ResourceType</code> filter key: EC2Instance | ManagedInstance</p> </li> <li> <p>Valid values for the <code>SourceType</code> filter key: AWS::EC2::Instance | AWS::SSM::ManagedInstance | AWS::IoT::Thing | Microsoft.Compute/virtualMachines | compute.googleapis.com/Instance</p> </li> <li> <p>Valid tag examples: <code>Key=tag-key,Values=Purpose</code> | <code>Key=tag:Purpose,Values=Test</code>.</p> </li> </ul>"
         },
         "Values":{
           "shape":"InstanceInformationFilterValueSet",
@@ -9735,7 +10411,15 @@
         },
         "SourceType":{
           "shape":"SourceType",
-          "documentation":"<p>The type of the source resource.</p>"
+          "documentation":"<p>The type of the source resource. Valid values: <code>AWS::EC2::Instance</code> | <code>AWS::SSM::ManagedInstance</code> | <code>AWS::IoT::Thing</code> | <code>Microsoft.Compute/virtualMachines</code> | <code>compute.googleapis.com/Instance</code>.</p>"
+        },
+        "SourceLocation":{
+          "shape":"SourceLocation",
+          "documentation":"<p>The location of the source resource in the third-party cloud environment.</p>"
+        },
+        "AvailabilityZone":{
+          "shape":"AvailabilityZone",
+          "documentation":"<p>The Availability Zone where the managed node is located.</p>"
         }
       },
       "documentation":"<p>An object containing various properties of a managed node.</p>"
@@ -10824,6 +11508,37 @@
         }
       }
     },
+    "ListCloudConnectorsRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"CloudConnectorMaxResults",
+          "documentation":"<p>The maximum number of items to return for this call.</p>",
+          "box":true
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next set of items to return. (You received this token from a previous call.)</p>"
+        },
+        "Filters":{
+          "shape":"CloudConnectorFilterList",
+          "documentation":"<p>One or more filters to limit the cloud connectors returned in the response.</p>"
+        }
+      }
+    },
+    "ListCloudConnectorsResult":{
+      "type":"structure",
+      "members":{
+        "CloudConnectors":{
+          "shape":"CloudConnectorSummaryList",
+          "documentation":"<p>A list of cloud connector summary objects.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to use when requesting the next set of items.</p>"
+        }
+      }
+    },
     "ListCommandInvocationsRequest":{
       "type":"structure",
       "members":{
@@ -11072,7 +11787,7 @@
         },
         "Filters":{
           "shape":"DocumentKeyValuesFilterList",
-          "documentation":"<p>One or more <code>DocumentKeyValuesFilter</code> objects. Use a filter to return a more specific list of results. For keys, you can specify one or more key-value pair tags that have been applied to a document. Other valid keys include <code>Owner</code>, <code>Name</code>, <code>PlatformTypes</code>, <code>DocumentType</code>, and <code>TargetType</code>. For example, to return documents you own use <code>Key=Owner,Values=Self</code>. To specify a custom key-value pair, use the format <code>Key=tag:tagName,Values=valueName</code>.</p> <note> <p>This API operation only supports filtering documents by using a single tag key and one or more tag values. For example: <code>Key=tag:tagName,Values=valueName1,valueName2</code> </p> </note>"
+          "documentation":"<p>One or more <code>DocumentKeyValuesFilter</code> objects. Use a filter to return a more specific list of results. For keys, you can specify one or more key-value pair tags that have been applied to a document. Other valid keys include <code>Owner</code>, <code>Name</code>, <code>PlatformTypes</code>, <code>DocumentType</code>, <code>TargetType</code>, and <code>CloudProviders</code>. For example, to return documents you own use <code>Key=Owner,Values=Self</code>. To specify a custom key-value pair, use the format <code>Key=tag:tagName,Values=valueName</code>.</p> <note> <p>This API operation only supports filtering documents by using a single tag key and one or more tag values. For example: <code>Key=tag:tagName,Values=valueName1,valueName2</code> </p> </note>"
         },
         "MaxResults":{
           "shape":"MaxResults",
@@ -11970,7 +12685,7 @@
         },
         "TaskArn":{
           "shape":"MaintenanceWindowTaskArn",
-          "documentation":"<p>The resource that the task uses during execution. For <code>RUN_COMMAND</code> and <code>AUTOMATION</code> task types, <code>TaskArn</code> is the Amazon Web Services Systems Manager (SSM document) name or ARN. For <code>LAMBDA</code> tasks, it's the function name or ARN. For <code>STEP_FUNCTIONS</code> tasks, it's the state machine ARN.</p>"
+          "documentation":"<p>The resource that the task uses during execution. For <code>RUN_COMMAND</code> and <code>AUTOMATION</code> task types, <code>TaskArn</code> is the Amazon Web Services Systems Manager (SSM document) name or ARN. For <code>LAMBDA</code> tasks, it's the function name or ARN. For <code>STEP_FUNCTIONS</code> tasks, it's the state machine ARN.</p> <note> <p>Maintenance Window does not validate the TaskArn when you register a task. A successful registration does not guarantee that the TaskArn is valid.</p> </note>"
         },
         "Type":{
           "shape":"MaintenanceWindowTaskType",
@@ -12337,7 +13052,9 @@
         "PlatformType",
         "PlatformVersion",
         "Region",
-        "ResourceType"
+        "ResourceType",
+        "SourceType",
+        "AvailabilityZone"
       ]
     },
     "NodeCaptureTime":{"type":"timestamp"},
@@ -12380,7 +13097,12 @@
         "OrganizationalUnitId",
         "OrganizationalUnitPath",
         "Region",
-        "AccountId"
+        "AccountId",
+        "SourceType",
+        "SourceId",
+        "SourceLocation",
+        "AvailabilityZone",
+        "AvailabilityZoneId"
       ]
     },
     "NodeFilterList":{
@@ -12418,6 +13140,12 @@
       "member":{"shape":"Node"},
       "max":50,
       "min":0
+    },
+    "NodeName":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$"
     },
     "NodeOrganizationalUnitId":{
       "type":"string",
@@ -13624,7 +14352,7 @@
         },
         "DataType":{
           "shape":"ParameterDataType",
-          "documentation":"<p>The data type of the parameter, such as <code>text</code> or <code>aws:ec2:image</code>. The default is <code>text</code>.</p>"
+          "documentation":"<p>The data type of the parameter, such as <code>text</code>, <code>aws:ec2:image</code>, or <code>json</code>. The default is <code>text</code>. For the list of data types, see the <code>DataType</code> parameter of <code>PutParameter</code>.</p>"
         }
       },
       "documentation":"<p>An Amazon Web Services Systems Manager parameter in Parameter Store.</p>"
@@ -13700,7 +14428,7 @@
         },
         "DataType":{
           "shape":"ParameterDataType",
-          "documentation":"<p>The data type of the parameter, such as <code>text</code> or <code>aws:ec2:image</code>. The default is <code>text</code>.</p>"
+          "documentation":"<p>The data type of the parameter, such as <code>text</code>, <code>aws:ec2:image</code>, or <code>json</code>. The default is <code>text</code>. For the list of data types, see the <code>DataType</code> parameter of <code>PutParameter</code>.</p>"
         }
       },
       "documentation":"<p>Information about parameter usage.</p>"
@@ -13813,7 +14541,7 @@
         },
         "DataType":{
           "shape":"ParameterDataType",
-          "documentation":"<p>The data type of the parameter, such as <code>text</code> or <code>aws:ec2:image</code>. The default is <code>text</code>.</p>"
+          "documentation":"<p>The data type of the parameter, such as <code>text</code>, <code>aws:ec2:image</code>, or <code>json</code>. The default is <code>text</code>. For the list of data types, see the <code>DataType</code> parameter of <code>PutParameter</code>.</p>"
         }
       },
       "documentation":"<p>Metadata includes information like the Amazon Resource Name (ARN) of the last user to update the parameter and the date and time the parameter was last used.</p>"
@@ -13880,7 +14608,7 @@
       "type":"string",
       "max":132,
       "min":1,
-      "pattern":"tag:.+|Name|Type|KeyId|Path|Label|Tier|DataType"
+      "pattern":"^(tag:.+|Name|Type|KeyId|Path|Label|Tier|DataType)$"
     },
     "ParameterStringFilterList":{
       "type":"list",
@@ -14472,7 +15200,7 @@
         },
         "ApproveAfterDays":{
           "shape":"ApproveAfterDays",
-          "documentation":"<p>The number of days after the release date of each patch matched by the rule that the patch is marked as approved in the patch baseline. For example, a value of <code>7</code> means that patches are approved seven days after they are released.</p> <p>Patch Manager evaluates patch release dates using Coordinated Universal Time (UTC). If the day represented by <code>7</code> is <code>2025-11-16</code>, patches released between <code>2025-11-16T00:00:00Z</code> and <code>2025-11-16T23:59:59Z</code> will be included in the approval.</p> <p>This parameter is marked as <code>Required: No</code>, but your request must include a value for either <code>ApproveAfterDays</code> or <code>ApproveUntilDate</code>.</p> <p>Not supported for Debian Server or Ubuntu Server.</p> <important> <p>Use caution when setting this value for Windows Server patch baselines. Because patch updates that are replaced by later updates are removed, setting too broad a value for this parameter can result in crucial patches not being installed. For more information, see the <b>Windows Server</b> tab in the topic <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-selecting-patches.html\">How security patches are selected</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </important>",
+          "documentation":"<p>The number of days after the release date of each patch matched by the rule that the patch is marked as approved in the patch baseline. For example, a value of <code>7</code> means that patches are approved seven days after they are released.</p> <p>Patch Manager evaluates patch release dates using Coordinated Universal Time (UTC). If a patch is released at <code>2025-11-09T18:00:00Z</code> and <code>ApproveAfterDays</code> is set to <code>7</code>, the patch will be approved after <code>2025-11-16T18:00:00Z</code>.</p> <p>This parameter is marked as <code>Required: No</code>, but your request must include a value for either <code>ApproveAfterDays</code> or <code>ApproveUntilDate</code>.</p> <p>Not supported for Debian Server or Ubuntu Server.</p> <important> <p>Use caution when setting this value for Windows Server patch baselines. Because patch updates that are replaced by later updates are removed, setting too broad a value for this parameter can result in crucial patches not being installed. For more information, see the <b>Windows Server</b> tab in the topic <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-selecting-patches.html\">How security patches are selected</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </important>",
           "box":true
         },
         "ApproveUntilDate":{
@@ -14660,6 +15388,13 @@
       },
       "documentation":"<p>An aggregate of step execution statuses displayed in the Amazon Web Services Systems Manager console for a multi-Region and multi-account Automation execution.</p>"
     },
+    "Provider":{
+      "type":"string",
+      "enum":[
+        "Azure",
+        "GCP"
+      ]
+    },
     "PutComplianceItemsRequest":{
       "type":"structure",
       "required":[
@@ -14774,7 +15509,7 @@
         },
         "Tier":{
           "shape":"ParameterTier",
-          "documentation":"<p>The parameter tier to assign to a parameter.</p> <p>Parameter Store offers a standard tier and an advanced tier for parameters. Standard parameters have a content size limit of 4 KB and can't be configured to use parameter policies. You can create a maximum of 10,000 standard parameters for each Region in an Amazon Web Services account. Standard parameters are offered at no additional cost. </p> <p>Advanced parameters have a content size limit of 8 KB and can be configured to use parameter policies. You can create a maximum of 100,000 advanced parameters for each Region in an Amazon Web Services account. Advanced parameters incur a charge. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html\">Managing parameter tiers</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> <p>You can change a standard parameter to an advanced parameter any time. But you can't revert an advanced parameter to a standard parameter. Reverting an advanced parameter to a standard parameter would result in data loss because the system would truncate the size of the parameter from 8 KB to 4 KB. Reverting would also remove any policies attached to the parameter. Lastly, advanced parameters use a different form of encryption than standard parameters. </p> <p>If you no longer need an advanced parameter, or if you no longer want to incur charges for an advanced parameter, you must delete it and recreate it as a new standard parameter. </p> <p> <b>Using the Default Tier Configuration</b> </p> <p>In <code>PutParameter</code> requests, you can specify the tier to create the parameter in. Whenever you specify a tier in the request, Parameter Store creates or updates the parameter according to that request. However, if you don't specify a tier in a request, Parameter Store assigns the tier based on the current Parameter Store default tier configuration.</p> <p>The default tier when you begin using Parameter Store is the standard-parameter tier. If you use the advanced-parameter tier, you can specify one of the following as the default:</p> <ul> <li> <p> <b>Advanced</b>: With this option, Parameter Store evaluates all requests as advanced parameters. </p> </li> <li> <p> <b>Intelligent-Tiering</b>: With this option, Parameter Store evaluates each request to determine if the parameter is standard or advanced. </p> <p>If the request doesn't include any options that require an advanced parameter, the parameter is created in the standard-parameter tier. If one or more options requiring an advanced parameter are included in the request, Parameter Store create a parameter in the advanced-parameter tier.</p> <p>This approach helps control your parameter-related costs by always creating standard parameters unless an advanced parameter is necessary. </p> </li> </ul> <p>Options that require an advanced parameter include the following:</p> <ul> <li> <p>The content size of the parameter is more than 4 KB.</p> </li> <li> <p>The parameter uses a parameter policy.</p> </li> <li> <p>More than 10,000 parameters already exist in your Amazon Web Services account in the current Amazon Web Services Region.</p> </li> </ul> <p>For more information about configuring the default tier option, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html#ps-default-tier\">Specifying a default parameter tier</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p>"
+          "documentation":"<p>The parameter tier to assign to a parameter.</p> <p>Parameter Store offers a standard tier and an advanced tier for parameters. Standard parameters have a content size limit of 4 KB and can't be configured to use parameter policies. You can create a maximum of 10,000 standard parameters for each Region in an Amazon Web Services account. Standard parameters are offered at no additional cost. </p> <p>Advanced parameters have a content size limit of 8 KB and can be configured to use parameter policies. You can create a maximum of 100,000 advanced parameters for each Region in an Amazon Web Services account. Advanced parameters incur a charge. For more information, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html\">Managing parameter tiers</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> <p>You can change a standard parameter to an advanced parameter any time. But you can't revert an advanced parameter to a standard parameter. Reverting an advanced parameter to a standard parameter would result in data loss because the system would truncate the size of the parameter from 8 KB to 4 KB. Reverting would also remove any policies attached to the parameter. Lastly, advanced parameters use a different form of encryption than standard parameters. </p> <p>If you no longer need an advanced parameter, or if you no longer want to incur charges for an advanced parameter, you must delete it and recreate it as a new standard parameter. </p> <p> <b>Using the Default Tier Configuration</b> </p> <p>In <code>PutParameter</code> requests, you can specify the tier to create the parameter in. Whenever you specify a tier in the request, Parameter Store creates or updates the parameter according to that request. However, if you don't specify a tier in a request, Parameter Store assigns the tier based on the current Parameter Store default tier configuration.</p> <p>The default tier when you begin using Parameter Store is the standard-parameter tier. If you use the advanced-parameter tier, you can specify one of the following as the default:</p> <ul> <li> <p> <b>Advanced</b>: With this option, Parameter Store evaluates all requests as advanced parameters. </p> </li> <li> <p> <b>Intelligent-Tiering</b>: With this option, Parameter Store evaluates each request to determine if the parameter is standard or advanced. </p> <p>If the request doesn't include any options that require an advanced parameter, the parameter is created in the standard-parameter tier. If one or more options requiring an advanced parameter are included in the request, Parameter Store create a parameter in the advanced-parameter tier.</p> <p>This approach helps control your parameter-related costs by always creating standard parameters unless an advanced parameter is necessary. </p> </li> </ul> <p>Options that require an advanced parameter include the following:</p> <ul> <li> <p>The content size of the parameter is more than 4 KB.</p> </li> <li> <p>The parameter uses a parameter policy.</p> </li> <li> <p>The parameter uses the <code>url</code>, <code>json</code>, or <code>jsonc</code> data type.</p> </li> <li> <p>More than 10,000 parameters already exist in your Amazon Web Services account in the current Amazon Web Services Region.</p> </li> </ul> <p>For more information about configuring the default tier option, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html#ps-default-tier\">Specifying a default parameter tier</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p>"
         },
         "Policies":{
           "shape":"ParameterPolicies",
@@ -14782,7 +15517,7 @@
         },
         "DataType":{
           "shape":"ParameterDataType",
-          "documentation":"<p>The data type for a <code>String</code> parameter. Supported data types include plain text and Amazon Machine Image (AMI) IDs.</p> <p> <b>The following data type values are supported.</b> </p> <ul> <li> <p> <code>text</code> </p> </li> <li> <p> <code>aws:ec2:image</code> </p> </li> <li> <p> <code>aws:ssm:integration</code> </p> </li> </ul> <p>When you create a <code>String</code> parameter and specify <code>aws:ec2:image</code>, Amazon Web Services Systems Manager validates the parameter value is in the required format, such as <code>ami-12345abcdeEXAMPLE</code>, and that the specified AMI is available in your Amazon Web Services account.</p> <note> <p>If the action is successful, the service sends back an HTTP 200 response which indicates a successful <code>PutParameter</code> call for all cases except for data type <code>aws:ec2:image</code>. If you call <code>PutParameter</code> with <code>aws:ec2:image</code> data type, a successful HTTP 200 response does not guarantee that your parameter was successfully created or updated. The <code>aws:ec2:image</code> value is validated asynchronously, and the <code>PutParameter</code> call returns before the validation is complete. If you submit an invalid AMI value, the PutParameter operation will return success, but the asynchronous validation will fail and the parameter will not be created or updated. To monitor whether your <code>aws:ec2:image</code> parameters are created successfully, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-cwe.html\">Setting up notifications or trigger actions based on Parameter Store events</a>. For more information about AMI format validation , see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-ec2-aliases.html\">Native parameter support for Amazon Machine Image IDs</a>. </p> </note>"
+          "documentation":"<p>The data type of the parameter value. Parameter Store validates the value against the data type when you create or update the parameter. The default is <code>text</code>, which performs no validation.</p> <p> <b>The following data type values are supported.</b> </p> <ul> <li> <p> <code>text</code> </p> </li> <li> <p> <code>aws:ec2:image</code> </p> </li> <li> <p> <code>aws:ssm:integration</code> </p> </li> <li> <p> <code>aws:region</code> </p> </li> <li> <p> <code>aws:account:id</code> </p> </li> <li> <p> <code>boolean</code> </p> </li> <li> <p> <code>integer</code> </p> </li> <li> <p> <code>float</code> </p> </li> <li> <p> <code>binary</code> </p> </li> <li> <p> <code>hostname</code> </p> </li> <li> <p> <code>email</code> </p> </li> <li> <p> <code>ipv4-address</code> </p> </li> <li> <p> <code>ipv6-address</code> </p> </li> <li> <p> <code>url</code> </p> </li> <li> <p> <code>json</code> </p> </li> <li> <p> <code>jsonc</code> </p> </li> </ul> <p>For more information about the supported data types, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-data-types.html\">Working with parameter data types in Parameter Store</a>.</p> <note> <p>Regardless of a parameter's data type, the Parameter Store API operations that retrieve parameters, such as <code>GetParameter</code>, <code>GetParameters</code>, and <code>GetParametersByPath</code>, return the parameter value as a string. For example, if a parameter has the data type <code>integer</code> and the value <code>443</code>, <code>GetParameter</code> returns the value as the string <code>\"443\"</code>. Convert the value to the type your application needs after you retrieve it.</p> </note> <p>When you create a <code>String</code> parameter and specify <code>aws:ec2:image</code>, Amazon Web Services Systems Manager validates the parameter value is in the required format, such as <code>ami-12345abcdeEXAMPLE</code>, and that the specified AMI is available in your Amazon Web Services account.</p> <note> <p>If the action is successful, the service sends back an HTTP 200 response which indicates a successful <code>PutParameter</code> call for all cases except for data type <code>aws:ec2:image</code>. If you call <code>PutParameter</code> with <code>aws:ec2:image</code> data type, a successful HTTP 200 response does not guarantee that your parameter was successfully created or updated. The <code>aws:ec2:image</code> value is validated asynchronously, and the <code>PutParameter</code> call returns before the validation is complete. If you submit an invalid AMI value, the PutParameter operation will return success, but the asynchronous validation will fail and the parameter will not be created or updated. To monitor whether your <code>aws:ec2:image</code> parameters are created successfully, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-cwe.html\">Setting up notifications or trigger actions based on Parameter Store events</a>. For more information about AMI format validation , see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-ec2-aliases.html\">Native parameter support for Amazon Machine Image IDs</a>. </p> </note>"
         }
       }
     },
@@ -14856,6 +15591,33 @@
       "member":{"shape":"Region"},
       "max":50,
       "min":1
+    },
+    "RegisterDefaultHostManagementConfigurationRequest":{
+      "type":"structure",
+      "required":["PermissionModel"],
+      "members":{
+        "PermissionModel":{
+          "shape":"DHMCPermissionModel",
+          "documentation":"<p>The permission model that determines how the IAM role for Default Host Management Configuration is provided.</p> <p>The permission model can be one of the following values:</p> <dl> <dt>SERVICE_MANAGED</dt> <dd> <p>Amazon Web Services Systems Manager creates and manages the role on your behalf.</p> </dd> <dt>SELF_MANAGED</dt> <dd> <p>You provide the role to register in <code>RoleArn</code>.</p> </dd> </dl>"
+        },
+        "RoleArn":{
+          "shape":"DHMCRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the self-managed IAM role that you register for Default Host Management Configuration. The requirement for this value depends on the permission model:</p> <ul> <li> <p>If <code>PermissionModel</code> is <code>SELF_MANAGED</code>, this value is required.</p> </li> <li> <p>If <code>PermissionModel</code> is <code>SERVICE_MANAGED</code>, this value must not be set.</p> </li> </ul>"
+        },
+        "Overwrite":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to override the role that is currently registered for Default Host Management Configuration. The default is <code>false</code>, which acts as a guardrail against accidentally replacing an existing configuration. Set this to <code>true</code> to replace the currently registered role.</p>"
+        }
+      }
+    },
+    "RegisterDefaultHostManagementConfigurationResult":{
+      "type":"structure",
+      "members":{
+        "RoleArn":{
+          "shape":"DHMCRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role registered for Default Host Management Configuration. The value depends on the permission model:</p> <dl> <dt>SERVICE_MANAGED</dt> <dd> <p>The ARN of the role that Amazon Web Services Systems Manager created in the IAM reserved path.</p> </dd> <dt>SELF_MANAGED</dt> <dd> <p>The <code>RoleArn</code> that you provided.</p> </dd> </dl>"
+        }
+      }
     },
     "RegisterDefaultPatchBaselineRequest":{
       "type":"structure",
@@ -15607,7 +16369,8 @@
         "OpsItem",
         "OpsMetadata",
         "Automation",
-        "Association"
+        "Association",
+        "CloudConnector"
       ]
     },
     "ResponseCode":{"type":"integer"},
@@ -16263,12 +17026,20 @@
       "min":0,
       "pattern":"^[a-zA-Z0-9:_-]*$"
     },
+    "SourceLocation":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"^.{1,128}$"
+    },
     "SourceType":{
       "type":"string",
       "enum":[
         "AWS::EC2::Instance",
         "AWS::IoT::Thing",
-        "AWS::SSM::ManagedInstance"
+        "AWS::SSM::ManagedInstance",
+        "Microsoft.Compute/virtualMachines",
+        "compute.googleapis.com/Instance"
       ]
     },
     "StandardErrorContent":{
@@ -16353,7 +17124,7 @@
           "documentation":"<p>The name of the parameter used as the target resource for the rate-controlled execution. Required if you specify targets.</p>"
         },
         "Targets":{
-          "shape":"Targets",
+          "shape":"AutomationTargets",
           "documentation":"<p>A key-value mapping to target resources. Required if you specify TargetParameterName.</p> <p>If both this parameter and the <code>TargetLocation:Targets</code> parameter are supplied, <code>TargetLocation:Targets</code> takes precedence.</p>"
         },
         "TargetMaps":{
@@ -16603,6 +17374,10 @@
           "shape":"String",
           "documentation":"<p>If a step failed, this message explains why the execution failed.</p>"
         },
+        "WarningMessage":{
+          "shape":"String",
+          "documentation":"<p>A message that describes a non-critical issue that occurred during the step execution. Present only if the step status includes a warning.</p>"
+        },
         "FailureDetails":{
           "shape":"FailureDetails",
           "documentation":"<p>Information about the Automation failure.</p>"
@@ -16808,7 +17583,7 @@
           "documentation":"<p>User-defined criteria that maps to <code>Key</code>. For example, if you specified <code>tag:ServerRole</code>, you could specify <code>value:WebServer</code> to run a command on instances that include EC2 tags of <code>ServerRole,WebServer</code>. </p> <p>Depending on the type of target, the maximum number of values for a key might be lower than the global maximum of 50.</p>"
         }
       },
-      "documentation":"<p>An array of search criteria that targets managed nodes using a key-value pair that you specify.</p> <note> <p> One or more targets must be specified for maintenance window Run Command-type tasks. Depending on the task, targets are optional for other maintenance window task types (Automation, Lambda, and Step Functions). For more information about running tasks that don't specify targets, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/maintenance-windows-targetless-tasks.html\">Registering maintenance window tasks without targets</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </note> <p>Supported formats include the following.</p> <p> <b>For all Systems Manager tools:</b> </p> <ul> <li> <p> <code>Key=tag-key,Values=tag-value-1,tag-value-2</code> </p> </li> </ul> <p> <b>For Automation and Change Manager:</b> </p> <ul> <li> <p> <code>Key=tag:tag-key,Values=tag-value</code> </p> </li> <li> <p> <code>Key=ResourceGroup,Values=resource-group-name</code> </p> </li> <li> <p> <code>Key=ParameterValues,Values=value-1,value-2,value-3</code> </p> </li> <li> <p>To target all instances in the Amazon Web Services Region:</p> <ul> <li> <p> <code>Key=AWS::EC2::Instance,Values=*</code> </p> </li> <li> <p> <code>Key=InstanceIds,Values=*</code> </p> </li> </ul> </li> </ul> <p> <b>For Run Command and Maintenance Windows:</b> </p> <ul> <li> <p> <code>Key=InstanceIds,Values=instance-id-1,instance-id-2,instance-id-3</code> </p> </li> <li> <p> <code>Key=tag:tag-key,Values=tag-value-1,tag-value-2</code> </p> </li> <li> <p> <code>Key=resource-groups:Name,Values=resource-group-name</code> </p> </li> <li> <p>Additionally, Maintenance Windows support targeting resource types:</p> <ul> <li> <p> <code>Key=resource-groups:ResourceTypeFilters,Values=resource-type-1,resource-type-2</code> </p> </li> </ul> </li> </ul> <p> <b>For State Manager:</b> </p> <ul> <li> <p> <code>Key=InstanceIds,Values=instance-id-1,instance-id-2,instance-id-3</code> </p> </li> <li> <p> <code>Key=tag:tag-key,Values=tag-value-1,tag-value-2</code> </p> </li> <li> <p>To target all instances in the Amazon Web Services Region:</p> <ul> <li> <p> <code>Key=InstanceIds,Values=*</code> </p> </li> </ul> </li> </ul> <p>For more information about how to send commands that target managed nodes using <code>Key,Value</code> parameters, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html#send-commands-targeting\">Targeting multiple managed nodes</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p>"
+      "documentation":"<p>An array of search criteria that targets managed nodes using a key-value pair that you specify.</p> <note> <p> One or more targets must be specified for maintenance window Run Command-type tasks. Depending on the task, targets are optional for other maintenance window task types (Automation, Lambda, and Step Functions). For more information about running tasks that don't specify targets, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/maintenance-windows-targetless-tasks.html\">Registering maintenance window tasks without targets</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </note> <p>Supported formats include the following.</p> <p> <b>For all Systems Manager tools:</b> </p> <ul> <li> <p> <code>Key=tag-key,Values=tag-value-1,tag-value-2</code> </p> </li> </ul> <p> <b>For Automation and Change Manager:</b> </p> <ul> <li> <p> <code>Key=tag:tag-key,Values=tag-value</code> </p> </li> <li> <p> <code>Key=ResourceGroup,Values=resource-group-name</code> </p> </li> <li> <p> <code>Key=ParameterValues,Values=value-1,value-2,value-3</code> </p> </li> <li> <p>To target all instances in the Amazon Web Services Region:</p> <ul> <li> <p> <code>Key=AWS::EC2::Instance,Values=*</code> </p> </li> <li> <p> <code>Key=InstanceIds,Values=*</code> </p> </li> </ul> </li> <li> <p>Automation only, to target Microsoft Azure or Google Cloud Platform (GCP) resources:</p> <ul> <li> <p> <code>Key=CloudConnector,Values=cloud-connector-id</code> </p> </li> <li> <p> <code>Key=CloudConnector,Values={\"CloudConnectorId\":\"cloud-connector-id\",\"SsmManagedNodeFilter\":\"MANAGED\",\"CloudProviderRegions\":[\"eastus\"]}</code> </p> </li> </ul> <p>Instead of <code>CloudConnector</code>, you can use <code>AzureCloudConnector</code> or <code>GcpCloudConnector</code> for a cloud connector to that provider. You must specify exactly one value. A cloud connector ID alone targets every running virtual machine (VM) in the cloud connector's scope. In the JSON value, <code>CloudConnectorId</code> is required, and the following optional keys narrow that scope:</p> <ul> <li> <p>For both providers: <code>SsmManagedNodeFilter</code>, which filters VMs by whether they are Systems Manager managed nodes.</p> </li> <li> <p>For Microsoft Azure: <code>CloudProviderRegions</code>, <code>AzureSubscriptions</code>, <code>AzureResourceGroups</code>, <code>AzureTag</code>, <code>AzureVmPowerStates</code>, and <code>AzureResourceType</code>.</p> </li> <li> <p>For GCP: <code>Zones</code>, <code>GcpProjects</code>, <code>IncludesLabels</code>, <code>ExcludesLabels</code>, <code>GcpInstanceStates</code>, <code>OsPolicyComplianceFilter</code>, <code>OsPolicyOrchestratorName</code>, <code>OsPolicyOrchestratorId</code>, and <code>GcpAssetType</code>.</p> </li> </ul> <p>For descriptions, valid values, and defaults of these keys, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-cloud-connector-target.html\">Cloud Connector target reference</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p> </li> </ul> <p> <b>For Run Command and Maintenance Windows:</b> </p> <ul> <li> <p> <code>Key=InstanceIds,Values=instance-id-1,instance-id-2,instance-id-3</code> </p> </li> <li> <p> <code>Key=tag:tag-key,Values=tag-value-1,tag-value-2</code> </p> </li> <li> <p> <code>Key=resource-groups:Name,Values=resource-group-name</code> </p> </li> <li> <p>Additionally, Maintenance Windows support targeting resource types:</p> <ul> <li> <p> <code>Key=resource-groups:ResourceTypeFilters,Values=resource-type-1,resource-type-2</code> </p> </li> </ul> </li> </ul> <p> <b>For State Manager:</b> </p> <ul> <li> <p> <code>Key=InstanceIds,Values=instance-id-1,instance-id-2,instance-id-3</code> </p> </li> <li> <p> <code>Key=tag:tag-key,Values=tag-value-1,tag-value-2</code> </p> </li> <li> <p>To target all instances in the Amazon Web Services Region:</p> <ul> <li> <p> <code>Key=InstanceIds,Values=*</code> </p> </li> </ul> </li> <li> <p>For associations that run an Automation runbook, to target Microsoft Azure or Google Cloud Platform (GCP) resources:</p> <ul> <li> <p> <code>Key=CloudConnector,Values=cloud-connector-id</code> </p> </li> <li> <p> <code>Key=CloudConnector,Values={\"CloudConnectorId\":\"cloud-connector-id\",\"SsmManagedNodeFilter\":\"UNMANAGED\"}</code> </p> </li> </ul> <p>Supported JSON keys: <code>CloudConnectorId</code> (required), <code>SsmManagedNodeFilter</code>, and <code>CloudProviderRegions</code>.</p> </li> </ul> <p>For more information about how to send commands that target managed nodes using <code>Key,Value</code> parameters, see <a href=\"https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html#send-commands-targeting\">Targeting multiple managed nodes</a> in the <i>Amazon Web Services Systems Manager User Guide</i>.</p>"
     },
     "TargetCount":{"type":"integer"},
     "TargetInUseException":{
@@ -16857,14 +17632,14 @@
         },
         "IncludeChildOrganizationUnits":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether to include child organizational units (OUs) that are children of the targeted OUs. The default is <code>false</code>.</p> <note> <p>This parameter is not supported by State Manager.</p> </note>"
+          "documentation":"<p>Indicates whether to include child organizational units (OUs) that are children of the targeted OUs. The default is <code>false</code>.</p>"
         },
         "ExcludeAccounts":{
           "shape":"ExcludeAccounts",
           "documentation":"<p>Amazon Web Services accounts or organizational units to exclude as expanded targets.</p>"
         },
         "Targets":{
-          "shape":"Targets",
+          "shape":"AutomationTargets",
           "documentation":"<p>A list of key-value mappings to target resources. If you specify values for this data type, you must also specify a value for <code>TargetParameterName</code>.</p> <p>This <code>Targets</code> parameter takes precedence over the <code>StartAutomationExecution:Targets</code> parameter if both are supplied.</p>"
         },
         "TargetsMaxConcurrency":{
@@ -16966,6 +17741,32 @@
       "member":{"shape":"Target"},
       "max":5,
       "min":0
+    },
+    "TargetsSummary":{
+      "type":"structure",
+      "members":{
+        "TotalCount":{
+          "shape":"Integer",
+          "documentation":"<p>The total number of targets in the rate control execution.</p>"
+        },
+        "StartedCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of child executions that started.</p>"
+        },
+        "CompletedCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of child executions that finished, whether they succeeded or failed.</p>"
+        },
+        "SuccessfulCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of child executions that succeeded.</p>"
+        },
+        "FailedCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of child executions that failed, timed out, or were canceled.</p>"
+        }
+      },
+      "documentation":"<p>The number of targets in a rate control execution, and the status of the child executions that it started for those targets.</p>"
     },
     "TerminateSessionRequest":{
       "type":"structure",
@@ -17211,7 +18012,7 @@
         },
         "TargetLocations":{
           "shape":"TargetLocations",
-          "documentation":"<p>A location is a combination of Amazon Web Services Regions and Amazon Web Services accounts where you want to run the association. Use this action to update an association in multiple Regions and multiple accounts.</p> <note> <p>The <code>IncludeChildOrganizationUnits</code> parameter is not supported by State Manager.</p> </note>"
+          "documentation":"<p>A location is a combination of Amazon Web Services Regions and Amazon Web Services accounts where you want to run the association. Use this action to update an association in multiple Regions and multiple accounts.</p> <note> <p>The <code>TargetLocationAlarmConfiguration</code> parameter is not supported by State Manager.</p> </note>"
         },
         "ScheduleOffset":{
           "shape":"ScheduleOffset",
@@ -17273,6 +18074,37 @@
         "AssociationDescription":{
           "shape":"AssociationDescription",
           "documentation":"<p>Information about the association.</p>"
+        }
+      }
+    },
+    "UpdateCloudConnectorRequest":{
+      "type":"structure",
+      "required":["CloudConnectorId"],
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector to update.</p>"
+        },
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>A new friendly name for the cloud connector.</p>"
+        },
+        "Configuration":{
+          "shape":"CloudConnectorConfiguration",
+          "documentation":"<p>The updated configuration details for connecting to the third-party cloud environment.</p>"
+        },
+        "Description":{
+          "shape":"CloudConnectorDescription",
+          "documentation":"<p>A new description for the cloud connector.</p>"
+        }
+      }
+    },
+    "UpdateCloudConnectorResult":{
+      "type":"structure",
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector that was updated.</p>"
         }
       }
     },
@@ -17360,11 +18192,15 @@
         },
         "DocumentFormat":{
           "shape":"DocumentFormat",
-          "documentation":"<p>Specify the document format for the new document version. Systems Manager supports JSON and YAML documents. JSON is the default format.</p>"
+          "documentation":"<p>Specify the document format for the new document version. The document format can be JSON, YAML, or TEXT. JSON is the default format.</p>"
         },
         "TargetType":{
           "shape":"TargetType",
           "documentation":"<p>Specify a new target type for the document.</p>"
+        },
+        "CloudProviders":{
+          "shape":"CloudProviderList",
+          "documentation":"<p>The cloud providers that the new document version can run against. Valid values include the following:</p> <ul> <li> <p> <code>AWS</code> - The document runs against Amazon Web Services resources.</p> </li> <li> <p> <code>Azure</code> - The document runs against Microsoft Azure resources.</p> </li> <li> <p> <code>GCP</code> - The document runs against Google Cloud resources.</p> </li> </ul> <p>If you don't specify a value, the new version uses the cloud providers of the latest version.</p>"
         }
       }
     },
@@ -18011,6 +18847,43 @@
       "type":"list",
       "member":{"shape":"ValidNextStep"}
     },
+    "ValidateCloudConnectorMaxResults":{
+      "type":"integer",
+      "max":75,
+      "min":0
+    },
+    "ValidateCloudConnectorRequest":{
+      "type":"structure",
+      "required":["CloudConnectorId"],
+      "members":{
+        "CloudConnectorId":{
+          "shape":"CloudConnectorId",
+          "documentation":"<p>The ID of the cloud connector to validate.</p>"
+        },
+        "MaxResults":{
+          "shape":"ValidateCloudConnectorMaxResults",
+          "documentation":"<p>The maximum number of validation findings to return.</p>",
+          "box":true
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next set of items to return. (You received this token from a previous call.)</p>"
+        }
+      }
+    },
+    "ValidateCloudConnectorResult":{
+      "type":"structure",
+      "members":{
+        "ValidationFindings":{
+          "shape":"ValidationFindingList",
+          "documentation":"<p>A list of validation findings for the cloud connector.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to use when requesting the next set of items.</p>"
+        }
+      }
+    },
     "ValidationException":{
       "type":"structure",
       "members":{
@@ -18022,6 +18895,83 @@
       },
       "documentation":"<p>The request isn't valid. Verify that you entered valid contents for the command and try again.</p>",
       "exception":true
+    },
+    "ValidationFinding":{
+      "type":"structure",
+      "members":{
+        "Type":{
+          "shape":"ValidationFindingType",
+          "documentation":"<p>The type of the validation finding.</p>"
+        },
+        "Code":{
+          "shape":"ValidationFindingCode",
+          "documentation":"<p>A code that identifies the specific validation finding.</p>"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>A message that describes the validation finding.</p>"
+        },
+        "ProviderMessage":{
+          "shape":"String",
+          "documentation":"<p>A message from the third-party cloud provider related to the validation finding.</p>"
+        },
+        "Scope":{
+          "shape":"ValidationFindingScope",
+          "documentation":"<p>The scope of the validation finding, identifying the specific resource affected.</p>"
+        }
+      },
+      "documentation":"<p>A validation finding from a cloud connector validation check.</p>"
+    },
+    "ValidationFindingCode":{
+      "type":"string",
+      "enum":[
+        "TargetInaccessible",
+        "TargetUnusable",
+        "TargetMissingPermissions",
+        "TargetApiDisabled",
+        "TargetStateWarning",
+        "AwsRoleAssumptionFailed",
+        "WebIdentityTokenFailed",
+        "OutboundWebIdentityFederationDisabled",
+        "ProviderCredentialCreationFailed",
+        "TenantSummary",
+        "SubscriptionAccessible"
+      ]
+    },
+    "ValidationFindingList":{
+      "type":"list",
+      "member":{"shape":"ValidationFinding"}
+    },
+    "ValidationFindingScope":{
+      "type":"structure",
+      "members":{
+        "Type":{
+          "shape":"ValidationFindingScopeType",
+          "documentation":"<p>The type of the resource scope.</p>"
+        },
+        "Id":{
+          "shape":"String",
+          "documentation":"<p>The ID of the resource within the scope.</p>"
+        }
+      },
+      "documentation":"<p>Identifies the specific resource scope of a validation finding.</p>"
+    },
+    "ValidationFindingScopeType":{
+      "type":"string",
+      "enum":[
+        "azure:tenant",
+        "azure:subscription",
+        "gcp:organization",
+        "gcp:project"
+      ]
+    },
+    "ValidationFindingType":{
+      "type":"string",
+      "enum":[
+        "INFO",
+        "WARN",
+        "ERROR"
+      ]
     },
     "Version":{
       "type":"string",

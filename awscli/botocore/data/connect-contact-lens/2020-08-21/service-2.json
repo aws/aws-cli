@@ -30,7 +30,7 @@
         {"shape":"InternalServiceException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Provides a list of analysis segments for a real-time analysis session.</p>"
+      "documentation":"<p>Provides a list of analysis segments for a real-time analysis session for voice.</p> <note> <p>Voice data is retained for 24 hours. You must invoke this API during that time.</p> </note>"
     }
   },
   "shapes":{
@@ -43,6 +43,48 @@
       "documentation":"<p>You do not have sufficient access to perform this action.</p>",
       "error":{"httpStatusCode":403},
       "exception":true
+    },
+    "AutomatedInteractionSummary":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Content":{
+          "shape":"AutomatedInteractionSummaryContent",
+          "documentation":"<p>The content of the summary.</p>"
+        },
+        "Status":{
+          "shape":"AutomatedInteractionSummaryStatus",
+          "documentation":"<p>Whether the summary was successfully COMPLETED or FAILED to be generated.</p>"
+        },
+        "FailureCode":{
+          "shape":"AutomatedInteractionSummaryFailureCode",
+          "documentation":"<p>If the summary failed to be generated, one of the following failure codes occurs:</p> <ul> <li> <p> <code>QUOTA_EXCEEDED</code>: The number of concurrent analytics jobs reached your service quota.</p> </li> <li> <p> <code>INSUFFICIENT_CONVERSATION_CONTENT</code>: The automated interaction did not have enough content to generate a summary.</p> </li> <li> <p> <code>FAILED_SAFETY_GUIDELINES</code>: The generated summary cannot be provided because it failed to meet system safety guidelines.</p> </li> <li> <p> <code>INVALID_ANALYSIS_CONFIGURATION</code>: This code occurs when, for example, you're using a <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/supported-languages.html#supported-languages-contact-lens\">language</a> that isn't supported by generative AI-powered summaries. </p> </li> <li> <p> <code>INTERNAL_ERROR</code>: Internal system error.</p> </li> <li> <p> <code>CRIS_ONLY_FEATURE</code>: The summary requires cross-Region inference, which is not enabled for your instance.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Information about the automated interaction summary. This summary describes the self-service part of the contact, such as the customer's interaction with an interactive voice response (IVR) system, before the contact reaches an agent.</p>"
+    },
+    "AutomatedInteractionSummaryContent":{
+      "type":"string",
+      "max":1762,
+      "min":1
+    },
+    "AutomatedInteractionSummaryFailureCode":{
+      "type":"string",
+      "enum":[
+        "QUOTA_EXCEEDED",
+        "INSUFFICIENT_CONVERSATION_CONTENT",
+        "FAILED_SAFETY_GUIDELINES",
+        "INVALID_ANALYSIS_CONFIGURATION",
+        "INTERNAL_ERROR",
+        "CRIS_ONLY_FEATURE"
+      ]
+    },
+    "AutomatedInteractionSummaryStatus":{
+      "type":"string",
+      "enum":[
+        "FAILED",
+        "COMPLETED"
+      ]
     },
     "Categories":{
       "type":"structure",
@@ -58,9 +100,46 @@
         "MatchedDetails":{
           "shape":"MatchedDetails",
           "documentation":"<p>The category rule that was matched and when it occurred in the transcript.</p>"
+        },
+        "InteractionStage":{
+          "shape":"InteractionStage",
+          "documentation":"<p>The stage of the contact in which the categories matched. The value is one of the following:</p> <ul> <li> <p> <code>AGENT_INTERACTION</code>: The part of the contact after an agent joins and before the contact disconnects or the agent starts after contact work (ACW).</p> </li> <li> <p> <code>AFTER_CONTACT_WORK</code>: After contact work (ACW), after the conversation with the agent ends.</p> </li> </ul>"
         }
       },
       "documentation":"<p>Provides the category rules that are used to automatically categorize contacts based on uttered keywords and phrases.</p>"
+    },
+    "CategoriesAttributeAndCondition":{
+      "type":"structure",
+      "members":{
+        "TagConditions":{
+          "shape":"TagAndConditionList",
+          "documentation":"<p>A list of tag conditions. All of the tag conditions must be met for the condition to match.</p>"
+        }
+      },
+      "documentation":"<p>A list of tag conditions that the filter evaluates together using AND logic. A category segment matches only when the tags on its rule satisfy every tag condition in the list.</p>"
+    },
+    "CategoriesAttributeFilter":{
+      "type":"structure",
+      "members":{
+        "OrConditions":{
+          "shape":"CategoriesAttributeOrConditionList",
+          "documentation":"<p>A list of conditions that the filter evaluates using OR logic. A category segment matches when at least one of the conditions in the list is met.</p>"
+        },
+        "AndCondition":{
+          "shape":"CategoriesAttributeAndCondition",
+          "documentation":"<p>A condition that the filter evaluates using AND logic. A category segment matches only when all of the tag conditions in the condition are met.</p>"
+        },
+        "TagCondition":{
+          "shape":"TagCondition",
+          "documentation":"<p>A single tag condition that a category segment must match. The category's rule must have the specified tag.</p>"
+        }
+      },
+      "documentation":"<p>A filter that matches category segments based on the tags assigned to the rules that create the categories. Provide exactly one of <code>OrConditions</code>, <code>AndCondition</code>, or <code>TagCondition</code>.</p>"
+    },
+    "CategoriesAttributeOrConditionList":{
+      "type":"list",
+      "member":{"shape":"CategoriesAttributeAndCondition"},
+      "max":25
     },
     "CategoryDetails":{
       "type":"structure",
@@ -69,6 +148,10 @@
         "PointsOfInterest":{
           "shape":"PointsOfInterest",
           "documentation":"<p>The section of audio where the category rule was detected.</p>"
+        },
+        "RuleId":{
+          "shape":"RuleId",
+          "documentation":"<p>The unique identifier of the rule that created the matched category.</p>"
         }
       },
       "documentation":"<p>Provides information about the category rule that was matched.</p>"
@@ -107,11 +190,114 @@
       "min":1,
       "pattern":".*\\S.*"
     },
+    "ExtractedInformation":{
+      "type":"structure",
+      "required":[
+        "ExtractionDefinitionId",
+        "ExtractionDefinitionName"
+      ],
+      "members":{
+        "ExtractionDefinitionId":{
+          "shape":"ExtractionDefinitionId",
+          "documentation":"<p>The identifier of the extraction definition that produced this result.</p>"
+        },
+        "ExtractionDefinitionName":{
+          "shape":"ExtractionDefinitionName",
+          "documentation":"<p>The name of the extraction definition that produced this result.</p>"
+        },
+        "ExtractionDefinitionDisplayLabel":{
+          "shape":"ExtractionDefinitionDisplayLabel",
+          "documentation":"<p>The display label of the extraction definition that produced this result.</p>"
+        },
+        "ExtractedValues":{
+          "shape":"ExtractedInformationValues",
+          "documentation":"<p>The list of values extracted from the conversation for this extraction definition. This field is empty when a <code>FailureCode</code> is present.</p>"
+        },
+        "FailureCode":{
+          "shape":"ExtractedInformationFailureCode",
+          "documentation":"<p>If the information failed to be extracted, one of the following failure codes occurs:</p> <ul> <li> <p> <code>QUOTA_EXCEEDED</code>: The number of concurrent analytics jobs reached your service quota.</p> </li> <li> <p> <code>INSUFFICIENT_CONVERSATION_CONTENT</code>: Information extraction requires a conversation with at least one turn from each participant.</p> </li> <li> <p> <code>FAILED_SAFETY_GUIDELINES</code>: The extracted information cannot be provided because it failed to meet system safety guidelines.</p> </li> <li> <p> <code>INTERNAL_ERROR</code>: Internal system error.</p> </li> <li> <p> <code>MAX_PACKAGE_FEATURE_ONLY</code>: Information extraction is only available in Amazon Connect Customer instances.</p> </li> </ul>"
+        },
+        "InteractionStage":{
+          "shape":"InteractionStage",
+          "documentation":"<p>The stage of the contact from which the information was extracted. For extracted information, the value is <code>AGENT_INTERACTION</code>: the part of the contact after an agent joins and before the contact disconnects or the agent starts after contact work (ACW).</p>"
+        }
+      },
+      "documentation":"<p>Segment containing information extracted from the conversation. Each segment represents the results for a single extraction definition.</p>"
+    },
+    "ExtractedInformationContent":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "ExtractedInformationFailureCode":{
+      "type":"string",
+      "enum":[
+        "QUOTA_EXCEEDED",
+        "INSUFFICIENT_CONVERSATION_CONTENT",
+        "FAILED_SAFETY_GUIDELINES",
+        "INTERNAL_ERROR",
+        "MAX_PACKAGE_FEATURE_ONLY"
+      ]
+    },
+    "ExtractedInformationValue":{
+      "type":"structure",
+      "required":[
+        "Content",
+        "PointsOfInterest"
+      ],
+      "members":{
+        "Content":{
+          "shape":"ExtractedInformationContent",
+          "documentation":"<p>The text content of the extracted value.</p>"
+        },
+        "PointsOfInterest":{
+          "shape":"PointsOfInterest",
+          "documentation":"<p>The sections in the conversation that indicate where the extracted value was found.</p>"
+        }
+      },
+      "documentation":"<p>An individual value extracted from the conversation, including its content and the locations where it was found.</p>"
+    },
+    "ExtractedInformationValues":{
+      "type":"list",
+      "member":{"shape":"ExtractedInformationValue"}
+    },
+    "ExtractionDefinitionDisplayLabel":{
+      "type":"string",
+      "max":25,
+      "min":0
+    },
+    "ExtractionDefinitionId":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":".*\\S.*"
+    },
+    "ExtractionDefinitionName":{
+      "type":"string",
+      "max":200,
+      "min":1,
+      "pattern":".*\\S.*"
+    },
+    "InputType":{
+      "type":"string",
+      "enum":[
+        "DTMF",
+        "VOICE"
+      ]
+    },
     "InstanceId":{
       "type":"string",
       "max":256,
       "min":1,
       "pattern":".*\\S.*"
+    },
+    "InteractionStage":{
+      "type":"string",
+      "enum":[
+        "AUTOMATED_INTERACTION",
+        "AGENT_INTERACTION",
+        "AFTER_CONTACT_WORK"
+      ]
     },
     "InternalServiceException":{
       "type":"structure",
@@ -149,6 +335,12 @@
       "max":20,
       "min":0
     },
+    "LanguageCode":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":".*\\S.*"
+    },
     "ListRealtimeContactAnalysisSegmentsRequest":{
       "type":"structure",
       "required":[
@@ -171,6 +363,10 @@
         "NextToken":{
           "shape":"NextToken",
           "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>"
+        },
+        "ListFilter":{
+          "shape":"RealTimeContactAnalysisSegmentsFilter",
+          "documentation":"<p>A filter that limits the category segments returned by the operation. When provided, use <code>CategoriesAttributeFilter</code> to return only the category segments whose rules have tags that match the filter. This enforces tag-based access control on the categories that the caller can view.</p>"
         }
       }
     },
@@ -238,14 +434,14 @@
       "members":{
         "BeginOffsetMillis":{
           "shape":"OffsetMillis",
-          "documentation":"<p>The beginning offset in milliseconds where the category rule was detected.</p>"
+          "documentation":"<p>The beginning offset (in milliseconds) where the match was detected.</p>"
         },
         "EndOffsetMillis":{
           "shape":"OffsetMillis",
-          "documentation":"<p>The ending offset in milliseconds where the category rule was detected.</p>"
+          "documentation":"<p>The ending offset (in milliseconds) where the match was detected.</p>"
         }
       },
-      "documentation":"<p>The section of the contact audio where that category rule was detected.</p>"
+      "documentation":"<p>The section of the contact audio where a match was detected.</p>"
     },
     "PointsOfInterest":{
       "type":"list",
@@ -267,7 +463,7 @@
         },
         "FailureCode":{
           "shape":"PostContactSummaryFailureCode",
-          "documentation":"<p>If the summary failed to be generated, one of the following failure codes occurs:</p> <ul> <li> <p> <code>QUOTA_EXCEEDED</code>: The number of concurrent analytics jobs reached your service quota.</p> </li> <li> <p> <code>INSUFFICIENT_CONVERSATION_CONTENT</code>: The conversation needs to have at least one turn from both the participants in order to generate the summary.</p> </li> <li> <p> <code>FAILED_SAFETY_GUIDELINES</code>: The generated summary cannot be provided because it failed to meet system safety guidelines.</p> </li> <li> <p> <code>INVALID_ANALYSIS_CONFIGURATION</code>: This code occurs when, for example, you're using a <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/supported-languages.html#supported-languages-contact-lens\">language</a> that isn't supported by generative AI-powered post-contact summaries. </p> </li> <li> <p> <code>INTERNAL_ERROR</code>: Internal system error.</p> </li> </ul>"
+          "documentation":"<p>If the summary failed to be generated, one of the following failure codes occurs:</p> <ul> <li> <p> <code>QUOTA_EXCEEDED</code>: The number of concurrent analytics jobs reached your service quota.</p> </li> <li> <p> <code>INSUFFICIENT_CONVERSATION_CONTENT</code>: The conversation needs to have at least one turn from both the participants in order to generate the summary.</p> </li> <li> <p> <code>FAILED_SAFETY_GUIDELINES</code>: The generated summary cannot be provided because it failed to meet system safety guidelines.</p> </li> <li> <p> <code>INVALID_ANALYSIS_CONFIGURATION</code>: This code occurs when, for example, you're using a <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/supported-languages.html#supported-languages-contact-lens\">language</a> that isn't supported by generative AI-powered post-contact summaries. </p> </li> <li> <p> <code>INTERNAL_ERROR</code>: Internal system error.</p> </li> <li> <p> <code>CRIS_ONLY_FEATURE</code>: The summary requires cross-Region inference, which is not enabled for your instance.</p> </li> </ul>"
         }
       },
       "documentation":"<p>Information about the post-contact summary.</p>"
@@ -284,7 +480,8 @@
         "INSUFFICIENT_CONVERSATION_CONTENT",
         "FAILED_SAFETY_GUIDELINES",
         "INVALID_ANALYSIS_CONFIGURATION",
-        "INTERNAL_ERROR"
+        "INTERNAL_ERROR",
+        "CRIS_ONLY_FEATURE"
       ]
     },
     "PostContactSummaryStatus":{
@@ -293,6 +490,16 @@
         "FAILED",
         "COMPLETED"
       ]
+    },
+    "RealTimeContactAnalysisSegmentsFilter":{
+      "type":"structure",
+      "members":{
+        "CategoriesAttributeFilter":{
+          "shape":"CategoriesAttributeFilter",
+          "documentation":"<p>A filter applied to category segments based on the tags of the rules that create the matched categories.</p>"
+        }
+      },
+      "documentation":"<p>A filter that restricts the segments returned by <code>ListRealtimeContactAnalysisSegments</code>. It supports filtering category segments by the tags on the rules that create them, which enforces tag-based access control on the categories a caller can view.</p>"
     },
     "RealtimeContactAnalysisSegment":{
       "type":"structure",
@@ -308,6 +515,14 @@
         "PostContactSummary":{
           "shape":"PostContactSummary",
           "documentation":"<p>Information about the post-contact summary.</p>"
+        },
+        "ExtractedInformation":{
+          "shape":"ExtractedInformation",
+          "documentation":"<p>The extracted information from the conversation.</p>"
+        },
+        "AutomatedInteractionSummary":{
+          "shape":"AutomatedInteractionSummary",
+          "documentation":"<p>Information about the automated interaction summary. This summary describes the self-service part of the contact, before the contact reaches an agent.</p>"
         }
       },
       "documentation":"<p>An analyzed segment for a real-time analysis session.</p>"
@@ -327,6 +542,12 @@
       "error":{"httpStatusCode":404},
       "exception":true
     },
+    "RuleId":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"^\\S+$"
+    },
     "SentimentValue":{
       "type":"string",
       "enum":[
@@ -334,6 +555,45 @@
         "NEUTRAL",
         "NEGATIVE"
       ]
+    },
+    "TagAndConditionList":{
+      "type":"list",
+      "member":{"shape":"TagCondition"},
+      "max":25
+    },
+    "TagComparisonType":{
+      "type":"string",
+      "enum":[
+        "EQUALS",
+        "NOT_EQUALS"
+      ]
+    },
+    "TagCondition":{
+      "type":"structure",
+      "members":{
+        "TagKey":{
+          "shape":"TagKey",
+          "documentation":"<p>The tag key in the tag condition.</p>"
+        },
+        "TagValue":{
+          "shape":"TagValue",
+          "documentation":"<p>The tag value in the tag condition.</p>"
+        },
+        "ComparisonType":{
+          "shape":"TagComparisonType",
+          "documentation":"<p>The comparison operator for the tag condition. Valid values: <code>EQUALS</code> | <code>NOT_EQUALS</code>.</p>"
+        }
+      },
+      "documentation":"<p>A tag condition that consists of a tag key, a tag value, and a comparison operator.</p>"
+    },
+    "TagKey":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "TagValue":{
+      "type":"string",
+      "max":256
     },
     "ThrottlingException":{
       "type":"structure",
@@ -387,6 +647,18 @@
         "IssuesDetected":{
           "shape":"IssuesDetected",
           "documentation":"<p>List of positions where issues were detected on the transcript.</p>"
+        },
+        "LanguageCode":{
+          "shape":"LanguageCode",
+          "documentation":"<p>The language code detected for this piece of transcript, for example, <code>en-US</code>.</p>"
+        },
+        "InteractionStage":{
+          "shape":"InteractionStage",
+          "documentation":"<p>The stage of the contact in which this piece of transcript occurred. For transcripts, the value is one of the following:</p> <ul> <li> <p> <code>AUTOMATED_INTERACTION</code>: The self-service part of the contact, such as an interactive voice response (IVR) system, before an agent joins.</p> </li> <li> <p> <code>AGENT_INTERACTION</code>: The part of the contact after an agent joins and before the contact disconnects or the agent starts after contact work (ACW).</p> </li> </ul>"
+        },
+        "InputType":{
+          "shape":"InputType",
+          "documentation":"<p>How the customer provided this input. Valid values are <code>VOICE</code> and <code>DTMF</code> (keypad entry).</p>"
         }
       },
       "documentation":"<p>A list of messages in the session.</p>"

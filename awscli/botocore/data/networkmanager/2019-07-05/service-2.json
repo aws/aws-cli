@@ -52,6 +52,24 @@
       ],
       "documentation":"<p>Associates a core network Connect peer with a device and optionally, with a link. </p> <p>If you specify a link, it must be associated with the specified device. You can only associate core network Connect peers that have been created on a core network Connect attachment on a core network. </p>"
     },
+    "AssociateContextStore":{
+      "name":"AssociateContextStore",
+      "http":{
+        "method":"POST",
+        "requestUri":"/context-stores/{contextStoreId}/associations"
+      },
+      "input":{"shape":"AssociateContextStoreRequest"},
+      "output":{"shape":"AssociateContextStoreResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Associates a transit gateway with a context store. The transit gateway must be registered with the global network of the context store, and can't be associated with more than one context store. The context store must be in the <code>AVAILABLE</code> state.</p> <p>The association is in the <code>ASSOCIATING</code> state when it's created, and changes to <code>ASSOCIATED</code> when it's complete.</p>"
+    },
     "AssociateCustomerGateway":{
       "name":"AssociateCustomerGateway",
       "http":{
@@ -89,6 +107,28 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Associates a link to a device. A device can be associated to multiple links and a link can be associated to multiple devices. The device and link must be in the same global network and the same site.</p>"
+    },
+    "AssociateNetworkScopePrincipal":{
+      "name":"AssociateNetworkScopePrincipal",
+      "http":{
+        "method":"POST",
+        "requestUri":"/network-scopes/{networkScopeId}/principals"
+      },
+      "input":{"shape":"AssociateNetworkScopePrincipalRequest"},
+      "output":{"shape":"AssociateNetworkScopePrincipalResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Associates an AWS account with a network scope as a principal. The network scope must be in the <code>AVAILABLE</code> state, and the account can't already be a principal of the network scope in any state. To associate a principal again, disassociate it and wait until <code>ListNetworkScopePrincipals</code> no longer returns it. The principal is returned in a transitional state. To track it, call <code>ListNetworkScopePrincipals</code>. An association becomes <code>ASSOCIATED</code> or <code>FAILED</code>. A disassociated principal is removed and is no longer returned.</p>",
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
     },
     "AssociateTransitGatewayConnectPeer":{
       "name":"AssociateTransitGatewayConnectPeer",
@@ -162,6 +202,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Creates a connection between two devices. The devices can be a physical or virtual appliance that connects to a third-party appliance in a VPC, or a physical appliance that connects to another physical appliance in an on-premises network.</p>"
+    },
+    "CreateContextStore":{
+      "name":"CreateContextStore",
+      "http":{
+        "method":"POST",
+        "requestUri":"/global-networks/{globalNetworkId}/context-stores"
+      },
+      "input":{"shape":"CreateContextStoreRequest"},
+      "output":{"shape":"CreateContextStoreResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a context store in a global network. A context store maintains context entries, such as security groups, subnets, and attachments, for the resources connected to the transit gateways that you associate with it.</p> <p>The context store is in the <code>PENDING</code> state when it's created, and changes to <code>AVAILABLE</code> when it's ready to use.</p>"
     },
     "CreateCoreNetwork":{
       "name":"CreateCoreNetwork",
@@ -275,6 +334,27 @@
       ],
       "documentation":"<p>Creates a new link for a specified site.</p>"
     },
+    "CreateNetworkScope":{
+      "name":"CreateNetworkScope",
+      "http":{
+        "method":"POST",
+        "requestUri":"/network-scopes"
+      },
+      "input":{"shape":"CreateNetworkScopeRequest"},
+      "output":{"shape":"CreateNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a network scope for AWS Ops Agent for networking. A network scope defines the AWS accounts and Regions that AWS Ops Agent for networking analyzes.</p> <p>The network scope starts in the <code>PENDING</code> state and moves to <code>AVAILABLE</code> when it's ready, or to <code>FAILED</code> if a prerequisite is missing. To associate accounts with it, call <code>AssociateNetworkScopePrincipal</code>.</p>",
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "CreateSite":{
       "name":"CreateSite",
       "http":{
@@ -311,6 +391,63 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Creates an Amazon Web Services site-to-site VPN attachment on an edge location of a core network.</p>"
+    },
+    "CreateSseConnect":{
+      "name":"CreateSseConnect",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connects"
+      },
+      "input":{"shape":"CreateSseConnectRequest"},
+      "output":{"shape":"CreateSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Creates an Amazon VPC SSE connect (SSE connect). An SSE connect sends traffic from your Amazon Web Services Transit Gateway or Amazon Web Services Cloud WAN network through a third-party Security Service Edge (SSE) provider for inspection, policy enforcement, and internet egress.</p> <p>You can create one SSE connect for each SSE provider in your account. The SSE provider must be available in each Amazon Web Services Region that you specify. To find these Regions, use <a>ListSSERegions</a>.</p>"
+    },
+    "CreateSseConnectAttachment":{
+      "name":"CreateSseConnectAttachment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connect-attachments"
+      },
+      "input":{"shape":"CreateSseConnectAttachmentRequest"},
+      "output":{"shape":"CreateSseConnectAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates an attachment between an SSE connect and a Cloud WAN core network. A core network uses a single attachment to an SSE connect for all Regions, so you don't specify an edge location. The SSE connect must be in the <code>AVAILABLE</code> state.</p> <p>The attachment propagates default routes (<code>0.0.0.0/0</code> and <code>::/0</code>) toward your core network. To send traffic to the SSE provider, place the attachment in a network function group and use a <code>send-to</code> segment action in your core network policy.</p>"
+    },
+    "CreateSseConnectTransitGatewayAttachment":{
+      "name":"CreateSseConnectTransitGatewayAttachment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connect-tgw-attachments"
+      },
+      "input":{"shape":"CreateSseConnectTransitGatewayAttachmentRequest"},
+      "output":{"shape":"CreateSseConnectTransitGatewayAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Creates an attachment between an SSE connect and a transit gateway. The attachment is in the Region of the transit gateway, which doesn't need to be one of the Regions of the SSE connect. The SSE connect must be in the <code>AVAILABLE</code> state.</p> <p>If another account owns the transit gateway, the attachment is in the <code>PENDING_ATTACHMENT_ACCEPTANCE</code> state until the transit gateway owner accepts it. You can't change the transit gateway of an attachment.</p>"
     },
     "CreateTransitGatewayPeering":{
       "name":"CreateTransitGatewayPeering",
@@ -419,6 +556,24 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Deletes the specified connection in your global network.</p>"
+    },
+    "DeleteContextStore":{
+      "name":"DeleteContextStore",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/context-stores/{contextStoreId}"
+      },
+      "input":{"shape":"DeleteContextStoreRequest"},
+      "output":{"shape":"DeleteContextStoreResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes a context store. The context store must be in the <code>AVAILABLE</code> state. You must disassociate all transit gateways from the context store before you can delete it.</p>"
     },
     "DeleteCoreNetwork":{
       "name":"DeleteCoreNetwork",
@@ -529,6 +684,28 @@
       ],
       "documentation":"<p>Deletes an existing link. You must first disassociate the link from any devices and customer gateways.</p>"
     },
+    "DeleteNetworkScope":{
+      "name":"DeleteNetworkScope",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/network-scopes/{networkScopeId}"
+      },
+      "input":{"shape":"DeleteNetworkScopeRequest"},
+      "output":{"shape":"DeleteNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes a network scope. You can delete a network scope that is in the <code>AVAILABLE</code>, <code>UPDATING</code>, or <code>FAILED</code> state. The response returns the network scope in the <code>DELETING</code> state. <code>GetNetworkScope</code> and <code>ListNetworkScopes</code> return the network scope while it's being deleted and for 2 hours after it's deleted. This operation is idempotent: if the network scope is already <code>DELETING</code>, or it became <code>DELETED</code> less than 2 hours ago, the operation returns it unchanged. After that, the operation returns <code>ResourceNotFoundException</code>.</p>",
+      "idempotent":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "DeletePeering":{
       "name":"DeletePeering",
       "http":{
@@ -581,6 +758,44 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Deletes an existing site. The site cannot be associated with any device or link.</p>"
+    },
+    "DeleteSseConnect":{
+      "name":"DeleteSseConnect",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/sse-connects/{SseConnectId}"
+      },
+      "input":{"shape":"DeleteSseConnectRequest"},
+      "output":{"shape":"DeleteSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Deletes an SSE connect. You must delete all attachments of the SSE connect before you delete it. Deleting an SSE connect doesn't cancel your subscription with the SSE provider.</p>"
+    },
+    "DeleteSseConnectTransitGatewayAttachment":{
+      "name":"DeleteSseConnectTransitGatewayAttachment",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/sse-connect-tgw-attachments/{SseConnectTransitGatewayAttachmentId}"
+      },
+      "input":{"shape":"DeleteSseConnectTransitGatewayAttachmentRequest"},
+      "output":{"shape":"DeleteSseConnectTransitGatewayAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Deletes an SSE connect transit gateway attachment. Before you delete the attachment, update the transit gateway route tables that direct traffic to it.</p>"
     },
     "DeregisterTransitGateway":{
       "name":"DeregisterTransitGateway",
@@ -635,6 +850,24 @@
       ],
       "documentation":"<p>Disassociates a core network Connect peer from a device and a link. </p>"
     },
+    "DisassociateContextStore":{
+      "name":"DisassociateContextStore",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/context-stores/{contextStoreId}/associations/{transitGatewayArn}"
+      },
+      "input":{"shape":"DisassociateContextStoreRequest"},
+      "output":{"shape":"DisassociateContextStoreResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Disassociates a transit gateway from a context store. The association must be in the <code>ASSOCIATED</code> or <code>FAILED</code> state. The association stays in the <code>DISASSOCIATING</code> state until the disassociation completes.</p>"
+    },
     "DisassociateCustomerGateway":{
       "name":"DisassociateCustomerGateway",
       "http":{
@@ -670,6 +903,28 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Disassociates an existing device from a link. You must first disassociate any customer gateways that are associated with the link.</p>"
+    },
+    "DisassociateNetworkScopePrincipal":{
+      "name":"DisassociateNetworkScopePrincipal",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/network-scopes/{networkScopeId}/principals/{principal}"
+      },
+      "input":{"shape":"DisassociateNetworkScopePrincipalRequest"},
+      "output":{"shape":"DisassociateNetworkScopePrincipalResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Disassociates a principal from a network scope. The network scope must be in the <code>AVAILABLE</code> state. This operation is idempotent: if the principal is already <code>DISASSOCIATING</code>, the operation returns it unchanged. When the removal is complete, the principal is deleted, and later requests return <code>ResourceNotFoundException</code>. The principal is returned in a transitional state. To track it, call <code>ListNetworkScopePrincipals</code>. An association becomes <code>ASSOCIATED</code> or <code>FAILED</code>. A disassociated principal is removed and is no longer returned.</p>",
+      "idempotent":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
     },
     "DisassociateTransitGatewayConnectPeer":{
       "name":"DisassociateTransitGatewayConnectPeer",
@@ -775,6 +1030,57 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Gets information about one or more of your connections in a global network.</p>"
+    },
+    "GetContextStore":{
+      "name":"GetContextStore",
+      "http":{
+        "method":"GET",
+        "requestUri":"/context-stores/{contextStoreId}"
+      },
+      "input":{"shape":"GetContextStoreRequest"},
+      "output":{"shape":"GetContextStoreResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about a context store.</p>"
+    },
+    "GetContextStoreAssociation":{
+      "name":"GetContextStoreAssociation",
+      "http":{
+        "method":"GET",
+        "requestUri":"/context-stores/{contextStoreId}/associations/{transitGatewayArn}"
+      },
+      "input":{"shape":"GetContextStoreAssociationRequest"},
+      "output":{"shape":"GetContextStoreAssociationResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about the association between a context store and a transit gateway.</p>"
+    },
+    "GetContextVersion":{
+      "name":"GetContextVersion",
+      "http":{
+        "method":"GET",
+        "requestUri":"/context-stores/{contextStoreId}/context-version"
+      },
+      "input":{"shape":"GetContextVersionRequest"},
+      "output":{"shape":"GetContextVersionResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the current version of the context entries of a context store. The context store must be in the <code>AVAILABLE</code> state.</p>"
     },
     "GetCoreNetwork":{
       "name":"GetCoreNetwork",
@@ -997,6 +1303,27 @@
       ],
       "documentation":"<p>Gets the network routes of the specified global network.</p>"
     },
+    "GetNetworkScope":{
+      "name":"GetNetworkScope",
+      "http":{
+        "method":"GET",
+        "requestUri":"/network-scopes/{networkScopeId}"
+      },
+      "input":{"shape":"GetNetworkScopeRequest"},
+      "output":{"shape":"GetNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about a network scope.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "GetNetworkTelemetry":{
       "name":"GetNetworkTelemetry",
       "http":{
@@ -1080,6 +1407,74 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Gets information about one or more of your sites in a global network.</p>"
+    },
+    "GetSseConnect":{
+      "name":"GetSseConnect",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connects/{SseConnectId}"
+      },
+      "input":{"shape":"GetSseConnectRequest"},
+      "output":{"shape":"GetSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about an SSE connect, including its state, link status, Regions, and peer health.</p>"
+    },
+    "GetSseConnectAttachment":{
+      "name":"GetSseConnectAttachment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connect-attachments/{attachmentId}"
+      },
+      "input":{"shape":"GetSseConnectAttachmentRequest"},
+      "output":{"shape":"GetSseConnectAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about an attachment between an SSE connect and a Cloud WAN core network.</p>"
+    },
+    "GetSseConnectRoutes":{
+      "name":"GetSseConnectRoutes",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connects/{SseConnectId}/routes"
+      },
+      "input":{"shape":"GetSseConnectRoutesRequest"},
+      "output":{"shape":"GetSseConnectRoutesResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the routes of an SSE connect in a Region. You can filter the routes by destination CIDR block or by route destination. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
+    "GetSseConnectTransitGatewayAttachment":{
+      "name":"GetSseConnectTransitGatewayAttachment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connect-tgw-attachments/{SseConnectTransitGatewayAttachmentId}"
+      },
+      "input":{"shape":"GetSseConnectTransitGatewayAttachmentRequest"},
+      "output":{"shape":"GetSseConnectTransitGatewayAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about an SSE connect transit gateway attachment, including the ID of the underlying transit gateway attachment.</p>"
     },
     "GetTransitGatewayConnectPeerAssociations":{
       "name":"GetTransitGatewayConnectPeerAssociations",
@@ -1167,6 +1562,23 @@
       ],
       "documentation":"<p>Returns information about a VPC attachment.</p>"
     },
+    "ListAttachmentNatConfigurations":{
+      "name":"ListAttachmentNatConfigurations",
+      "http":{
+        "method":"POST",
+        "requestUri":"/nat-configurations"
+      },
+      "input":{"shape":"ListAttachmentNatConfigurationsRequest"},
+      "output":{"shape":"ListAttachmentNatConfigurationsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the NAT configurations of core network attachments. You must specify either a core network ID or an attachment ID. Only the core network owner can list NAT configurations.</p>"
+    },
     "ListAttachmentRoutingPolicyAssociations":{
       "name":"ListAttachmentRoutingPolicyAssociations",
       "http":{
@@ -1215,6 +1627,92 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Returns a list of core network Connect peers.</p>"
+    },
+    "ListContextChanges":{
+      "name":"ListContextChanges",
+      "http":{
+        "method":"GET",
+        "requestUri":"/context-stores/{contextStoreId}/context-changes"
+      },
+      "input":{"shape":"ListContextChangesRequest"},
+      "output":{"shape":"ListContextChangesResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the context entries that were added to or removed from a context store after the specified version. The context store must be in the <code>AVAILABLE</code> state.</p>"
+    },
+    "ListContextStoreAssociations":{
+      "name":"ListContextStoreAssociations",
+      "http":{
+        "method":"GET",
+        "requestUri":"/context-stores/{contextStoreId}/associations"
+      },
+      "input":{"shape":"ListContextStoreAssociationsRequest"},
+      "output":{"shape":"ListContextStoreAssociationsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the transit gateway associations of a context store.</p>"
+    },
+    "ListContextStores":{
+      "name":"ListContextStores",
+      "http":{
+        "method":"GET",
+        "requestUri":"/context-stores"
+      },
+      "input":{"shape":"ListContextStoresRequest"},
+      "output":{"shape":"ListContextStoresResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the context stores in your account. You can optionally return only the context stores in a specific global network.</p>"
+    },
+    "ListContexts":{
+      "name":"ListContexts",
+      "http":{
+        "method":"GET",
+        "requestUri":"/context-stores/{contextStoreId}/contexts"
+      },
+      "input":{"shape":"ListContextsRequest"},
+      "output":{"shape":"ListContextsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the context entries of a context store, and the version of the context entries. To get the context entries that were added or removed after this version, specify the returned <code>VersionId</code> in a <code>ListContextChanges</code> request. The context store must be in the <code>AVAILABLE</code> state.</p>"
+    },
+    "ListCoreNetworkDryRunRoutes":{
+      "name":"ListCoreNetworkDryRunRoutes",
+      "http":{
+        "method":"POST",
+        "requestUri":"/core-networks/{coreNetworkId}/core-network-dry-run-routes"
+      },
+      "input":{"shape":"ListCoreNetworkDryRunRoutesRequest"},
+      "output":{"shape":"ListCoreNetworkDryRunRoutesResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the routes that a core network policy version produces in a segment or network function group at an edge location. Each route shows how it changes compared to the current routes of the core network.</p> <p>Before you call this operation, use <code>StartCoreNetworkPolicyDryRun</code> to start a dry run of the policy version, and wait for the dry run to reach the <code>AVAILABLE</code> state.</p>",
+      "readonly":true
     },
     "ListCoreNetworkPolicyVersions":{
       "name":"ListCoreNetworkPolicyVersions",
@@ -1283,6 +1781,47 @@
       ],
       "documentation":"<p>Returns a list of owned and shared core networks.</p>"
     },
+    "ListNetworkScopePrincipals":{
+      "name":"ListNetworkScopePrincipals",
+      "http":{
+        "method":"GET",
+        "requestUri":"/network-scopes/{networkScopeId}/principals"
+      },
+      "input":{"shape":"ListNetworkScopePrincipalsRequest"},
+      "output":{"shape":"ListNetworkScopePrincipalsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the principals associated with a network scope. Results are paginated. To get the next page of results, use <code>NextToken</code>.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
+    "ListNetworkScopes":{
+      "name":"ListNetworkScopes",
+      "http":{
+        "method":"GET",
+        "requestUri":"/network-scopes"
+      },
+      "input":{"shape":"ListNetworkScopesRequest"},
+      "output":{"shape":"ListNetworkScopesResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the network scopes owned by your AWS account in the current Region. Results are paginated. To get the next page of results, use <code>NextToken</code>.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "ListOrganizationServiceAccessStatus":{
       "name":"ListOrganizationServiceAccessStatus",
       "http":{
@@ -1309,6 +1848,55 @@
       ],
       "documentation":"<p>Lists the peerings for a core network.</p>"
     },
+    "ListSSERegions":{
+      "name":"ListSSERegions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-regions"
+      },
+      "input":{"shape":"ListSSERegionsRequest"},
+      "output":{"shape":"ListSSERegionsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the Regions where an SSE provider is available. You can specify these Regions when you create or update an SSE connect. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
+    "ListSseConnectTransitGatewayAttachments":{
+      "name":"ListSseConnectTransitGatewayAttachments",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connect-tgw-attachments"
+      },
+      "input":{"shape":"ListSseConnectTransitGatewayAttachmentsRequest"},
+      "output":{"shape":"ListSseConnectTransitGatewayAttachmentsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the SSE connect transit gateway attachments in your account. You can return only the attachments of a specific SSE connect. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
+    "ListSseConnects":{
+      "name":"ListSseConnects",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connects"
+      },
+      "input":{"shape":"ListSseConnectsRequest"},
+      "output":{"shape":"ListSseConnectsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the SSE connects in your account. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
       "http":{
@@ -1324,7 +1912,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the tags for a specified resource.</p>"
+      "documentation":"<p>Lists the tags for a specified resource.</p>",
+      "staticContextParams":{
+        "OperationType":{"value":"TAGGING"}
+      }
     },
     "PutAttachmentRoutingPolicyLabel":{
       "name":"PutAttachmentRoutingPolicyLabel",
@@ -1455,6 +2046,24 @@
       ],
       "documentation":"<p>Restores a previous policy version as a new, immutable version of a core network policy. A subsequent change set is created showing the differences between the LIVE policy and restored policy.</p>"
     },
+    "StartCoreNetworkPolicyDryRun":{
+      "name":"StartCoreNetworkPolicyDryRun",
+      "http":{
+        "method":"POST",
+        "requestUri":"/core-networks/{coreNetworkId}/core-network-policy-versions/{policyVersionId}/dry-run"
+      },
+      "input":{"shape":"StartCoreNetworkPolicyDryRunRequest"},
+      "output":{"shape":"StartCoreNetworkPolicyDryRunResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Starts a dry run of a core network policy version. A dry run calculates the routes that the policy version produces, without applying the policy version to your core network. Use <code>ListCoreNetworkDryRunRoutes</code> to compare these routes to the current routes of your core network.</p> <p>The dry run is in the <code>PENDING</code> state when it starts, and changes to <code>AVAILABLE</code> when its results are ready. To check the state of a dry run, call <code>GetCoreNetworkPolicy</code> and check the <code>DryRunState</code> of the policy version.</p>"
+    },
     "StartOrganizationServiceAccessUpdate":{
       "name":"StartOrganizationServiceAccessUpdate",
       "http":{
@@ -1508,7 +2117,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Tags a specified resource.</p>"
+      "documentation":"<p>Tags a specified resource.</p>",
+      "staticContextParams":{
+        "OperationType":{"value":"TAGGING"}
+      }
     },
     "UntagResource":{
       "name":"UntagResource",
@@ -1526,7 +2138,29 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Removes tags from a specified resource.</p>"
+      "documentation":"<p>Removes tags from a specified resource.</p>",
+      "staticContextParams":{
+        "OperationType":{"value":"TAGGING"}
+      }
+    },
+    "UpdateAttachmentNatConfiguration":{
+      "name":"UpdateAttachmentNatConfiguration",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/attachments/{attachmentId}/nat-configuration"
+      },
+      "input":{"shape":"UpdateAttachmentNatConfigurationRequest"},
+      "output":{"shape":"UpdateAttachmentNatConfigurationResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the NAT configuration of a core network attachment. You can enable or disable NAT gateway support, specify whether the core network installs system routes for the NAT CIDR blocks, and replace the NAT rules of the attachment. Specify at least one of <code>NatGatewaySupport</code>, <code>NatSystemRouteSupport</code>, or <code>NatGatewayRules</code>.</p> <p>Only the core network owner can update the NAT configuration of an attachment. The attachment must be in the <code>AVAILABLE</code>, <code>PENDING_ATTACHMENT_ACCEPTANCE</code>, or <code>PENDING_TAG_ACCEPTANCE</code> state. Changes are applied asynchronously, and the attachment is in the <code>UPDATING</code> state while they are applied. If the attachment is pending acceptance, the NAT configuration is stored and is applied after the attachment is accepted.</p>"
     },
     "UpdateConnection":{
       "name":"UpdateConnection",
@@ -1545,6 +2179,24 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Updates the information for an existing connection. To remove information for any of the parameters, specify an empty string.</p>"
+    },
+    "UpdateContextStore":{
+      "name":"UpdateContextStore",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/context-stores/{contextStoreId}"
+      },
+      "input":{"shape":"UpdateContextStoreRequest"},
+      "output":{"shape":"UpdateContextStoreResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the description of a context store. The context store must be in the <code>AVAILABLE</code> state.</p>"
     },
     "UpdateCoreNetwork":{
       "name":"UpdateCoreNetwork",
@@ -1655,6 +2307,27 @@
       ],
       "documentation":"<p>Updates the resource metadata for the specified global network.</p>"
     },
+    "UpdateNetworkScope":{
+      "name":"UpdateNetworkScope",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/network-scopes/{networkScopeId}"
+      },
+      "input":{"shape":"UpdateNetworkScopeRequest"},
+      "output":{"shape":"UpdateNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the name or the Regions of a network scope. You must specify at least one of <code>Name</code> or <code>NetworkScopeRegions</code>. The network scope must be in the <code>AVAILABLE</code> state. You can't change the access mode of a network scope.</p> <p>A change to the Regions takes effect asynchronously, and the network scope is in the <code>UPDATING</code> state until the change is complete. A change to the name only takes effect immediately.</p>",
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "UpdateSite":{
       "name":"UpdateSite",
       "http":{
@@ -1672,6 +2345,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Updates the information for an existing site. To remove information for any of the parameters, specify an empty string.</p>"
+    },
+    "UpdateSseConnect":{
+      "name":"UpdateSseConnect",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/sse-connects/{SseConnectId}"
+      },
+      "input":{"shape":"UpdateSseConnectRequest"},
+      "output":{"shape":"UpdateSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Updates the description or the Regions of an SSE connect. Specify at least one of <code>Description</code> or <code>SseRegions</code>. You can't change the SSE provider. The SSE connect must be in the <code>AVAILABLE</code> state.</p> <p>You can't remove a Region while a core network is attached to the SSE connect in that Region. Update the core network attachment first.</p>"
     },
     "UpdateVpcAttachment":{
       "name":"UpdateVpcAttachment",
@@ -1738,7 +2430,11 @@
       "type":"structure",
       "required":["Message"],
       "members":{
-        "Message":{"shape":"ServerSideString"}
+        "Message":{"shape":"ServerSideString"},
+        "ReasonCode":{
+          "shape":"ErrorReasonCode",
+          "documentation":"<p>A prerequisite that you must complete before you retry the request. Only the network scope operations return this value. Branch on this value rather than on <code>Message</code>. These are the same codes that a network scope and a network scope principal carry in <code>StateReason</code>, so a prerequisite that is missing when you make the request and one that is found to be missing later are reported the same way.</p>"
+        }
       },
       "documentation":"<p>You do not have sufficient access to perform this action.</p>",
       "error":{"httpStatusCode":403},
@@ -1809,6 +2505,31 @@
         }
       }
     },
+    "AssociateContextStoreRequest":{
+      "type":"structure",
+      "required":["ContextStoreId"],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the transit gateway to associate with the context store.</p>"
+        }
+      }
+    },
+    "AssociateContextStoreResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStoreAssociation":{
+          "shape":"ContextStoreAssociation",
+          "documentation":"<p>Information about the context store association.</p>"
+        }
+      }
+    },
     "AssociateCustomerGatewayRequest":{
       "type":"structure",
       "required":[
@@ -1876,6 +2597,56 @@
         "LinkAssociation":{
           "shape":"LinkAssociation",
           "documentation":"<p>The link association.</p>"
+        }
+      }
+    },
+    "AssociateNetworkScopePrincipalRequest":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to associate the principal with.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The 12-digit ID of the AWS account to associate with the network scope.</p>"
+        }
+      }
+    },
+    "AssociateNetworkScopePrincipalResponse":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal",
+        "PrincipalRegions",
+        "State"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "PrincipalRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions of the network scope. A principal always has all of the Regions of the network scope. To see whether the account is covered in each Region, call <code>ListNetworkScopePrincipals</code>.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopePrincipalState",
+          "documentation":"<p>The state of the principal, which is <code>ASSOCIATING</code> while the association is being applied.</p>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopePrincipalStateReason",
+          "documentation":"<p>The reason for the current state of the principal, if a reason applies.</p>"
         }
       }
     },
@@ -1967,6 +2738,14 @@
           "shape":"NetworkFunctionGroupName",
           "documentation":"<p>The name of the network function group.</p>"
         },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportState",
+          "documentation":"<p>The state of NAT gateway support on the attachment. This is returned only to the core network owner for attachment types that support NAT.</p>"
+        },
+        "NatSystemRouteSupport":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Indicates whether the core network installs system routes for the NAT CIDR blocks of the attachment's NAT rules. This is returned only to the core network owner for attachment types that support NAT.</p>"
+        },
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>The tags associated with the attachment.</p>"
@@ -2025,13 +2804,19 @@
         "SUBNET_NO_FREE_ADDRESSES",
         "SUBNET_UNSUPPORTED_AVAILABILITY_ZONE",
         "SUBNET_NO_IPV6_CIDRS",
+        "SECURITY_GROUP_REFERENCING_UNSUPPORTED_AVAILABILITY_ZONE",
         "VPN_CONNECTION_NOT_FOUND",
         "MAXIMUM_NO_ENCAP_LIMIT_EXCEEDED",
         "DIRECT_CONNECT_GATEWAY_NOT_FOUND",
         "DIRECT_CONNECT_GATEWAY_EXISTING_ATTACHMENTS",
         "DIRECT_CONNECT_GATEWAY_NO_PRIVATE_VIF",
         "VPN_EXISTING_ASSOCIATIONS",
-        "VPC_UNSUPPORTED_FEATURES"
+        "VPN_STATIC_ROUTES_NAT_UNSUPPORTED",
+        "VPC_UNSUPPORTED_FEATURES",
+        "DIRECT_CONNECT_GATEWAY_TOPOLOGY_RESTRICTIONS",
+        "CREATION_FAILED",
+        "UPDATE_FAILED",
+        "DELETION_FAILED"
       ]
     },
     "AttachmentErrorList":{
@@ -2049,6 +2834,34 @@
     "AttachmentList":{
       "type":"list",
       "member":{"shape":"Attachment"}
+    },
+    "AttachmentNatConfiguration":{
+      "type":"structure",
+      "members":{
+        "AttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of the attachment.</p>"
+        },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportState",
+          "documentation":"<p>The state of NAT gateway support on the attachment.</p>"
+        },
+        "NatSystemRouteSupport":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Indicates whether the core network installs system routes for the NAT CIDR blocks of the attachment's NAT rules.</p>"
+        },
+        "NatGatewayRules":{
+          "shape":"NatRuleList",
+          "documentation":"<p>The NAT rules of the attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes the NAT configuration of a core network attachment.</p>"
+    },
+    "AttachmentNatConfigurationList":{
+      "type":"list",
+      "member":{"shape":"AttachmentNatConfiguration"},
+      "max":500,
+      "min":0
     },
     "AttachmentRoutingPolicyAssociationSummary":{
       "type":"structure",
@@ -2125,6 +2938,7 @@
       "documentation":"<p>Describes the BGP options.</p>"
     },
     "Boolean":{"type":"boolean"},
+    "BoxedBoolean":{"type":"boolean"},
     "ChangeAction":{
       "type":"string",
       "enum":[
@@ -2395,7 +3209,9 @@
         "SUBNET_NOT_FOUND",
         "IP_OUTSIDE_SUBNET_CIDR_RANGE",
         "INVALID_INSIDE_CIDR_BLOCK",
-        "NO_ASSOCIATED_CIDR_BLOCK"
+        "NO_ASSOCIATED_CIDR_BLOCK",
+        "CREATION_FAILED",
+        "DELETION_FAILED"
       ]
     },
     "ConnectPeerErrorList":{
@@ -2586,6 +3402,164 @@
       "type":"list",
       "member":{"shape":"ConstrainedString"}
     },
+    "ContextChange":{
+      "type":"structure",
+      "members":{
+        "ChangeType":{
+          "shape":"ContextChangeType",
+          "documentation":"<p>The type of change. The possible values are the following:</p> <ul> <li> <p> <code>ADDED</code>: The context entry was added to the context store.</p> </li> <li> <p> <code>REMOVED</code>: The context entry was removed from the context store.</p> </li> </ul>"
+        },
+        "Context":{
+          "shape":"ContextEntry",
+          "documentation":"<p>The context entry that was added or removed.</p>"
+        }
+      },
+      "documentation":"<p>Describes a context entry that was added to or removed from a context store.</p>"
+    },
+    "ContextChangeList":{
+      "type":"list",
+      "member":{"shape":"ContextChange"}
+    },
+    "ContextChangeType":{
+      "type":"string",
+      "enum":[
+        "ADDED",
+        "REMOVED"
+      ]
+    },
+    "ContextEntry":{
+      "type":"structure",
+      "members":{
+        "ContextId":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The ID of the context entry.</p>"
+        },
+        "ContextType":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The type of the context entry, for example <code>SegmentId</code>, <code>Subnet</code>, or <code>Attachment</code>.</p>"
+        },
+        "SegmentType":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The type of the segment, for example <code>SecurityGroup</code>. Network Manager returns this value only when the context type is <code>SegmentId</code>.</p>"
+        },
+        "PublicId":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The ID of the resource, for example a security group ID, subnet ID, or transit gateway attachment ID.</p>"
+        },
+        "Region":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The Amazon Web Services Region of the resource.</p>"
+        },
+        "AvailabilityZone":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The ID of the Availability Zone of the resource, for example <code>use1-az2</code>. Network Manager returns this value only when the context type is <code>Subnet</code>.</p>"
+        },
+        "AttachmentType":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The type of the attachment, for example <code>VPC</code>. Network Manager returns this value only when the context type is <code>Attachment</code>.</p>"
+        }
+      },
+      "documentation":"<p>Describes a context entry in a context store. A context entry describes a resource, such as a security group, subnet, or attachment.</p>"
+    },
+    "ContextList":{
+      "type":"list",
+      "member":{"shape":"ContextEntry"}
+    },
+    "ContextStore":{
+      "type":"structure",
+      "members":{
+        "GlobalNetworkId":{
+          "shape":"GlobalNetworkId",
+          "documentation":"<p>The ID of the global network that the context store belongs to.</p>"
+        },
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>"
+        },
+        "ContextStoreArn":{
+          "shape":"ContextStoreArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the context store.</p>"
+        },
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The description of the context store.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time that the context store was created.</p>"
+        },
+        "State":{
+          "shape":"ContextStoreState",
+          "documentation":"<p>The state of the context store. The possible values are the following:</p> <ul> <li> <p> <code>PENDING</code>: The context store is being created.</p> </li> <li> <p> <code>AVAILABLE</code>: The context store is ready to use.</p> </li> <li> <p> <code>UPDATING</code>: The context store is being updated.</p> </li> <li> <p> <code>DELETING</code>: The context store is being deleted.</p> </li> <li> <p> <code>DELETED</code>: The context store is deleted.</p> </li> </ul>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags associated with the context store.</p>"
+        }
+      },
+      "documentation":"<p>Describes a context store.</p>"
+    },
+    "ContextStoreArn":{
+      "type":"string",
+      "max":500,
+      "min":0,
+      "pattern":"[\\s\\S]*"
+    },
+    "ContextStoreAssociation":{
+      "type":"structure",
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the transit gateway.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time that the association was created.</p>"
+        },
+        "State":{
+          "shape":"ContextStoreAssociationState",
+          "documentation":"<p>The state of the association. The possible values are the following:</p> <ul> <li> <p> <code>ASSOCIATING</code>: The transit gateway is being associated with the context store.</p> </li> <li> <p> <code>ASSOCIATED</code>: The transit gateway is associated with the context store.</p> </li> <li> <p> <code>DISASSOCIATING</code>: The transit gateway is being disassociated from the context store.</p> </li> <li> <p> <code>FAILED</code>: The association failed. To remove it, disassociate the transit gateway.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes the association between a context store and a transit gateway.</p>"
+    },
+    "ContextStoreAssociationList":{
+      "type":"list",
+      "member":{"shape":"ContextStoreAssociation"}
+    },
+    "ContextStoreAssociationState":{
+      "type":"string",
+      "enum":[
+        "ASSOCIATING",
+        "ASSOCIATED",
+        "DISASSOCIATING",
+        "FAILED"
+      ]
+    },
+    "ContextStoreId":{
+      "type":"string",
+      "max":50,
+      "min":0,
+      "pattern":"^context-store-([0-9a-f]{8,17})$"
+    },
+    "ContextStoreList":{
+      "type":"list",
+      "member":{"shape":"ContextStore"}
+    },
+    "ContextStoreState":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "AVAILABLE",
+        "UPDATING",
+        "DELETING",
+        "DELETED"
+      ]
+    },
     "CoreNetwork":{
       "type":"structure",
       "members":{
@@ -2737,7 +3711,7 @@
         },
         "RoutingPolicyAssociationDetails":{
           "shape":"RoutingPolicyAssociationDetailsList",
-          "documentation":"<p>The names of the routing policies and other association details in the core network change values.</p>",
+          "documentation":"<p>The names of the routing policies and other association details in a core network change event.</p>",
           "box":true
         }
       },
@@ -2800,7 +3774,7 @@
         },
         "RoutingPolicyDirection":{
           "shape":"RoutingPolicyDirection",
-          "documentation":"<p>The routing policy direction (inbound/outbound) in a core network change event.</p>",
+          "documentation":"<p>The routing policy direction (inbound/outbound) in the core network change values.</p>",
           "box":true
         },
         "RoutingPolicy":{
@@ -2821,6 +3795,11 @@
         "RoutingPolicyAssociationDetails":{
           "shape":"RoutingPolicyAssociationDetailsList",
           "documentation":"<p>The names of the routing policies and other association details in the core network change values.</p>",
+          "box":true
+        },
+        "MultipathResilience":{
+          "shape":"MultipathResilienceChangeValues",
+          "documentation":"<p>The change in multipath resilience configuration in the core network change values.</p>",
           "box":true
         }
       },
@@ -2929,6 +3908,18 @@
           "shape":"CoreNetworkPolicyDocument",
           "documentation":"<p>Describes a core network policy.</p>",
           "jsonvalue":true
+        },
+        "DryRunState":{
+          "shape":"DryRunState",
+          "documentation":"<p>The state of the dry run for the policy version.</p> <p>Possible values:</p> <p> <code>PENDING</code> - The dry run is in progress.</p> <p> <code>AVAILABLE</code> - The dry run results are ready.</p> <p> <code>STALE</code> - The dry run no longer reflects the current state of the core network. To get current results, start a new dry run.</p> <p> <code>FAILED</code> - The dry run failed. For the reason, see <code>DryRunFailureReason</code>.</p>"
+        },
+        "DryRunUpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the dry run state of the policy version was last updated.</p>"
+        },
+        "DryRunFailureReason":{
+          "shape":"ServerSideString",
+          "documentation":"<p>The reason that the dry run failed. The service returns this value only when <code>DryRunState</code> is <code>FAILED</code>.</p>"
         }
       },
       "documentation":"<p>Describes a core network policy. You can have only one LIVE Core Policy.</p>"
@@ -3166,6 +4157,14 @@
           "shape":"ConstrainedString",
           "documentation":"<p>The routing policy label to apply to the Connect attachment for traffic routing decisions.</p>"
         },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportValue",
+          "documentation":"<p>Specifies whether to enable NAT gateway support on the Connect attachment. NAT is supported only on Connect attachments that use the GRE tunnel protocol. Tunnel-less Connect attachments aren't supported. To enable NAT gateway support, you must also specify at least one NAT rule. If you don't specify a value, NAT gateway support is disabled. Only the core network owner can configure NAT on an attachment.</p>"
+        },
+        "NatGatewayRules":{
+          "shape":"NatRuleRequestList",
+          "documentation":"<p>The NAT rules for the Connect attachment, up to 50 rules.</p>"
+        },
         "Options":{
           "shape":"ConnectAttachmentOptions",
           "documentation":"<p>Options for creating an attachment.</p>"
@@ -3287,6 +4286,40 @@
         "Connection":{
           "shape":"Connection",
           "documentation":"<p>Information about the connection.</p>"
+        }
+      }
+    },
+    "CreateContextStoreRequest":{
+      "type":"structure",
+      "required":["GlobalNetworkId"],
+      "members":{
+        "GlobalNetworkId":{
+          "shape":"GlobalNetworkId",
+          "documentation":"<p>The ID of the global network to create the context store in.</p>",
+          "location":"uri",
+          "locationName":"globalNetworkId"
+        },
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>A description of the context store.</p> <p>Constraints: Maximum length of 256 characters. Only printable ASCII characters are allowed.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the context store during creation.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateContextStoreResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStore":{
+          "shape":"ContextStore",
+          "documentation":"<p>Information about the context store.</p>"
         }
       }
     },
@@ -3451,6 +4484,18 @@
           "shape":"ExternalRegionCodeList",
           "documentation":"<p>One or more core network edge locations that the Direct Connect gateway attachment is associated with. </p>"
         },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportValue",
+          "documentation":"<p>Specifies whether to enable NAT gateway support on the Direct Connect gateway attachment. To enable NAT gateway support, you must also specify at least one NAT rule. If you don't specify a value, NAT gateway support is disabled. Only the core network owner can configure NAT on an attachment.</p>"
+        },
+        "NatSystemRouteSupport":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Specifies whether the core network installs system routes for the NAT CIDR blocks of the attachment's NAT rules. System routes have a route type of <code>SYSTEM</code>. NAT is applied to traffic whether or not this option is enabled. The default is <code>true</code>.</p>"
+        },
+        "NatGatewayRules":{
+          "shape":"NatRuleRequestList",
+          "documentation":"<p>The NAT rules for the Direct Connect gateway attachment, up to 50 rules.</p>"
+        },
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>The key value tags to apply to the Direct Connect gateway attachment during creation.</p>"
@@ -3542,6 +4587,47 @@
         }
       }
     },
+    "CreateNetworkScopeRequest":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "AccessMode",
+        "NetworkScopeRegions"
+      ],
+      "members":{
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the network scope. The name can be up to 128 characters long and can contain letters, numbers, and spaces, as well as the following characters: . _ : / + = @ -</p>"
+        },
+        "AccessMode":{
+          "shape":"NetworkScopeAccessMode",
+          "documentation":"<p>How the network scope admits principals. Each principal must be the ID of an AWS account that has the AWS Network Manager service-linked role. With <code>ACCOUNTS</code>, the account can be any AWS account. With <code>ORGANIZATIONS</code>, the account that owns the network scope must be the management account or a delegated administrator for AWS Network Manager in its organization, and each principal must be an active member account of that organization. A delegated administrator can't add the management account. You choose the access mode when you create the network scope, and you can't change it.</p>"
+        },
+        "NetworkScopeRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions that the network scope covers. Each Region must be one where AWS Ops Agent for networking is available and can appear only once.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the resource during creation.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry within 8 hours with the same client token and the same parameters, the operation returns the network scope that the first request created. If that network scope no longer exists, the operation returns <code>ConflictException</code>, and you need a new client token. If you reuse a client token with different parameters, the operation returns <code>ValidationException</code>. If you don't specify a client token, the AWS SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
+        }
+      }
+    },
     "CreateSiteRequest":{
       "type":"structure",
       "required":["GlobalNetworkId"],
@@ -3594,6 +4680,18 @@
           "shape":"ConstrainedString",
           "documentation":"<p>The routing policy label to apply to the Site-to-Site VPN attachment for traffic routing decisions.</p>"
         },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportValue",
+          "documentation":"<p>Specifies whether to enable NAT gateway support on the Site-to-Site VPN attachment. To enable NAT gateway support, you must also specify at least one NAT rule. If you don't specify a value, NAT gateway support is disabled. Only the core network owner can configure NAT on an attachment.</p>"
+        },
+        "NatSystemRouteSupport":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Specifies whether the core network installs system routes for the NAT CIDR blocks of the attachment's NAT rules. System routes have a route type of <code>SYSTEM</code>. NAT is applied to traffic whether or not this option is enabled. The default is <code>true</code> for VPN connections that use BGP and <code>false</code> for VPN connections that use static routing. If the VPN connection uses static routing, you must specify <code>false</code> or omit this parameter.</p>"
+        },
+        "NatGatewayRules":{
+          "shape":"NatRuleRequestList",
+          "documentation":"<p>The NAT rules for the Site-to-Site VPN attachment, up to 50 rules.</p>"
+        },
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>The tags associated with the request.</p>"
@@ -3611,6 +4709,129 @@
         "SiteToSiteVpnAttachment":{
           "shape":"SiteToSiteVpnAttachment",
           "documentation":"<p>Details about a site-to-site VPN attachment.</p>"
+        }
+      }
+    },
+    "CreateSseConnectAttachmentRequest":{
+      "type":"structure",
+      "required":[
+        "CoreNetworkId",
+        "SseConnectArn"
+      ],
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network to attach to the SSE connect.</p>"
+        },
+        "SseConnectArn":{
+          "shape":"SseConnectArn",
+          "documentation":"<p>The ARN of the SSE connect.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the attachment.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same client token, the operation returns the result of the original request instead of creating another resource.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateSseConnectAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectAttachment":{
+          "shape":"SseConnectAttachment",
+          "documentation":"<p>Information about the SSE connect core network attachment.</p>"
+        }
+      }
+    },
+    "CreateSseConnectRequest":{
+      "type":"structure",
+      "required":[
+        "SseRegions",
+        "SseVendor"
+      ],
+      "members":{
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>A description of the SSE connect.</p>"
+        },
+        "SseRegions":{
+          "shape":"SseRegionNameList",
+          "documentation":"<p>The Regions where the SSE connect peers with the SSE provider. You must specify at least two Regions, and the SSE provider must be available in each Region.</p>"
+        },
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider to connect to. You can't change the SSE provider after you create the SSE connect.</p>"
+        },
+        "SseLicenseModel":{
+          "shape":"SseLicenseModel",
+          "documentation":"<p>How you subscribe to the SSE provider. Valid values:</p> <ul> <li> <p> <code>BRING_YOUR_OWN_LICENSE</code> – You have an agreement directly with the SSE provider. This is the default.</p> </li> <li> <p> <code>AWS_MARKETPLACE</code> – You subscribed to the SSE provider through Amazon Web Services Marketplace.</p> </li> </ul>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the SSE connect.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same client token, the operation returns the result of the original request instead of creating another resource.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
+        }
+      }
+    },
+    "CreateSseConnectTransitGatewayAttachmentRequest":{
+      "type":"structure",
+      "required":[
+        "SseConnectId",
+        "TransitGatewayArn"
+      ],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The ARN of the transit gateway to attach.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the attachment.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same client token, the operation returns the result of the original request instead of creating another resource.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateSseConnectTransitGatewayAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachment":{
+          "shape":"SseConnectTransitGatewayAttachment",
+          "documentation":"<p>Information about the SSE connect transit gateway attachment.</p>"
         }
       }
     },
@@ -3715,6 +4936,14 @@
         "RoutingPolicyLabel":{
           "shape":"ConstrainedString",
           "documentation":"<p>The routing policy label to apply to the VPC attachment for traffic routing decisions.</p>"
+        },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportValue",
+          "documentation":"<p>Specifies whether to enable NAT gateway support on the VPC attachment. To enable NAT gateway support, you must also specify at least one NAT rule. If you don't specify a value, NAT gateway support is disabled. Only the core network owner can configure NAT on an attachment.</p>"
+        },
+        "NatGatewayRules":{
+          "shape":"NatRuleRequestList",
+          "documentation":"<p>The NAT rules for the VPC attachment, up to 50 rules.</p>"
         },
         "Tags":{
           "shape":"TagList",
@@ -3855,6 +5084,27 @@
         "Connection":{
           "shape":"Connection",
           "documentation":"<p>Information about the connection.</p>"
+        }
+      }
+    },
+    "DeleteContextStoreRequest":{
+      "type":"structure",
+      "required":["ContextStoreId"],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store to delete.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        }
+      }
+    },
+    "DeleteContextStoreResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStore":{
+          "shape":"ContextStore",
+          "documentation":"<p>Information about the context store.</p>"
         }
       }
     },
@@ -4024,6 +5274,28 @@
         }
       }
     },
+    "DeleteNetworkScopeRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to delete.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        }
+      }
+    },
+    "DeleteNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
+        }
+      }
+    },
     "DeletePeeringRequest":{
       "type":"structure",
       "required":["PeeringId"],
@@ -4088,6 +5360,62 @@
         "Site":{
           "shape":"Site",
           "documentation":"<p>Information about the site.</p>"
+        }
+      }
+    },
+    "DeleteSseConnectRequest":{
+      "type":"structure",
+      "required":["SseConnectId"],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect to delete.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true,
+          "location":"querystring",
+          "locationName":"dryRun"
+        }
+      }
+    },
+    "DeleteSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
+        }
+      }
+    },
+    "DeleteSseConnectTransitGatewayAttachmentRequest":{
+      "type":"structure",
+      "required":["SseConnectTransitGatewayAttachmentId"],
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment to delete.</p>",
+          "location":"uri",
+          "locationName":"SseConnectTransitGatewayAttachmentId"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true,
+          "location":"querystring",
+          "locationName":"dryRun"
+        }
+      }
+    },
+    "DeleteSseConnectTransitGatewayAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachment":{
+          "shape":"SseConnectTransitGatewayAttachment",
+          "documentation":"<p>Information about the SSE connect transit gateway attachment.</p>"
         }
       }
     },
@@ -4295,6 +5623,36 @@
         }
       }
     },
+    "DisassociateContextStoreRequest":{
+      "type":"structure",
+      "required":[
+        "ContextStoreId",
+        "TransitGatewayArn"
+      ],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the transit gateway to disassociate from the context store.</p>",
+          "location":"uri",
+          "locationName":"transitGatewayArn"
+        }
+      }
+    },
+    "DisassociateContextStoreResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStoreAssociation":{
+          "shape":"ContextStoreAssociation",
+          "documentation":"<p>Information about the context store association.</p>"
+        }
+      }
+    },
     "DisassociateCustomerGatewayRequest":{
       "type":"structure",
       "required":[
@@ -4362,6 +5720,53 @@
         }
       }
     },
+    "DisassociateNetworkScopePrincipalRequest":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to disassociate the principal from.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal to disassociate.</p>",
+          "location":"uri",
+          "locationName":"principal"
+        }
+      }
+    },
+    "DisassociateNetworkScopePrincipalResponse":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal",
+        "State"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopePrincipalState",
+          "documentation":"<p>The state of the principal, which is <code>DISASSOCIATING</code> while the principal is being removed.</p>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopePrincipalStateReason",
+          "documentation":"<p>The reason for the current state of the principal, if a reason applies. A reason is included only when the removal has already started and is blocked by a prerequisite that you must complete.</p>"
+        }
+      }
+    },
     "DisassociateTransitGatewayConnectPeerRequest":{
       "type":"structure",
       "required":[
@@ -4392,6 +5797,71 @@
         }
       }
     },
+    "DryRunChangeState":{
+      "type":"string",
+      "enum":[
+        "ADDED",
+        "REMOVED",
+        "UPDATED",
+        "NO_CHANGES"
+      ]
+    },
+    "DryRunFilterMap":{
+      "type":"map",
+      "key":{"shape":"FilterName"},
+      "value":{"shape":"DryRunFilterValues"},
+      "max":20,
+      "min":0
+    },
+    "DryRunFilterValues":{
+      "type":"list",
+      "member":{"shape":"FilterValue"},
+      "max":20,
+      "min":0
+    },
+    "DryRunOperation":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"ServerSideString"}
+      },
+      "documentation":"<p>You have the required permissions. You specified the <code>DryRun</code> parameter, so the request didn't run.</p>",
+      "error":{"httpStatusCode":412},
+      "exception":true
+    },
+    "DryRunRouteChangeStateList":{
+      "type":"list",
+      "member":{"shape":"DryRunChangeState"},
+      "max":4,
+      "min":0
+    },
+    "DryRunRouteFilterList":{
+      "type":"list",
+      "member":{"shape":"ConstrainedString"},
+      "max":10,
+      "min":0
+    },
+    "DryRunRouteStateList":{
+      "type":"list",
+      "member":{"shape":"RouteState"},
+      "max":10,
+      "min":0
+    },
+    "DryRunRouteTypeList":{
+      "type":"list",
+      "member":{"shape":"RouteType"},
+      "max":10,
+      "min":0
+    },
+    "DryRunState":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "AVAILABLE",
+        "STALE",
+        "FAILED"
+      ]
+    },
     "EdgeOverride":{
       "type":"structure",
       "members":{
@@ -4413,6 +5883,19 @@
     "EdgeSetList":{
       "type":"list",
       "member":{"shape":"EdgeSet"}
+    },
+    "ErrorReasonCode":{
+      "type":"string",
+      "enum":[
+        "SCOPE_OWNER_NOT_ORGANIZATION_MEMBER",
+        "SCOPE_OWNER_NOT_NETWORK_MANAGER_DELEGATED_ADMINISTRATOR",
+        "NETWORK_MANAGER_SERVICE_ACCESS_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_SERVICE_ACCESS_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_TYPE_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_MANAGEMENT_NOT_DELEGATED",
+        "NOT_IN_OWNER_ORGANIZATION",
+        "NETWORK_MANAGER_SERVICE_LINKED_ROLE_NOT_ASSUMABLE"
+      ]
     },
     "ExceptionContextKey":{"type":"string"},
     "ExceptionContextMap":{
@@ -4606,6 +6089,78 @@
         "NextToken":{
           "shape":"NextToken",
           "documentation":"<p>The token to use for the next page of results.</p>"
+        }
+      }
+    },
+    "GetContextStoreAssociationRequest":{
+      "type":"structure",
+      "required":[
+        "ContextStoreId",
+        "TransitGatewayArn"
+      ],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the transit gateway.</p>",
+          "location":"uri",
+          "locationName":"transitGatewayArn"
+        }
+      }
+    },
+    "GetContextStoreAssociationResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStoreAssociation":{
+          "shape":"ContextStoreAssociation",
+          "documentation":"<p>Information about the context store association.</p>"
+        }
+      }
+    },
+    "GetContextStoreRequest":{
+      "type":"structure",
+      "required":["ContextStoreId"],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        }
+      }
+    },
+    "GetContextStoreResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStore":{
+          "shape":"ContextStore",
+          "documentation":"<p>Information about the context store.</p>"
+        }
+      }
+    },
+    "GetContextVersionRequest":{
+      "type":"structure",
+      "required":["ContextStoreId"],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        }
+      }
+    },
+    "GetContextVersionResponse":{
+      "type":"structure",
+      "members":{
+        "VersionId":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The current version of the context entries.</p>"
         }
       }
     },
@@ -5215,6 +6770,14 @@
         "DestinationFilters":{
           "shape":"FilterMap",
           "documentation":"<p>Filter by route table destination. Possible Values: TRANSIT_GATEWAY_ATTACHMENT_ID, RESOURCE_ID, or RESOURCE_TYPE.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
         }
       }
     },
@@ -5229,17 +6792,47 @@
           "shape":"CoreNetworkSegmentEdgeIdentifier",
           "documentation":"<p>Describes a core network segment edge.</p>"
         },
+        "CoreNetworkNetworkFunctionGroup":{
+          "shape":"CoreNetworkNetworkFunctionGroupIdentifier",
+          "documentation":"<p>Describes the network function group route table that the routes are from. This field is present only when you specify <code>CoreNetworkNetworkFunctionGroup</code> in <code>RouteTableIdentifier</code>.</p>"
+        },
         "RouteTableType":{
           "shape":"RouteTableType",
           "documentation":"<p>The route table type.</p>"
         },
         "RouteTableTimestamp":{
           "shape":"DateTime",
-          "documentation":"<p>The route table creation time.</p>"
+          "documentation":"<p>The time when Network Manager last collected the routes in the route table.</p>"
         },
         "NetworkRoutes":{
           "shape":"NetworkRouteList",
           "documentation":"<p>The network routes.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "GetNetworkScopeRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to describe.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        }
+      }
+    },
+    "GetNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
         }
       }
     },
@@ -5429,6 +7022,118 @@
         "NextToken":{
           "shape":"NextToken",
           "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "GetSseConnectAttachmentRequest":{
+      "type":"structure",
+      "required":["AttachmentId"],
+      "members":{
+        "AttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of the attachment.</p>",
+          "location":"uri",
+          "locationName":"attachmentId"
+        }
+      }
+    },
+    "GetSseConnectAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectAttachment":{
+          "shape":"SseConnectAttachment",
+          "documentation":"<p>Information about the SSE connect core network attachment.</p>"
+        }
+      }
+    },
+    "GetSseConnectRequest":{
+      "type":"structure",
+      "required":["SseConnectId"],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        }
+      }
+    },
+    "GetSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
+        }
+      }
+    },
+    "GetSseConnectRoutesRequest":{
+      "type":"structure",
+      "required":[
+        "SseConnectId",
+        "RegionName"
+      ],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        },
+        "RegionName":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The Region to return routes for. The Region must be one of the Regions of the SSE connect or a Region where the SSE connect has an attachment.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        },
+        "DestinationFilters":{
+          "shape":"SseConnectRouteDestinationFilterMap",
+          "documentation":"<p>Filters the routes by route destination. A route matches a filter if any of its destinations has one of the filter values. If you specify more than one filter, a route must match all of them. The following filters are supported:</p> <ul> <li> <p> <code>sse-connect-transit-gateway-attachment-id</code> – The ID of an SSE connect transit gateway attachment.</p> </li> <li> <p> <code>sse-connect-core-network-attachment-id</code> – The ID of an SSE connect core network attachment.</p> </li> <li> <p> <code>sse-region</code> – The Region of the SSE provider destination.</p> </li> <li> <p> <code>sse-vendor</code> – The SSE provider of the destination.</p> </li> <li> <p> <code>sse-route-type</code> – The type of SSE provider route, <code>DEFAULT</code> or <code>SNAT</code>.</p> </li> </ul>"
+        },
+        "ExactCidrMatches":{
+          "shape":"SseConnectRouteCidrMatchList",
+          "documentation":"<p>Returns only the routes whose destination CIDR block exactly matches one of these CIDR blocks.</p>"
+        }
+      }
+    },
+    "GetSseConnectRoutesResponse":{
+      "type":"structure",
+      "required":["Routes"],
+      "members":{
+        "Routes":{
+          "shape":"SseConnectRouteList",
+          "documentation":"<p>The routes.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "GetSseConnectTransitGatewayAttachmentRequest":{
+      "type":"structure",
+      "required":["SseConnectTransitGatewayAttachmentId"],
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment.</p>",
+          "location":"uri",
+          "locationName":"SseConnectTransitGatewayAttachmentId"
+        }
+      }
+    },
+    "GetSseConnectTransitGatewayAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachment":{
+          "shape":"SseConnectTransitGatewayAttachment",
+          "documentation":"<p>Information about the SSE connect transit gateway attachment.</p>"
         }
       }
     },
@@ -5778,6 +7483,45 @@
         "UPDATING"
       ]
     },
+    "ListAttachmentNatConfigurationsRequest":{
+      "type":"structure",
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of a core network. Returns the NAT configurations of attachments in the core network that support NAT.</p>"
+        },
+        "AttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of an attachment. Returns the NAT configuration of the specified attachment. If you specify both an attachment ID and a core network ID, the attachment ID is used.</p>"
+        },
+        "Filters":{
+          "shape":"FilterMap",
+          "documentation":"<p>The filters to apply to the results. Values for the same filter are joined with OR, and different filters are joined with AND. You can specify up to 10 filter values in total. The following filters are supported:</p> <ul> <li> <p> <code>nat-gateway-support</code>: The state of NAT gateway support on the attachment, for example <code>ENABLED</code>.</p> </li> <li> <p> <code>nat-system-route-support</code>: Whether system routes are installed for the attachment, <code>true</code> or <code>false</code>.</p> </li> <li> <p> <code>rule-number</code>: The rule number of a NAT rule.</p> </li> <li> <p> <code>match-source-cidr</code>: The source CIDR block of a NAT rule. The value must exactly match the CIDR block of the rule.</p> </li> <li> <p> <code>nat-cidr</code>: The NAT CIDR block of a NAT rule. The value must exactly match the CIDR block of the rule.</p> </li> <li> <p> <code>nat-rule-state</code>: The state of a NAT rule, for example <code>ACTIVATED</code>.</p> </li> </ul>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListAttachmentNatConfigurationsResponse":{
+      "type":"structure",
+      "required":["AttachmentNatConfigurations"],
+      "members":{
+        "AttachmentNatConfigurations":{
+          "shape":"AttachmentNatConfigurationList",
+          "documentation":"<p>The NAT configurations of the attachments.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
     "ListAttachmentRoutingPolicyAssociationsRequest":{
       "type":"structure",
       "required":["CoreNetworkId"],
@@ -5917,6 +7661,271 @@
         }
       }
     },
+    "ListContextChangesRequest":{
+      "type":"structure",
+      "required":[
+        "ContextStoreId",
+        "FromVersionId"
+      ],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        },
+        "FromVersionId":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The version to return changes from. Specify a version returned by <code>ListContexts</code>, <code>GetContextVersion</code>, or the <code>ToVersionId</code> of a previous <code>ListContextChanges</code> request. If the version is no longer available, the request fails, and you must call <code>ListContexts</code> to get the current context entries.</p>",
+          "location":"querystring",
+          "locationName":"fromVersionId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListContextChangesResponse":{
+      "type":"structure",
+      "members":{
+        "ContextChanges":{
+          "shape":"ContextChangeList",
+          "documentation":"<p>The context entries that were added or removed.</p>"
+        },
+        "FromVersionId":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The version that the changes start from.</p>"
+        },
+        "ToVersionId":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The version that the changes bring the context entries up to. To get later changes, specify this value as <code>FromVersionId</code> in your next request. All pages of the same request return the same version.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListContextStoreAssociationsRequest":{
+      "type":"structure",
+      "required":["ContextStoreId"],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListContextStoreAssociationsResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStoreAssociations":{
+          "shape":"ContextStoreAssociationList",
+          "documentation":"<p>The context store associations.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListContextStoresRequest":{
+      "type":"structure",
+      "members":{
+        "GlobalNetworkId":{
+          "shape":"GlobalNetworkId",
+          "documentation":"<p>The ID of a global network. If you specify this parameter, only the context stores in the global network are returned.</p>",
+          "location":"querystring",
+          "locationName":"globalNetworkId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListContextStoresResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStores":{
+          "shape":"ContextStoreList",
+          "documentation":"<p>The context stores.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListContextsRequest":{
+      "type":"structure",
+      "required":["ContextStoreId"],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListContextsResponse":{
+      "type":"structure",
+      "members":{
+        "Contexts":{
+          "shape":"ContextList",
+          "documentation":"<p>The context entries.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        },
+        "VersionId":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The version of the returned context entries. All pages of the same request return the same version.</p>"
+        }
+      }
+    },
+    "ListCoreNetworkDryRunRoutesRequest":{
+      "type":"structure",
+      "required":[
+        "CoreNetworkId",
+        "EdgeLocation",
+        "PolicyVersionId"
+      ],
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network.</p>",
+          "location":"uri",
+          "locationName":"coreNetworkId"
+        },
+        "EdgeLocation":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The edge location to return routes for.</p>"
+        },
+        "SegmentName":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The name of the segment to return routes for. You must specify either <code>SegmentName</code> or <code>NetworkFunctionGroupName</code>, but not both.</p>"
+        },
+        "NetworkFunctionGroupName":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The name of the network function group to return routes for. You must specify either <code>SegmentName</code> or <code>NetworkFunctionGroupName</code>, but not both.</p>"
+        },
+        "PolicyVersionId":{
+          "shape":"Integer",
+          "documentation":"<p>The ID of the policy version that the dry run was started for.</p>"
+        },
+        "ExactCidrMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The Classless Inter-Domain Routing (CIDR) blocks that the routes must exactly match. You can specify up to 10 values.</p>"
+        },
+        "LongestPrefixMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The CIDR blocks for which to return the most specific route (longest prefix match). You can specify up to 10 values.</p>"
+        },
+        "SubnetOfMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The CIDR blocks that the CIDR blocks of the routes must be subnets of. You can specify up to 10 values.</p>"
+        },
+        "SupernetOfMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The CIDR blocks that the CIDR blocks of the routes must encompass. For example, if you specify 10.24.34.0/23, the results include 10.24.34.0/22. You can specify up to 10 values.</p>"
+        },
+        "PrefixListIds":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The IDs of the prefix lists that the routes must belong to. You can specify up to 10 values.</p>"
+        },
+        "States":{
+          "shape":"DryRunRouteStateList",
+          "documentation":"<p>The states of the routes to return. You can specify up to 10 values.</p>"
+        },
+        "Types":{
+          "shape":"DryRunRouteTypeList",
+          "documentation":"<p>The types of the routes to return. You can specify up to 10 values.</p>"
+        },
+        "DestinationFilters":{
+          "shape":"DryRunFilterMap",
+          "documentation":"<p>Filters the routes by destination. Possible values: <code>TRANSIT_GATEWAY_ATTACHMENT_ID</code>, <code>RESOURCE_ID</code>, or <code>RESOURCE_TYPE</code>. You can specify up to 20 filters, with up to 20 values for each filter.</p>"
+        },
+        "DryRunChangeStates":{
+          "shape":"DryRunRouteChangeStateList",
+          "documentation":"<p>The change states that the routes must have. For a description of each change state, see <code>NetworkRoute$DryRunChangeState</code>.</p>"
+        },
+        "IsOverlappingRoute":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to return only overlapping routes.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListCoreNetworkDryRunRoutesResponse":{
+      "type":"structure",
+      "members":{
+        "NetworkRoutes":{
+          "shape":"NetworkRouteList",
+          "documentation":"<p>The routes that the policy version produces.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
     "ListCoreNetworkPolicyVersionsRequest":{
       "type":"structure",
       "required":["CoreNetworkId"],
@@ -6021,7 +8030,23 @@
         },
         "NextHopFilters":{
           "shape":"FilterMap",
-          "documentation":"<p>Filters to apply based on next hop information.</p>"
+          "documentation":"<p>Filters to apply based on next hop information. Each filter value must exactly match the corresponding next hop value. Values for the same filter are joined with OR, and different filters are joined with AND. The following filters are supported:</p> <ul> <li> <p> <code>core-network-attachment-id</code>: The ID of the core network attachment for the next hop, for example <code>attachment-0123456789abcdef0</code>.</p> </li> <li> <p> <code>segment-name</code>: The name of the segment for the next hop.</p> </li> <li> <p> <code>edge-location</code>: The edge location for the next hop, for example <code>us-east-1</code>.</p> </li> <li> <p> <code>resource-id</code>: The ID of the resource for the next hop.</p> </li> <li> <p> <code>resource-type</code>: The type of resource for the next hop. The possible values are <code>vpc</code>, <code>vpn</code>, <code>connect-peer</code>, <code>direct-connect-gateway</code>, <code>transit-gateway-route-table</code>, <code>attachment</code>, and <code>blackhole</code>.</p> </li> <li> <p> <code>ip-address</code>: The IP address of the next hop. For a Site-to-Site VPN next hop, this is the outside IP address of the AWS side of the VPN tunnel. For a Connect peer next hop, this is the core network BGP address of the Connect peer. The value must be a single IPv4 or IPv6 address.</p> </li> </ul> <p>You can specify up to 10 filter values in total across <code>NextHopFilters</code> and the other match parameters in the request. Each filter value can be up to 256 characters.</p>"
+        },
+        "ExactPrefixMatches":{
+          "shape":"ConstrainedStringList",
+          "documentation":"<p>Exact prefix values to match when filtering routing information.</p>"
+        },
+        "LongestPrefixMatches":{
+          "shape":"ConstrainedStringList",
+          "documentation":"<p>Filters routing information based on the longest prefix that matches each provided IP address.</p>"
+        },
+        "SubnetOfMatches":{
+          "shape":"ConstrainedStringList",
+          "documentation":"<p>Prefix values to filter routing information whose prefix is a subnet of the prefixes provided.</p>"
+        },
+        "SupernetOfMatches":{
+          "shape":"ConstrainedStringList",
+          "documentation":"<p>Prefix values to filter routing information whose prefix is a supernet of the prefixes provided.</p>"
         },
         "LocalPreferenceMatches":{
           "shape":"ConstrainedStringList",
@@ -6089,6 +8114,81 @@
         "CoreNetworks":{
           "shape":"CoreNetworkSummaryList",
           "documentation":"<p>Describes the list of core networks.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListNetworkScopePrincipalsRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Principals":{
+          "shape":"PrincipalList",
+          "documentation":"<p>The principals to return. Only principals that are associated with the network scope are returned, so a page can contain fewer than <code>MaxResults</code> principals and still include a <code>NextToken</code>. You can specify from 1 to 100 principals.</p>",
+          "location":"querystring",
+          "locationName":"principals"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return. Valid values are from 1 to 500.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListNetworkScopePrincipalsResponse":{
+      "type":"structure",
+      "required":["NetworkScopePrincipals"],
+      "members":{
+        "NetworkScopePrincipals":{
+          "shape":"NetworkScopePrincipalList",
+          "documentation":"<p>Information about the principals.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListNetworkScopesRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return. Valid values are from 1 to 500.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListNetworkScopesResponse":{
+      "type":"structure",
+      "required":["NetworkScopes"],
+      "members":{
+        "NetworkScopes":{
+          "shape":"NetworkScopeSummaryList",
+          "documentation":"<p>Information about the network scopes.</p>"
         },
         "NextToken":{
           "shape":"NextToken",
@@ -6180,6 +8280,112 @@
         }
       }
     },
+    "ListSSERegionsRequest":{
+      "type":"structure",
+      "required":["SseVendor"],
+      "members":{
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider.</p>",
+          "location":"querystring",
+          "locationName":"sseVendor"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListSSERegionsResponse":{
+      "type":"structure",
+      "required":["Regions"],
+      "members":{
+        "Regions":{
+          "shape":"ExternalRegionCodeList",
+          "documentation":"<p>The Regions where the SSE provider is available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListSseConnectTransitGatewayAttachmentsRequest":{
+      "type":"structure",
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of an SSE connect. If you specify this parameter, only the attachments of this SSE connect are returned.</p>",
+          "location":"querystring",
+          "locationName":"sseConnectId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListSseConnectTransitGatewayAttachmentsResponse":{
+      "type":"structure",
+      "required":["SseConnectTransitGatewayAttachments"],
+      "members":{
+        "SseConnectTransitGatewayAttachments":{
+          "shape":"SseConnectTransitGatewayAttachmentList",
+          "documentation":"<p>The SSE connect transit gateway attachments.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListSseConnectsRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListSseConnectsResponse":{
+      "type":"structure",
+      "required":["SseConnects"],
+      "members":{
+        "SseConnects":{
+          "shape":"SseConnectList",
+          "documentation":"<p>The SSE connects.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
     "ListTagsForResourceRequest":{
       "type":"structure",
       "required":["ResourceArn"],
@@ -6187,6 +8393,7 @@
         "ResourceArn":{
           "shape":"ResourceArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "contextParam":{"name":"ResourceARN"},
           "location":"uri",
           "locationName":"resourceArn"
         }
@@ -6225,6 +8432,121 @@
       "type":"integer",
       "max":500,
       "min":1
+    },
+    "MultipathResilienceChangeValues":{
+      "type":"structure",
+      "members":{
+        "Mode":{
+          "shape":"MultipathResilienceMode",
+          "documentation":"<p>The mode (best-effort/disabled) of multipath resilience.</p>"
+        },
+        "EdgeSets":{
+          "shape":"EdgeSetList",
+          "documentation":"<p>A set of two edge locations.</p>",
+          "box":true
+        }
+      },
+      "documentation":"<p>Information about a change in multipath resilience.</p>"
+    },
+    "MultipathResilienceMode":{
+      "type":"string",
+      "enum":[
+        "best-effort",
+        "disabled"
+      ]
+    },
+    "NatGatewaySupportState":{
+      "type":"string",
+      "enum":[
+        "ENABLED",
+        "ENABLING",
+        "DISABLED",
+        "DISABLING",
+        "PENDING_ATTACHMENT_ACCEPTANCE"
+      ]
+    },
+    "NatGatewaySupportValue":{
+      "type":"string",
+      "enum":[
+        "ENABLE",
+        "DISABLE"
+      ]
+    },
+    "NatRule":{
+      "type":"structure",
+      "members":{
+        "RuleNumber":{
+          "shape":"NatRuleNumber",
+          "documentation":"<p>The rule number. Rule numbers identify the rules of an attachment and don't set the order in which rules are evaluated.</p>"
+        },
+        "MatchSourceCidr":{
+          "shape":"IPAddress",
+          "documentation":"<p>The source CIDR block that the rule matches for traffic from the attachment.</p>"
+        },
+        "NatCidr":{
+          "shape":"IPAddress",
+          "documentation":"<p>The CIDR block that matching source addresses are translated to.</p>"
+        },
+        "State":{
+          "shape":"NatRuleState",
+          "documentation":"<p>The state of the NAT rule. The possible values are the following:</p> <ul> <li> <p> <code>CREATING</code>: The rule is being created.</p> </li> <li> <p> <code>MODIFYING</code>: The rule is being modified.</p> </li> <li> <p> <code>DELETING</code>: The rule is being deleted.</p> </li> <li> <p> <code>ACTIVATING</code>: NAT gateway support is being enabled, and the rule is being applied.</p> </li> <li> <p> <code>ACTIVATED</code>: NAT gateway support is enabled, and the rule is applied.</p> </li> <li> <p> <code>DEACTIVATING</code>: NAT gateway support is being disabled, and the rule is being removed from use.</p> </li> <li> <p> <code>DEACTIVATED</code>: NAT gateway support is disabled, and the rule isn't applied.</p> </li> <li> <p> <code>FAILED</code>: The attachment failed to be created, and the rule isn't applied.</p> </li> <li> <p> <code>PENDING_ATTACHMENT_ACCEPTANCE</code>: The attachment is pending acceptance. The rule is applied after the attachment is accepted.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes a NAT rule of an attachment.</p>"
+    },
+    "NatRuleList":{
+      "type":"list",
+      "member":{"shape":"NatRule"},
+      "max":50,
+      "min":0
+    },
+    "NatRuleNumber":{
+      "type":"integer",
+      "max":32766,
+      "min":1
+    },
+    "NatRuleRequest":{
+      "type":"structure",
+      "required":[
+        "RuleNumber",
+        "MatchSourceCidr",
+        "NatCidr"
+      ],
+      "members":{
+        "RuleNumber":{
+          "shape":"NatRuleNumber",
+          "documentation":"<p>The rule number, from 1 to 32766. Each rule number must be unique for the attachment.</p>"
+        },
+        "MatchSourceCidr":{
+          "shape":"IPAddress",
+          "documentation":"<p>The IPv4 CIDR block to match against the source address of traffic from the attachment. The CIDR block can't overlap with the multicast range (224.0.0.0/4).</p>"
+        },
+        "NatCidr":{
+          "shape":"IPAddress",
+          "documentation":"<p>The IPv4 CIDR block to translate matching source addresses to. The prefix length must be the same as the prefix length of <code>MatchSourceCidr</code>. The CIDR block must be within a private (RFC 1918) or shared address space (RFC 6598) range. The CIDR blocks of the NAT rules of an attachment can't overlap with each other.</p>"
+        }
+      },
+      "documentation":"<p>Describes a NAT rule to configure on an attachment. Source addresses in the source CIDR block of traffic from the attachment are translated to the same host addresses in the NAT CIDR block. Traffic to an address in the NAT CIDR block is translated back to the matching address in the source CIDR block.</p>"
+    },
+    "NatRuleRequestList":{
+      "type":"list",
+      "member":{"shape":"NatRuleRequest"},
+      "max":50,
+      "min":0
+    },
+    "NatRuleState":{
+      "type":"string",
+      "enum":[
+        "CREATING",
+        "MODIFYING",
+        "DELETING",
+        "ACTIVATED",
+        "ACTIVATING",
+        "DEACTIVATED",
+        "DEACTIVATING",
+        "FAILED",
+        "PENDING_ATTACHMENT_ACCEPTANCE"
+      ]
     },
     "NetworkFunctionGroup":{
       "type":"structure",
@@ -6368,11 +8690,19 @@
         },
         "State":{
           "shape":"RouteState",
-          "documentation":"<p>The route state. The possible values are <code>active</code> and <code>blackhole</code>.</p>"
+          "documentation":"<p>The route state. The possible values are <code>ACTIVE</code>, <code>BLACKHOLE</code>, and <code>PENDING_DEPLOYMENT</code>.</p> <p> <code>PENDING_DEPLOYMENT</code> - The route might not be installed, because routing policies or service insertion act on an overlapping CIDR block. The route is resolved only after the policy version is deployed. Only <code>ListCoreNetworkDryRunRoutes</code> returns this value.</p>"
         },
         "Type":{
           "shape":"RouteType",
-          "documentation":"<p>The route type. The possible values are <code>propagated</code> and <code>static</code>.</p>"
+          "documentation":"<p>The route type. The possible values are <code>PROPAGATED</code>, <code>STATIC</code>, and <code>SYSTEM</code>. A <code>SYSTEM</code> route is installed by the core network for the NAT CIDR block of an attachment's NAT rule.</p>"
+        },
+        "IsOverlappingRoute":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether the route overlaps with another route, so that the route used to forward traffic can't be determined. Only <code>ListCoreNetworkDryRunRoutes</code> returns this value.</p>"
+        },
+        "DryRunChangeState":{
+          "shape":"DryRunChangeState",
+          "documentation":"<p>How the route changes when the policy version is applied, compared to the current routes of the core network. Only <code>ListCoreNetworkDryRunRoutes</code> returns this value.</p> <p>Possible values:</p> <p> <code>ADDED</code> - The policy version adds the route.</p> <p> <code>REMOVED</code> - The policy version removes the route.</p> <p> <code>UPDATED</code> - The policy version changes the route.</p> <p> <code>NO_CHANGES</code> - The policy version doesn't change the route.</p>"
         }
       },
       "documentation":"<p>Describes a network route.</p>"
@@ -6418,6 +8748,237 @@
     "NetworkRouteList":{
       "type":"list",
       "member":{"shape":"NetworkRoute"}
+    },
+    "NetworkScope":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "NetworkScopeArn",
+        "Name",
+        "AccessMode",
+        "NetworkScopeRegions",
+        "State",
+        "CreatedAt"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "NetworkScopeArn":{
+          "shape":"NetworkScopeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the network scope.</p>"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the network scope.</p>"
+        },
+        "AccessMode":{
+          "shape":"NetworkScopeAccessMode",
+          "documentation":"<p>How the network scope admits principals. Each principal must be the ID of an AWS account that has the AWS Network Manager service-linked role. With <code>ACCOUNTS</code>, the account can be any AWS account. With <code>ORGANIZATIONS</code>, the account that owns the network scope must be the management account or a delegated administrator for AWS Network Manager in its organization, and each principal must be an active member account of that organization. A delegated administrator can't add the management account. You choose the access mode when you create the network scope, and you can't change it.</p>"
+        },
+        "NetworkScopeRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions that the network scope covers.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopeState",
+          "documentation":"<p>The state of the network scope. The possible values are the following:</p> <ul> <li> <p> <code>PENDING</code>: The network scope is being created.</p> </li> <li> <p> <code>AVAILABLE</code>: The network scope is ready to use.</p> </li> <li> <p> <code>UPDATING</code>: A change to the Regions of the network scope is being applied.</p> </li> <li> <p> <code>DELETING</code>: The network scope is being deleted.</p> </li> <li> <p> <code>DELETED</code>: The network scope is deleted. <code>GetNetworkScope</code> and <code>ListNetworkScopes</code> return it for 2 hours.</p> </li> <li> <p> <code>FAILED</code>: A prerequisite that you must complete blocked the creation or the deletion of the network scope. The network scope isn't in use, <code>StateReason</code> describes what to complete, and deleting the network scope is the only way to leave this state. A change that's blocked by a prerequisite that you must complete leaves the network scope <code>AVAILABLE</code> with a <code>StateReason</code>. If a change fails for another reason, the network scope stays <code>UPDATING</code> while the change is retried.</p> </li> </ul>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopeStateReason",
+          "documentation":"<p>The reason for the current state of the network scope. A <code>FAILED</code> network scope always has a reason. An <code>AVAILABLE</code> network scope has a reason when there's a prerequisite that you must complete. For an <code>AVAILABLE</code> network scope, the reason clears after you resolve the cause and the network scope is next checked. A <code>FAILED</code> network scope keeps its reason until you delete it.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time that the network scope was created.</p>"
+        }
+      },
+      "documentation":"<p>Describes a network scope.</p>"
+    },
+    "NetworkScopeAccessMode":{
+      "type":"string",
+      "enum":[
+        "ACCOUNTS",
+        "ORGANIZATIONS"
+      ]
+    },
+    "NetworkScopeArn":{
+      "type":"string",
+      "max":500,
+      "min":0,
+      "pattern":"[\\s\\S]*"
+    },
+    "NetworkScopeId":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"[\\s\\S]*"
+    },
+    "NetworkScopePrincipal":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal",
+        "PrincipalRegions",
+        "State"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "PrincipalRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions of the network scope. A principal always has all of the Regions of the network scope. If the account isn't covered in a Region for a reason that you must fix, <code>StateReason</code> says so.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopePrincipalState",
+          "documentation":"<p>The state of the principal. The possible values are the following:</p> <ul> <li> <p> <code>ASSOCIATING</code>: The principal is being associated with the network scope.</p> </li> <li> <p> <code>ASSOCIATED</code>: The principal is associated with the network scope.</p> </li> <li> <p> <code>FAILED</code>: The principal isn't covered in any Region of the network scope. If you must fix the cause, <code>StateReason</code> describes it. The association is retried, and the principal becomes <code>ASSOCIATED</code> when it's covered in at least one Region.</p> </li> <li> <p> <code>DISASSOCIATING</code>: The principal is being disassociated from the network scope.</p> </li> <li> <p> <code>DISASSOCIATED</code>: The principal is disassociated from the network scope. The network scope then removes the principal, so <code>ListNetworkScopePrincipals</code> no longer returns it.</p> </li> <li> <p> <code>INACTIVE</code>: The principal no longer qualifies for the network scope, because the account left the organization or the network scope's owner lost its standing in the organization. The network scope keeps the principal but doesn't cover it, and <code>StateReason</code> describes the cause. The principal returns to <code>ASSOCIATING</code> when the cause is resolved. This state applies only to network scopes with the <code>ORGANIZATIONS</code> access mode.</p> </li> </ul>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopePrincipalStateReason",
+          "documentation":"<p>The reason for the current state of the principal. A reason is always returned for a principal in the <code>INACTIVE</code> state. For a principal in the <code>FAILED</code> state, or in the <code>ASSOCIATED</code> state when it covers only some of the Regions of the network scope, a reason is returned when the cause is one that you must fix. A reason is also returned for a principal in the <code>DISASSOCIATING</code> state when you must complete a prerequisite to finish removing it.</p>"
+        }
+      },
+      "documentation":"<p>Describes a principal associated with a network scope.</p>"
+    },
+    "NetworkScopePrincipalList":{
+      "type":"list",
+      "member":{"shape":"NetworkScopePrincipal"}
+    },
+    "NetworkScopePrincipalState":{
+      "type":"string",
+      "enum":[
+        "ASSOCIATING",
+        "ASSOCIATED",
+        "FAILED",
+        "DISASSOCIATING",
+        "DISASSOCIATED",
+        "INACTIVE"
+      ]
+    },
+    "NetworkScopePrincipalStateReason":{
+      "type":"structure",
+      "members":{
+        "Code":{
+          "shape":"NetworkScopePrincipalStateReasonCode",
+          "documentation":"<p>A stable code that identifies why the resource is in its current state. Branch on this value rather than on <code>Message</code>.</p>"
+        },
+        "Message":{
+          "shape":"ServerSideString",
+          "documentation":"<p>A human-readable description of the reason, including details such as the action that was denied, the account, or the Region. Don't parse this value to determine state.</p>"
+        }
+      },
+      "documentation":"<p>Contains a code and a message that describe why a network scope principal is in its current state, for example why the account isn't covered in a Region of the network scope.</p>"
+    },
+    "NetworkScopePrincipalStateReasonCode":{
+      "type":"string",
+      "enum":[
+        "ORGANIZATION_ACCESS_LOST",
+        "SCOPE_OWNER_NOT_ORGANIZATION_MEMBER",
+        "NETWORK_MANAGER_SERVICE_ACCESS_NOT_ENABLED",
+        "SCOPE_OWNER_NOT_NETWORK_MANAGER_DELEGATED_ADMINISTRATOR",
+        "NOT_IN_OWNER_ORGANIZATION",
+        "ORGANIZATIONAL_UNIT_DELETED",
+        "NETWORK_MANAGER_SERVICE_LINKED_ROLE_NOT_ASSUMABLE",
+        "REGION_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_MANAGEMENT_NOT_DELEGATED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_ATTACHMENT_LIMIT_EXCEEDED"
+      ]
+    },
+    "NetworkScopeRegionList":{
+      "type":"list",
+      "member":{"shape":"ExternalRegionCode"},
+      "max":50,
+      "min":1
+    },
+    "NetworkScopeState":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "AVAILABLE",
+        "UPDATING",
+        "DELETING",
+        "DELETED",
+        "FAILED"
+      ]
+    },
+    "NetworkScopeStateReason":{
+      "type":"structure",
+      "members":{
+        "Code":{
+          "shape":"NetworkScopeStateReasonCode",
+          "documentation":"<p>A stable code that identifies why the resource is in its current state. Branch on this value rather than on <code>Message</code>.</p>"
+        },
+        "Message":{
+          "shape":"ServerSideString",
+          "documentation":"<p>A human-readable description of the reason, including details such as the action that was denied, the account, or the Region. Don't parse this value to determine state.</p>"
+        }
+      },
+      "documentation":"<p>Contains a code and a message that describe why a network scope is in its current state.</p>"
+    },
+    "NetworkScopeStateReasonCode":{
+      "type":"string",
+      "enum":[
+        "SCOPE_OWNER_NOT_ORGANIZATION_MEMBER",
+        "NETWORK_MANAGER_SERVICE_ACCESS_NOT_ENABLED",
+        "SCOPE_OWNER_NOT_NETWORK_MANAGER_DELEGATED_ADMINISTRATOR",
+        "NETWORK_SECURITY_ANALYSIS_SERVICE_ACCESS_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_TYPE_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_MANAGEMENT_NOT_DELEGATED",
+        "PRINCIPALS_NOT_FULLY_COVERED"
+      ]
+    },
+    "NetworkScopeSummary":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "NetworkScopeArn",
+        "Name",
+        "AccessMode",
+        "State",
+        "CreatedAt"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "NetworkScopeArn":{
+          "shape":"NetworkScopeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the network scope.</p>"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the network scope.</p>"
+        },
+        "AccessMode":{
+          "shape":"NetworkScopeAccessMode",
+          "documentation":"<p>How the network scope admits principals. Each principal must be the ID of an AWS account that has the AWS Network Manager service-linked role. With <code>ACCOUNTS</code>, the account can be any AWS account. With <code>ORGANIZATIONS</code>, the account that owns the network scope must be the management account or a delegated administrator for AWS Network Manager in its organization, and each principal must be an active member account of that organization. A delegated administrator can't add the management account. You choose the access mode when you create the network scope, and you can't change it.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopeState",
+          "documentation":"<p>The state of the network scope. To see the Regions of the network scope, call <code>GetNetworkScope</code>.</p>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopeStateReason",
+          "documentation":"<p>The reason for the current state of the network scope, if a reason applies.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time that the network scope was created.</p>"
+        }
+      },
+      "documentation":"<p>Describes a network scope returned by <code>ListNetworkScopes</code>.</p>"
+    },
+    "NetworkScopeSummaryList":{
+      "type":"list",
+      "member":{"shape":"NetworkScopeSummary"}
     },
     "NetworkTelemetry":{
       "type":"structure",
@@ -6571,7 +9132,7 @@
         },
         "LastModificationErrors":{
           "shape":"PeeringErrorList",
-          "documentation":"<p>Describes the error associated with the Connect peer request.</p>"
+          "documentation":"<p>Describes the error associated with the peering request.</p>"
         }
       },
       "documentation":"<p>Describes a peering connection.</p>"
@@ -6610,7 +9171,10 @@
         "MISSING_PERMISSIONS",
         "INTERNAL_ERROR",
         "EDGE_LOCATION_PEER_DUPLICATE",
-        "INVALID_TRANSIT_GATEWAY_STATE"
+        "INVALID_TRANSIT_GATEWAY_STATE",
+        "TRANSIT_GATEWAY_ENCRYPTION_NOT_SUPPORTED",
+        "CREATION_FAILED",
+        "DELETION_FAILED"
       ]
     },
     "PeeringErrorList":{
@@ -6663,7 +9227,7 @@
       "members":{
         "CoreNetworkId":{
           "shape":"CoreNetworkId",
-          "documentation":"<p>The core network id in the association.</p>"
+          "documentation":"<p>The ID of the core network in the association.</p>"
         },
         "PrefixListArn":{
           "shape":"PrefixListArn",
@@ -6679,6 +9243,18 @@
     "PrefixListAssociationList":{
       "type":"list",
       "member":{"shape":"PrefixListAssociation"}
+    },
+    "Principal":{
+      "type":"string",
+      "max":68,
+      "min":1,
+      "pattern":"[\\s\\S]*"
+    },
+    "PrincipalList":{
+      "type":"list",
+      "member":{"shape":"Principal"},
+      "max":100,
+      "min":1
     },
     "ProposedNetworkFunctionGroupChange":{
       "type":"structure",
@@ -6954,6 +9530,12 @@
       "min":0,
       "pattern":"[\\s\\S]*"
     },
+    "ResourceName":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[\\s\\S]*"
+    },
     "ResourceNotFoundException":{
       "type":"structure",
       "required":[
@@ -7166,7 +9748,8 @@
       "type":"string",
       "enum":[
         "ACTIVE",
-        "BLACKHOLE"
+        "BLACKHOLE",
+        "PENDING_DEPLOYMENT"
       ]
     },
     "RouteStateList":{
@@ -7203,7 +9786,8 @@
       "type":"string",
       "enum":[
         "PROPAGATED",
-        "STATIC"
+        "STATIC",
+        "SYSTEM"
       ]
     },
     "RouteTypeList":{
@@ -7445,6 +10029,421 @@
       },
       "documentation":"<p>Creates a site-to-site VPN attachment.</p>"
     },
+    "SseConnect":{
+      "type":"structure",
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>"
+        },
+        "SseConnectArn":{
+          "shape":"SseConnectArn",
+          "documentation":"<p>The ARN of the SSE connect.</p>"
+        },
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The description of the SSE connect.</p>"
+        },
+        "SseRegions":{
+          "shape":"SseRegionList",
+          "documentation":"<p>The Regions where the SSE connect peers with the SSE provider, and the peer health in each Region.</p>"
+        },
+        "AttachmentRegions":{
+          "shape":"SseConnectAttachmentRegionList",
+          "documentation":"<p>The Regions where the SSE connect has attachments.</p>"
+        },
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider.</p>"
+        },
+        "State":{
+          "shape":"SseConnectState",
+          "documentation":"<p>The state of the SSE connect. Valid values:</p> <ul> <li> <p> <code>CREATING</code> – The SSE connect is being created.</p> </li> <li> <p> <code>AVAILABLE</code> – The SSE connect is available for use.</p> </li> <li> <p> <code>UPDATING</code> – An update is in progress.</p> </li> <li> <p> <code>FAILED</code> – The operation didn't complete.</p> </li> <li> <p> <code>DELETING</code> – The SSE connect is being deleted.</p> </li> <li> <p> <code>DELETED</code> – The SSE connect was deleted.</p> </li> </ul>"
+        },
+        "PartnerLinkStatus":{
+          "shape":"SseConnectPartnerLinkStatus",
+          "documentation":"<p>The status of the link between the SSE connect and your account with the SSE provider. The link status is separate from the state of the SSE connect. Link the SSE connect before you add attachments.</p> <ul> <li> <p> <code>PENDING</code> – Account linking is in progress.</p> </li> <li> <p> <code>LINKED</code> – Account linking is complete.</p> </li> <li> <p> <code>NOT_LINKED</code> – The SSE connect isn't linked to an account with the SSE provider.</p> </li> </ul>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the SSE connect was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the SSE connect was last updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags associated with the SSE connect.</p>"
+        }
+      },
+      "documentation":"<p>Describes an SSE connect, which connects your transit gateways or core network to an SSE provider.</p>"
+    },
+    "SseConnectArn":{
+      "type":"string",
+      "max":500,
+      "min":1,
+      "pattern":"^arn:aws[a-z-]*:networkmanager::[0-9]{12}:sse-connect/sse-connect-[0-9a-f]{8,17}$"
+    },
+    "SseConnectAttachment":{
+      "type":"structure",
+      "members":{
+        "Attachment":{
+          "shape":"Attachment",
+          "documentation":"<p>The attachment details.</p>"
+        },
+        "SseConnectArn":{
+          "shape":"SseConnectArn",
+          "documentation":"<p>The ARN of the SSE connect.</p>"
+        }
+      },
+      "documentation":"<p>Describes an attachment between an SSE connect and a Cloud WAN core network.</p>"
+    },
+    "SseConnectAttachmentRegion":{
+      "type":"structure",
+      "members":{
+        "RegionName":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The name of the Region.</p>"
+        }
+      },
+      "documentation":"<p>Describes a Region where an SSE connect has attachments.</p>"
+    },
+    "SseConnectAttachmentRegionList":{
+      "type":"list",
+      "member":{"shape":"SseConnectAttachmentRegion"},
+      "max":30,
+      "min":0
+    },
+    "SseConnectId":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"^sse-connect-[0-9a-f]{8,17}$"
+    },
+    "SseConnectList":{
+      "type":"list",
+      "member":{"shape":"SseConnect"}
+    },
+    "SseConnectPartnerLinkStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "LINKED",
+        "NOT_LINKED"
+      ]
+    },
+    "SseConnectPeerHealthStatus":{
+      "type":"string",
+      "enum":[
+        "HEALTHY",
+        "UNHEALTHY"
+      ]
+    },
+    "SseConnectRoute":{
+      "type":"structure",
+      "members":{
+        "DestinationCidrBlock":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The destination CIDR block of the route.</p>"
+        },
+        "Destinations":{
+          "shape":"SseConnectRouteDestinationList",
+          "documentation":"<p>The destinations of the route.</p>"
+        },
+        "Source":{
+          "shape":"SseConnectRouteSource",
+          "documentation":"<p>The source of the traffic that this route applies to. Valid values:</p> <ul> <li> <p> <code>SSE</code> – Traffic that the SSE connect receives from the SSE provider.</p> </li> <li> <p> <code>ATTACHED_NETWORK</code> – Traffic that the SSE connect receives from an attached transit gateway or core network.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes a route of an SSE connect.</p>"
+    },
+    "SseConnectRouteCidrMatchList":{
+      "type":"list",
+      "member":{"shape":"ConstrainedString"},
+      "max":10,
+      "min":0
+    },
+    "SseConnectRouteDestination":{
+      "type":"structure",
+      "members":{
+        "SseDestination":{
+          "shape":"SseRouteSseDestination",
+          "documentation":"<p>The SSE provider destination, if the route points to the SSE provider.</p>"
+        },
+        "TransitGatewayDestination":{
+          "shape":"SseRouteTransitGatewayDestination",
+          "documentation":"<p>The transit gateway destination, if the route points to an SSE connect transit gateway attachment.</p>"
+        },
+        "CoreNetworkDestination":{
+          "shape":"SseRouteCoreNetworkDestination",
+          "documentation":"<p>The core network destination, if the route points to an SSE connect core network attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes a destination of an SSE connect route. Exactly one of the members is set.</p>"
+    },
+    "SseConnectRouteDestinationFilterMap":{
+      "type":"map",
+      "key":{"shape":"FilterName"},
+      "value":{"shape":"SseConnectRouteFilterValues"},
+      "max":20,
+      "min":0
+    },
+    "SseConnectRouteDestinationList":{
+      "type":"list",
+      "member":{"shape":"SseConnectRouteDestination"}
+    },
+    "SseConnectRouteFilterValues":{
+      "type":"list",
+      "member":{"shape":"FilterValue"},
+      "max":20,
+      "min":0
+    },
+    "SseConnectRouteList":{
+      "type":"list",
+      "member":{"shape":"SseConnectRoute"}
+    },
+    "SseConnectRouteSource":{
+      "type":"string",
+      "enum":[
+        "SSE",
+        "ATTACHED_NETWORK"
+      ]
+    },
+    "SseConnectSseRegion":{
+      "type":"structure",
+      "members":{
+        "RegionName":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The name of the Region.</p>"
+        },
+        "PeerHealthStatus":{
+          "shape":"SseConnectPeerHealthStatus",
+          "documentation":"<p>The health of the connection between the SSE connect and the SSE provider in the Region.</p>"
+        }
+      },
+      "documentation":"<p>Describes a Region where an SSE connect peers with the SSE provider.</p>"
+    },
+    "SseConnectState":{
+      "type":"string",
+      "enum":[
+        "CREATING",
+        "AVAILABLE",
+        "UPDATING",
+        "FAILED",
+        "DELETING",
+        "DELETED"
+      ]
+    },
+    "SseConnectTransitGatewayAttachment":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment.</p>"
+        },
+        "SseConnectTransitGatewayAttachmentArn":{
+          "shape":"SseConnectTransitGatewayAttachmentArn",
+          "documentation":"<p>The ARN of the SSE connect transit gateway attachment.</p>"
+        },
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>"
+        },
+        "OwnerAccountId":{
+          "shape":"AWSAccountId",
+          "documentation":"<p>The ID of the account that owns the attachment.</p>"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The ARN of the transit gateway.</p>"
+        },
+        "TransitGatewayAttachmentId":{
+          "shape":"TransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the underlying transit gateway attachment. Use this ID to accept or reject the attachment and to configure transit gateway route table association and propagation.</p>"
+        },
+        "State":{
+          "shape":"SseConnectTransitGatewayAttachmentState",
+          "documentation":"<p>The state of the attachment. Valid values:</p> <ul> <li> <p> <code>CREATING</code> – The attachment is being created.</p> </li> <li> <p> <code>PENDING_ATTACHMENT_ACCEPTANCE</code> – The transit gateway owner must accept the attachment.</p> </li> <li> <p> <code>AVAILABLE</code> – The attachment is available for routing.</p> </li> <li> <p> <code>UPDATING</code> – An update is in progress.</p> </li> <li> <p> <code>FAILED</code> – The attachment couldn't be created or updated.</p> </li> <li> <p> <code>REJECTED</code> – The transit gateway owner rejected the attachment.</p> </li> <li> <p> <code>DELETING</code> – The attachment is being deleted.</p> </li> <li> <p> <code>DELETED</code> – The attachment was deleted.</p> </li> </ul>"
+        },
+        "StateReason":{
+          "shape":"SseConnectTransitGatewayAttachmentStateReason",
+          "documentation":"<p>The reason for the current state of the attachment, if available.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the attachment was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the attachment was last updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags associated with the attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes an attachment between an SSE connect and a transit gateway.</p>"
+    },
+    "SseConnectTransitGatewayAttachmentArn":{
+      "type":"string",
+      "max":500,
+      "min":1,
+      "pattern":"^arn:aws[a-z-]*:networkmanager::[0-9]{12}:sse-connect-tgw-attachment/sse-connect-tgw-attach-[0-9a-f]{17}$"
+    },
+    "SseConnectTransitGatewayAttachmentId":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"^sse-connect-tgw-attach-[0-9a-f]{17}$"
+    },
+    "SseConnectTransitGatewayAttachmentList":{
+      "type":"list",
+      "member":{"shape":"SseConnectTransitGatewayAttachment"}
+    },
+    "SseConnectTransitGatewayAttachmentState":{
+      "type":"string",
+      "enum":[
+        "CREATING",
+        "PENDING_ATTACHMENT_ACCEPTANCE",
+        "AVAILABLE",
+        "UPDATING",
+        "FAILED",
+        "REJECTED",
+        "DELETING",
+        "DELETED"
+      ]
+    },
+    "SseConnectTransitGatewayAttachmentStateReason":{
+      "type":"structure",
+      "members":{
+        "Code":{
+          "shape":"SseConnectTransitGatewayAttachmentStateReasonCode",
+          "documentation":"<p>The reason code. <code>TRANSIT_GATEWAY_OWNER_REJECTED</code> means that the transit gateway owner rejected the attachment.</p>"
+        },
+        "Message":{
+          "shape":"ServerSideString",
+          "documentation":"<p>A message that describes the reason for the state.</p>"
+        }
+      },
+      "documentation":"<p>Describes the reason for the state of an SSE connect transit gateway attachment.</p>"
+    },
+    "SseConnectTransitGatewayAttachmentStateReasonCode":{
+      "type":"string",
+      "enum":["TRANSIT_GATEWAY_OWNER_REJECTED"]
+    },
+    "SseLicenseModel":{
+      "type":"string",
+      "enum":[
+        "BRING_YOUR_OWN_LICENSE",
+        "AWS_MARKETPLACE"
+      ]
+    },
+    "SseRegionList":{
+      "type":"list",
+      "member":{"shape":"SseConnectSseRegion"},
+      "max":30,
+      "min":2
+    },
+    "SseRegionNameList":{
+      "type":"list",
+      "member":{"shape":"ExternalRegionCode"},
+      "max":30,
+      "min":2
+    },
+    "SseRouteCoreNetworkDestination":{
+      "type":"structure",
+      "members":{
+        "SseConnectCoreNetworkAttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of the SSE connect core network attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes a core network route destination.</p>"
+    },
+    "SseRouteSseDestination":{
+      "type":"structure",
+      "members":{
+        "SseRegion":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The Region of the SSE provider destination.</p>"
+        },
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider.</p>"
+        },
+        "SseRouteType":{
+          "shape":"SseRouteType",
+          "documentation":"<p>The type of SSE provider route. Valid values:</p> <ul> <li> <p> <code>DEFAULT</code> – A default route that sends traffic from your network to the SSE provider.</p> </li> <li> <p> <code>SNAT</code> – A route for the source NAT (SNAT) prefixes that the SSE provider assigned to your account.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes an SSE provider route destination.</p>"
+    },
+    "SseRouteTransitGatewayDestination":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes a transit gateway route destination.</p>"
+    },
+    "SseRouteType":{
+      "type":"string",
+      "enum":[
+        "SNAT",
+        "DEFAULT"
+      ]
+    },
+    "SseVendor":{
+      "type":"string",
+      "max":64,
+      "min":1
+    },
+    "StartCoreNetworkPolicyDryRunRequest":{
+      "type":"structure",
+      "required":[
+        "CoreNetworkId",
+        "PolicyVersionId"
+      ],
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network.</p>",
+          "location":"uri",
+          "locationName":"coreNetworkId"
+        },
+        "PolicyVersionId":{
+          "shape":"Integer",
+          "documentation":"<p>The ID of the policy version for which to start the dry run.</p>",
+          "location":"uri",
+          "locationName":"policyVersionId"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If a dry run is already in the <code>PENDING</code> state for the policy version, the service returns the current <code>DryRunState</code> of that dry run and doesn't start another dry run.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "StartCoreNetworkPolicyDryRunResponse":{
+      "type":"structure",
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network.</p>"
+        },
+        "PolicyVersionId":{
+          "shape":"Integer",
+          "documentation":"<p>The ID of the policy version.</p>"
+        },
+        "DryRunState":{
+          "shape":"DryRunState",
+          "documentation":"<p>The state of the dry run.</p>"
+        }
+      }
+    },
     "StartOrganizationServiceAccessUpdateRequest":{
       "type":"structure",
       "required":["Action"],
@@ -7553,6 +10552,7 @@
         "ResourceArn":{
           "shape":"ResourceArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "contextParam":{"name":"ResourceARN"},
           "location":"uri",
           "locationName":"resourceArn"
         },
@@ -7767,6 +10767,7 @@
         "ResourceArn":{
           "shape":"ResourceArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "contextParam":{"name":"ResourceARN"},
           "location":"uri",
           "locationName":"resourceArn"
         },
@@ -7781,6 +10782,56 @@
     "UntagResourceResponse":{
       "type":"structure",
       "members":{}
+    },
+    "UpdateAttachmentNatConfigurationRequest":{
+      "type":"structure",
+      "required":["AttachmentId"],
+      "members":{
+        "AttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of the attachment to update the NAT configuration for.</p>",
+          "location":"uri",
+          "locationName":"attachmentId"
+        },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportValue",
+          "documentation":"<p>Specifies whether to enable or disable NAT gateway support on the attachment. When you disable NAT gateway support, the attachment keeps its NAT rules but doesn't apply them. To enable NAT gateway support, the attachment must have at least one NAT rule, either specified in this request or already configured on the attachment. If you omit this parameter, NAT gateway support is unchanged.</p>"
+        },
+        "NatSystemRouteSupport":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Specifies whether the core network installs system routes for the NAT CIDR blocks of the attachment's NAT rules. System routes have a route type of <code>SYSTEM</code>. NAT is applied to traffic whether or not this option is enabled. If you omit this parameter, the current value is unchanged.</p>"
+        },
+        "NatGatewayRules":{
+          "shape":"NatRuleRequestList",
+          "documentation":"<p>The complete set of NAT rules for the attachment, up to 50 rules. The rules that you specify replace the existing rules of the attachment, matched by rule number. Existing rules that aren't included in the request are deleted. To delete all NAT rules, specify an empty list. You can delete all NAT rules only when NAT gateway support is disabled, or when you disable it in the same request. If you omit this parameter, the existing rules are unchanged.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>The client token associated with the request.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "UpdateAttachmentNatConfigurationResponse":{
+      "type":"structure",
+      "members":{
+        "AttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of the attachment.</p>"
+        },
+        "NatGatewaySupport":{
+          "shape":"NatGatewaySupportState",
+          "documentation":"<p>The state of NAT gateway support on the attachment. The transitional states <code>ENABLING</code> and <code>DISABLING</code> change to <code>ENABLED</code> or <code>DISABLED</code> after the update is applied. The state is <code>PENDING_ATTACHMENT_ACCEPTANCE</code> when NAT gateway support is enabled on an attachment that is pending acceptance.</p>"
+        },
+        "NatSystemRouteSupport":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Indicates whether the core network installs system routes for the NAT CIDR blocks of the attachment's NAT rules.</p>"
+        },
+        "NatGatewayRules":{
+          "shape":"NatRuleList",
+          "documentation":"<p>The NAT rules of the attachment, including rules that are being deleted.</p>"
+        }
+      }
     },
     "UpdateConnectionRequest":{
       "type":"structure",
@@ -7821,6 +10872,31 @@
         "Connection":{
           "shape":"Connection",
           "documentation":"<p>Information about the connection.</p>"
+        }
+      }
+    },
+    "UpdateContextStoreRequest":{
+      "type":"structure",
+      "required":["ContextStoreId"],
+      "members":{
+        "ContextStoreId":{
+          "shape":"ContextStoreId",
+          "documentation":"<p>The ID of the context store.</p>",
+          "location":"uri",
+          "locationName":"contextStoreId"
+        },
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The new description of the context store.</p> <p>Constraints: Maximum length of 256 characters. Only printable ASCII characters are allowed.</p>"
+        }
+      }
+    },
+    "UpdateContextStoreResponse":{
+      "type":"structure",
+      "members":{
+        "ContextStore":{
+          "shape":"ContextStore",
+          "documentation":"<p>Information about the context store.</p>"
         }
       }
     },
@@ -8043,6 +11119,36 @@
         }
       }
     },
+    "UpdateNetworkScopeRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to update.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The new name of the network scope. The name can be up to 128 characters long and can contain letters, numbers, and spaces, as well as the following characters: . _ : / + = @ -. If you omit this parameter, the name is unchanged.</p>"
+        },
+        "NetworkScopeRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The complete set of AWS Regions for the network scope. The Regions that you specify replace the existing Regions of the network scope. Each Region must be one where AWS Ops Agent for networking is available. If you omit this parameter, the Regions are unchanged.</p>"
+        }
+      }
+    },
+    "UpdateNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
+        }
+      }
+    },
     "UpdateSiteRequest":{
       "type":"structure",
       "required":[
@@ -8078,6 +11184,40 @@
         "Site":{
           "shape":"Site",
           "documentation":"<p>Information about the site.</p>"
+        }
+      }
+    },
+    "UpdateSseConnectRequest":{
+      "type":"structure",
+      "required":["SseConnectId"],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect to update.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        },
+        "SseRegions":{
+          "shape":"SseRegionNameList",
+          "documentation":"<p>The complete list of Regions where the SSE connect peers with the SSE provider. This list replaces the current Regions. You must specify at least two Regions, and the SSE provider must be available in each Region. If you omit this parameter, the Regions are unchanged.</p>"
+        },
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The new description of the SSE connect. If you omit this parameter, the description is unchanged.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true
+        }
+      }
+    },
+    "UpdateSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
         }
       }
     },
@@ -8126,6 +11266,10 @@
         "Fields":{
           "shape":"ValidationExceptionFieldList",
           "documentation":"<p>The fields that caused the error, if applicable.</p>"
+        },
+        "ReasonCode":{
+          "shape":"ErrorReasonCode",
+          "documentation":"<p>A prerequisite that you must complete before you retry the request. Only the network scope operations return this value. Branch on this value rather than on <code>Message</code>. These are the same codes that a network scope and a network scope principal carry in <code>StateReason</code>, so a prerequisite that is missing when you make the request and one that is found to be missing later are reported the same way.</p>"
         }
       },
       "documentation":"<p>The input fails to satisfy the constraints.</p>",

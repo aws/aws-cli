@@ -91,7 +91,7 @@
       "errors":[
         {"shape":"TokenAlreadyExistsException"}
       ],
-      "documentation":"<p>Continues rolling back a stack from <code>UPDATE_ROLLBACK_FAILED</code> to <code>UPDATE_ROLLBACK_COMPLETE</code> state. Depending on the cause of the failure, you can manually fix the error and continue the rollback. By continuing the rollback, you can return your stack to a working state (the <code>UPDATE_ROLLBACK_COMPLETE</code> state) and then try to update the stack again.</p> <p>A stack enters the <code>UPDATE_ROLLBACK_FAILED</code> state when CloudFormation can't roll back all changes after a failed stack update. For example, this might occur when a stack attempts to roll back to an old database that was deleted outside of CloudFormation. Because CloudFormation doesn't know the instance was deleted, it assumes the instance still exists and attempts to roll back to it, causing the update rollback to fail.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html\">Continue rolling back an update</a> in the <i>CloudFormation User Guide</i>. For information for troubleshooting a failed update rollback, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/troubleshooting.html#troubleshooting-errors-update-rollback-failed\">Update rollback failed</a>.</p>"
+      "documentation":"<p>Continues rolling back a stack from <code>UPDATE_ROLLBACK_FAILED</code> to <code>UPDATE_ROLLBACK_COMPLETE</code> state. Depending on the cause of the failure, you can manually fix the error and continue the rollback. By continuing the rollback, you can return your stack to a working state (the <code>UPDATE_ROLLBACK_COMPLETE</code> state) and then try to update the stack again.</p> <p>A stack enters the <code>UPDATE_ROLLBACK_FAILED</code> state when CloudFormation can't roll back all changes after a failed stack update. For example, this might occur when a stack attempts to roll back to an old database that was deleted outside of CloudFormation. Because CloudFormation doesn't know the instance was deleted, it assumes the instance still exists and attempts to roll back to it, causing the update rollback to fail.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html\">Continue rolling back an update</a> in the <i>CloudFormation User Guide</i>. For information for troubleshooting a failed update rollback, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/troubleshooting.html#troubleshooting-errors-update-rollback-failed\">Update rollback failed</a>.</p> <p> <code>ForceRollback</code> and <code>ResourcesToSkip</code> are mutually exclusive. For details, see the <code>ForceRollback</code> parameter.</p>"
     },
     "CreateChangeSet":{
       "name":"CreateChangeSet",
@@ -312,6 +312,24 @@
         {"shape":"OperationInProgressException"}
       ],
       "documentation":"<p>Deletes a StackSet. Before you can delete a StackSet, all its member stack instances must be deleted. For more information about how to complete this, see <a>DeleteStackInstances</a>.</p>"
+    },
+    "DeleteTypePolicy":{
+      "name":"DeleteTypePolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteTypePolicyInput"},
+      "output":{
+        "shape":"DeleteTypePolicyOutput",
+        "resultWrapper":"DeleteTypePolicyResult"
+      },
+      "errors":[
+        {"shape":"CFNRegistryException"},
+        {"shape":"TypeNotFoundException"}
+      ],
+      "documentation":"<p>Deletes the type policy for a private resource type. The type must be in your current account and Region. After you delete the policy, other accounts can't use the type. Only the management account can call this action. The account must belong to an organization in Organizations.</p> <p>Deleting a type policy doesn't deregister or change the type. The type stays registered in your account. The type might have no type policy. In that case, the call still succeeds and changes nothing.</p> <p>Before you delete a type policy, check your member accounts. They might have stacks that use this type. After you delete the policy, those accounts can't use the type. Stack operations that rely on it might fail.</p> <p>CloudFormation records <code>DeleteTypePolicy</code> calls as events in CloudTrail. These events appear in the management account. We recommend that you watch them.</p> <p>For more about sharing resource types, see <a>PutTypePolicy</a>.</p>",
+      "idempotent":true
     },
     "DeregisterType":{
       "name":"DeregisterType",
@@ -584,7 +602,7 @@
         {"shape":"StackSetNotFoundException"},
         {"shape":"OperationNotFoundException"}
       ],
-      "documentation":"<p>Returns the description of the specified StackSet operation.</p> <note> <p>This API provides <i>strongly consistent</i> reads meaning it will always return the most up-to-date data.</p> </note>"
+      "documentation":"<p>Returns the description of the specified StackSet operation.</p> <p>Reports role provisioning and stack instances deployment progress in <code>StatusDetails.Stages</code>. A breakdown for each Amazon Web Services Region is available in <code>RegionalStatusDetails</code>.</p> <note> <p>This API provides <i>strongly consistent</i> reads meaning it will always return the most up-to-date data.</p> </note>"
     },
     "DescribeStacks":{
       "name":"DescribeStacks",
@@ -796,6 +814,25 @@
       ],
       "documentation":"<p>Returns information about a new or existing template. The <code>GetTemplateSummary</code> action is useful for viewing parameter information, such as default parameter values and parameter types, before you create or update a stack or StackSet.</p> <p>You can use the <code>GetTemplateSummary</code> action when you submit a template, or you can get template information for a StackSet, or a running or deleted stack.</p> <p>For deleted stacks, <code>GetTemplateSummary</code> returns the template information for up to 90 days after the stack has been deleted. If the template doesn't exist, a <code>ValidationError</code> is returned.</p>"
     },
+    "GetTypePolicy":{
+      "name":"GetTypePolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetTypePolicyInput"},
+      "output":{
+        "shape":"GetTypePolicyOutput",
+        "resultWrapper":"GetTypePolicyResult"
+      },
+      "errors":[
+        {"shape":"CFNRegistryException"},
+        {"shape":"TypeNotFoundException"},
+        {"shape":"TypePolicyNotFoundException"}
+      ],
+      "documentation":"<p>Returns the type policy for a private resource type. The type must be in your current account and Region. A type policy says which accounts can use the type. Those accounts are in your organization. Only the management account can call this action. The account must belong to an organization in Organizations.</p> <p>The type might have no type policy yet. In that case, this action returns a <code>TypePolicyNotFoundException</code> error.</p> <p>For more about sharing resource types, see <a>PutTypePolicy</a>.</p>",
+      "idempotent":true
+    },
     "ImportStacksToStackSet":{
       "name":"ImportStacksToStackSet",
       "http":{
@@ -871,7 +908,7 @@
       "errors":[
         {"shape":"HookResultNotFoundException"}
       ],
-      "documentation":"<p>Returns summaries of invoked Hooks. For more information, see <a href=\"https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-view-invocations.html\">View invocation summaries for CloudFormation Hooks</a> in the <i>CloudFormation Hooks User Guide</i>.</p> <p>This operation supports the following parameter combinations:</p> <ul> <li> <p>No parameters: Returns all Hook invocation summaries.</p> </li> <li> <p> <code>TypeArn</code> only: Returns summaries for a specific Hook.</p> </li> <li> <p> <code>TypeArn</code> and <code>Status</code>: Returns summaries for a specific Hook filtered by status.</p> </li> <li> <p> <code>TargetId</code> and <code>TargetType</code>: Returns summaries for a specific Hook invocation target.</p> </li> </ul>"
+      "documentation":"<p>Returns summaries of invoked Hooks. For more information, see <a href=\"https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-view-invocations.html\">View invocation summaries for CloudFormation Hooks</a> in the <i>CloudFormation Hooks User Guide</i>.</p> <p>This operation supports the following parameter combinations:</p> <ul> <li> <p>No parameters: Returns all Hook invocation summaries.</p> </li> <li> <p> <code>TypeArn</code> only: Returns summaries for a specific Hook.</p> </li> <li> <p> <code>TypeArn</code> and <code>Status</code>: Returns summaries for a specific Hook filtered by status.</p> </li> <li> <p> <code>TargetId</code> and <code>TargetType</code>: Returns summaries for a specific Hook invocation target.</p> </li> <li> <p> <code>HookCategory</code> only: Returns summaries for the specified category.</p> </li> <li> <p> <code>HookCategory</code>, <code>TargetId</code>, and <code>TargetType</code> set to <code>CHANGE_SET</code>: Returns summaries for the specified category and change set.</p> </li> </ul> <p>A response can contain no results and a <code>NextToken</code>. Continue calling with <code>NextToken</code> until no token is returned.</p>"
     },
     "ListImports":{
       "name":"ListImports",
@@ -1053,7 +1090,7 @@
       "errors":[
         {"shape":"StackSetNotFoundException"}
       ],
-      "documentation":"<p>Returns summary information about operations performed on a StackSet.</p> <note> <p>This API provides <i>eventually consistent</i> reads meaning it may take some time but will eventually return the most up-to-date data.</p> </note>"
+      "documentation":"<p>Returns summary information about operations performed on a StackSet.</p> <p>Reports role provisioning and stack instances deployment progress in <code>StatusDetails.Stages</code>. The breakdown for each Amazon Web Services Region is available only from <a>DescribeStackSetOperation</a>.</p> <note> <p>This API provides <i>eventually consistent</i> reads meaning it may take some time but will eventually return the most up-to-date data.</p> </note>"
     },
     "ListStackSets":{
       "name":"ListStackSets",
@@ -1150,6 +1187,25 @@
       "documentation":"<p>Publishes the specified extension to the CloudFormation registry as a public extension in this Region. Public extensions are available for use by all CloudFormation users. For more information about publishing extensions, see <a href=\"https://docs.aws.amazon.com/cloudformation-cli/latest/userguide/publish-extension.html\">Publishing extensions to make them available for public use</a> in the <i>CloudFormation Command Line Interface (CLI) User Guide</i>.</p> <p>To publish an extension, you must be registered as a publisher with CloudFormation. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_RegisterPublisher.html\">RegisterPublisher</a>.</p>",
       "idempotent":true
     },
+    "PutTypePolicy":{
+      "name":"PutTypePolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutTypePolicyInput"},
+      "output":{
+        "shape":"PutTypePolicyOutput",
+        "resultWrapper":"PutTypePolicyResult"
+      },
+      "errors":[
+        {"shape":"CFNRegistryException"},
+        {"shape":"TypeNotFoundException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Creates or replaces the type policy for a private resource type. The type must be in your current account and Region. A type policy shares the type with other accounts. Those accounts are in your organization in Organizations. Allowed accounts can use the type in their templates. They refer to it by its type name. They don't need to register or activate it.</p> <p>You must call this action as the organization's management account. That account must own the type. To register the type, use <a>RegisterType</a>. You can share only private resource types (<code>RESOURCE</code>). You can't share modules or Hooks. You can't share a type with accounts outside the organization. A type policy works only in the Region where you create it.</p> <p>Each type has no more than one type policy. If a policy already exists, <code>PutTypePolicy</code> replaces it.</p> <p>A type policy uses the IAM JSON policy format. It can have 1 to 25 statements. The document can be up to 8,192 characters. A type policy must meet the following requirements:</p> <ul> <li> <p> <code>Version</code> must be <code>2012-10-17</code>.</p> </li> <li> <p> <code>Effect</code> must be <code>Allow</code> or <code>Deny</code>. An explicit <code>Deny</code> beats any <code>Allow</code>.</p> </li> <li> <p> <code>Action</code> must be exactly <code>cloudformation:DescribeType</code>.</p> </li> <li> <p> <code>Resource</code> must be the unversioned ARN of the type. Use the ARN in the management account and current Region. For example: <code>arn:aws:cloudformation:us-east-1:123456789012:type/resource/MyOrg-Storage-Bucket</code>. Don't add a version ID. Don't add a trailing wildcard such as <code>/*</code>.</p> </li> <li> <p> <code>Principal</code> must be <code>\"*\"</code> or an <code>AWS</code> principal. An <code>AWS</code> principal lists 1 to 50 account IDs or account root ARNs. A <code>\"*\"</code> principal must also include a <code>Condition</code>. The condition must use <code>aws:PrincipalOrgID</code> or <code>aws:PrincipalOrgPaths</code>.</p> </li> <li> <p> <code>Condition</code> supports only a few operators and keys. Use <code>StringEquals</code> with <code>aws:PrincipalOrgID</code>. Or use <code>ForAnyValue:StringEquals</code> or <code>ForAnyValue:StringLike</code> with <code>aws:PrincipalOrgPaths</code>. Condition values must stay in your own organization. <code>ForAnyValue:StringEquals</code> matches an account's full path. To cover an organizational unit (OU), use <code>ForAnyValue:StringLike</code>. This also covers its child OUs. Use a path that ends in <code>/*</code>.</p> </li> <li> <p> <code>NotAction</code>, <code>NotResource</code>, and <code>NotPrincipal</code> aren't supported. <code>Sid</code> values must be alphanumeric.</p> </li> </ul> <p>A shared type has these security notes:</p> <ul> <li> <p> <b>Credentials in member accounts</b> – The type's execution role isn't shared. The management account set that role. It did so when it registered the type. In a member account, the type's handlers need Amazon Web Services credentials. They get them from the stack operation's <code>RoleARN</code> parameter. The caller sets this service role. Without a <code>RoleARN</code>, the handlers get no credentials. CloudFormation doesn't pass the caller's credentials to them. The shared type might call Amazon Web Services services. Then the member account must set a <code>RoleARN</code>. That role must grant the permissions the type needs.</p> </li> <li> <p> <b>Handler logs</b> – The management account can set a logging configuration (<code>LoggingConfig</code>). It sets this when it registers the type. If it does, CloudFormation sends handler logs to the management account's log group. These logs come from stack operations in member accounts. They can include resource property values. They can also include error messages.</p> </li> <li> <p> <b>Name precedence</b> – Templates refer to types by name. A member account might have its own private type with the same name. A public or Amazon Web Services type might also share the name. In either case, CloudFormation uses that type instead of the shared type. To prevent this, deny <code>cloudformation:RegisterType</code> for those accounts. Use IAM policies or service control policies (SCPs).</p> </li> <li> <p> <b>Monitoring</b> – CloudFormation records <code>PutTypePolicy</code> and <code>DeleteTypePolicy</code> calls as events in CloudTrail. These events appear in the management account. Watch them. They track which accounts can use your types.</p> </li> </ul> <p>To view a type policy, use <a>GetTypePolicy</a>. To stop sharing a type, use <a>DeleteTypePolicy</a>.</p> <p>Type policies aren't supported in the Amazon Web Services GovCloud (US) Regions or the Amazon Web Services China Regions.</p>",
+      "idempotent":true
+    },
     "RecordHandlerProgress":{
       "name":"RecordHandlerProgress",
       "http":{
@@ -1202,6 +1258,15 @@
       "documentation":"<p>Registers an extension with the CloudFormation service. Registering an extension makes it available for use in CloudFormation templates in your Amazon Web Services account, and includes:</p> <ul> <li> <p>Validating the extension schema.</p> </li> <li> <p>Determining which handlers, if any, have been specified for the extension.</p> </li> <li> <p>Making the extension available for use in your account.</p> </li> </ul> <p>For more information about how to develop extensions and ready them for registration, see <a href=\"https://docs.aws.amazon.com/cloudformation-cli/latest/userguide/resource-types.html\">Creating resource types using the CloudFormation CLI</a> in the <i>CloudFormation Command Line Interface (CLI) User Guide</i>.</p> <p>You can have a maximum of 50 resource extension versions registered at a time. This maximum is per account and per Region. Use <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_DeregisterType.html\">DeregisterType</a> to deregister specific extension versions if necessary.</p> <p>Once you have initiated a registration request using <a>RegisterType</a>, you can use <a>DescribeTypeRegistration</a> to monitor the progress of the registration request.</p> <p>Once you have registered a private extension in your account and Region, use <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_SetTypeConfiguration.html\">SetTypeConfiguration</a> to specify configuration properties for the extension. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/registry-set-configuration.html\">Edit configuration data for extensions in your account</a> in the <i>CloudFormation User Guide</i>.</p>",
       "idempotent":true
     },
+    "RemoveAlias":{
+      "name":"RemoveAlias",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RemoveAliasInput"},
+      "documentation":"<p>Removes an alias from a stack. After the alias is removed successfully, it can no longer be used to reference the stack in API calls.</p>"
+    },
     "RollbackStack":{
       "name":"RollbackStack",
       "http":{
@@ -1217,6 +1282,19 @@
         {"shape":"TokenAlreadyExistsException"}
       ],
       "documentation":"<p>When specifying <code>RollbackStack</code>, you preserve the state of previously provisioned resources when an operation fails. You can check the status of the stack through the <a>DescribeStacks</a> operation.</p> <p>Rolls back the specified stack to the last known stable state from <code>CREATE_FAILED</code> or <code>UPDATE_FAILED</code> stack statuses.</p> <p>This operation will delete a stack if it doesn't contain a last known stable state. A last known stable state includes any status in a <code>*_COMPLETE</code>. This includes the following stack statuses.</p> <ul> <li> <p> <code>CREATE_COMPLETE</code> </p> </li> <li> <p> <code>UPDATE_COMPLETE</code> </p> </li> <li> <p> <code>UPDATE_ROLLBACK_COMPLETE</code> </p> </li> <li> <p> <code>IMPORT_COMPLETE</code> </p> </li> <li> <p> <code>IMPORT_ROLLBACK_COMPLETE</code> </p> </li> </ul>"
+    },
+    "SetAlias":{
+      "name":"SetAlias",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SetAliasInput"},
+      "errors":[
+        {"shape":"LimitExceededException"},
+        {"shape":"AlreadyExistsException"}
+      ],
+      "documentation":"<p>Assigns an alias to an existing stack. An alias is an alternative name for a stack that can be used in place of the stack name in any CloudFormation API call that accepts the <code>StackName</code> parameter. This enables you to effectively rename a stack without recreating it.</p> <p>After setting an alias, both the original stack name and the alias resolve to the same stack. Setting an alias does not change the stack's ARN, physical resource IDs, or any deployed resources.</p> <note> <p>Each stack can have at most one alias. To change a stack's alias, first remove the existing alias using <a>RemoveAlias</a>, then set a new one.</p> </note>"
     },
     "SetStackPolicy":{
       "name":"SetStackPolicy",
@@ -1466,6 +1544,11 @@
       ]
     },
     "AccountGateStatusReason":{"type":"string"},
+    "AccountId":{
+      "type":"string",
+      "max":12,
+      "min":1
+    },
     "AccountLimit":{
       "type":"structure",
       "members":{
@@ -1561,6 +1644,11 @@
     "AfterValueFrom":{
       "type":"string",
       "enum":["TEMPLATE"]
+    },
+    "AliasName":{
+      "type":"string",
+      "max":128,
+      "min":1
     },
     "AllowedValue":{"type":"string"},
     "AllowedValues":{
@@ -1784,6 +1872,10 @@
       },
       "documentation":"<p>The input for the <a>CancelUpdateStack</a> action.</p>"
     },
+    "CancelledStackInstancesCount":{
+      "type":"integer",
+      "min":0
+    },
     "Capabilities":{
       "type":"list",
       "member":{"shape":"Capability"}
@@ -1803,7 +1895,8 @@
         "REGISTERED",
         "ACTIVATED",
         "THIRD_PARTY",
-        "AWS_TYPES"
+        "AWS_TYPES",
+        "AWS_MANAGED"
       ]
     },
     "CausingEntity":{"type":"string"},
@@ -2052,6 +2145,14 @@
       "max":128,
       "min":1
     },
+    "CompletedAccountsCount":{
+      "type":"integer",
+      "min":0
+    },
+    "CompletedStackInstancesCount":{
+      "type":"integer",
+      "min":0
+    },
     "ConcurrencyMode":{
       "type":"string",
       "enum":[
@@ -2101,6 +2202,10 @@
         "ClientRequestToken":{
           "shape":"ClientRequestToken",
           "documentation":"<p>A unique identifier for this <code>ContinueUpdateRollback</code> request. Specify this token if you plan to retry requests so that CloudFormation knows that you're not attempting to continue the rollback to a stack with the same name. You might retry <code>ContinueUpdateRollback</code> requests to ensure that CloudFormation successfully received them.</p>"
+        },
+        "ForceRollback":{
+          "shape":"ForceRollback",
+          "documentation":"<p>Specifies whether CloudFormation forces the rollback to continue by skipping resources currently in the <code>UPDATE_FAILED</code> state. Use this instead of listing each resource individually in <code>ResourcesToSkip</code>. Only resources that entered the <code>UPDATE_FAILED</code> state because a rollback failed are skipped. If you don't specify a value, the default is <code>false</code> and CloudFormation doesn't skip any resources.</p> <p> <code>ForceRollback</code> and <code>ResourcesToSkip</code> are mutually exclusive. Specifying both in the same request returns a validation error.</p> <important> <p>We recommend that you <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/troubleshooting.html#troubleshooting-errors-update-rollback-failed\">troubleshoot</a> resources before skipping them. CloudFormation sets the status of the skipped resources to <code>UPDATE_COMPLETE</code> and continues to roll back the stack, including resources in nested stacks. After the rollback completes, the skipped resources no longer match the resources in the stack template. Before performing another stack update, you must update the stack or resources to be consistent with each other. If you don't, subsequent stack updates might fail, and the stack will become unrecoverable.</p> <p>Drift detection reports skipped resources as <code>NOT_CHECKED</code>. For guidance, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html\">Continue rolling back an update</a> in the <i>CloudFormation User Guide</i>.</p> </important>"
         }
       },
       "documentation":"<p>The input for the <a>ContinueUpdateRollback</a> action.</p>"
@@ -2187,7 +2292,7 @@
         },
         "OnStackFailure":{
           "shape":"OnStackFailure",
-          "documentation":"<p>Determines what action will be taken if stack creation fails. If this parameter is specified, the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation must not be specified. This must be one of these values:</p> <ul> <li> <p> <code>DELETE</code> - Deletes the change set if the stack creation fails. This is only valid when the <code>ChangeSetType</code> parameter is set to <code>CREATE</code>. If the deletion of the stack fails, the status of the stack is <code>DELETE_FAILED</code>.</p> </li> <li> <p> <code>DO_NOTHING</code> - if the stack creation fails, do nothing. This is equivalent to specifying <code>true</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> <li> <p> <code>ROLLBACK</code> - if the stack creation fails, roll back the stack. This is equivalent to specifying <code>false</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> </ul> <p>For nested stacks, when the <code>OnStackFailure</code> parameter is set to <code>DELETE</code> for the change set for the parent stack, any failure in a child stack will cause the parent stack creation to fail and all stacks to be deleted.</p>"
+          "documentation":"<p>Determines what action will be taken if stack creation fails. If this parameter is specified, the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation must not be specified. This must be one of these values:</p> <ul> <li> <p> <code>DELETE</code> – Deletes the stack if the stack creation fails. This is only valid when the <code>ChangeSetType</code> parameter is set to <code>CREATE</code>. If the deletion of the stack fails, the status of the stack is <code>DELETE_FAILED</code>.</p> </li> <li> <p> <code>DO_NOTHING</code> – If the stack creation fails, do nothing. This is equivalent to specifying <code>true</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> <li> <p> <code>ROLLBACK</code> – If the stack creation fails, roll back the stack. This is equivalent to specifying <code>false</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> </ul> <p>For nested stacks, when the <code>OnStackFailure</code> parameter is set to <code>DELETE</code> for the change set for the parent stack, any failure in a child stack will cause the parent stack creation to fail and all stacks to be deleted.</p>"
         },
         "ImportExistingResources":{
           "shape":"ImportExistingResources",
@@ -2196,6 +2301,14 @@
         "DeploymentMode":{
           "shape":"DeploymentMode",
           "documentation":"<p>Determines how CloudFormation handles configuration drift during deployment.</p> <ul> <li> <p> <code>REVERT_DRIFT</code> – Creates a drift-aware change set that brings actual resource states in line with template definitions. Provides a three-way comparison between actual state, previous deployment state, and desired state.</p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html\">Using drift-aware change sets</a> in the <i>CloudFormation User Guide</i>.</p>"
+        },
+        "DeploymentConfig":{
+          "shape":"DeploymentConfig",
+          "documentation":"<p>The deployment configuration for this stack operation, including the deployment mode.</p>"
+        },
+        "DisableValidation":{
+          "shape":"DisableValidation",
+          "documentation":"<p> Set to <code>true</code> to disable pre-deployment validations in changeset or stack operations. </p> <p> Default: <code>false</code> </p>"
         }
       },
       "documentation":"<p>The input for the <a>CreateChangeSet</a> action.</p>"
@@ -2320,6 +2433,14 @@
         "RetainExceptOnCreate":{
           "shape":"RetainExceptOnCreate",
           "documentation":"<p>When set to <code>true</code>, newly created resources are deleted when the operation rolls back. This includes newly created resources marked with a deletion policy of <code>Retain</code>.</p> <p>Default: <code>false</code> </p>"
+        },
+        "DeploymentConfig":{
+          "shape":"DeploymentConfig",
+          "documentation":"<p>The deployment configuration for this stack operation, including the deployment mode.</p>"
+        },
+        "DisableValidation":{
+          "shape":"DisableValidation",
+          "documentation":"<p> Set to <code>true</code> to disable pre-deployment validations in changeset or stack operations. </p> <p> Default: <code>false</code> </p>"
         }
       },
       "documentation":"<p>The input for <a>CreateStack</a> action.</p>"
@@ -2451,7 +2572,7 @@
         },
         "Capabilities":{
           "shape":"Capabilities",
-          "documentation":"<p>In some cases, you must explicitly acknowledge that your StackSet template contains certain capabilities in order for CloudFormation to create the StackSet and related stack instances.</p> <ul> <li> <p> <code>CAPABILITY_IAM</code> and <code>CAPABILITY_NAMED_IAM</code> </p> <p>Some stack templates might include resources that can affect permissions in your Amazon Web Services account; for example, by creating new IAM users. For those StackSets, you must explicitly acknowledge this by specifying one of these capabilities.</p> <p>The following IAM resources require you to specify either the <code>CAPABILITY_IAM</code> or <code>CAPABILITY_NAMED_IAM</code> capability.</p> <ul> <li> <p>If you have IAM resources, you can specify either capability.</p> </li> <li> <p>If you have IAM resources with custom names, you <i>must</i> specify <code>CAPABILITY_NAMED_IAM</code>.</p> </li> <li> <p>If you don't specify either of these capabilities, CloudFormation returns an <code>InsufficientCapabilities</code> error.</p> </li> </ul> <p>If your stack template contains these resources, we recommend that you review all permissions associated with them and edit their permissions if necessary.</p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-accesskey.html\">AWS::IAM::AccessKey</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-group.html\">AWS::IAM::Group</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-instanceprofile.html\">AWS::IAM::InstanceProfile</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-policy.html\">AWS::IAM::Policy</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-role.html\">AWS::IAM::Role</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-user.html\">AWS::IAM::User</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-usertogroupaddition.html\">AWS::IAM::UserToGroupAddition</a> </p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/control-access-with-iam.html#using-iam-capabilities\">Acknowledging IAM resources in CloudFormation templates</a>.</p> </li> <li> <p> <code>CAPABILITY_AUTO_EXPAND</code> </p> <p>Some templates reference macros. If your StackSet template references one or more macros, you must create the StackSet directly from the processed template, without first reviewing the resulting changes in a change set. To create the StackSet directly, you must acknowledge this capability. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-macros.html\">Perform custom processing on CloudFormation templates with template macros</a>.</p> <important> <p>StackSets with service-managed permissions don't currently support the use of macros in templates. (This includes the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-include.html\">AWS::Include</a> and <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-serverless.html\">AWS::Serverless</a> transforms, which are macros hosted by CloudFormation.) Even if you specify this capability for a StackSet with service-managed permissions, if you reference a macro in your template the StackSet operation will fail.</p> </important> </li> </ul>"
+          "documentation":"<p>In some cases, you must explicitly acknowledge that your StackSet template contains certain capabilities in order for CloudFormation to create the StackSet and related stack instances.</p> <ul> <li> <p> <code>CAPABILITY_IAM</code> and <code>CAPABILITY_NAMED_IAM</code> </p> <p>Some stack templates might include resources that can affect permissions in your Amazon Web Services account; for example, by creating new IAM users. For those StackSets, you must explicitly acknowledge this by specifying one of these capabilities.</p> <p>The following IAM resources require you to specify either the <code>CAPABILITY_IAM</code> or <code>CAPABILITY_NAMED_IAM</code> capability.</p> <ul> <li> <p>If you have IAM resources, you can specify either capability.</p> </li> <li> <p>If you have IAM resources with custom names, you <i>must</i> specify <code>CAPABILITY_NAMED_IAM</code>.</p> </li> <li> <p>If you don't specify either of these capabilities, CloudFormation returns an <code>InsufficientCapabilities</code> error.</p> </li> </ul> <p>If your stack template contains these resources, we recommend that you review all permissions associated with them and edit their permissions if necessary.</p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-accesskey.html\">AWS::IAM::AccessKey</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-group.html\">AWS::IAM::Group</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-instanceprofile.html\">AWS::IAM::InstanceProfile</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-policy.html\">AWS::IAM::Policy</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-role.html\">AWS::IAM::Role</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-user.html\">AWS::IAM::User</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-usertogroupaddition.html\">AWS::IAM::UserToGroupAddition</a> </p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/control-access-with-iam.html#using-iam-capabilities\">Acknowledging IAM resources in CloudFormation templates</a>.</p> </li> <li> <p> <code>CAPABILITY_AUTO_EXPAND</code> </p> <p>Some templates reference macros. If your StackSet template references one or more macros, you must create the StackSet directly from the processed template, without first reviewing the resulting changes in a change set. To create the StackSet directly, you must acknowledge this capability. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-macros.html\">Perform custom processing on CloudFormation templates with template macros</a>.</p> <important> <p>With service-managed permissions, CloudFormation can process macros, nested stacks, and transforms in your StackSet template only when you provide a custom execution role template. (Macros include the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-include.html\">AWS::Include</a> and <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-serverless.html\">AWS::Serverless</a> transforms, which are macros hosted by CloudFormation.) The default service-managed execution role can't provision them: if you reference a macro in your template, the StackSet operation fails even when you specify this capability.</p> <p>To use macros, nested stacks, or transforms with service-managed permissions, specify a custom execution role template in <code>ExecutionRoleTemplateBody</code> or <code>ExecutionRoleTemplateUrl</code>, and specify both <code>CAPABILITY_NAMED_IAM</code> and <code>CAPABILITY_AUTO_EXPAND</code>.</p> </important> </li> </ul>"
         },
         "Tags":{
           "shape":"Tags",
@@ -2463,7 +2584,7 @@
         },
         "ExecutionRoleName":{
           "shape":"ExecutionRoleName",
-          "documentation":"<p>The name of the IAM execution role to use to create the StackSet. If you do not specify an execution role, CloudFormation uses the <code>AWSCloudFormationStackSetExecutionRole</code> role for the StackSet operation.</p> <p>Specify an IAM role only if you are using customized execution roles to control which stack resources users and groups can include in their StackSets.</p> <p>Valid only if the permissions model is <code>SELF_MANAGED</code>.</p>"
+          "documentation":"<p>The name of the IAM execution role that CloudFormation uses for StackSet operations in your target accounts.</p> <p>[Self-managed permissions] If you do not specify an execution role, CloudFormation uses the <code>AWSCloudFormationStackSetExecutionRole</code> role for the StackSet operation. Specify an IAM role only if you are using customized execution roles to control which stack resources users and groups can include in their StackSets.</p> <p>[Service-managed permissions] Set this name when you use custom execution roles. The role that your custom execution role template provisions in your target accounts must have this same name, and the name must begin with <code>stacksets-exec-custom-</code>.</p>"
         },
         "PermissionModel":{
           "shape":"PermissionModels",
@@ -2485,6 +2606,18 @@
         "ManagedExecution":{
           "shape":"ManagedExecution",
           "documentation":"<p>Describes whether CloudFormation performs non-conflicting operations concurrently and queues conflicting operations.</p>"
+        },
+        "ExecutionRoleTemplateBody":{
+          "shape":"TemplateBody",
+          "documentation":"<p>The body of the template that creates a custom execution role in target accounts. This parameter applies only when the permissions model is <code>SERVICE_MANAGED</code>.</p> <p>Conditional: Specify either <code>ExecutionRoleTemplateBody</code> or <code>ExecutionRoleTemplateUrl</code>, but not both. If you don't specify either, CloudFormation uses the default service-managed execution role in target accounts.</p>"
+        },
+        "ExecutionRoleTemplateUrl":{
+          "shape":"TemplateURL",
+          "documentation":"<p>The URL of an Amazon S3 object that contains the template that creates a custom execution role in target accounts. This parameter applies only when the permissions model is <code>SERVICE_MANAGED</code>.</p> <p>Conditional: Specify either <code>ExecutionRoleTemplateBody</code> or <code>ExecutionRoleTemplateUrl</code>, but not both. If you don't specify either, CloudFormation uses the default service-managed execution role in target accounts.</p>"
+        },
+        "StackSetOutputBucket":{
+          "shape":"StackSetOutputBucket",
+          "documentation":"<p>The name of the Amazon S3 bucket that stores the execution role stack template body. CloudFormation uses this bucket only when you specify a custom execution role template.</p>"
         }
       }
     },
@@ -2591,6 +2724,10 @@
         "DeletionMode":{
           "shape":"DeletionMode",
           "documentation":"<p>Specifies the deletion mode for the stack. Possible values are:</p> <ul> <li> <p> <code>STANDARD</code> - Use the standard behavior. Specifying this value is the same as not specifying this parameter.</p> </li> <li> <p> <code>FORCE_DELETE_STACK</code> - Delete the stack if it's stuck in a <code>DELETE_FAILED</code> state due to resource deletion failure.</p> </li> </ul>"
+        },
+        "DeploymentConfig":{
+          "shape":"DeploymentConfig",
+          "documentation":"<p>The deployment configuration for this stack operation, including the deployment mode.</p>"
         }
       },
       "documentation":"<p>The input for <a>DeleteStack</a> action.</p>"
@@ -2665,6 +2802,27 @@
       "type":"structure",
       "members":{}
     },
+    "DeleteTypePolicyInput":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "TypeName"
+      ],
+      "members":{
+        "Type":{
+          "shape":"RegistryType",
+          "documentation":"<p>The kind of extension. The only supported value is <code>RESOURCE</code>.</p>"
+        },
+        "TypeName":{
+          "shape":"TypeName",
+          "documentation":"<p>The name of the private resource type whose type policy you want to delete, for example <code>MyOrg::Storage::Bucket</code>.</p>"
+        }
+      }
+    },
+    "DeleteTypePolicyOutput":{
+      "type":"structure",
+      "members":{}
+    },
     "DeletionMode":{
       "type":"string",
       "enum":[
@@ -2673,6 +2831,27 @@
       ]
     },
     "DeletionTime":{"type":"timestamp"},
+    "DeploymentConfig":{
+      "type":"structure",
+      "members":{
+        "Mode":{
+          "shape":"DeploymentConfigMode",
+          "documentation":"<p>Specifies the deployment mode for the stack operation. Possible values are:</p> <ul> <li> <p> <code>STANDARD</code> - Use the standard deployment behavior, ensuring resources are ready to serve traffic before completing the operation. This is the default. You do not need to specify this value explicitly.</p> </li> <li> <p> <code>EXPRESS</code> - Complete the stack operation when resource configuration is applied, without waiting for resources to become ready to serve traffic. Resources continue becoming ready in the background.</p> </li> </ul>"
+        },
+        "DisableRollback":{
+          "shape":"DisableRollback",
+          "documentation":"<p>Specifies whether to disable rollback of the stack if the stack operation fails.</p> <p>Default: <code>false</code> </p>"
+        }
+      },
+      "documentation":"<p>The deployment configuration for a stack operation, including the deployment mode.</p>"
+    },
+    "DeploymentConfigMode":{
+      "type":"string",
+      "enum":[
+        "STANDARD",
+        "EXPRESS"
+      ]
+    },
     "DeploymentMode":{
       "type":"string",
       "enum":["REVERT_DRIFT"]
@@ -2918,7 +3097,7 @@
         },
         "OnStackFailure":{
           "shape":"OnStackFailure",
-          "documentation":"<p>Determines what action will be taken if stack creation fails. When this parameter is specified, the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation must not be specified. This must be one of these values:</p> <ul> <li> <p> <code>DELETE</code> - Deletes the change set if the stack creation fails. This is only valid when the <code>ChangeSetType</code> parameter is set to <code>CREATE</code>. If the deletion of the stack fails, the status of the stack is <code>DELETE_FAILED</code>.</p> </li> <li> <p> <code>DO_NOTHING</code> - if the stack creation fails, do nothing. This is equivalent to specifying <code>true</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> <li> <p> <code>ROLLBACK</code> - if the stack creation fails, roll back the stack. This is equivalent to specifying <code>false</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> </ul>"
+          "documentation":"<p>Determines what action will be taken if stack creation fails. When this parameter is specified, the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation must not be specified. This must be one of these values:</p> <ul> <li> <p> <code>DELETE</code> – Deletes the stack if the stack creation fails. This is only valid when the <code>ChangeSetType</code> parameter is set to <code>CREATE</code>. If the deletion of the stack fails, the status of the stack is <code>DELETE_FAILED</code>.</p> </li> <li> <p> <code>DO_NOTHING</code> – If the stack creation fails, do nothing. This is equivalent to specifying <code>true</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> <li> <p> <code>ROLLBACK</code> – If the stack creation fails, roll back the stack. This is equivalent to specifying <code>false</code> for the <code>DisableRollback</code> parameter to the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ExecuteChangeSet.html\">ExecuteChangeSet</a> API operation.</p> </li> </ul>"
         },
         "ImportExistingResources":{
           "shape":"ImportExistingResources",
@@ -2927,6 +3106,10 @@
         "DeploymentMode":{
           "shape":"DeploymentMode",
           "documentation":"<p>The deployment mode specified when the change set was created. Valid value is <code>REVERT_DRIFT</code>. Only present for drift-aware change sets.</p>"
+        },
+        "DeploymentConfig":{
+          "shape":"DeploymentConfig",
+          "documentation":"<p>The deployment configuration specified when the change set was created.</p>"
         }
       },
       "documentation":"<p>The output for the <a>DescribeChangeSet</a> action.</p>"
@@ -2936,7 +3119,7 @@
       "members":{
         "StackName":{
           "shape":"StackNameOrId",
-          "documentation":"<p>The name or unique stack ID for which you want to retrieve events.</p>"
+          "documentation":"<p>The name or unique stack ID for which you want to retrieve events. If you specified the name of a change set, specify the stack name or ID (ARN) of the change set you want to describe.</p>"
         },
         "ChangeSetName":{
           "shape":"ChangeSetNameOrId",
@@ -3738,11 +3921,16 @@
       ]
     },
     "DisableRollback":{"type":"boolean"},
+    "DisableValidation":{
+      "type":"boolean",
+      "documentation":"<p>Boolean to enable or disable pre-deployment validations in changeset and stack operations:</p> <ul> <li> <p> <code>true</code>: disable pre-deployment validations.</p> </li> <li> <p> <code>false</code>: enable pre-deployment validations.</p> </li> </ul>"
+    },
     "DriftIgnoredReason":{
       "type":"string",
       "enum":[
         "MANAGED_BY_AWS",
-        "WRITE_ONLY_PROPERTY"
+        "WRITE_ONLY_PROPERTY",
+        "SENSITIVE_PROPERTY"
       ]
     },
     "DriftedStackInstancesCount":{
@@ -3901,6 +4089,10 @@
       "type":"list",
       "member":{"shape":"Export"}
     },
+    "FailedAccountsCount":{
+      "type":"integer",
+      "min":0
+    },
     "FailedEventsFilter":{"type":"boolean"},
     "FailedStackInstancesCount":{
       "type":"integer",
@@ -3915,6 +4107,7 @@
       "max":100,
       "min":0
     },
+    "ForceRollback":{"type":"boolean"},
     "GeneratedTemplateDeletionPolicy":{
       "type":"string",
       "enum":[
@@ -4194,6 +4387,44 @@
       },
       "documentation":"<p>The output for the <a>GetTemplateSummary</a> action.</p>"
     },
+    "GetTypePolicyInput":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "TypeName"
+      ],
+      "members":{
+        "Type":{
+          "shape":"RegistryType",
+          "documentation":"<p>The kind of extension. The only supported value is <code>RESOURCE</code>.</p>"
+        },
+        "TypeName":{
+          "shape":"TypeName",
+          "documentation":"<p>The name of the private resource type whose type policy you want to return, for example <code>MyOrg::Storage::Bucket</code>.</p>"
+        }
+      }
+    },
+    "GetTypePolicyOutput":{
+      "type":"structure",
+      "members":{
+        "PolicyDocument":{
+          "shape":"TypePolicyDocument",
+          "documentation":"<p>The type policy document, in JSON format. CloudFormation returns the policy in a normalized form, so key order and whitespace might differ from the document that you specified in <a>PutTypePolicy</a>.</p>"
+        },
+        "OrganizationId":{
+          "shape":"OrganizationId",
+          "documentation":"<p>The ID of the organization in Organizations that the type policy applies to.</p>"
+        },
+        "OwnerAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The ID of the Amazon Web Services account that owns the resource type and the type policy. This is the management account of the organization.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the type policy was created or last updated.</p>"
+        }
+      }
+    },
     "HandlerErrorCode":{
       "type":"string",
       "enum":[
@@ -4216,6 +4447,13 @@
         "NonCompliant",
         "Unknown",
         "UnsupportedTarget"
+      ]
+    },
+    "HookCategory":{
+      "type":"string",
+      "enum":[
+        "MANAGED",
+        "CUSTOM"
       ]
     },
     "HookFailureMode":{
@@ -4315,6 +4553,10 @@
         "HookExecutionTarget":{
           "shape":"HookResultId",
           "documentation":"<p>The Amazon Resource Name (ARN) of the target stack or request token of the Cloud Control API operation.</p> <p>Only shown in responses when the request does not specify <code>TargetType</code> and <code>TargetId</code> filters.</p>"
+        },
+        "HookCategory":{
+          "shape":"HookCategory",
+          "documentation":"<p>The category of the Hook, either <code>MANAGED</code> or <code>CUSTOM</code>.</p>"
         }
       },
       "documentation":"<p>A <code>ListHookResults</code> call returns a summary of a Hook invocation.</p>"
@@ -4658,6 +4900,10 @@
         "NextToken":{
           "shape":"NextToken",
           "documentation":"<p>The token for the next set of items to return. (You received this token from a previous call.)</p>"
+        },
+        "HookCategory":{
+          "shape":"HookCategory",
+          "documentation":"<p>Filters results by Hook category. Can be used alone or with a <code>CHANGE_SET</code> target. Can't be used with <code>TypeArn</code> or <code>Status</code>. Valid values are:</p> <dl> <dt> MANAGED </dt> <dd> <p>Results from Hooks managed by Amazon Web Services.</p> </dd> <dt> CUSTOM </dt> <dd> <p>Results from all other Hooks, including Amazon Web Services published Hooks that you activate.</p> </dd> </dl>"
         }
       }
     },
@@ -5714,6 +5960,12 @@
       "type":"string",
       "max":4096
     },
+    "OrganizationId":{
+      "type":"string",
+      "max":34,
+      "min":12,
+      "pattern":"o-[a-z0-9]{10,32}"
+    },
     "OrganizationStatus":{
       "type":"string",
       "enum":[
@@ -5830,6 +6082,14 @@
     "Parameters":{
       "type":"list",
       "member":{"shape":"Parameter"}
+    },
+    "PendingAccountsCount":{
+      "type":"integer",
+      "min":0
+    },
+    "PendingStackInstancesCount":{
+      "type":"integer",
+      "min":0
     },
     "PercentageCompleted":{"type":"double"},
     "PermissionModels":{
@@ -5984,6 +6244,32 @@
         "UNVERIFIED"
       ]
     },
+    "PutTypePolicyInput":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "TypeName",
+        "PolicyDocument"
+      ],
+      "members":{
+        "Type":{
+          "shape":"RegistryType",
+          "documentation":"<p>The kind of extension. The only supported value is <code>RESOURCE</code>.</p>"
+        },
+        "TypeName":{
+          "shape":"TypeName",
+          "documentation":"<p>The name of the private resource type to share, for example <code>MyOrg::Storage::Bucket</code>. The resource type must be registered in the management account in the current Region and must not be deprecated.</p>"
+        },
+        "PolicyDocument":{
+          "shape":"TypePolicyDocument",
+          "documentation":"<p>The type policy document, in JSON format, that specifies which accounts in your organization can use the resource type. The document can be up to 8,192 characters.</p> <p>Each statement's <code>Resource</code> must be exactly the unversioned ARN of the resource type, for example <code>arn:aws:cloudformation:us-east-1:123456789012:type/resource/MyOrg-Storage-Bucket</code>, with no version ID and no trailing wildcard. For the full list of policy requirements, see <a>PutTypePolicy</a>.</p>"
+        }
+      }
+    },
+    "PutTypePolicyOutput":{
+      "type":"structure",
+      "members":{}
+    },
     "Reason":{"type":"string"},
     "RecordHandlerProgressInput":{
       "type":"structure",
@@ -6041,6 +6327,77 @@
     "RegionList":{
       "type":"list",
       "member":{"shape":"Region"}
+    },
+    "RegionalStackInstancesDeployment":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"StageStatus",
+          "documentation":"<p>The status of the stack instances deployment stage can be one of the following values:</p> <ul> <li> <p> <code>NOT_APPLICABLE</code>: The operation does not deploy stack instances, such as a drift detection operation.</p> </li> <li> <p> <code>NOT_STARTED</code>: Stack instances deployment has not started. The operation is still provisioning roles, has not begun, or failed before this stage was reached.</p> </li> <li> <p> <code>IN_PROGRESS</code>: At least one stack instance has started deploying.</p> </li> <li> <p> <code>SUCCEEDED</code>: Deployment finished and succeeded for all stack instances that were not skipped.</p> </li> <li> <p> <code>PARTIAL_SUCCESS</code>: Deployment finished with a mix of succeeded, failed, and canceled stack instances.</p> </li> <li> <p> <code>FAILED</code>: Deployment finished and every stack instance that was not skipped failed or was canceled.</p> </li> </ul>"
+        },
+        "SucceededStackInstancesCount":{
+          "shape":"SucceededStackInstancesCount",
+          "documentation":"<p>The number of stack instances that deployed successfully in this Region.</p>"
+        },
+        "FailedStackInstancesCount":{
+          "shape":"StackInstancesDeploymentFailedStackInstancesCount",
+          "documentation":"<p>The number of stack instances that failed to deploy in this Region.</p>"
+        },
+        "CompletedStackInstancesCount":{
+          "shape":"CompletedStackInstancesCount",
+          "documentation":"<p>The number of stack instances in this Region that have reached a final state. This count includes stack instances that succeeded, failed, were skipped, or were canceled.</p>"
+        },
+        "PendingStackInstancesCount":{
+          "shape":"PendingStackInstancesCount",
+          "documentation":"<p>The number of stack instances in this Region that have not reached a final state. This is the total number of stack instances in this Region minus the completed count.</p>"
+        },
+        "CancelledStackInstancesCount":{
+          "shape":"CancelledStackInstancesCount",
+          "documentation":"<p>The number of stack instances in this Region that were canceled because the operation exceeded its failure tolerance or was stopped.</p>"
+        },
+        "SkippedStackInstancesCount":{
+          "shape":"SkippedStackInstancesCount",
+          "documentation":"<p>The number of stack instances in this Region that were skipped because role provisioning failed for their target account.</p>"
+        },
+        "TotalStackInstancesCount":{
+          "shape":"RegionalTotalStackInstancesCount",
+          "documentation":"<p>The total number of stack instances targeted by this operation in this Region.</p>"
+        },
+        "PercentageCompleted":{
+          "shape":"StagePercentageCompleted",
+          "documentation":"<p>The percentage of stack instances in this Region that have reached a final state.</p>"
+        }
+      },
+      "documentation":"<p>Provides visibility into the stack instances deployment stage for a single Region, including per-stack-instance progress counts and a completion percentage for that Region.</p>"
+    },
+    "RegionalStages":{
+      "type":"structure",
+      "members":{
+        "RegionalStackInstancesDeployment":{
+          "shape":"RegionalStackInstancesDeployment",
+          "documentation":"<p>The progress detail for the stack instances deployment stage in this Region.</p>"
+        }
+      },
+      "documentation":"<p>Contains the progress information for the individual stages of a StackSet operation in a single Region. Currently reports the stack instances deployment stage for the Region.</p>"
+    },
+    "RegionalStatusDetail":{
+      "type":"structure",
+      "members":{
+        "Stages":{
+          "shape":"RegionalStages",
+          "documentation":"<p>The progress information for the individual stages of the operation in this Region.</p>"
+        }
+      },
+      "documentation":"<p>Contains the progress detail for a single Region of a StackSet operation. This information is returned only by <a>DescribeStackSetOperation</a>.</p>"
+    },
+    "RegionalStatusDetails":{
+      "type":"map",
+      "key":{"shape":"Region"},
+      "value":{"shape":"RegionalStatusDetail"}
+    },
+    "RegionalTotalStackInstancesCount":{
+      "type":"integer",
+      "min":0
     },
     "RegisterPublisherInput":{
       "type":"structure",
@@ -6145,6 +6502,17 @@
       "type":"string",
       "max":16384,
       "min":1
+    },
+    "RemoveAliasInput":{
+      "type":"structure",
+      "required":["AliasName"],
+      "members":{
+        "AliasName":{
+          "shape":"AliasName",
+          "documentation":"<p>The alias name to remove.</p>"
+        }
+      },
+      "documentation":"<p>The input for the <a>RemoveAlias</a> action.</p>"
     },
     "Replacement":{
       "type":"string",
@@ -6373,7 +6741,7 @@
         },
         "Reason":{
           "shape":"DriftIgnoredReason",
-          "documentation":"<p>Reason why drift was ignored for the attribute, can have 2 possible values:</p> <ul> <li> <p> <code>WRITE_ONLY_PROPERTY</code> - Property is not included in read response for the resource’s live state.</p> </li> <li> <p> <code>MANAGED_BY_AWS</code> - Property is managed by an Amazon Web Services service and is expected to be dynamically modified.</p> </li> </ul>"
+          "documentation":"<p>Reason why drift was ignored for the attribute, can have 3 possible values:</p> <ul> <li> <p> <code>WRITE_ONLY_PROPERTY</code> – Property is not included in read response for the resource’s live state.</p> </li> <li> <p> <code>MANAGED_BY_AWS</code> – Property is managed by an Amazon Web Services service and is expected to be dynamically modified.</p> </li> <li> <p> <code>SENSITIVE_PROPERTY</code> – Property has a sensitive value, such as an Amazon Web Services Secrets Manager value.</p> </li> </ul>"
         }
       },
       "documentation":"<p>The <code>ResourceDriftIgnoredAttribute</code> data type.</p>"
@@ -6745,6 +7113,36 @@
       "min":1,
       "pattern":"arn:.+:iam::[0-9]{12}:role/.+"
     },
+    "RoleProvisioning":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"StageStatus",
+          "documentation":"<p>The status of the role provisioning stage can be one of the following values:</p> <ul> <li> <p> <code>NOT_APPLICABLE</code>: The operation does not provision roles. This includes self-managed operations and service-managed operations whose configuration does not require role provisioning.</p> </li> <li> <p> <code>NOT_STARTED</code>: Role provisioning has not started. The operation has not begun resolving target accounts, or it failed or stopped before the total number of target accounts was resolved.</p> </li> <li> <p> <code>IN_PROGRESS</code>: Role provisioning is actively processing target accounts.</p> </li> <li> <p> <code>SUCCEEDED</code>: Role provisioning finished and succeeded for all target accounts.</p> </li> <li> <p> <code>PARTIAL_SUCCESS</code>: Role provisioning finished, but succeeded for only a subset of target accounts; one or more accounts failed.</p> </li> <li> <p> <code>FAILED</code>: Role provisioning finished and failed for all target accounts.</p> </li> </ul>"
+        },
+        "SucceededAccountsCount":{
+          "shape":"SucceededAccountsCount",
+          "documentation":"<p>The number of accounts for which role provisioning succeeded.</p>"
+        },
+        "FailedAccountsCount":{
+          "shape":"FailedAccountsCount",
+          "documentation":"<p>The number of accounts for which role provisioning failed.</p>"
+        },
+        "CompletedAccountsCount":{
+          "shape":"CompletedAccountsCount",
+          "documentation":"<p>The number of accounts that have finished role provisioning, including both succeeded and failed accounts.</p>"
+        },
+        "PendingAccountsCount":{
+          "shape":"PendingAccountsCount",
+          "documentation":"<p>The number of accounts that are still awaiting role provisioning.</p>"
+        },
+        "PercentageCompleted":{
+          "shape":"StagePercentageCompleted",
+          "documentation":"<p>The percentage of accounts that have completed role provisioning.</p>"
+        }
+      },
+      "documentation":"<p>Provides visibility into the role provisioning stage of a StackSet operation, including per-account progress counts and a completion percentage. For operations that do not provision IAM roles in target accounts, the <code>Status</code> is <code>NOT_APPLICABLE</code> and the progress counts are omitted.</p>"
+    },
     "RollbackConfiguration":{
       "type":"structure",
       "members":{
@@ -6778,6 +7176,10 @@
         "RetainExceptOnCreate":{
           "shape":"RetainExceptOnCreate",
           "documentation":"<p>When set to <code>true</code>, newly created resources are deleted when the operation rolls back. This includes newly created resources marked with a deletion policy of <code>Retain</code>.</p> <p>Default: <code>false</code> </p>"
+        },
+        "DeploymentConfig":{
+          "shape":"DeploymentConfig",
+          "documentation":"<p>The deployment configuration for this stack operation, including the deployment mode.</p>"
         }
       }
     },
@@ -6899,6 +7301,24 @@
       "type":"list",
       "member":{"shape":"ResourceAttribute"}
     },
+    "SetAliasInput":{
+      "type":"structure",
+      "required":[
+        "StackName",
+        "AliasName"
+      ],
+      "members":{
+        "StackName":{
+          "shape":"StackName",
+          "documentation":"<p>The name or unique stack ID of the stack to assign an alias to.</p>"
+        },
+        "AliasName":{
+          "shape":"AliasName",
+          "documentation":"<p>The alias to assign to the stack. The alias can then be used in place of the stack name in any API call that accepts <code>StackName</code>.</p> <p>The name must be unique within the same account and Region. It cannot match an existing stack name or another active alias.</p> <note> <p>An alias name can contain only alphanumeric characters (case-sensitive) and hyphens. It must start with an alphabetic character and can't be longer than 128 characters.</p> </note>"
+        }
+      },
+      "documentation":"<p>The input for the <a>SetAlias</a> action.</p>"
+    },
     "SetStackPolicyInput":{
       "type":"structure",
       "required":["StackName"],
@@ -6997,7 +7417,7 @@
         },
         "UniqueId":{
           "shape":"ResourceSignalUniqueId",
-          "documentation":"<p>A unique ID of the signal. When you signal Amazon EC2 instances or Amazon EC2 Auto Scaling groups, specify the instance ID that you are signaling as the unique ID. If you send multiple signals to a single resource (such as signaling a wait condition), each signal requires a different unique ID.</p>"
+          "documentation":"<p>A unique ID of the signal. When you signal Amazon EC2 instances or Auto Scaling groups, specify the instance ID that you are signaling as the unique ID. If you send multiple signals to a single resource (such as signaling a wait condition), each signal requires a different unique ID.</p>"
         },
         "Status":{
           "shape":"ResourceSignalStatus",
@@ -7005,6 +7425,10 @@
         }
       },
       "documentation":"<p>The input for the <a>SignalResource</a> action.</p>"
+    },
+    "SkippedStackInstancesCount":{
+      "type":"integer",
+      "min":0
     },
     "Stack":{
       "type":"structure",
@@ -7062,6 +7486,10 @@
           "shape":"DisableRollback",
           "documentation":"<p>Boolean to enable or disable rollback on stack creation failures:</p> <ul> <li> <p> <code>true</code>: disable rollback.</p> </li> <li> <p> <code>false</code>: enable rollback.</p> </li> </ul>"
         },
+        "DeploymentConfig":{
+          "shape":"DeploymentConfig",
+          "documentation":"<p>The deployment configuration for the stack, including the deployment mode used for stack operations.</p>"
+        },
         "NotificationARNs":{
           "shape":"NotificationARNs",
           "documentation":"<p>Amazon SNS topic Amazon Resource Names (ARNs) to which stack related events are published.</p>"
@@ -7117,6 +7545,10 @@
         "LastOperations":{
           "shape":"LastOperations",
           "documentation":"<p>Information about the most recent operations performed on this stack.</p>"
+        },
+        "AliasName":{
+          "shape":"AliasName",
+          "documentation":"<p>The alias assigned to the stack, if one has been set. An alias is an alternative name that can be used in place of the stack name in any CloudFormation API call that accepts the <code>StackName</code> parameter.</p>"
         }
       },
       "documentation":"<p>The <code>Stack</code> data type.</p>"
@@ -7535,6 +7967,48 @@
       },
       "documentation":"<p>The structure that contains summary information about a stack instance.</p>"
     },
+    "StackInstancesDeployment":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"StageStatus",
+          "documentation":"<p>The status of the stack instances deployment stage can be one of the following values:</p> <ul> <li> <p> <code>NOT_APPLICABLE</code>: The operation does not deploy stack instances, such as a drift detection operation.</p> </li> <li> <p> <code>NOT_STARTED</code>: Stack instances deployment has not started. The operation is still provisioning roles, has not begun, or failed before this stage was reached.</p> </li> <li> <p> <code>IN_PROGRESS</code>: At least one stack instance has started deploying.</p> </li> <li> <p> <code>SUCCEEDED</code>: Deployment finished and succeeded for all stack instances that were not skipped.</p> </li> <li> <p> <code>PARTIAL_SUCCESS</code>: Deployment finished with a mix of succeeded, failed, and canceled stack instances.</p> </li> <li> <p> <code>FAILED</code>: Deployment finished and every stack instance that was not skipped failed or was canceled.</p> </li> </ul>"
+        },
+        "SucceededStackInstancesCount":{
+          "shape":"SucceededStackInstancesCount",
+          "documentation":"<p>The number of stack instances that deployed successfully.</p>"
+        },
+        "FailedStackInstancesCount":{
+          "shape":"StackInstancesDeploymentFailedStackInstancesCount",
+          "documentation":"<p>The number of stack instances that failed to deploy.</p>"
+        },
+        "CompletedStackInstancesCount":{
+          "shape":"CompletedStackInstancesCount",
+          "documentation":"<p>The number of stack instances that have reached a final state. This count includes stack instances that succeeded, failed, were skipped, or were canceled.</p>"
+        },
+        "PendingStackInstancesCount":{
+          "shape":"PendingStackInstancesCount",
+          "documentation":"<p>The number of stack instances that have not reached a final state. This is the total number of stack instances minus the completed count.</p>"
+        },
+        "CancelledStackInstancesCount":{
+          "shape":"CancelledStackInstancesCount",
+          "documentation":"<p>The number of stack instances that were canceled because the operation exceeded its failure tolerance or was stopped.</p>"
+        },
+        "SkippedStackInstancesCount":{
+          "shape":"SkippedStackInstancesCount",
+          "documentation":"<p>The number of stack instances that were skipped because role provisioning failed for their target account.</p>"
+        },
+        "PercentageCompleted":{
+          "shape":"StagePercentageCompleted",
+          "documentation":"<p>The percentage of stack instances that have reached a final state.</p>"
+        }
+      },
+      "documentation":"<p>Provides visibility into the stack instances deployment stage of a StackSet operation, including per-stack-instance progress counts and a completion percentage. For service-managed operations that provision roles, this stage begins after role provisioning finishes.</p>"
+    },
+    "StackInstancesDeploymentFailedStackInstancesCount":{
+      "type":"integer",
+      "min":0
+    },
     "StackName":{"type":"string"},
     "StackNameOrId":{
       "type":"string",
@@ -7926,7 +8400,7 @@
       "members":{
         "StackResourceDriftStatus":{
           "shape":"StackResourceDriftStatus",
-          "documentation":"<p>Status of the resource's actual configuration compared to its expected configuration.</p> <ul> <li> <p> <code>DELETED</code>: The resource differs from its expected configuration in that it has been deleted.</p> </li> <li> <p> <code>MODIFIED</code>: The resource differs from its expected configuration.</p> </li> <li> <p> <code>NOT_CHECKED</code>: CloudFormation hasn't checked if the resource differs from its expected configuration.</p> <p>Any resources that don't currently support drift detection have a status of <code>NOT_CHECKED</code>. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-supported-resources.html\">Resource type support for imports and drift detection</a>. If you performed an <a>ContinueUpdateRollback</a> operation on a stack, any resources included in <code>ResourcesToSkip</code> will also have a status of <code>NOT_CHECKED</code>. For more information about skipping resources during rollback operations, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html\">Continue rolling back an update</a> in the <i>CloudFormation User Guide</i>.</p> </li> <li> <p> <code>IN_SYNC</code>: The resource's actual configuration matches its expected configuration.</p> </li> </ul>"
+          "documentation":"<p>Status of the resource's actual configuration compared to its expected configuration.</p> <ul> <li> <p> <code>DELETED</code>: The resource differs from its expected configuration in that it has been deleted.</p> </li> <li> <p> <code>MODIFIED</code>: The resource differs from its expected configuration.</p> </li> <li> <p> <code>NOT_CHECKED</code>: CloudFormation hasn't checked if the resource differs from its expected configuration.</p> <p>Any resources that don't currently support drift detection have a status of <code>NOT_CHECKED</code>. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-supported-resources.html\">Resource type support for imports and drift detection</a>. If you performed a <a>ContinueUpdateRollback</a> operation on a stack, resources skipped using <code>ResourcesToSkip</code> or <code>ForceRollback</code> also have a status of <code>NOT_CHECKED</code>. To detect whether a skipped resource actually differs from the template, run <a>DetectStackResourceDrift</a>. For more information about skipping resources during rollback operations, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html\">Continue rolling back an update</a> in the <i>CloudFormation User Guide</i>.</p> </li> <li> <p> <code>IN_SYNC</code>: The resource's actual configuration matches its expected configuration.</p> </li> </ul>"
         },
         "LastCheckTimestamp":{
           "shape":"Timestamp",
@@ -8079,6 +8553,10 @@
         "Regions":{
           "shape":"RegionList",
           "documentation":"<p>Returns a list of all Amazon Web Services Regions the given StackSet has stack instances deployed in. The Amazon Web Services Regions list output is in no particular order.</p>"
+        },
+        "StackSetOutputBucketPath":{
+          "shape":"StackSetOutputBucketPath",
+          "documentation":"<p>The Amazon S3 bucket path where CloudFormation stores the execution role stack template body. CloudFormation uses this bucket only when you specify a custom execution role template.</p>"
         }
       },
       "documentation":"<p>A structure that contains information about a StackSet. With StackSets, you can provision stacks across Amazon Web Services accounts and Regions from a single CloudFormation template. Each stack is based on the same CloudFormation template, but you can customize individual stacks using parameters.</p>"
@@ -8248,6 +8726,10 @@
         "StatusDetails":{
           "shape":"StackSetOperationStatusDetails",
           "documentation":"<p>Detailed information about the StackSet operation.</p>"
+        },
+        "RegionalStatusDetails":{
+          "shape":"RegionalStatusDetails",
+          "documentation":"<p>The progress detail for each Region of the operation, keyed by Region. Each entry reports the stack instances deployment progress for that Region. This field is returned only by <a>DescribeStackSetOperation</a>. It is not included in the <a>ListStackSetOperations</a> summary.</p>"
         }
       },
       "documentation":"<p>The structure that contains information about a StackSet operation.</p>"
@@ -8353,6 +8835,18 @@
     "StackSetOperationStatusDetails":{
       "type":"structure",
       "members":{
+        "Stages":{
+          "shape":"Stages",
+          "documentation":"<p>The detailed progress information for the individual stages of the StackSet operation: the role provisioning stage and the stack instances deployment stage.</p>"
+        },
+        "TotalAccountsCount":{
+          "shape":"TotalAccountsCount",
+          "documentation":"<p>The total number of accounts targeted by this StackSet operation. Self-managed operations and service-managed operations that do not provision roles also report this value when it is known. CloudFormation populates this value after it resolves the target accounts. Until then, this field is not present.</p>"
+        },
+        "TotalStackInstancesCount":{
+          "shape":"StackSetOperationTotalStackInstancesCount",
+          "documentation":"<p>The total number of stack instances targeted by this StackSet operation. CloudFormation populates this value after it resolves the target stack instances. Until then, this field is not present.</p>"
+        },
         "FailedStackInstancesCount":{
           "shape":"FailedStackInstancesCount",
           "documentation":"<p>The number of stack instances for which the StackSet operation failed.</p>"
@@ -8403,6 +8897,12 @@
       },
       "documentation":"<p>The structures that contain summary information about the specified operation.</p>"
     },
+    "StackSetOperationTotalStackInstancesCount":{
+      "type":"integer",
+      "min":0
+    },
+    "StackSetOutputBucket":{"type":"string"},
+    "StackSetOutputBucketPath":{"type":"string"},
     "StackSetStatus":{
       "type":"string",
       "enum":[
@@ -8548,6 +9048,10 @@
         "LastOperations":{
           "shape":"LastOperations",
           "documentation":"<p>Information about the most recent operations performed on this stack.</p>"
+        },
+        "AliasName":{
+          "shape":"AliasName",
+          "documentation":"<p>The alias that you assign to the stack, if any. You can use an alias in place of the stack name in any CloudFormation API call that accepts the <code>StackName</code> parameter.</p>"
         }
       },
       "documentation":"<p>The <code>StackSummary</code> Data Type</p>"
@@ -8559,6 +9063,37 @@
     "StageList":{
       "type":"list",
       "member":{"shape":"TemplateStage"}
+    },
+    "StagePercentageCompleted":{
+      "type":"double",
+      "max":100,
+      "min":0
+    },
+    "StageStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "NOT_APPLICABLE",
+        "NOT_STARTED",
+        "IN_PROGRESS",
+        "SUCCEEDED",
+        "PARTIAL_SUCCESS",
+        "FAILED"
+      ]
+    },
+    "Stages":{
+      "type":"structure",
+      "members":{
+        "RoleProvisioning":{
+          "shape":"RoleProvisioning",
+          "documentation":"<p>The progress detail for the role provisioning stage. For operations that do not provision roles, this stage is present with a <code>Status</code> of <code>NOT_APPLICABLE</code>.</p>"
+        },
+        "StackInstancesDeployment":{
+          "shape":"StackInstancesDeployment",
+          "documentation":"<p>The progress detail for the stack instances deployment stage. This stage reports the deployment of stack instances to the target accounts and Amazon Web Services Regions, after any role provisioning has finished.</p>"
+        }
+      },
+      "documentation":"<p>Contains detailed progress information for the individual stages of a StackSet operation: the role provisioning stage and the stack instances deployment stage.</p>"
     },
     "StaleRequestException":{
       "type":"structure",
@@ -8621,6 +9156,14 @@
     "StopStackSetOperationOutput":{
       "type":"structure",
       "members":{}
+    },
+    "SucceededAccountsCount":{
+      "type":"integer",
+      "min":0
+    },
+    "SucceededStackInstancesCount":{
+      "type":"integer",
+      "min":0
     },
     "SupportedMajorVersion":{
       "type":"integer",
@@ -8866,6 +9409,10 @@
       },
       "exception":true
     },
+    "TotalAccountsCount":{
+      "type":"integer",
+      "min":0
+    },
     "TotalStackInstancesCount":{
       "type":"integer",
       "min":0
@@ -8988,7 +9535,7 @@
       "members":{
         "Category":{
           "shape":"Category",
-          "documentation":"<p>The category of extensions to return.</p> <ul> <li> <p> <code>REGISTERED</code>: Private extensions that have been registered for this account and Region.</p> </li> <li> <p> <code>ACTIVATED</code>: Public extensions that have been activated for this account and Region.</p> </li> <li> <p> <code>THIRD_PARTY</code>: Extensions available for use from publishers other than Amazon. This includes:</p> <ul> <li> <p>Private extensions registered in the account.</p> </li> <li> <p>Public extensions from publishers other than Amazon, whether activated or not.</p> </li> </ul> </li> <li> <p> <code>AWS_TYPES</code>: Extensions available for use from Amazon.</p> </li> </ul>"
+          "documentation":"<p>The category of extensions to return.</p> <dl> <dt> REGISTERED </dt> <dd> <p>Private extensions that have been registered for this account and Region.</p> </dd> <dt> ACTIVATED </dt> <dd> <p>Public extensions that have been activated for this account and Region.</p> </dd> <dt> THIRD_PARTY </dt> <dd> <p>Extensions available for use from publishers other than Amazon. This includes:</p> <ul> <li> <p>Private extensions registered in the account.</p> </li> <li> <p>Public extensions from publishers other than Amazon, whether activated or not.</p> </li> </ul> </dd> <dt> AWS_TYPES </dt> <dd> <p>Extensions available for use from Amazon.</p> </dd> <dt> AWS_MANAGED </dt> <dd> <p>Hooks managed by Amazon. Use with <code>Type</code> set to <code>HOOK</code> and <code>Visibility</code> set to <code>PUBLIC</code>.</p> </dd> </dl>"
         },
         "PublisherId":{
           "shape":"PublisherId",
@@ -9020,6 +9567,22 @@
       "documentation":"<p>The specified extension doesn't exist in the CloudFormation registry.</p>",
       "error":{
         "code":"TypeNotFoundException",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "TypePolicyDocument":{
+      "type":"string",
+      "max":8192,
+      "min":1
+    },
+    "TypePolicyNotFoundException":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified resource type doesn't have a type policy. To create one, use <a>PutTypePolicy</a>.</p>",
+      "error":{
+        "code":"TypePolicyNotFoundException",
         "httpStatusCode":404,
         "senderFault":true
       },
@@ -9273,6 +9836,14 @@
         "RetainExceptOnCreate":{
           "shape":"RetainExceptOnCreate",
           "documentation":"<p>When set to <code>true</code>, newly created resources are deleted when the operation rolls back. This includes newly created resources marked with a deletion policy of <code>Retain</code>.</p> <p>Default: <code>false</code> </p>"
+        },
+        "DeploymentConfig":{
+          "shape":"DeploymentConfig",
+          "documentation":"<p>The deployment configuration for this stack operation, including the deployment mode.</p>"
+        },
+        "DisableValidation":{
+          "shape":"DisableValidation",
+          "documentation":"<p> Set to <code>true</code> to disable pre-deployment validations in changeset or stack operations. </p> <p> Default: <code>false</code> </p>"
         }
       },
       "documentation":"<p>The input for an <a>UpdateStack</a> action.</p>"
@@ -9372,7 +9943,7 @@
         },
         "Capabilities":{
           "shape":"Capabilities",
-          "documentation":"<p>In some cases, you must explicitly acknowledge that your stack template contains certain capabilities in order for CloudFormation to update the StackSet and its associated stack instances.</p> <ul> <li> <p> <code>CAPABILITY_IAM</code> and <code>CAPABILITY_NAMED_IAM</code> </p> <p>Some stack templates might include resources that can affect permissions in your Amazon Web Services account, for example, by creating new IAM users. For those stacks sets, you must explicitly acknowledge this by specifying one of these capabilities.</p> <p>The following IAM resources require you to specify either the <code>CAPABILITY_IAM</code> or <code>CAPABILITY_NAMED_IAM</code> capability.</p> <ul> <li> <p>If you have IAM resources, you can specify either capability.</p> </li> <li> <p>If you have IAM resources with custom names, you <i>must</i> specify <code>CAPABILITY_NAMED_IAM</code>.</p> </li> <li> <p>If you don't specify either of these capabilities, CloudFormation returns an <code>InsufficientCapabilities</code> error.</p> </li> </ul> <p>If your stack template contains these resources, we recommend that you review all permissions associated with them and edit their permissions if necessary.</p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-accesskey.html\">AWS::IAM::AccessKey</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-group.html\">AWS::IAM::Group</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-instanceprofile.html\">AWS::IAM::InstanceProfile</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-policy.html\">AWS::IAM::Policy</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-role.html\">AWS::IAM::Role</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-user.html\">AWS::IAM::User</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-usertogroupaddition.html\">AWS::IAM::UserToGroupAddition</a> </p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/control-access-with-iam.html#using-iam-capabilities\">Acknowledging IAM resources in CloudFormation templates</a>.</p> </li> <li> <p> <code>CAPABILITY_AUTO_EXPAND</code> </p> <p>Some templates reference macros. If your StackSet template references one or more macros, you must update the StackSet directly from the processed template, without first reviewing the resulting changes in a change set. To update the StackSet directly, you must acknowledge this capability. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-macros.html\">Perform custom processing on CloudFormation templates with template macros</a>.</p> <important> <p>StackSets with service-managed permissions do not currently support the use of macros in templates. (This includes the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-include.html\">AWS::Include</a> and <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-serverless.html\">AWS::Serverless</a> transforms, which are macros hosted by CloudFormation.) Even if you specify this capability for a StackSet with service-managed permissions, if you reference a macro in your template the StackSet operation will fail.</p> </important> </li> </ul>"
+          "documentation":"<p>In some cases, you must explicitly acknowledge that your stack template contains certain capabilities in order for CloudFormation to update the StackSet and its associated stack instances.</p> <ul> <li> <p> <code>CAPABILITY_IAM</code> and <code>CAPABILITY_NAMED_IAM</code> </p> <p>Some stack templates might include resources that can affect permissions in your Amazon Web Services account, for example, by creating new IAM users. For those stacks sets, you must explicitly acknowledge this by specifying one of these capabilities.</p> <p>The following IAM resources require you to specify either the <code>CAPABILITY_IAM</code> or <code>CAPABILITY_NAMED_IAM</code> capability.</p> <ul> <li> <p>If you have IAM resources, you can specify either capability.</p> </li> <li> <p>If you have IAM resources with custom names, you <i>must</i> specify <code>CAPABILITY_NAMED_IAM</code>.</p> </li> <li> <p>If you don't specify either of these capabilities, CloudFormation returns an <code>InsufficientCapabilities</code> error.</p> </li> </ul> <p>If your stack template contains these resources, we recommend that you review all permissions associated with them and edit their permissions if necessary.</p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-accesskey.html\">AWS::IAM::AccessKey</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-group.html\">AWS::IAM::Group</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-instanceprofile.html\">AWS::IAM::InstanceProfile</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-policy.html\">AWS::IAM::Policy</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-role.html\">AWS::IAM::Role</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-user.html\">AWS::IAM::User</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-usertogroupaddition.html\">AWS::IAM::UserToGroupAddition</a> </p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/control-access-with-iam.html#using-iam-capabilities\">Acknowledging IAM resources in CloudFormation templates</a>.</p> </li> <li> <p> <code>CAPABILITY_AUTO_EXPAND</code> </p> <p>Some templates reference macros. If your StackSet template references one or more macros, you must update the StackSet directly from the processed template, without first reviewing the resulting changes in a change set. To update the StackSet directly, you must acknowledge this capability. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-macros.html\">Perform custom processing on CloudFormation templates with template macros</a>.</p> <important> <p>With service-managed permissions, CloudFormation can process macros, nested stacks, and transforms in your StackSet template only when you provide a custom execution role template. (Macros include the <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-include.html\">AWS::Include</a> and <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/transform-aws-serverless.html\">AWS::Serverless</a> transforms, which are macros hosted by CloudFormation.) The default service-managed execution role can't provision them: if you reference a macro in your template, the StackSet operation fails even when you specify this capability.</p> <p>To use macros, nested stacks, or transforms with service-managed permissions, specify a custom execution role template in <code>ExecutionRoleTemplateBody</code> or <code>ExecutionRoleTemplateUrl</code>, and specify both <code>CAPABILITY_NAMED_IAM</code> and <code>CAPABILITY_AUTO_EXPAND</code>.</p> </important> </li> </ul>"
         },
         "Tags":{
           "shape":"Tags",
@@ -9388,7 +9959,7 @@
         },
         "ExecutionRoleName":{
           "shape":"ExecutionRoleName",
-          "documentation":"<p>[Self-managed permissions] The name of the IAM execution role to use to update the stack set. If you do not specify an execution role, CloudFormation uses the <code>AWSCloudFormationStackSetExecutionRole</code> role for the StackSet operation.</p> <p>Specify an IAM role only if you are using customized execution roles to control which stack resources users and groups can include in their StackSets.</p> <p>If you specify a customized execution role, CloudFormation uses that role to update the stack. If you do not specify a customized execution role, CloudFormation performs the update using the role previously associated with the StackSet, so long as you have permissions to perform operations on the StackSet.</p>"
+          "documentation":"<p>The name of the IAM execution role that CloudFormation uses for StackSet operations in your target accounts.</p> <p>[Self-managed permissions] The name of the IAM execution role to use to update the stack set. If you do not specify an execution role, CloudFormation uses the <code>AWSCloudFormationStackSetExecutionRole</code> role for the StackSet operation. Specify an IAM role only if you are using customized execution roles to control which stack resources users and groups can include in their StackSets.</p> <p>If you specify a customized execution role, CloudFormation uses that role to update the stack. If you do not specify a customized execution role, CloudFormation performs the update using the role previously associated with the StackSet, so long as you have permissions to perform operations on the StackSet.</p> <p>[Service-managed permissions] Set this name when you use custom execution roles. The role that your custom execution role template provisions in your target accounts must have this same name, and the name must begin with <code>stacksets-exec-custom-</code>. You don't need to specify this parameter if an execution role name is already configured for the StackSet and you aren't changing it.</p>"
         },
         "DeploymentTargets":{
           "shape":"DeploymentTargets",
@@ -9422,6 +9993,22 @@
         "ManagedExecution":{
           "shape":"ManagedExecution",
           "documentation":"<p>Describes whether CloudFormation performs non-conflicting operations concurrently and queues conflicting operations.</p>"
+        },
+        "ExecutionRoleTemplateBody":{
+          "shape":"TemplateBody",
+          "documentation":"<p>The body of the template that creates or updates a custom execution role in target accounts. This parameter applies only when the permissions model is <code>SERVICE_MANAGED</code>.</p> <p>Conditional: Specify either <code>ExecutionRoleTemplateBody</code> or <code>ExecutionRoleTemplateUrl</code>, but not both. If you don't specify either, CloudFormation uses the default service-managed execution role in target accounts.</p>"
+        },
+        "ExecutionRoleTemplateUrl":{
+          "shape":"TemplateURL",
+          "documentation":"<p>The URL of an Amazon S3 object that contains the template that creates or updates a custom execution role in target accounts. This parameter applies only when the permissions model is <code>SERVICE_MANAGED</code>.</p> <p>Conditional: Specify either <code>ExecutionRoleTemplateBody</code> or <code>ExecutionRoleTemplateUrl</code>, but not both. If you don't specify either, CloudFormation uses the default service-managed execution role in target accounts.</p>"
+        },
+        "UseAdminExecutionRole":{
+          "shape":"UseAdminExecutionRoleNullable",
+          "documentation":"<p>Specifies whether CloudFormation uses the default service-managed execution role instead of a custom execution role in target accounts. If you set this to <code>true</code>, CloudFormation ignores any custom execution role template specified in <code>ExecutionRoleTemplateBody</code> or <code>ExecutionRoleTemplateUrl</code>.</p>"
+        },
+        "StackSetOutputBucket":{
+          "shape":"StackSetOutputBucket",
+          "documentation":"<p>The name of the Amazon S3 bucket that stores the execution role stack template body. CloudFormation uses this bucket only when you specify a custom execution role template.</p>"
         }
       }
     },
@@ -9461,6 +10048,7 @@
       }
     },
     "Url":{"type":"string"},
+    "UseAdminExecutionRoleNullable":{"type":"boolean"},
     "UsePreviousTemplate":{"type":"boolean"},
     "UsePreviousValue":{"type":"boolean"},
     "ValidateTemplateInput":{
@@ -9503,6 +10091,17 @@
       },
       "documentation":"<p>The output for <a>ValidateTemplate</a> action.</p>"
     },
+    "ValidationException":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The request isn't valid. For example, the type policy document doesn't meet the requirements for <a>PutTypePolicy</a>.</p>",
+      "error":{
+        "code":"ValidationException",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
     "ValidationName":{"type":"string"},
     "ValidationPath":{"type":"string"},
     "ValidationStatus":{
@@ -9526,7 +10125,8 @@
       "type":"string",
       "enum":[
         "PUBLIC",
-        "PRIVATE"
+        "PRIVATE",
+        "ORG"
       ]
     },
     "WarningDetail":{
@@ -9590,5 +10190,5 @@
       "documentation":"<p>Contains any warnings returned by the <code>GetTemplateSummary</code> API action.</p>"
     }
   },
-  "documentation":"<fullname>CloudFormation</fullname> <p>CloudFormation allows you to create and manage Amazon Web Services infrastructure deployments predictably and repeatedly. You can use CloudFormation to leverage Amazon Web Services products, such as Amazon Elastic Compute Cloud, Amazon Elastic Block Store, Amazon Simple Notification Service, ELB, and Amazon EC2 Auto Scaling to build highly reliable, highly scalable, cost-effective applications without creating or configuring the underlying Amazon Web Services infrastructure.</p> <p>With CloudFormation, you declare all your resources and dependencies in a template file. The template defines a collection of resources as a single unit called a stack. CloudFormation creates and deletes all member resources of the stack together and manages all dependencies between the resources for you.</p> <p>For more information about CloudFormation, see the <a href=\"http://aws.amazon.com/cloudformation/\">CloudFormation product page</a>.</p> <p>CloudFormation makes use of other Amazon Web Services products. If you need additional technical information about a specific Amazon Web Services product, you can find the product's technical documentation at <a href=\"https://docs.aws.amazon.com/\">docs.aws.amazon.com</a>.</p>"
+  "documentation":"<fullname>CloudFormation</fullname> <p>CloudFormation allows you to create and manage Amazon Web Services infrastructure deployments predictably and repeatedly. You can use CloudFormation to leverage Amazon Web Services products, such as Amazon Elastic Compute Cloud, Amazon Elastic Block Store, Amazon Simple Notification Service, Elastic Load Balancing, and Amazon EC2 Auto Scaling to build highly reliable, highly scalable, cost-effective applications without creating or configuring the underlying Amazon Web Services infrastructure.</p> <p>With CloudFormation, you declare all your resources and dependencies in a template file. The template defines a collection of resources as a single unit called a stack. CloudFormation creates and deletes all member resources of the stack together and manages all dependencies between the resources for you.</p> <p>For more information about CloudFormation, see the <a href=\"http://aws.amazon.com/cloudformation/\">CloudFormation product page</a>.</p> <p>CloudFormation makes use of other Amazon Web Services products. If you need additional technical information about a specific Amazon Web Services product, you can find the product's technical documentation at <a href=\"https://docs.aws.amazon.com/\">docs.aws.amazon.com</a>.</p>"
 }

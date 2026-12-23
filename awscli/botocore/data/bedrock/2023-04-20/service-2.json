@@ -16,6 +16,43 @@
     "uid":"bedrock-2023-04-20"
   },
   "operations":{
+    "ArchiveProject":{
+      "name":"ArchiveProject",
+      "http":{
+        "method":"POST",
+        "requestUri":"/projects/{projectIdentifier}/archive",
+        "responseCode":200
+      },
+      "input":{"shape":"ArchiveProjectRequest"},
+      "output":{"shape":"ArchiveProjectResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Archives a project. Archiving is terminal; there is no delete. Archiving an already-archived project succeeds without effect. The default project cannot be archived.</p>",
+      "idempotent":true
+    },
+    "BatchDeleteAdvancedPromptOptimizationJob":{
+      "name":"BatchDeleteAdvancedPromptOptimizationJob",
+      "http":{
+        "method":"POST",
+        "requestUri":"/advanced-prompt-optimization-job/batch-delete",
+        "responseCode":202
+      },
+      "input":{"shape":"BatchDeleteAdvancedPromptOptimizationJobRequest"},
+      "output":{"shape":"BatchDeleteAdvancedPromptOptimizationJobResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Deletes one or more advanced prompt optimization jobs.</p>"
+    },
     "BatchDeleteEvaluationJob":{
       "name":"BatchDeleteEvaluationJob",
       "http":{
@@ -52,6 +89,28 @@
         {"shape":"ThrottlingException"}
       ],
       "documentation":"<p>Cancels a running Automated Reasoning policy build workflow. This stops the policy generation process and prevents further processing of the source documents.</p>",
+      "idempotent":true
+    },
+    "CreateAdvancedPromptOptimizationJob":{
+      "name":"CreateAdvancedPromptOptimizationJob",
+      "http":{
+        "method":"POST",
+        "requestUri":"/advanced-prompt-optimization-jobs",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateAdvancedPromptOptimizationJobRequest"},
+      "output":{"shape":"CreateAdvancedPromptOptimizationJobResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"TooManyTagsException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Creates an advanced prompt optimization job. The job optimizes your prompt templates for specific models using your evaluation dataset and criteria.</p>",
       "idempotent":true
     },
     "CreateAutomatedReasoningPolicy":{
@@ -138,7 +197,7 @@
         {"shape":"ServiceQuotaExceededException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Creates a new custom model in Amazon Bedrock. After the model is active, you can use it for inference.</p> <p>To use the model for inference, you must purchase Provisioned Throughput for it. You can't use On-demand inference with these custom models. For more information about Provisioned Throughput, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html\">Provisioned Throughput</a>.</p> <p>The model appears in <code>ListCustomModels</code> with a <code>customizationType</code> of <code>imported</code>. To track the status of the new model, you use the <code>GetCustomModel</code> API operation. The model can be in the following states:</p> <ul> <li> <p> <code>Creating</code> - Initial state during validation and registration</p> </li> <li> <p> <code>Active</code> - Model is ready for use in inference</p> </li> <li> <p> <code>Failed</code> - Creation process encountered an error</p> </li> </ul> <p> <b>Related APIs</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/bedrock/latest/APIReference/API_GetCustomModel.html\">GetCustomModel</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/bedrock/latest/APIReference/API_ListCustomModels.html\">ListCustomModels</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/bedrock/latest/APIReference/API_DeleteCustomModel.html\">DeleteCustomModel</a> </p> </li> </ul>",
+      "documentation":"<p>Creates a new custom model in Amazon Bedrock. After the model is active, you can use it for inference.</p> <p>You can provide the model data source in one of the following ways:</p> <ul> <li> <p> <code>customModelDataSource</code> — Specify a SageMaker AI model package ARN. Amazon Bedrock resolves the model package to retrieve the model artifacts. This is the preferred method for new SageMaker AI training outputs.</p> </li> <li> <p> <code>modelSourceConfig</code> — Specify an Amazon S3 URI pointing to the Amazon-managed Amazon S3 bucket containing your model artifacts.</p> </li> </ul> <p>To use the model for inference, you must purchase Provisioned Throughput for it. You can't use On-demand inference with these custom models. For more information about Provisioned Throughput, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html\">Provisioned Throughput</a>.</p> <p>The model appears in <code>ListCustomModels</code> with a <code>customizationType</code> of <code>imported</code>. To track the status of the new model, you use the <code>GetCustomModel</code> API operation. The model can be in the following states:</p> <ul> <li> <p> <code>Creating</code> - Initial state during validation and registration</p> </li> <li> <p> <code>Active</code> - Model is ready for use in inference</p> </li> <li> <p> <code>Failed</code> - Creation process encountered an error</p> </li> </ul> <p> <b>Related APIs</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/bedrock/latest/APIReference/API_GetCustomModel.html\">GetCustomModel</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/bedrock/latest/APIReference/API_ListCustomModels.html\">ListCustomModels</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/bedrock/latest/APIReference/API_DeleteCustomModel.html\">DeleteCustomModel</a> </p> </li> </ul>",
       "idempotent":true
     },
     "CreateCustomModelDeployment":{
@@ -368,6 +427,26 @@
       "documentation":"<p>Creates a batch inference job to invoke a model on multiple prompts. Format your data according to <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference-data\">Format your inference data</a> and upload it to an Amazon S3 bucket. For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html\">Process multiple prompts with batch inference</a>.</p> <p>The response returns a <code>jobArn</code> that you can use to stop or get details about the job.</p>",
       "idempotent":true
     },
+    "CreateProject":{
+      "name":"CreateProject",
+      "http":{
+        "method":"POST",
+        "requestUri":"/projects",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateProjectRequest"},
+      "output":{"shape":"CreateProjectResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"TooManyTagsException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Creates a project: a workload boundary within the account that inference requests can be associated with.</p>"
+    },
     "CreatePromptRouter":{
       "name":"CreatePromptRouter",
       "http":{
@@ -409,6 +488,24 @@
         {"shape":"ThrottlingException"}
       ],
       "documentation":"<p>Creates dedicated throughput for a base or custom model with the model units and for the duration that you specify. For pricing details, see <a href=\"http://aws.amazon.com/bedrock/pricing/\">Amazon Bedrock Pricing</a>. For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html\">Provisioned Throughput</a> in the <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-service.html\">Amazon Bedrock User Guide</a>.</p>",
+      "idempotent":true
+    },
+    "DeleteAccountDataRetentionStorage":{
+      "name":"DeleteAccountDataRetentionStorage",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/v1/data_retention/storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteAccountDataRetentionStorageRequest"},
+      "output":{"shape":"DeleteAccountDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Deletes your account's retention storage configuration for a model provider. Deleting an absent configuration succeeds. You do not need to participate in the program to delete the configuration. You can delete it even if your account is ineligible or its eligibility is revoked.</p>",
       "idempotent":true
     },
     "DeleteAutomatedReasoningPolicy":{
@@ -649,6 +746,43 @@
       "documentation":"<p>Delete the invocation logging. </p>",
       "idempotent":true
     },
+    "DeleteOrganizationDataRetentionStorage":{
+      "name":"DeleteOrganizationDataRetentionStorage",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/v1/data_retention/organization-storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteOrganizationDataRetentionStorageRequest"},
+      "output":{"shape":"DeleteOrganizationDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Deletes the organization's retention storage configuration for a model provider. The caller must be the organization's management account or a delegated administrator. Deleting an absent configuration succeeds; no program participation is required to delete.</p>",
+      "idempotent":true
+    },
+    "DeleteProjectDataRetentionStorage":{
+      "name":"DeleteProjectDataRetentionStorage",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/v1/projects/{projectIdentifier}/data_retention/storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteProjectDataRetentionStorageRequest"},
+      "output":{"shape":"DeleteProjectDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Deletes a project's retention storage configuration for a model provider. Deleting an absent configuration on an active project succeeds. If the project does not exist or your account does not own it, the operation returns <code>ResourceNotFoundException</code>. For an archived project, the operation returns <code>ValidationException</code>. You can read the archived project's stored configuration until Amazon Bedrock purges the project. You do not need to participate in the program to delete the configuration.</p>",
+      "idempotent":true
+    },
     "DeletePromptRouter":{
       "name":"DeletePromptRouter",
       "http":{
@@ -743,6 +877,62 @@
         {"shape":"ThrottlingException"}
       ],
       "documentation":"<p>Exports the policy definition for an Automated Reasoning policy version. Returns the complete policy definition including rules, variables, and custom variable types in a structured format.</p>",
+      "readonly":true
+    },
+    "GetAccountDataRetention":{
+      "name":"GetAccountDataRetention",
+      "http":{
+        "method":"GET",
+        "requestUri":"/data-retention",
+        "responseCode":200
+      },
+      "input":{"shape":"GetAccountDataRetentionRequest"},
+      "output":{"shape":"GetAccountDataRetentionResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Returns the account-wide data retention mode for Amazon Bedrock.</p>",
+      "readonly":true
+    },
+    "GetAccountDataRetentionStorage":{
+      "name":"GetAccountDataRetentionStorage",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/data_retention/storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetAccountDataRetentionStorageRequest"},
+      "output":{"shape":"GetAccountDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Returns your account's stored retention storage configuration for a model provider. Amazon Bedrock determines whether the configuration applies when processing an inference request. Returns <code>ResourceNotFoundException</code> when no configuration exists.</p>",
+      "readonly":true
+    },
+    "GetAdvancedPromptOptimizationJob":{
+      "name":"GetAdvancedPromptOptimizationJob",
+      "http":{
+        "method":"GET",
+        "requestUri":"/advanced-prompt-optimization-jobs/{jobIdentifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetAdvancedPromptOptimizationJobRequest"},
+      "output":{"shape":"GetAdvancedPromptOptimizationJobResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Gets information about an advanced prompt optimization job.</p>",
       "readonly":true
     },
     "GetAutomatedReasoningPolicy":{
@@ -1142,6 +1332,63 @@
       "documentation":"<p>Get the current configuration values for model invocation logging.</p>",
       "readonly":true
     },
+    "GetOrganizationDataRetentionStorage":{
+      "name":"GetOrganizationDataRetentionStorage",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/data_retention/organization-storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetOrganizationDataRetentionStorageRequest"},
+      "output":{"shape":"GetOrganizationDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Returns the organization's retention storage configuration for a model provider. The caller must be the organization's management account or a delegated administrator. Returns ResourceNotFoundException when no configuration exists.</p>",
+      "readonly":true
+    },
+    "GetProject":{
+      "name":"GetProject",
+      "http":{
+        "method":"GET",
+        "requestUri":"/projects/{projectIdentifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetProjectRequest"},
+      "output":{"shape":"GetProjectResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Retrieves a project.</p>",
+      "readonly":true
+    },
+    "GetProjectDataRetentionStorage":{
+      "name":"GetProjectDataRetentionStorage",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/projects/{projectIdentifier}/data_retention/storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetProjectDataRetentionStorageRequest"},
+      "output":{"shape":"GetProjectDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Returns a project's retention storage configuration for a model provider. Returns ResourceNotFoundException when the project does not exist, is not owned by the calling account, or has no configuration.</p>",
+      "readonly":true
+    },
     "GetPromptRouter":{
       "name":"GetPromptRouter",
       "http":{
@@ -1199,6 +1446,82 @@
       "documentation":"<p>Gets the resource policy document for a Bedrock resource</p>",
       "readonly":true
     },
+    "GetTrustedAccessProgram":{
+      "name":"GetTrustedAccessProgram",
+      "http":{
+        "method":"GET",
+        "requestUri":"/trusted-access-programs/{programIdentifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetTrustedAccessProgramRequest"},
+      "output":{"shape":"GetTrustedAccessProgramResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Gets trusted access program details and resolves participation for your account and its current organization. If you specify a project, Amazon Bedrock resolves participation for the project, including inheritance from the account and organization. Archived projects remain readable until they expire. Returns the same flat summary as a ListTrustedAccessPrograms item. An absent or invisible program returns ResourceNotFoundException.</p>",
+      "readonly":true
+    },
+    "GetTrustedAccessProgramAccountEnrollment":{
+      "name":"GetTrustedAccessProgramAccountEnrollment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/account-enrollment",
+        "responseCode":200
+      },
+      "input":{"shape":"GetTrustedAccessProgramAccountEnrollmentRequest"},
+      "output":{"shape":"GetTrustedAccessProgramAccountEnrollmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Gets the calling account's stored enrollment setting for a trusted access program. The account is derived from the authenticated caller. Use GetTrustedAccessProgram to retrieve the resolved participation status, including organization inheritance. If no enrollment is stored, returns inherit without timestamps.</p>",
+      "readonly":true
+    },
+    "GetTrustedAccessProgramOrganizationEnrollment":{
+      "name":"GetTrustedAccessProgramOrganizationEnrollment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/organization-enrollment",
+        "responseCode":200
+      },
+      "input":{"shape":"GetTrustedAccessProgramOrganizationEnrollmentRequest"},
+      "output":{"shape":"GetTrustedAccessProgramOrganizationEnrollmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Gets the current organization's stored enrollment setting for a trusted access program. The organization and payer account are derived from the authenticated context. Requires operation permission and management-account or Bedrock-specific delegated-administrator authority. The setting can differ from the caller's resolved status returned by GetTrustedAccessProgram. If no enrollment is stored, returns inherit without timestamps.</p>",
+      "readonly":true
+    },
+    "GetTrustedAccessProgramProjectEnrollment":{
+      "name":"GetTrustedAccessProgramProjectEnrollment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/project-enrollment/{projectIdentifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetTrustedAccessProgramProjectEnrollmentRequest"},
+      "output":{"shape":"GetTrustedAccessProgramProjectEnrollmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Gets a named project's stored enrollment setting for a trusted access program. The project must exist in this Region and be owned by the calling account. Archived projects remain readable until they expire. Use GetTrustedAccessProgram with projectIdentifier to retrieve resolved participation, including account and organization inheritance. If no enrollment is stored, returns inherit without timestamps.</p>",
+      "readonly":true
+    },
     "GetUseCaseForModelAccess":{
       "name":"GetUseCaseForModelAccess",
       "http":{
@@ -1215,6 +1538,24 @@
         {"shape":"ThrottlingException"}
       ],
       "documentation":"<p>Get usecase for model access.</p>",
+      "readonly":true
+    },
+    "ListAdvancedPromptOptimizationJobs":{
+      "name":"ListAdvancedPromptOptimizationJobs",
+      "http":{
+        "method":"GET",
+        "requestUri":"/advanced-prompt-optimization-jobs",
+        "responseCode":200
+      },
+      "input":{"shape":"ListAdvancedPromptOptimizationJobsRequest"},
+      "output":{"shape":"ListAdvancedPromptOptimizationJobsResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the advanced prompt optimization jobs in your account.</p>",
       "readonly":true
     },
     "ListAutomatedReasoningPolicies":{
@@ -1551,6 +1892,24 @@
       "documentation":"<p>Lists all batch inference jobs in the account. For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference-view.html\">View details about a batch inference job</a>.</p>",
       "readonly":true
     },
+    "ListProjects":{
+      "name":"ListProjects",
+      "http":{
+        "method":"GET",
+        "requestUri":"/projects",
+        "responseCode":200
+      },
+      "input":{"shape":"ListProjectsRequest"},
+      "output":{"shape":"ListProjectsResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the account's projects. Results are paginated: when the response includes <code>nextToken</code>, pass it in the next request to fetch the following page. Page size is 1-100, default 20. By default every project is returned regardless of status; set <code>statusFilter</code> to list only active or only archived projects.</p>",
+      "readonly":true
+    },
     "ListPromptRouters":{
       "name":"ListPromptRouters",
       "http":{
@@ -1605,6 +1964,62 @@
       ],
       "documentation":"<p>List the tags associated with the specified resource.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-service.html\">Tagging resources</a> in the <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-service.html\">Amazon Bedrock User Guide</a>.</p>"
     },
+    "ListTrustedAccessPrograms":{
+      "name":"ListTrustedAccessPrograms",
+      "http":{
+        "method":"GET",
+        "requestUri":"/trusted-access-programs",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTrustedAccessProgramsRequest"},
+      "output":{"shape":"ListTrustedAccessProgramsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists all trusted access programs visible to your account, ordered by program ID. Amazon Bedrock resolves participation for your account and its current organization. If you specify a project, Amazon Bedrock resolves participation for the project, including inheritance from the account and organization. Archived projects remain readable until they expire. Amazon Bedrock returns all visible programs in one response.</p>",
+      "readonly":true
+    },
+    "PutAccountDataRetention":{
+      "name":"PutAccountDataRetention",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/data-retention",
+        "responseCode":200
+      },
+      "input":{"shape":"PutAccountDataRetentionRequest"},
+      "output":{"shape":"PutAccountDataRetentionResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Sets the account-wide data retention mode for Amazon Bedrock.</p>",
+      "idempotent":true
+    },
+    "PutAccountDataRetentionStorage":{
+      "name":"PutAccountDataRetentionStorage",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/data_retention/storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"PutAccountDataRetentionStorageRequest"},
+      "output":{"shape":"PutAccountDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Creates or replaces the calling account's retention storage record for a model provider. Amazon Bedrock identifies the account from your authenticated request. Requires resolved trusted access eligibility for a storage-capable program of the provider at a covering scope; otherwise returns ConflictException. Writes replace the whole record; the last write wins.</p> <p>For <code>customer_managed</code> destinations, Amazon Bedrock validates the caller's and service's access to the bucket and key before saving the configuration. The bucket and key must be in the AWS Region where you register the configuration. Validation failures reject the write.</p>",
+      "idempotent":true
+    },
     "PutEnforcedGuardrailConfiguration":{
       "name":"PutEnforcedGuardrailConfiguration",
       "http":{
@@ -1643,6 +2058,45 @@
       "documentation":"<p>Set the configuration values for model invocation logging.</p>",
       "idempotent":true
     },
+    "PutOrganizationDataRetentionStorage":{
+      "name":"PutOrganizationDataRetentionStorage",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/data_retention/organization-storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"PutOrganizationDataRetentionStorageRequest"},
+      "output":{"shape":"PutOrganizationDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Creates or replaces the organization's retention storage record for a model provider. The organization is resolved from the authenticated caller's management context; the caller must be the organization's management account or a delegated administrator. Requires resolved organization-scope trusted access eligibility for a storage-capable program of the provider; otherwise returns ConflictException. Writes replace the whole record; the last write wins.</p> <p>For <code>customer_managed</code> destinations, Amazon Bedrock validates the caller's and service's access to the bucket and key before saving the configuration. The bucket and key must be in the AWS Region where you register the configuration. Validation failures reject the write.</p>",
+      "idempotent":true
+    },
+    "PutProjectDataRetentionStorage":{
+      "name":"PutProjectDataRetentionStorage",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/projects/{projectIdentifier}/data_retention/storage/{modelProvider}",
+        "responseCode":200
+      },
+      "input":{"shape":"PutProjectDataRetentionStorageRequest"},
+      "output":{"shape":"PutProjectDataRetentionStorageResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Creates or replaces a project's retention storage record for a model provider. The project must be active in this AWS Region and owned by the calling account. A missing or unowned project returns <code>ResourceNotFoundException</code>; an archived project returns <code>ValidationException</code>.</p> <p>Requires applicable project, account, or organization approval for a storage-capable trusted access program of the provider, with no applicable revocation. Otherwise, the operation returns <code>ConflictException</code>. Enrollment is not required to save the configuration.</p> <p>The request replaces the complete stored configuration. The last successful write wins.</p> <p>For <code>customer_managed</code> destinations, Amazon Bedrock validates the caller's and service's access to the bucket and key before saving the configuration. The bucket and key must be in the AWS Region where you register the configuration. Validation failures reject the write.</p>",
+      "idempotent":true
+    },
     "PutResourcePolicy":{
       "name":"PutResourcePolicy",
       "http":{
@@ -1660,6 +2114,66 @@
         {"shape":"ThrottlingException"}
       ],
       "documentation":"<p>Adds a resource policy for a Bedrock resource.</p>",
+      "idempotent":true
+    },
+    "PutTrustedAccessProgramAccountEnrollment":{
+      "name":"PutTrustedAccessProgramAccountEnrollment",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/account-enrollment",
+        "responseCode":200
+      },
+      "input":{"shape":"PutTrustedAccessProgramAccountEnrollmentRequest"},
+      "output":{"shape":"PutTrustedAccessProgramAccountEnrollmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Sets your account's enrollment preference for a trusted access program. Amazon Bedrock identifies the account from your authenticated request. To enable enrollment, your account needs applicable approval and no applicable revocation, including when you repeat an enabled setting. Otherwise, Amazon Bedrock returns <code>ConflictException</code> and preserves the stored setting. With the required permissions, you can set <code>disabled</code> or <code>inherit</code> even if your account is ineligible or its eligibility is revoked.</p>",
+      "idempotent":true
+    },
+    "PutTrustedAccessProgramOrganizationEnrollment":{
+      "name":"PutTrustedAccessProgramOrganizationEnrollment",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/organization-enrollment",
+        "responseCode":200
+      },
+      "input":{"shape":"PutTrustedAccessProgramOrganizationEnrollmentRequest"},
+      "output":{"shape":"PutTrustedAccessProgramOrganizationEnrollmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Sets the current organization's enrollment preference for a trusted access program. The organization and payer account are derived from the authenticated context. Every write requires operation permission and management-account or Bedrock-specific delegated-administrator authority. Enabling requires approval and no revocation for the organization, including when repeating an enabled setting; otherwise returns ConflictException and preserves the stored setting. Account approval alone is insufficient. If you have the required permissions, you can set the enrollment preference to <code>disabled</code> or <code>inherit</code> even if your organization is ineligible or its eligibility is revoked.</p>",
+      "idempotent":true
+    },
+    "PutTrustedAccessProgramProjectEnrollment":{
+      "name":"PutTrustedAccessProgramProjectEnrollment",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/project-enrollment/{projectIdentifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"PutTrustedAccessProgramProjectEnrollmentRequest"},
+      "output":{"shape":"PutTrustedAccessProgramProjectEnrollmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Sets a named project's enrollment preference for a trusted access program. The project must be active in this Region and owned by the calling account. Enabling requires applicable project, account, or organization approval and no applicable revocation, including when repeating an enabled setting; otherwise returns ConflictException and preserves the stored setting. Authorized disable and inherit writes are allowed while ineligible or revoked. Archived projects reject all writes with ValidationException.</p>",
       "idempotent":true
     },
     "PutUseCaseForModelAccess":{
@@ -1737,6 +2251,79 @@
         {"shape":"ThrottlingException"}
       ],
       "documentation":"<p>Initiates a test workflow to validate Automated Reasoning policy tests. The workflow executes the specified tests against the policy and generates validation results.</p>"
+    },
+    "StartTrustedAccessProgramAccountApplication":{
+      "name":"StartTrustedAccessProgramAccountApplication",
+      "http":{
+        "method":"POST",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/account-application",
+        "responseCode":200
+      },
+      "input":{"shape":"StartTrustedAccessProgramAccountApplicationRequest"},
+      "output":{"shape":"StartTrustedAccessProgramAccountApplicationResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Prepare a provider application handoff for the calling account. This does not submit an application, grant eligibility, or change enrollment. Programs without self-service applications return ValidationException with guidance to contact the AWS account team. Repeated calls can issue fresh tokens. Successful responses use Cache-Control: no-store.</p>"
+    },
+    "StartTrustedAccessProgramOrganizationApplication":{
+      "name":"StartTrustedAccessProgramOrganizationApplication",
+      "http":{
+        "method":"POST",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/organization-application",
+        "responseCode":200
+      },
+      "input":{"shape":"StartTrustedAccessProgramOrganizationApplicationRequest"},
+      "output":{"shape":"StartTrustedAccessProgramOrganizationApplicationResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Prepare a provider application handoff for the calling account's current organization. Requires operation permission and management-account or Bedrock-specific delegated-administrator authority. This does not submit an application, grant eligibility, or change enrollment. Programs without self-service applications return ValidationException with guidance to contact the AWS account team. Repeated calls can issue fresh tokens. Successful responses use Cache-Control: no-store.</p>"
+    },
+    "StartTrustedAccessProgramProjectApplication":{
+      "name":"StartTrustedAccessProgramProjectApplication",
+      "http":{
+        "method":"POST",
+        "requestUri":"/trusted-access-programs/{programIdentifier}/project-application/{projectIdentifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"StartTrustedAccessProgramProjectApplicationRequest"},
+      "output":{"shape":"StartTrustedAccessProgramProjectApplicationResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Prepare a provider application handoff for a named project. The project must be active in this Region and owned by the calling account. Archived projects return ValidationException. This does not submit an application, grant eligibility, or change enrollment. Programs without self-service applications return ValidationException with guidance to contact the AWS account team. Repeated calls can issue fresh tokens. Successful responses use Cache-Control: no-store.</p>"
+    },
+    "StopAdvancedPromptOptimizationJob":{
+      "name":"StopAdvancedPromptOptimizationJob",
+      "http":{
+        "method":"POST",
+        "requestUri":"/advanced-prompt-optimization-jobs/{jobIdentifier}/stop",
+        "responseCode":200
+      },
+      "input":{"shape":"StopAdvancedPromptOptimizationJobRequest"},
+      "output":{"shape":"StopAdvancedPromptOptimizationJobResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Stops an advanced prompt optimization job that is in progress.</p>"
     },
     "StopEvaluationJob":{
       "name":"StopEvaluationJob",
@@ -1954,6 +2541,25 @@
       ],
       "documentation":"<p>Updates the configuration of an existing endpoint for a model from Amazon Bedrock Marketplace.</p>"
     },
+    "UpdateProject":{
+      "name":"UpdateProject",
+      "http":{
+        "method":"POST",
+        "requestUri":"/projects/{projectIdentifier}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateProjectRequest"},
+      "output":{"shape":"UpdateProjectResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Updates one mutable project field per call: exactly one of <code>name</code> or <code>dataRetention</code> must be set. The default project and archived projects cannot be updated.</p>"
+    },
     "UpdateProvisionedModelThroughput":{
       "name":"UpdateProvisionedModelThroughput",
       "http":{
@@ -2105,6 +2711,118 @@
       "members":{},
       "document":true
     },
+    "AdvancedPromptOptimizationInputConfig":{
+      "type":"structure",
+      "required":["s3Uri"],
+      "members":{
+        "s3Uri":{
+          "shape":"S3Uri",
+          "documentation":"<p>The S3 URI of the JSONL input file containing prompt templates and evaluation samples.</p>"
+        }
+      },
+      "documentation":"<p>Contains the input data configuration for an advanced prompt optimization job.</p>"
+    },
+    "AdvancedPromptOptimizationJobArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an advanced prompt optimization job.</p>",
+      "max":1011,
+      "min":0,
+      "pattern":"arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:[0-9]{12}:advanced-prompt-optimization-job/[a-z0-9]{12}"
+    },
+    "AdvancedPromptOptimizationJobDescription":{
+      "type":"string",
+      "documentation":"<p>The description of an advanced prompt optimization job.</p>",
+      "max":500,
+      "min":1
+    },
+    "AdvancedPromptOptimizationJobIdentifier":{
+      "type":"string",
+      "documentation":"<p>The ARN or ID of an advanced prompt optimization job.</p>",
+      "max":1011,
+      "min":0,
+      "pattern":"((arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:[0-9]{12}:advanced-prompt-optimization-job/)?[a-z0-9]{12})"
+    },
+    "AdvancedPromptOptimizationJobIdentifiers":{
+      "type":"list",
+      "member":{"shape":"AdvancedPromptOptimizationJobIdentifier"},
+      "documentation":"<p>A list of advanced prompt optimization job identifiers.</p>",
+      "max":25,
+      "min":1
+    },
+    "AdvancedPromptOptimizationJobName":{
+      "type":"string",
+      "documentation":"<p>The name of an advanced prompt optimization job.</p>",
+      "max":100,
+      "min":1,
+      "pattern":"[a-zA-Z0-9][a-zA-Z0-9.+-]*"
+    },
+    "AdvancedPromptOptimizationJobStatus":{
+      "type":"string",
+      "documentation":"<p>The status of an advanced prompt optimization job.</p>",
+      "enum":[
+        "InProgress",
+        "Completed",
+        "Failed",
+        "PartiallyCompleted",
+        "Stopping",
+        "Stopped",
+        "Deleting"
+      ]
+    },
+    "AdvancedPromptOptimizationJobSummaries":{
+      "type":"list",
+      "member":{"shape":"AdvancedPromptOptimizationJobSummary"},
+      "documentation":"<p>A list of advanced prompt optimization job summaries.</p>"
+    },
+    "AdvancedPromptOptimizationJobSummary":{
+      "type":"structure",
+      "required":[
+        "jobArn",
+        "jobName",
+        "jobStatus",
+        "creationTime"
+      ],
+      "members":{
+        "jobArn":{
+          "shape":"AdvancedPromptOptimizationJobArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the job.</p>"
+        },
+        "jobName":{
+          "shape":"AdvancedPromptOptimizationJobName",
+          "documentation":"<p>The name of the job.</p>"
+        },
+        "jobStatus":{
+          "shape":"AdvancedPromptOptimizationJobStatus",
+          "documentation":"<p>The status of the job.</p>"
+        },
+        "creationTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at which the job was created.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at which the job was last modified.</p>"
+        }
+      },
+      "documentation":"<p>Contains a summary of an advanced prompt optimization job.</p>"
+    },
+    "AdvancedPromptOptimizationModelIdentifier":{
+      "type":"string",
+      "max":2048,
+      "min":0,
+      "pattern":"(([a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([a-z0-9-]{1,63}[.]){0,2}[a-z0-9-]{1,63}([:][a-z0-9-]{1,63}){0,2}(/[a-z0-9]{12}|))|(arn:aws(|-us-gov|-cn|-iso|-iso-b|-iso-f):bedrock:[a-z0-9-]{1,20}:[0-9]{12}:application-inference-profile/[a-zA-Z0-9-:.]+)|(arn:aws(|-us-gov|-cn|-iso|-iso-b|-iso-f):bedrock:[a-z0-9-]{1,20}:([0-9]{12})?:inference-profile/[a-zA-Z0-9-:.]+)|(arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}::foundation-model/[a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([.:]?[a-z0-9-]{1,63})))"
+    },
+    "AdvancedPromptOptimizationOutputConfig":{
+      "type":"structure",
+      "required":["s3Uri"],
+      "members":{
+        "s3Uri":{
+          "shape":"S3UriFolder",
+          "documentation":"<p>The S3 URI prefix where the optimization results will be written.</p>"
+        }
+      },
+      "documentation":"<p>Contains the output data configuration for an advanced prompt optimization job.</p>"
+    },
     "AgreementAvailability":{
       "type":"structure",
       "required":["status"],
@@ -2135,6 +2853,61 @@
         "ModelEvaluation",
         "RagEvaluation"
       ]
+    },
+    "ArchiveProjectRequest":{
+      "type":"structure",
+      "required":["projectIdentifier"],
+      "members":{
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The id or ARN of the project to archive.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the project to archive.</p>"
+    },
+    "ArchiveProjectResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "name",
+        "status",
+        "createdAt",
+        "dataRetention"
+      ],
+      "members":{
+        "id":{
+          "shape":"ProjectResourceId",
+          "documentation":"<p>The project ID. The account's default project uses <code>default</code>; a named project's generated ID starts with <code>proj_</code>.</p>"
+        },
+        "arn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the project.</p>"
+        },
+        "name":{
+          "shape":"ProjectName",
+          "documentation":"<p>The project's display name. Project names do not have to be unique.</p>"
+        },
+        "status":{
+          "shape":"ProjectStatus",
+          "documentation":"<p>The project's lifecycle status.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was created.</p>"
+        },
+        "archivedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was archived.</p>"
+        },
+        "dataRetention":{
+          "shape":"ProjectDataRetention",
+          "documentation":"<p>The project's data retention setting. A mode of <code>inherit</code> defers to the account setting or model default.</p>"
+        }
+      },
+      "documentation":"<p>The project after the archive operation.</p>"
     },
     "Arn":{
       "type":"string",
@@ -2855,6 +3628,12 @@
       "min":0,
       "sensitive":true
     },
+    "AutomatedReasoningPolicyBuildFeedback":{
+      "type":"string",
+      "max":4000,
+      "min":0,
+      "sensitive":true
+    },
     "AutomatedReasoningPolicyBuildLog":{
       "type":"structure",
       "required":["entries"],
@@ -3190,7 +3969,9 @@
         "REFINE_POLICY",
         "IMPORT_POLICY",
         "GENERATE_FIDELITY_REPORT",
-        "GENERATE_POLICY_SCENARIOS"
+        "GENERATE_POLICY_SCENARIOS",
+        "RESOLVE_POLICY_AMBIGUITIES",
+        "ITERATIVELY_REFINE_POLICY"
       ]
     },
     "AutomatedReasoningPolicyConflictedRuleIdList":{
@@ -3387,7 +4168,7 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"[A-Za-z][A-Za-z0-9_]*",
+      "pattern":"\\p{L}[\\p{L}\\p{M}0-9_]*( [\\p{L}\\p{M}0-9_]+)*",
       "sensitive":true
     },
     "AutomatedReasoningPolicyDefinitionTypeNameList":{
@@ -3428,7 +4209,7 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"[A-Za-z][A-Za-z0-9_]*"
+      "pattern":"\\p{L}[\\p{L}\\p{M}0-9_]*( [\\p{L}\\p{M}0-9_]+)*"
     },
     "AutomatedReasoningPolicyDefinitionTypeValuePair":{
       "type":"structure",
@@ -3494,7 +4275,7 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"[A-Za-z][A-Za-z0-9_]*",
+      "pattern":"\\p{L}[\\p{L}\\p{M}0-9_]*( [\\p{L}\\p{M}0-9_]+)*",
       "sensitive":true
     },
     "AutomatedReasoningPolicyDefinitionVariableNameList":{
@@ -3737,6 +4518,27 @@
         }
       },
       "documentation":"<p>An annotation for processing and incorporating new content into an Automated Reasoning policy.</p>"
+    },
+    "AutomatedReasoningPolicyIterativeRefinementContent":{
+      "type":"structure",
+      "required":["documents"],
+      "members":{
+        "documents":{
+          "shape":"AutomatedReasoningPolicyIterativeRefinementDocumentList",
+          "documentation":"<p>Source documents used for iterative policy refinement. These documents provide context for refining the policy definition.</p>"
+        },
+        "feedback":{
+          "shape":"AutomatedReasoningPolicyBuildFeedback",
+          "documentation":"<p>Optional feedback to guide the iterative refinement workflow. Provide specific instructions or constraints for policy refinement.</p>"
+        }
+      },
+      "documentation":"<p>Configuration for an iterative policy refinement workflow, including source documents to process and optional feedback to guide the refinement.</p>"
+    },
+    "AutomatedReasoningPolicyIterativeRefinementDocumentList":{
+      "type":"list",
+      "member":{"shape":"AutomatedReasoningPolicyBuildWorkflowDocument"},
+      "max":5,
+      "min":1
     },
     "AutomatedReasoningPolicyJustificationList":{
       "type":"list",
@@ -4421,6 +5223,10 @@
         "generateFidelityReportContent":{
           "shape":"AutomatedReasoningPolicyGenerateFidelityReportContent",
           "documentation":"<p>The content configuration for generating a fidelity report workflow. This can include source documents to analyze or an existing fidelity report to update with a new policy definition.</p>"
+        },
+        "iterativeRefinementContent":{
+          "shape":"AutomatedReasoningPolicyIterativeRefinementContent",
+          "documentation":"<p>Content configuration to start an iterative policy refinement workflow that uses generative AI to automatically make changes to the policy based on test results and the optional feedback provided.</p>"
         }
       },
       "documentation":"<p>Defines the content and configuration for different types of policy build workflows.</p>",
@@ -4431,6 +5237,89 @@
       "max":2048,
       "min":1,
       "pattern":"(arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:(([0-9]{12}:custom-model/([a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([.]?[a-z0-9-]{1,63})([:][a-z0-9-]{1,63}){0,2})/[a-z0-9]{12})|(:foundation-model/[a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([:][a-z0-9-]{1,63}){0,2})))|([a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([.]?[a-z0-9-]{1,63})([:][a-z0-9-]{1,63}){0,2})|(([0-9a-zA-Z][_-]?)+)"
+    },
+    "BatchDeleteAdvancedPromptOptimizationJobError":{
+      "type":"structure",
+      "required":[
+        "jobIdentifier",
+        "code"
+      ],
+      "members":{
+        "jobIdentifier":{
+          "shape":"AdvancedPromptOptimizationJobIdentifier",
+          "documentation":"<p>The identifier of the job that could not be deleted.</p>"
+        },
+        "code":{
+          "shape":"String",
+          "documentation":"<p>The error code for the deletion failure.</p>"
+        },
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A message describing the error.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about an error that occurred when deleting an advanced prompt optimization job.</p>"
+    },
+    "BatchDeleteAdvancedPromptOptimizationJobErrors":{
+      "type":"list",
+      "member":{"shape":"BatchDeleteAdvancedPromptOptimizationJobError"},
+      "documentation":"<p>A list of errors from a batch delete operation on advanced prompt optimization jobs.</p>",
+      "max":25,
+      "min":0
+    },
+    "BatchDeleteAdvancedPromptOptimizationJobItem":{
+      "type":"structure",
+      "required":[
+        "jobIdentifier",
+        "jobStatus"
+      ],
+      "members":{
+        "jobIdentifier":{
+          "shape":"AdvancedPromptOptimizationJobIdentifier",
+          "documentation":"<p>The identifier of the deleted job.</p>"
+        },
+        "jobStatus":{
+          "shape":"AdvancedPromptOptimizationJobStatus",
+          "documentation":"<p>The status of the deleted job.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a successfully deleted advanced prompt optimization job.</p>"
+    },
+    "BatchDeleteAdvancedPromptOptimizationJobItems":{
+      "type":"list",
+      "member":{"shape":"BatchDeleteAdvancedPromptOptimizationJobItem"},
+      "documentation":"<p>A list of successfully deleted advanced prompt optimization jobs.</p>",
+      "max":25,
+      "min":0
+    },
+    "BatchDeleteAdvancedPromptOptimizationJobRequest":{
+      "type":"structure",
+      "required":["jobIdentifiers"],
+      "members":{
+        "jobIdentifiers":{
+          "shape":"AdvancedPromptOptimizationJobIdentifiers",
+          "documentation":"<p>A list of advanced prompt optimization job identifiers (ARNs or IDs) to delete.</p>"
+        }
+      },
+      "documentation":"<p>Batch Delete Advanced Prompt Optimization Jobs Request</p>"
+    },
+    "BatchDeleteAdvancedPromptOptimizationJobResponse":{
+      "type":"structure",
+      "required":[
+        "errors",
+        "advancedPromptOptimizationJobs"
+      ],
+      "members":{
+        "errors":{
+          "shape":"BatchDeleteAdvancedPromptOptimizationJobErrors",
+          "documentation":"<p>A list of errors encountered during batch deletion.</p>"
+        },
+        "advancedPromptOptimizationJobs":{
+          "shape":"BatchDeleteAdvancedPromptOptimizationJobItems",
+          "documentation":"<p>A list of successfully deleted advanced prompt optimization jobs.</p>"
+        }
+      },
+      "documentation":"<p>Batch Delete Advanced Prompt Optimization Jobs Response</p>"
     },
     "BatchDeleteEvaluationJobError":{
       "type":"structure",
@@ -4661,6 +5550,62 @@
     "ContentType":{
       "type":"string",
       "pattern":".*[a-z]{1,20}/.{1,20}.*"
+    },
+    "CreateAdvancedPromptOptimizationJobRequest":{
+      "type":"structure",
+      "required":[
+        "jobName",
+        "inputConfig",
+        "outputConfig",
+        "modelConfigurations"
+      ],
+      "members":{
+        "jobName":{
+          "shape":"AdvancedPromptOptimizationJobName",
+          "documentation":"<p>A name for the advanced prompt optimization job.</p>"
+        },
+        "jobDescription":{
+          "shape":"AdvancedPromptOptimizationJobDescription",
+          "documentation":"<p>A description of the advanced prompt optimization job.</p>"
+        },
+        "clientToken":{
+          "shape":"IdempotencyToken",
+          "documentation":"<p>A unique, case-sensitive identifier to ensure that the API request completes no more than one time. If this token matches a previous request, Amazon Bedrock ignores the request but does not return an error.</p>",
+          "idempotencyToken":true
+        },
+        "inputConfig":{
+          "shape":"AdvancedPromptOptimizationInputConfig",
+          "documentation":"<p>Specifies the S3 location of your JSONL input file containing prompt templates and evaluation samples.</p>"
+        },
+        "outputConfig":{
+          "shape":"AdvancedPromptOptimizationOutputConfig",
+          "documentation":"<p>Specifies the S3 location where optimization results will be stored.</p>"
+        },
+        "encryptionKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the KMS key used for encrypting the output data. If not specified, the output is encrypted with an Amazon-owned KMS key.</p>"
+        },
+        "tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to associate with the advanced prompt optimization job.</p>"
+        },
+        "modelConfigurations":{
+          "shape":"ModelConfigurations",
+          "documentation":"<p>A list of model configurations specifying the target models for prompt optimization. You can specify up to 5 models.</p>"
+        }
+      },
+      "documentation":"<p>Create Advanced Prompt Optimization Job Request</p>"
+    },
+    "CreateAdvancedPromptOptimizationJobResponse":{
+      "type":"structure",
+      "required":["jobArn"],
+      "members":{
+        "jobArn":{
+          "shape":"AdvancedPromptOptimizationJobArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the created advanced prompt optimization job.</p>"
+        }
+      },
+      "documentation":"<p>Create Advanced Prompt Optimization Job Response</p>"
     },
     "CreateAutomatedReasoningPolicyRequest":{
       "type":"structure",
@@ -4893,10 +5838,7 @@
     },
     "CreateCustomModelRequest":{
       "type":"structure",
-      "required":[
-        "modelName",
-        "modelSourceConfig"
-      ],
+      "required":["modelName"],
       "members":{
         "modelName":{
           "shape":"CustomModelName",
@@ -4906,13 +5848,17 @@
           "shape":"ModelDataSource",
           "documentation":"<p>The data source for the model. The Amazon S3 URI in the model source must be for the Amazon-managed Amazon S3 bucket containing your model artifacts.</p>"
         },
+        "customModelDataSource":{
+          "shape":"CustomModelDataSource",
+          "documentation":"<p>The data source for the custom model. Use this field to specify a SageMaker AI model package ARN as the source for your custom model. Amazon Bedrock resolves the model package to retrieve the model artifacts.</p> <p>You can specify either <code>customModelDataSource</code> or <code>modelSourceConfig</code>, but not both.</p>"
+        },
         "modelKmsKeyArn":{
           "shape":"KmsKeyArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the customer managed KMS key to encrypt the custom model. If you don't provide a KMS key, Amazon Bedrock uses an Amazon Web Services-managed KMS key to encrypt the model. </p> <p>If you provide a customer managed KMS key, your Amazon Bedrock service role must have permissions to use it. For more information see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/encryption-import-model.html\">Encryption of imported models</a>. </p>"
         },
         "roleArn":{
           "shape":"RoleArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of an IAM service role that Amazon Bedrock assumes to perform tasks on your behalf. This role must have permissions to access the Amazon S3 bucket containing your model artifacts and the KMS key (if specified). For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/model-import-iam-role.html\">Setting up an IAM service role for importing models</a> in the Amazon Bedrock User Guide.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of an IAM service role that Amazon Bedrock assumes to perform tasks on your behalf. This role must have permissions to access the Amazon S3 bucket containing your model artifacts and the KMS key (if specified). For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/model-import-iam-role.html\">Setting up an IAM service role for importing models</a> in the Amazon Bedrock User Guide.</p> <p>This field is required when you use <code>modelSourceConfig</code> with an Amazon S3 data source. It is not required when you use <code>customModelDataSource</code> with a model package ARN, because Amazon Bedrock uses its own credentials to access the model artifacts.</p>"
         },
         "modelTags":{
           "shape":"TagList",
@@ -5490,6 +6436,67 @@
         }
       }
     },
+    "CreateProjectRequest":{
+      "type":"structure",
+      "required":["name"],
+      "members":{
+        "name":{
+          "shape":"ProjectName",
+          "documentation":"<p>The display name for the project. Project names do not have to be unique.</p>"
+        },
+        "tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to associate with the project.</p>"
+        },
+        "dataRetention":{
+          "shape":"ProjectDataRetention",
+          "documentation":"<p>The project's data-retention mode. If you omit this field, Amazon Bedrock sets the mode to <code>inherit</code>. The project then uses the account setting or the model default.</p>"
+        }
+      },
+      "documentation":"<p>The display name, optional tags, and optional data retention setting for the new project.</p>"
+    },
+    "CreateProjectResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "name",
+        "status",
+        "createdAt",
+        "dataRetention"
+      ],
+      "members":{
+        "id":{
+          "shape":"ProjectResourceId",
+          "documentation":"<p>The project ID. The account's default project uses <code>default</code>; a named project's generated ID starts with <code>proj_</code>.</p>"
+        },
+        "arn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the project.</p>"
+        },
+        "name":{
+          "shape":"ProjectName",
+          "documentation":"<p>The project's display name. Project names do not have to be unique.</p>"
+        },
+        "status":{
+          "shape":"ProjectStatus",
+          "documentation":"<p>The project's lifecycle status.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was created.</p>"
+        },
+        "archivedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was archived.</p>"
+        },
+        "dataRetention":{
+          "shape":"ProjectDataRetention",
+          "documentation":"<p>The project's data retention setting. A mode of <code>inherit</code> defers to the account setting or model default.</p>"
+        }
+      },
+      "documentation":"<p>The newly created project.</p>"
+    },
     "CreatePromptRouterRequest":{
       "type":"structure",
       "required":[
@@ -5645,6 +6652,17 @@
       "max":1011,
       "min":20,
       "pattern":"arn:aws(|-us-gov|-cn|-iso|-iso-b):bedrock:[a-z0-9-]{1,20}:[0-9]{12}:custom-model/(imported|[a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([a-z0-9-]{1,63}[.]){0,2}[a-z0-9-]{1,63}([:][a-z0-9-]{1,63}){0,2})/[a-z0-9]{12}"
+    },
+    "CustomModelDataSource":{
+      "type":"structure",
+      "members":{
+        "modelPackageArnDataSource":{
+          "shape":"ModelPackageArnDataSource",
+          "documentation":"<p>A SageMaker AI model package ARN as the data source for the custom model. When you specify a model package ARN, Amazon Bedrock resolves the model package to retrieve the model artifacts.</p>"
+        }
+      },
+      "documentation":"<p>The data source for a custom model. This is a union type that supports the following member:</p> <ul> <li> <p> <code>modelPackageArnDataSource</code> — Specifies a SageMaker AI model package as the data source.</p> </li> </ul>",
+      "union":true
     },
     "CustomModelDeploymentArn":{
       "type":"string",
@@ -5858,6 +6876,99 @@
         }
       },
       "documentation":"<p>For a Distillation job, the status details for the data processing sub-task of the job.</p>"
+    },
+    "DataRetentionMode":{
+      "type":"string",
+      "documentation":"<p>The data retention mode for the account. Valid values are:</p> <ul> <li> <p> <code>default</code> – The standard data handling for the model applies.</p> </li> <li> <p> <code>none</code> – Zero data retention.</p> </li> <li> <p> <code>aws_review</code> – Amazon Web Services may review the request data. The data is not shared with the model provider. A model must support this mode to be invoked under it.</p> </li> <li> <p> <code>provider_data_share</code> – Data may be shared with the model provider.</p> </li> <li> <p> <code>inherit</code> – No data retention mode is set at this scope.</p> </li> </ul>",
+      "enum":[
+        "default",
+        "none",
+        "aws_review",
+        "provider_data_share",
+        "inherit"
+      ]
+    },
+    "DataRetentionStorageBucketArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 bucket for retained data.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws(-[^:]+)?:s3:::[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"
+    },
+    "DataRetentionStorageConfiguration":{
+      "type":"structure",
+      "required":[
+        "kmsKeyArn",
+        "s3BucketArn",
+        "s3BucketOwner"
+      ],
+      "members":{
+        "kmsKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the customer managed AWS Key Management Service (AWS KMS) key you use to encrypt retained data. Specify an enabled symmetric encryption key in the AWS Region where you register the configuration. You cannot specify a key alias.</p>"
+        },
+        "s3BucketArn":{
+          "shape":"DataRetentionStorageBucketArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 bucket that receives retained data. The bucket must be in the AWS Region where you register the configuration.</p>"
+        },
+        "s3BucketOwner":{
+          "shape":"AccountId",
+          "documentation":"<p>The AWS account ID of the destination bucket's owner. You must specify the owner, even when the bucket belongs to another account. Amazon Bedrock uses this ID to verify bucket ownership for each delivery request.</p>"
+        }
+      },
+      "documentation":"<p>You provide the Amazon S3 destination and AWS Key Management Service (AWS KMS) key for retained data.</p> <p>Before saving a customer-managed destination, Amazon Bedrock validates that you can use the bucket and key and that their resource policies permit the required Amazon Bedrock access. If validation fails, Amazon Bedrock rejects the configuration without saving it.</p> <p>You need <code>s3:PutObject</code>, <code>s3:GetObject</code>, <code>kms:GenerateDataKey</code>, and <code>kms:Decrypt</code> permissions. The Amazon S3 bucket policy must allow the Amazon Bedrock service principal, <code>bedrock.amazonaws.com</code>, to put, get, and delete objects with conditions appropriate to the configuration scope.</p> <p>Use <code>aws:SourceAccount</code> for account scope, <code>aws:SourceOrgID</code> for organization scope, and both <code>aws:SourceAccount</code> and the project's <code>aws:SourceArn</code> for project scope. Validation rejects resource policies that allow the service principal to access the destination without the required scope conditions.</p> <p>The key policy must permit <code>kms:GenerateDataKey</code> and <code>kms:Decrypt</code> for both uses of the key: direct use by Amazon Bedrock with the scope conditions, and use through Amazon S3 with a <code>kms:ViaService</code> condition for the bucket's Region and <code>kms:EncryptionContext:aws:s3:arn</code> scoped to the bucket.</p>"
+    },
+    "DataRetentionStorageDestination":{
+      "type":"string",
+      "documentation":"<p>Where a scope's retained data is delivered. Clients must tolerate unknown values.</p>",
+      "enum":[
+        "customer_managed",
+        "amazon_managed"
+      ]
+    },
+    "DataRetentionStorageModelProvider":{
+      "type":"string",
+      "documentation":"<p>Model provider owning a retention storage configuration. Clients must tolerate unknown values.</p>",
+      "enum":[
+        "anthropic",
+        "openai"
+      ]
+    },
+    "DataRetentionStorageResourceStatus":{
+      "type":"string",
+      "documentation":"<p>Validation state of a configured destination resource. Clients must tolerate unknown values.</p>",
+      "enum":[
+        "pending",
+        "active",
+        "access_denied"
+      ]
+    },
+    "DataRetentionStorageScope":{
+      "type":"string",
+      "documentation":"<p>Scope addressed by a retention storage operation. Clients must tolerate unknown values.</p>",
+      "enum":[
+        "account",
+        "organization",
+        "project"
+      ]
+    },
+    "DeleteAccountDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":["modelProvider"],
+      "members":{
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        }
+      },
+      "documentation":"<p>Identifies the model provider whose account retention storage configuration to delete.</p>"
+    },
+    "DeleteAccountDataRetentionStorageResponse":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>A successful deletion returns no response fields.</p>"
     },
     "DeleteAutomatedReasoningPolicyBuildWorkflowRequest":{
       "type":"structure",
@@ -6084,6 +7195,51 @@
     "DeleteModelInvocationLoggingConfigurationResponse":{
       "type":"structure",
       "members":{}
+    },
+    "DeleteOrganizationDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":["modelProvider"],
+      "members":{
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        }
+      },
+      "documentation":"<p>Identifies the model provider whose organization retention storage configuration to delete.</p>"
+    },
+    "DeleteOrganizationDataRetentionStorageResponse":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>A successful deletion returns no response fields.</p>"
+    },
+    "DeleteProjectDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":[
+        "projectIdentifier",
+        "modelProvider"
+      ],
+      "members":{
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or ARN of a named project owned by the calling account in this AWS Region. The default project is not supported; use the account-level retention storage operations instead.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        }
+      },
+      "documentation":"<p>Identifies the project and model provider whose retention storage configuration to delete.</p>"
+    },
+    "DeleteProjectDataRetentionStorageResponse":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>A successful deletion returns no response fields.</p>"
     },
     "DeletePromptRouterRequest":{
       "type":"structure",
@@ -7032,6 +8188,149 @@
       },
       "documentation":"<p>The configuration details for response generation based on retrieved text chunks.</p>"
     },
+    "GetAccountDataRetentionRequest":{
+      "type":"structure",
+      "members":{}
+    },
+    "GetAccountDataRetentionResponse":{
+      "type":"structure",
+      "required":["mode"],
+      "members":{
+        "mode":{
+          "shape":"DataRetentionMode",
+          "documentation":"<p>The data retention mode configured for the account.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at which the data retention mode was last updated.</p>"
+        }
+      }
+    },
+    "GetAccountDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":["modelProvider"],
+      "members":{
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        }
+      },
+      "documentation":"<p>Identifies the model provider whose account retention storage configuration to retrieve.</p>"
+    },
+    "GetAccountDataRetentionStorageResponse":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "modelProvider",
+        "storageDestination",
+        "updatedAt"
+      ],
+      "members":{
+        "scope":{
+          "shape":"DataRetentionStorageScope",
+          "documentation":"<p>Scope addressed by the operation that returned this record.</p>"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>Model provider this configuration applies to.</p>"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where this record delivers retained data.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>The stored destination and key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Time the stored record last changed.</p>"
+        },
+        "kmsKeyStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the KMS key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "s3BucketStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the bucket. Present only when storageDestination is customer_managed.</p>"
+        }
+      },
+      "documentation":"<p>The calling account's stored retention storage configuration for the requested model provider.</p>"
+    },
+    "GetAdvancedPromptOptimizationJobRequest":{
+      "type":"structure",
+      "required":["jobIdentifier"],
+      "members":{
+        "jobIdentifier":{
+          "shape":"AdvancedPromptOptimizationJobIdentifier",
+          "documentation":"<p>The ARN or ID of the advanced prompt optimization job.</p>",
+          "location":"uri",
+          "locationName":"jobIdentifier"
+        }
+      },
+      "documentation":"<p>Get Advanced Prompt Optimization Job Request</p>"
+    },
+    "GetAdvancedPromptOptimizationJobResponse":{
+      "type":"structure",
+      "required":[
+        "jobArn",
+        "jobName",
+        "jobStatus",
+        "inputConfig",
+        "outputConfig",
+        "creationTime",
+        "modelConfigurations"
+      ],
+      "members":{
+        "jobArn":{
+          "shape":"AdvancedPromptOptimizationJobArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the advanced prompt optimization job.</p>"
+        },
+        "jobName":{
+          "shape":"AdvancedPromptOptimizationJobName",
+          "documentation":"<p>The name of the advanced prompt optimization job.</p>"
+        },
+        "jobDescription":{
+          "shape":"AdvancedPromptOptimizationJobDescription",
+          "documentation":"<p>The description of the advanced prompt optimization job.</p>"
+        },
+        "jobStatus":{
+          "shape":"AdvancedPromptOptimizationJobStatus",
+          "documentation":"<p>The status of the advanced prompt optimization job.</p>"
+        },
+        "inputConfig":{
+          "shape":"AdvancedPromptOptimizationInputConfig",
+          "documentation":"<p>The input data configuration for the optimization job.</p>"
+        },
+        "outputConfig":{
+          "shape":"AdvancedPromptOptimizationOutputConfig",
+          "documentation":"<p>The output data configuration for the optimization job.</p>"
+        },
+        "encryptionKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the KMS key used to encrypt the output data.</p>"
+        },
+        "creationTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at which the advanced prompt optimization job was created.</p>"
+        },
+        "lastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at which the advanced prompt optimization job was last modified.</p>"
+        },
+        "failureMessage":{
+          "shape":"ErrorMessage",
+          "documentation":"<p>If the job failed, a message describing the reason for the failure.</p>"
+        },
+        "modelConfigurations":{
+          "shape":"ModelConfigurations",
+          "documentation":"<p>The model configurations used in the optimization job.</p>"
+        }
+      },
+      "documentation":"<p>Get Advanced Prompt Optimization Job Response</p>"
+    },
     "GetAutomatedReasoningPolicyAnnotationsRequest":{
       "type":"structure",
       "required":[
@@ -7680,6 +8979,12 @@
           "documentation":"<p>The model identifier. </p>",
           "location":"uri",
           "locationName":"modelIdentifier"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or Amazon Resource Name (ARN) of a project. Amazon Bedrock uses the project's trusted access program participation when determining whether to return the model. The project must belong to your account in the same AWS Region and partition as the request.</p> <p>If you omit this parameter or specify <code>default</code>, Amazon Bedrock uses your account's participation, including organization inheritance.</p> <p>A project that doesn't exist or is archived causes a <code>ValidationException</code>. A model outside the project's available model catalog causes a <code>ResourceNotFoundException</code>.</p>",
+          "location":"querystring",
+          "locationName":"projectIdentifier"
         }
       }
     },
@@ -7872,6 +9177,12 @@
           "documentation":"<p>The ID or Amazon Resource Name (ARN) of the inference profile.</p>",
           "location":"uri",
           "locationName":"inferenceProfileIdentifier"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or Amazon Resource Name (ARN) of a project. Amazon Bedrock uses the project's trusted access program participation when determining whether to return a system-defined inference profile. The project must belong to your account in the same AWS Region and partition as the request.</p> <p>If you omit this parameter or specify <code>default</code>, Amazon Bedrock uses your account's participation, including organization inheritance.</p> <p>A project that doesn't exist or is archived causes a <code>ValidationException</code>. Specifying a project other than <code>default</code> for an application inference profile also causes a <code>ValidationException</code>.</p>",
+          "location":"querystring",
+          "locationName":"projectIdentifier"
         }
       }
     },
@@ -8321,6 +9632,181 @@
         }
       }
     },
+    "GetOrganizationDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":["modelProvider"],
+      "members":{
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        }
+      },
+      "documentation":"<p>Identifies the model provider whose organization retention storage configuration to retrieve.</p>"
+    },
+    "GetOrganizationDataRetentionStorageResponse":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "modelProvider",
+        "storageDestination",
+        "updatedAt"
+      ],
+      "members":{
+        "scope":{
+          "shape":"DataRetentionStorageScope",
+          "documentation":"<p>Scope addressed by the operation that returned this record.</p>"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>Model provider this configuration applies to.</p>"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where this record delivers retained data.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>The stored destination and key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Time the stored record last changed.</p>"
+        },
+        "kmsKeyStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the KMS key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "s3BucketStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the bucket. Present only when storageDestination is customer_managed.</p>"
+        }
+      },
+      "documentation":"<p>The organization's stored retention storage configuration for the requested model provider.</p>"
+    },
+    "GetProjectDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":[
+        "projectIdentifier",
+        "modelProvider"
+      ],
+      "members":{
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or ARN of a named project owned by the calling account in this AWS Region. The default project is not supported; use the account-level retention storage operations instead.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        }
+      },
+      "documentation":"<p>Identifies the project and model provider whose retention storage configuration to retrieve.</p>"
+    },
+    "GetProjectDataRetentionStorageResponse":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "modelProvider",
+        "storageDestination",
+        "updatedAt",
+        "projectArn"
+      ],
+      "members":{
+        "scope":{
+          "shape":"DataRetentionStorageScope",
+          "documentation":"<p>Scope addressed by the operation that returned this record.</p>"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>Model provider this configuration applies to.</p>"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where this record delivers retained data.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>The stored destination and key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Time the stored record last changed.</p>"
+        },
+        "kmsKeyStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the KMS key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "s3BucketStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the bucket. Present only when storageDestination is customer_managed.</p>"
+        },
+        "projectArn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>ARN of the configured project.</p>"
+        }
+      },
+      "documentation":"<p>The project's stored retention storage configuration for the requested model provider.</p>"
+    },
+    "GetProjectRequest":{
+      "type":"structure",
+      "required":["projectIdentifier"],
+      "members":{
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The id or ARN of the project to retrieve.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the project to retrieve.</p>"
+    },
+    "GetProjectResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "name",
+        "status",
+        "createdAt",
+        "dataRetention"
+      ],
+      "members":{
+        "id":{
+          "shape":"ProjectResourceId",
+          "documentation":"<p>The project ID. The account's default project uses <code>default</code>; a named project's generated ID starts with <code>proj_</code>.</p>"
+        },
+        "arn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the project.</p>"
+        },
+        "name":{
+          "shape":"ProjectName",
+          "documentation":"<p>The project's display name. Project names do not have to be unique.</p>"
+        },
+        "status":{
+          "shape":"ProjectStatus",
+          "documentation":"<p>The project's lifecycle status.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was created.</p>"
+        },
+        "archivedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was archived.</p>"
+        },
+        "dataRetention":{
+          "shape":"ProjectDataRetention",
+          "documentation":"<p>The project's data retention setting. A mode of <code>inherit</code> defers to the account setting or model default.</p>"
+        }
+      },
+      "documentation":"<p>The requested project's details and data retention setting.</p>"
+    },
     "GetPromptRouterRequest":{
       "type":"structure",
       "required":["promptRouterArn"],
@@ -8488,6 +9974,187 @@
           "documentation":"<p>The JSON string representing the Bedrock resource policy.</p>"
         }
       }
+    },
+    "GetTrustedAccessProgramAccountEnrollmentRequest":{
+      "type":"structure",
+      "required":["programIdentifier"],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>The identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the trusted access program whose saved account enrollment preference to retrieve.</p>"
+    },
+    "GetTrustedAccessProgramAccountEnrollmentResponse":{
+      "type":"structure",
+      "required":["optIn"],
+      "members":{
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Stored preference at the addressed scope. A missing enrollment returns inherit without updatedAt.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Last change to the stored enrollment. Present whenever a row exists, including an explicitly stored inherit setting.</p>"
+        }
+      },
+      "documentation":"<p>The account's stored enrollment. updatedAt is present whenever a row exists, including an explicit inherit setting.</p>"
+    },
+    "GetTrustedAccessProgramOrganizationEnrollmentRequest":{
+      "type":"structure",
+      "required":["programIdentifier"],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>The identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the trusted access program whose saved organization enrollment preference to retrieve.</p>"
+    },
+    "GetTrustedAccessProgramOrganizationEnrollmentResponse":{
+      "type":"structure",
+      "required":["optIn"],
+      "members":{
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Stored preference at the addressed scope. A missing enrollment returns inherit without updatedAt.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Last change to the stored enrollment. Present whenever a row exists, including an explicitly stored inherit setting.</p>"
+        }
+      },
+      "documentation":"<p>The organization's stored enrollment. updatedAt is present whenever a row exists, including an explicit inherit setting.</p>"
+    },
+    "GetTrustedAccessProgramProjectEnrollmentRequest":{
+      "type":"structure",
+      "required":[
+        "programIdentifier",
+        "projectIdentifier"
+      ],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>The identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The id or ARN of the named Bedrock project. The default project is not supported; use GetTrustedAccessProgramAccountEnrollment for account-level enrollment. An ARN from another account, Region, or partition returns ValidationException. A project that does not exist in the calling account returns ResourceNotFoundException.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the trusted access program and named project whose saved enrollment preference to retrieve.</p>"
+    },
+    "GetTrustedAccessProgramProjectEnrollmentResponse":{
+      "type":"structure",
+      "required":["optIn"],
+      "members":{
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Stored preference at the addressed scope. A missing enrollment returns inherit without updatedAt.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Last change to the stored enrollment. Present whenever a row exists, including an explicitly stored inherit setting.</p>"
+        }
+      },
+      "documentation":"<p>The project's stored enrollment. updatedAt is present whenever a row exists, including an explicit inherit setting.</p>"
+    },
+    "GetTrustedAccessProgramRequest":{
+      "type":"structure",
+      "required":["programIdentifier"],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>Identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or ARN of a named Bedrock project owned by the calling account in this Region. When omitted, resolves participation for the calling account, including participation inherited from its current organization. When specified, resolves participation for the project, including participation inherited from the account and its current organization. You cannot specify the default project. Omit this field to resolve its inherited participation. An ARN from another account, Region, or partition returns ValidationException. A project that does not exist in the calling account returns ResourceNotFoundException.</p>",
+          "location":"querystring",
+          "locationName":"projectIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the trusted access program and optional named project for which to resolve participation.</p>"
+    },
+    "GetTrustedAccessProgramResponse":{
+      "type":"structure",
+      "required":[
+        "programId",
+        "name",
+        "description",
+        "providerName",
+        "detailsUrl",
+        "status",
+        "source",
+        "resolvedFor",
+        "optIn"
+      ],
+      "members":{
+        "programId":{
+          "shape":"TrustedAccessProgramId",
+          "documentation":"<p>Identifier of the trusted access program.</p>"
+        },
+        "name":{
+          "shape":"TrustedAccessProgramName",
+          "documentation":"<p>Display name of the program.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>Description of the program and its effects on model access or data handling.</p>"
+        },
+        "providerName":{
+          "shape":"BrandedName",
+          "documentation":"<p>Name of the model provider offering the program.</p>"
+        },
+        "detailsUrl":{
+          "shape":"TrustedAccessProgramUrl",
+          "documentation":"<p>URL with program details, terms, and instructions for obtaining access.</p>"
+        },
+        "enrollmentUrl":{
+          "shape":"TrustedAccessProgramUrl",
+          "documentation":"<p>Provider application intake URL. Omitted when the program has no customer-facing intake URL.</p>"
+        },
+        "status":{
+          "shape":"TrustedAccessProgramStatus",
+          "documentation":"<p>Participation status resolved for the account and optional project context.</p>"
+        },
+        "statusReason":{
+          "shape":"String",
+          "documentation":"<p>Nonempty explanation for requestable or revoked status. Omitted for other statuses.</p>"
+        },
+        "source":{
+          "shape":"TrustedAccessProgramScope",
+          "documentation":"<p>Scope deciding the status. This can differ from the scope supplying the resolved opt-in preference and enrollment timestamps.</p>"
+        },
+        "eligibilityScope":{
+          "shape":"TrustedAccessProgramScope",
+          "documentation":"<p>Scope supplying the applicable approval or most-specific revocation. Omitted when no approval or revocation applies.</p>"
+        },
+        "resolvedFor":{
+          "shape":"TrustedAccessResolutionContext",
+          "documentation":"<p>Account and optional project context for which participation was resolved.</p>"
+        },
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Resolved customer preference, preserved independently of eligibility, including while revoked.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Last change to the enrollment supplying the resolved opt-in. Present for enabled or disabled, including while revoked; omitted for inherit.</p>"
+        }
+      },
+      "documentation":"<p>The program's details and participation resolved for the calling account or requested project.</p>"
     },
     "GetUseCaseForModelAccessRequest":{
       "type":"structure",
@@ -8876,6 +10543,10 @@
         "filters":{
           "shape":"GuardrailContextualGroundingFilters",
           "documentation":"<p>The filter details for the guardrails contextual grounding policy.</p>"
+        },
+        "tier":{
+          "shape":"GuardrailContextualGroundingTier",
+          "documentation":"<p>The tier that your guardrail uses for contextual grounding.</p>"
         }
       },
       "documentation":"<p>The details for the guardrails contextual grounding policy.</p>"
@@ -8887,9 +10558,43 @@
         "filtersConfig":{
           "shape":"GuardrailContextualGroundingFiltersConfig",
           "documentation":"<p>The filter configuration details for the guardrails contextual grounding policy.</p>"
+        },
+        "tierConfig":{
+          "shape":"GuardrailContextualGroundingTierConfig",
+          "documentation":"<p>The tier that your guardrail uses for contextual grounding.</p>"
         }
       },
       "documentation":"<p>The policy configuration details for the guardrails contextual grounding policy.</p>"
+    },
+    "GuardrailContextualGroundingTier":{
+      "type":"structure",
+      "required":["tierName"],
+      "members":{
+        "tierName":{
+          "shape":"GuardrailContextualGroundingTierName",
+          "documentation":"<p>The tier that your guardrail uses for contextual grounding. Valid values include:</p> <ul> <li> <p> <code>CLASSIC</code> tier – Provides established contextual grounding functionality supporting English, French, and Spanish languages.</p> </li> <li> <p> <code>STANDARD</code> tier – Provides a more robust solution than the <code>CLASSIC</code> tier, with support for reasoning, conversational content and more comprehensive language support. This tier requires that your guardrail use <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region.html\">cross-Region inference</a>.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Specifies the tier that your guardrail uses for contextual grounding checks.</p>"
+    },
+    "GuardrailContextualGroundingTierConfig":{
+      "type":"structure",
+      "required":["tierName"],
+      "members":{
+        "tierName":{
+          "shape":"GuardrailContextualGroundingTierName",
+          "documentation":"<p>The tier that your guardrail uses for contextual grounding. Valid values include:</p> <ul> <li> <p> <code>CLASSIC</code> tier – Provides established contextual grounding functionality supporting English, French, and Spanish languages.</p> </li> <li> <p> <code>STANDARD</code> tier – Provides a more robust solution than the <code>CLASSIC</code> tier, with support for reasoning, conversational content and more comprehensive language support. This tier requires that your guardrail use <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region.html\">cross-Region inference</a>.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Specifies the tier that your guardrail uses for contextual grounding checks.</p>"
+    },
+    "GuardrailContextualGroundingTierName":{
+      "type":"string",
+      "enum":[
+        "CLASSIC",
+        "STANDARD"
+      ],
+      "sensitive":true
     },
     "GuardrailCrossRegionConfig":{
       "type":"structure",
@@ -9307,7 +11012,7 @@
     "GuardrailRegexesConfig":{
       "type":"list",
       "member":{"shape":"GuardrailRegexConfig"},
-      "max":10,
+      "max":30,
       "min":1
     },
     "GuardrailSensitiveInformationAction":{
@@ -9897,6 +11602,56 @@
       "member":{"shape":"IncludedModelId"},
       "min":1
     },
+    "InferenceConfiguration":{
+      "type":"structure",
+      "members":{
+        "maxTokens":{
+          "shape":"InferenceConfigurationMaxTokensInteger",
+          "documentation":"<p>The maximum number of tokens to allow in the generated response. The default value is the maximum allowed value for the model that you are using.</p>"
+        },
+        "temperature":{
+          "shape":"InferenceConfigurationTemperatureFloat",
+          "documentation":"<p>The likelihood of the model selecting higher-probability options while generating a response. A lower value makes the model more likely to choose higher-probability options, while a higher value makes the model more likely to choose lower-probability options.</p>"
+        },
+        "topP":{
+          "shape":"InferenceConfigurationTopPFloat",
+          "documentation":"<p>The percentage of most-likely candidates that the model considers for the next token. For example, if you choose a value of 0.8 for <code>topP</code>, the model selects from the top 80% of the probability distribution of tokens that could be next in the sequence.</p>"
+        },
+        "stopSequences":{
+          "shape":"InferenceConfigurationStopSequencesList",
+          "documentation":"<p>A list of stop sequences. A stop sequence is a sequence of characters that causes the model to stop generating the response.</p>"
+        }
+      },
+      "documentation":"<p>Base inference parameters to pass to a model. For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters.html\">Inference parameters for foundation models</a>.</p>"
+    },
+    "InferenceConfigurationMaxTokensInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "InferenceConfigurationStopSequencesList":{
+      "type":"list",
+      "member":{"shape":"InferenceConfigurationStopSequencesListMemberString"},
+      "documentation":"<p>A list of non-empty strings.</p>",
+      "max":2500,
+      "min":0
+    },
+    "InferenceConfigurationStopSequencesListMemberString":{
+      "type":"string",
+      "min":1
+    },
+    "InferenceConfigurationTemperatureFloat":{
+      "type":"float",
+      "box":true,
+      "max":1,
+      "min":0
+    },
+    "InferenceConfigurationTopPFloat":{
+      "type":"float",
+      "box":true,
+      "max":1,
+      "min":0
+    },
     "InferenceProfileArn":{
       "type":"string",
       "max":2048,
@@ -10266,6 +12021,50 @@
         }
       },
       "documentation":"<p>The legal term of the agreement.</p>"
+    },
+    "ListAdvancedPromptOptimizationJobsRequest":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in the response.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"PaginationToken",
+          "documentation":"<p>If the total number of results is greater than the <code>maxResults</code> value provided in the request, use this token in a subsequent request to get the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        },
+        "sortBy":{
+          "shape":"SortJobsBy",
+          "documentation":"<p>The field to sort the results by.</p>",
+          "location":"querystring",
+          "locationName":"sortBy"
+        },
+        "sortOrder":{
+          "shape":"SortOrder",
+          "documentation":"<p>The sort order for the results.</p>",
+          "location":"querystring",
+          "locationName":"sortOrder"
+        }
+      },
+      "documentation":"<p>List Advanced Prompt Optimization Jobs Request</p>"
+    },
+    "ListAdvancedPromptOptimizationJobsResponse":{
+      "type":"structure",
+      "members":{
+        "jobSummaries":{
+          "shape":"AdvancedPromptOptimizationJobSummaries",
+          "documentation":"<p>A list of advanced prompt optimization job summaries.</p>"
+        },
+        "nextToken":{
+          "shape":"PaginationToken",
+          "documentation":"<p>If the total number of results is greater than the <code>maxResults</code> value provided in the request, use this token in a subsequent request to get the next set of results.</p>"
+        }
+      },
+      "documentation":"<p>List Advanced Prompt Optimization Jobs Response</p>"
     },
     "ListAutomatedReasoningPoliciesRequest":{
       "type":"structure",
@@ -10741,6 +12540,12 @@
           "documentation":"<p>Return models that support the inference type that you specify. For more information, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html\">Provisioned Throughput</a> in the <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-service.html\">Amazon Bedrock User Guide</a>.</p>",
           "location":"querystring",
           "locationName":"byInferenceType"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or Amazon Resource Name (ARN) of a project. Amazon Bedrock uses the project's trusted access program participation when determining which models to return. The project must belong to your account in the same AWS Region and partition as the request.</p> <p>If you omit this parameter or specify <code>default</code>, Amazon Bedrock uses your account's participation, including organization inheritance. A project that doesn't exist or is archived causes a <code>ValidationException</code>.</p>",
+          "location":"querystring",
+          "locationName":"projectIdentifier"
         }
       }
     },
@@ -10870,6 +12675,12 @@
           "documentation":"<p>Filters for inference profiles that match the type you specify.</p> <ul> <li> <p> <code>SYSTEM_DEFINED</code> – The inference profile is defined by Amazon Bedrock. You can route inference requests across regions with these inference profiles.</p> </li> <li> <p> <code>APPLICATION</code> – The inference profile was created by a user. This type of inference profile can track metrics and costs when invoking the model in it. The inference profile may route requests to one or multiple regions.</p> </li> </ul>",
           "location":"querystring",
           "locationName":"type"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or Amazon Resource Name (ARN) of a project. Amazon Bedrock uses the project's trusted access program participation when determining which system-defined inference profiles to return. The project must belong to your account in the same AWS Region and partition as the request.</p> <p>If you omit this parameter or specify <code>default</code>, Amazon Bedrock uses your account's participation, including organization inheritance.</p> <p>A project that doesn't exist or is archived causes a <code>ValidationException</code>. Specifying a project other than <code>default</code> with <code>typeEquals</code> set to <code>APPLICATION</code> also causes a <code>ValidationException</code>. Omit <code>typeEquals</code> or set it to <code>SYSTEM_DEFINED</code> to list system-defined inference profiles for the project.</p>",
+          "location":"querystring",
+          "locationName":"projectIdentifier"
         }
       }
     },
@@ -11198,6 +13009,45 @@
         }
       }
     },
+    "ListProjectsRequest":{
+      "type":"structure",
+      "members":{
+        "nextToken":{
+          "shape":"PaginationToken",
+          "documentation":"<p>Continuation token from a previous ListProjects response.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        },
+        "maxResults":{
+          "shape":"ProjectMaxResults",
+          "documentation":"<p>The maximum number of projects to return in one response, from 1 to 100. The default is 20.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "statusFilter":{
+          "shape":"ProjectStatus",
+          "documentation":"<p>Returns only the projects in this lifecycle status. When absent, no status filtering is applied and every project is returned. New lifecycle states extend the <code>ProjectStatus</code> enum, and with it this filter, compatibly.</p>",
+          "location":"querystring",
+          "locationName":"statusFilter"
+        }
+      },
+      "documentation":"<p>The page size, continuation token, and optional lifecycle status filter for listing projects.</p>"
+    },
+    "ListProjectsResponse":{
+      "type":"structure",
+      "required":["projectSummaries"],
+      "members":{
+        "projectSummaries":{
+          "shape":"ProjectSummaryList",
+          "documentation":"<p>The projects returned for this page, including their details and data retention settings.</p>"
+        },
+        "nextToken":{
+          "shape":"PaginationToken",
+          "documentation":"<p>Continuation token; present only when more results exist. Pass it in the next request to fetch the following page.</p>"
+        }
+      },
+      "documentation":"<p>A page of projects and a continuation token when more results are available.</p>"
+    },
     "ListPromptRoutersRequest":{
       "type":"structure",
       "members":{
@@ -11324,6 +13174,45 @@
           "documentation":"<p>An array of the tags associated with this resource.</p>"
         }
       }
+    },
+    "ListTrustedAccessProgramsRequest":{
+      "type":"structure",
+      "members":{
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or ARN of a named Bedrock project owned by the calling account in this Region. When omitted, resolves participation for the calling account, including participation inherited from its current organization. When specified, resolves participation for the project, including participation inherited from the account and its current organization. You cannot specify the default project. Omit this field to resolve its inherited participation. An ARN from another account, Region, or partition returns ValidationException. A project that does not exist in the calling account returns ResourceNotFoundException.</p>",
+          "location":"querystring",
+          "locationName":"projectIdentifier"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>Reserved for future pagination support. Currently ignored; the response includes all visible programs.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"PaginationToken",
+          "documentation":"<p>Reserved for future pagination support. Omit this field.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>The optional named project for which to resolve participation in visible trusted access programs.</p>"
+    },
+    "ListTrustedAccessProgramsResponse":{
+      "type":"structure",
+      "required":["programSummaries"],
+      "members":{
+        "programSummaries":{
+          "shape":"TrustedAccessProgramSummaries",
+          "documentation":"<p>All visible programs with resolved participation, ordered by program ID. Always present, including an empty array when no programs are visible.</p>"
+        },
+        "nextToken":{
+          "shape":"PaginationToken",
+          "documentation":"<p>Reserved for future pagination support. Currently omitted because the response contains the complete list.</p>"
+        }
+      },
+      "documentation":"<p>The visible trusted access programs and their resolved participation statuses.</p>"
     },
     "LogGroupName":{
       "type":"string",
@@ -11548,6 +13437,32 @@
       "max":1011,
       "min":20,
       "pattern":"arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:(([0-9]{12}:custom-model/((imported)|([a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}))(([:][a-z0-9-]{1,63}){0,2})?/[a-z0-9]{12})|(:foundation-model/[a-z0-9-]{1,63}[.]{1}([a-z0-9-]{1,63}[.]){0,2}[a-z0-9-]{1,63}([:][a-z0-9-]{1,63}){0,2}))"
+    },
+    "ModelConfiguration":{
+      "type":"structure",
+      "required":["modelId"],
+      "members":{
+        "modelId":{
+          "shape":"AdvancedPromptOptimizationModelIdentifier",
+          "documentation":"<p>The model to use for optimization. The value depends on the resource that you use:</p> <ul> <li> <p>If you use a base model, specify the model ID or its ARN. For a list of model IDs, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html\">Models at a glance</a> in the Amazon Bedrock User Guide.</p> </li> <li> <p>If you use a cross-Region (system-defined) inference profile, specify the inference profile ID or its ARN. For a list of inference profile IDs, see <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference-support.html\">Supported Regions and models for inference profiles</a> in the Amazon Bedrock User Guide.</p> </li> <li> <p>If you use an application inference profile, specify its full ARN, including the account ID and Region.</p> </li> </ul>"
+        },
+        "inferenceConfig":{
+          "shape":"InferenceConfiguration",
+          "documentation":"<p>The inference configuration for the model, including parameters such as maximum tokens, temperature, and top-p.</p>"
+        },
+        "additionalModelRequestFields":{
+          "shape":"AdditionalModelRequestFields",
+          "documentation":"<p>Additional model request fields. Use this to pass model-specific parameters that are not included in the standard inference configuration.</p>"
+        }
+      },
+      "documentation":"<p>Contains the configuration for a model used in an advanced prompt optimization job, including the model ID and inference parameters.</p>"
+    },
+    "ModelConfigurations":{
+      "type":"list",
+      "member":{"shape":"ModelConfiguration"},
+      "documentation":"<p>A list of model configurations for advanced prompt optimization.</p>",
+      "max":5,
+      "min":1
     },
     "ModelCopyJobArn":{
       "type":"string",
@@ -12069,6 +13984,21 @@
       "min":1,
       "pattern":"([a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63})"
     },
+    "ModelPackageArn":{
+      "type":"string",
+      "pattern":"arn:aws[a-z\\-]*:sagemaker:[a-z0-9\\-]{9,16}:[0-9]{12}:model-package/[\\S]{1,2048}"
+    },
+    "ModelPackageArnDataSource":{
+      "type":"structure",
+      "required":["modelPackageArn"],
+      "members":{
+        "modelPackageArn":{
+          "shape":"ModelPackageArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the SageMaker AI model package. The ARN must be for a model package of <code>restricted</code> type.</p> <p>To use a model package ARN, you must have the <code>sagemaker:DescribeModelPackage</code> and <code>sagemaker:AccessModelPackageData</code> permissions on the model package resource.</p>"
+        }
+      },
+      "documentation":"<p>Contains the Amazon Resource Name (ARN) of a SageMaker AI model package to use as the data source for a custom model.</p>"
+    },
     "ModelSourceIdentifier":{
       "type":"string",
       "max":2048,
@@ -12188,6 +14118,111 @@
         }
       },
       "documentation":"<p>Describes the usage-based pricing term.</p>"
+    },
+    "ProjectArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of a project.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws(-[^:]+)?:bedrock:[0-9a-z-]{1,20}:[0-9]{12}:project/[a-zA-Z0-9_-]+"
+    },
+    "ProjectDataRetention":{
+      "type":"structure",
+      "required":["mode"],
+      "members":{
+        "mode":{
+          "shape":"DataRetentionMode",
+          "documentation":"<p>The project's data retention mode. Use <code>inherit</code> to defer to the account setting or model default.</p>"
+        }
+      },
+      "documentation":"<p>A project's data-retention setting: the project-scope mode, which may be <code>inherit</code> to defer to the account scope or the model default. Uses the same mode space as the account-level data-retention operations; the effective mode for a request resolves project, then account, then model default.</p>"
+    },
+    "ProjectIdentifier":{
+      "type":"string",
+      "documentation":"<p>Identifies a project by bare id or by full project ARN. An ARN must belong to the caller's account and this Region. When sent in a request path, an ARN's slash must be percent-encoded.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"([a-zA-Z0-9_-]+|arn:aws(-[^:]+)?:bedrock:[0-9a-z-]{1,20}:[0-9]{12}:project/[a-zA-Z0-9_-]+)"
+    },
+    "ProjectMaxResults":{
+      "type":"integer",
+      "documentation":"<p>The number of projects to request in one response. The value must be from 1 to 100.</p>",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ProjectName":{
+      "type":"string",
+      "documentation":"<p>The display name you choose for a project. Project names do not have to be unique. Include at least one non-whitespace character. The length limit counts Unicode characters, not bytes.</p>",
+      "max":127,
+      "min":1,
+      "pattern":".*\\S.*",
+      "sensitive":true
+    },
+    "ProjectResourceId":{
+      "type":"string",
+      "documentation":"<p>The id of a project: <code>default</code> for the account's default project, or a created project's generated id (<code>proj_</code> followed by its suffix).</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_-]+"
+    },
+    "ProjectStatus":{
+      "type":"string",
+      "documentation":"<p>The lifecycle status of a project. An <code>archived</code> project rejects new inference requests and mutations; its stored data remains readable until it expires. There is no delete: archive is the terminal state.</p>",
+      "enum":[
+        "active",
+        "archived"
+      ]
+    },
+    "ProjectSummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "name",
+        "status",
+        "createdAt",
+        "dataRetention"
+      ],
+      "members":{
+        "id":{
+          "shape":"ProjectResourceId",
+          "documentation":"<p>The project ID. The account's default project uses <code>default</code>; a named project's generated ID starts with <code>proj_</code>.</p>"
+        },
+        "arn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the project.</p>"
+        },
+        "name":{
+          "shape":"ProjectName",
+          "documentation":"<p>The project's display name. Project names do not have to be unique.</p>"
+        },
+        "status":{
+          "shape":"ProjectStatus",
+          "documentation":"<p>The project's lifecycle status.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was created.</p>"
+        },
+        "archivedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was archived.</p>"
+        },
+        "dataRetention":{
+          "shape":"ProjectDataRetention",
+          "documentation":"<p>The project's data retention setting. A mode of <code>inherit</code> defers to the account setting or model default.</p>"
+        }
+      },
+      "documentation":"<p>A project. The same field set every project-returning operation uses: create, get, update, and archive all return the full project, and list returns one per project.</p>"
+    },
+    "ProjectSummaryList":{
+      "type":"list",
+      "member":{
+        "shape":"ProjectSummary",
+        "documentation":"<p>A project's details and data retention setting.</p>"
+      },
+      "documentation":"<p>A list of projects and their details.</p>"
     },
     "PromptRouterArn":{
       "type":"string",
@@ -12406,6 +14441,94 @@
       },
       "documentation":"<p>A summary of information about a Provisioned Throughput.</p> <p>This data type is used in the following API operations:</p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/bedrock/latest/APIReference/API_ListProvisionedModelThroughputs.html#API_ListProvisionedModelThroughputs_ResponseSyntax\">ListProvisionedThroughputs response</a> </p> </li> </ul>"
     },
+    "PutAccountDataRetentionRequest":{
+      "type":"structure",
+      "required":["mode"],
+      "members":{
+        "mode":{
+          "shape":"DataRetentionMode",
+          "documentation":"<p>The data retention mode to set for the account.</p>"
+        }
+      }
+    },
+    "PutAccountDataRetentionResponse":{
+      "type":"structure",
+      "required":["mode"],
+      "members":{
+        "mode":{
+          "shape":"DataRetentionMode",
+          "documentation":"<p>The data retention mode set for the account.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at which the data retention mode was last updated.</p>"
+        }
+      }
+    },
+    "PutAccountDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":[
+        "modelProvider",
+        "storageDestination"
+      ],
+      "members":{
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where retained data is delivered for this scope. customer_managed requires storageConfiguration; amazon_managed forbids it.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>Destination bucket and key. Required when storageDestination is customer_managed; rejected with ValidationException when amazon_managed.</p>"
+        }
+      },
+      "documentation":"<p>The model provider and retention storage destination to configure for the calling account.</p>"
+    },
+    "PutAccountDataRetentionStorageResponse":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "modelProvider",
+        "storageDestination",
+        "updatedAt"
+      ],
+      "members":{
+        "scope":{
+          "shape":"DataRetentionStorageScope",
+          "documentation":"<p>Scope addressed by the operation that returned this record.</p>"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>Model provider this configuration applies to.</p>"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where this record delivers retained data.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>The stored destination and key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Time the stored record last changed.</p>"
+        },
+        "kmsKeyStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the KMS key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "s3BucketStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the bucket. Present only when storageDestination is customer_managed.</p>"
+        }
+      },
+      "documentation":"<p>The stored configuration after the write.</p>"
+    },
     "PutEnforcedGuardrailConfigurationRequest":{
       "type":"structure",
       "required":["guardrailInferenceConfig"],
@@ -12451,6 +14574,146 @@
       "type":"structure",
       "members":{}
     },
+    "PutOrganizationDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":[
+        "modelProvider",
+        "storageDestination"
+      ],
+      "members":{
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where retained data is delivered for this scope. customer_managed requires storageConfiguration; amazon_managed forbids it.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>Destination bucket and key. Required when storageDestination is customer_managed; rejected with ValidationException when amazon_managed.</p>"
+        }
+      },
+      "documentation":"<p>The model provider and retention storage destination to configure for the organization.</p>"
+    },
+    "PutOrganizationDataRetentionStorageResponse":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "modelProvider",
+        "storageDestination",
+        "updatedAt"
+      ],
+      "members":{
+        "scope":{
+          "shape":"DataRetentionStorageScope",
+          "documentation":"<p>Scope addressed by the operation that returned this record.</p>"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>Model provider this configuration applies to.</p>"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where this record delivers retained data.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>The stored destination and key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Time the stored record last changed.</p>"
+        },
+        "kmsKeyStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the KMS key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "s3BucketStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the bucket. Present only when storageDestination is customer_managed.</p>"
+        }
+      },
+      "documentation":"<p>The organization's stored retention storage configuration after the write.</p>"
+    },
+    "PutProjectDataRetentionStorageRequest":{
+      "type":"structure",
+      "required":[
+        "projectIdentifier",
+        "modelProvider",
+        "storageDestination"
+      ],
+      "members":{
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The ID or ARN of a named project owned by the calling account in this AWS Region. The default project is not supported; use the account-level retention storage operations instead.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>The model provider whose retention storage configuration is addressed by this request.</p>",
+          "location":"uri",
+          "locationName":"modelProvider"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where retained data is delivered for this scope. customer_managed requires storageConfiguration; amazon_managed forbids it.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>Destination bucket and key. Required when storageDestination is customer_managed; rejected with ValidationException when amazon_managed.</p>"
+        }
+      },
+      "documentation":"<p>The project, model provider, and retention storage destination to configure.</p>"
+    },
+    "PutProjectDataRetentionStorageResponse":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "modelProvider",
+        "storageDestination",
+        "updatedAt",
+        "projectArn"
+      ],
+      "members":{
+        "scope":{
+          "shape":"DataRetentionStorageScope",
+          "documentation":"<p>Scope addressed by the operation that returned this record.</p>"
+        },
+        "modelProvider":{
+          "shape":"DataRetentionStorageModelProvider",
+          "documentation":"<p>Model provider this configuration applies to.</p>"
+        },
+        "storageDestination":{
+          "shape":"DataRetentionStorageDestination",
+          "documentation":"<p>Where this record delivers retained data.</p>"
+        },
+        "storageConfiguration":{
+          "shape":"DataRetentionStorageConfiguration",
+          "documentation":"<p>The stored destination and key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Time the stored record last changed.</p>"
+        },
+        "kmsKeyStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the KMS key. Present only when storageDestination is customer_managed.</p>"
+        },
+        "s3BucketStatus":{
+          "shape":"DataRetentionStorageResourceStatus",
+          "documentation":"<p>Validation state of the bucket. Present only when storageDestination is customer_managed.</p>"
+        },
+        "projectArn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>ARN of the configured project.</p>"
+        }
+      },
+      "documentation":"<p>The project's stored retention storage configuration after the write.</p>"
+    },
     "PutResourcePolicyRequest":{
       "type":"structure",
       "required":[
@@ -12476,6 +14739,127 @@
           "documentation":"<p>The ARN of the Bedrock resource to which this resource policy applies.</p>"
         }
       }
+    },
+    "PutTrustedAccessProgramAccountEnrollmentRequest":{
+      "type":"structure",
+      "required":[
+        "programIdentifier",
+        "optIn"
+      ],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>The identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        },
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>The enrollment preference to store. A transition to enabled accepts the program's terms. Changing the preference records a new updatedAt. Repeating the same stored preference preserves updatedAt.</p>"
+        }
+      },
+      "documentation":"<p>The trusted access program and enrollment preference to save for the calling account.</p>"
+    },
+    "PutTrustedAccessProgramAccountEnrollmentResponse":{
+      "type":"structure",
+      "required":[
+        "optIn",
+        "updatedAt"
+      ],
+      "members":{
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Stored preference at the addressed scope. A missing enrollment returns inherit without updatedAt.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the stored enrollment setting last changed.</p>"
+        }
+      },
+      "documentation":"<p>The account's resulting stored enrollment setting. An initial inherit write creates a stored setting with updatedAt.</p>"
+    },
+    "PutTrustedAccessProgramOrganizationEnrollmentRequest":{
+      "type":"structure",
+      "required":[
+        "programIdentifier",
+        "optIn"
+      ],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>The identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        },
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>The enrollment preference to store for the organization. A transition to enabled accepts the program's terms. Changing the preference records a new updatedAt. Repeating the same stored preference preserves updatedAt.</p>"
+        }
+      },
+      "documentation":"<p>The trusted access program and enrollment preference to save for the organization.</p>"
+    },
+    "PutTrustedAccessProgramOrganizationEnrollmentResponse":{
+      "type":"structure",
+      "required":[
+        "optIn",
+        "updatedAt"
+      ],
+      "members":{
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Stored preference at the addressed scope. A missing enrollment returns inherit without updatedAt.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the stored enrollment setting last changed.</p>"
+        }
+      },
+      "documentation":"<p>The organization's resulting stored enrollment setting. An initial inherit write creates a stored setting with updatedAt.</p>"
+    },
+    "PutTrustedAccessProgramProjectEnrollmentRequest":{
+      "type":"structure",
+      "required":[
+        "programIdentifier",
+        "projectIdentifier",
+        "optIn"
+      ],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>The identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The id or ARN of the named Bedrock project. The default project is not supported; use PutTrustedAccessProgramAccountEnrollment for account-level enrollment. An ARN from another account, Region, or partition returns ValidationException. A project that does not exist in the calling account returns ResourceNotFoundException.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        },
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>The enrollment preference to store. A transition to enabled accepts the program's terms. Changing the preference records a new updatedAt. Repeating the same stored preference preserves updatedAt.</p>"
+        }
+      },
+      "documentation":"<p>The trusted access program, named project, and enrollment preference to save.</p>"
+    },
+    "PutTrustedAccessProgramProjectEnrollmentResponse":{
+      "type":"structure",
+      "required":[
+        "optIn",
+        "updatedAt"
+      ],
+      "members":{
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Stored preference at the addressed scope. A missing enrollment returns inherit without updatedAt.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the stored enrollment setting last changed.</p>"
+        }
+      },
+      "documentation":"<p>The project's resulting stored enrollment setting. An initial inherit write creates a stored setting with updatedAt.</p>"
     },
     "PutUseCaseForModelAccessRequest":{
       "type":"structure",
@@ -13018,6 +15402,12 @@
       "min":1,
       "pattern":"s3://[a-z0-9][-.a-z0-9]{1,61}[a-z0-9](?:/[-!_*'().a-z0-9A-Z]+(?:/[-!_*'().a-z0-9A-Z]+)*)?/?"
     },
+    "S3UriFolder":{
+      "type":"string",
+      "max":1024,
+      "min":1,
+      "pattern":"s3://[a-z0-9][-.a-z0-9]{1,61}[a-z0-9](?:/[-!_*'().a-z0-9A-Z]+(?:/[-!_*'().a-z0-9A-Z]+)*)?/"
+    },
     "SageMakerEndpoint":{
       "type":"structure",
       "required":[
@@ -13227,6 +15617,87 @@
         }
       }
     },
+    "StartTrustedAccessProgramAccountApplicationRequest":{
+      "type":"structure",
+      "required":["programIdentifier"],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>Identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the trusted access program for which to prepare an account application handoff.</p>"
+    },
+    "StartTrustedAccessProgramAccountApplicationResponse":{
+      "type":"structure",
+      "required":["result"],
+      "members":{
+        "result":{
+          "shape":"TrustedAccessProgramApplicationResult",
+          "documentation":"<p>Provider handoff for the calling account.</p>"
+        }
+      },
+      "documentation":"<p>The information needed to continue the account's application with the provider.</p>"
+    },
+    "StartTrustedAccessProgramOrganizationApplicationRequest":{
+      "type":"structure",
+      "required":["programIdentifier"],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>Identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the trusted access program for which to prepare an organization application handoff.</p>"
+    },
+    "StartTrustedAccessProgramOrganizationApplicationResponse":{
+      "type":"structure",
+      "required":["result"],
+      "members":{
+        "result":{
+          "shape":"TrustedAccessProgramApplicationResult",
+          "documentation":"<p>Provider handoff for the calling account's current organization.</p>"
+        }
+      },
+      "documentation":"<p>The information needed to continue the organization's application with the provider.</p>"
+    },
+    "StartTrustedAccessProgramProjectApplicationRequest":{
+      "type":"structure",
+      "required":[
+        "programIdentifier",
+        "projectIdentifier"
+      ],
+      "members":{
+        "programIdentifier":{
+          "shape":"TrustedAccessProgramIdentifier",
+          "documentation":"<p>Identifier of the trusted access program.</p>",
+          "location":"uri",
+          "locationName":"programIdentifier"
+        },
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The id or ARN of the named Bedrock project. The default project is not supported; use StartTrustedAccessProgramAccountApplication for an account-level application. An ARN from another account, Region, or partition returns ValidationException. A project that does not exist in the calling account returns ResourceNotFoundException.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        }
+      },
+      "documentation":"<p>Identifies the trusted access program and named project for which to prepare an application handoff.</p>"
+    },
+    "StartTrustedAccessProgramProjectApplicationResponse":{
+      "type":"structure",
+      "required":["result"],
+      "members":{
+        "result":{
+          "shape":"TrustedAccessProgramApplicationResult",
+          "documentation":"<p>Provider handoff for the named project.</p>"
+        }
+      },
+      "documentation":"<p>The information needed to continue the project's application with the provider.</p>"
+    },
     "Status":{
       "type":"string",
       "enum":[
@@ -13251,6 +15722,24 @@
         }
       },
       "documentation":"<p>For a Distillation job, the status details for sub-tasks of the job. Possible statuses for each sub-task include the following:</p> <ul> <li> <p>NotStarted</p> </li> <li> <p>InProgress</p> </li> <li> <p>Completed</p> </li> <li> <p>Stopping</p> </li> <li> <p>Stopped</p> </li> <li> <p>Failed</p> </li> </ul>"
+    },
+    "StopAdvancedPromptOptimizationJobRequest":{
+      "type":"structure",
+      "required":["jobIdentifier"],
+      "members":{
+        "jobIdentifier":{
+          "shape":"AdvancedPromptOptimizationJobIdentifier",
+          "documentation":"<p>The ARN or ID of the advanced prompt optimization job to stop.</p>",
+          "location":"uri",
+          "locationName":"jobIdentifier"
+        }
+      },
+      "documentation":"<p>Stop Advanced Prompt Optimization Job Request</p>"
+    },
+    "StopAdvancedPromptOptimizationJobResponse":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Stop Advanced Prompt Optimization Job Response</p>"
     },
     "StopEvaluationJobRequest":{
       "type":"structure",
@@ -13390,7 +15879,7 @@
       "type":"string",
       "max":1011,
       "min":20,
-      "pattern":".*(^[a-zA-Z0-9][a-zA-Z0-9\\-]*$)|(^arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:[0-9]{12}:custom-model/(imported)/[a-z0-9]{12}$)|(^arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:([0-9]{12}|)((:(fine-tuning-job|model-customization-job|custom-model)/[a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([a-z0-9-]{1,63}[.]){0,2}[a-z0-9-]{1,63}([:][a-z0-9-]{1,63}){0,2}(/[a-z0-9]{12})$)|(:guardrail/[a-z0-9]+$)|(:automated-reasoning-policy/[a-zA-Z0-9]+(:[a-zA-Z0-9]+)?$)|(:(inference-profile|application-inference-profile)/[a-zA-Z0-9-:.]+$)|(:(provisioned-model|model-invocation-job|model-evaluation-job|evaluation-job|model-import-job|imported-model|async-invoke|provisioned-model-v2|provisioned-model-reservation|prompt-router|custom-model-deployment)/[a-z0-9]{12}$))).*"
+      "pattern":".*(^[a-zA-Z0-9][a-zA-Z0-9\\-]*$)|(^arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:[0-9]{12}:custom-model/(imported)/[a-z0-9]{12}$)|(^arn:aws(-[^:]+)?:bedrock:[a-z0-9-]{1,20}:([0-9]{12}|)((:(fine-tuning-job|model-customization-job|custom-model)/[a-z0-9-]{1,63}[.]{1}[a-z0-9-]{1,63}([a-z0-9-]{1,63}[.]){0,2}[a-z0-9-]{1,63}([:][a-z0-9-]{1,63}){0,2}(/[a-z0-9]{12})$)|(:guardrail/[a-z0-9]+$)|(:automated-reasoning-policy/[a-zA-Z0-9]+(:[a-zA-Z0-9]+)?$)|(:(inference-profile|application-inference-profile)/[a-zA-Z0-9-:.]+$)|(:project/(proj_[a-z2-7]{20}|default)$)|(:(provisioned-model|model-invocation-job|model-evaluation-job|evaluation-job|model-import-job|imported-model|async-invoke|provisioned-model-v2|provisioned-model-reservation|prompt-router|custom-model-deployment)/[a-z0-9]{12}$))).*"
     },
     "TeacherModelConfig":{
       "type":"structure",
@@ -13548,6 +16037,194 @@
         }
       },
       "documentation":"<p>Metrics associated with the custom job.</p>"
+    },
+    "TrustedAccessProgramApplicationResult":{
+      "type":"structure",
+      "members":{
+        "providerHandoff":{
+          "shape":"TrustedAccessProgramProviderHandoff",
+          "documentation":"<p>Information for continuing the application with the provider.</p>"
+        }
+      },
+      "documentation":"<p>Result of preparing an application. A provider handoff does not submit an application, grant eligibility, or change enrollment. Clients must tolerate unknown union members.</p>",
+      "union":true
+    },
+    "TrustedAccessProgramApplicationToken":{
+      "type":"string",
+      "documentation":"<p>Opaque application token to pass unchanged to the provider. Do not log this token.</p>",
+      "min":1,
+      "sensitive":true
+    },
+    "TrustedAccessProgramId":{
+      "type":"string",
+      "documentation":"<p>Provider-prefixed identifier of a trusted access program. This is the final component of the program ARN.</p>",
+      "max":64,
+      "min":3,
+      "pattern":"[a-z0-9]+-[a-z0-9-]+"
+    },
+    "TrustedAccessProgramIdentifier":{
+      "type":"string",
+      "documentation":"<p>A trusted access program ID or its system-owned global ARN, arn:&lt;partition&gt;:bedrock::aws:trusted-access-program/&lt;id&gt;. The program ID must contain 3 to 64 characters. An ARN must use this request's AWS partition.</p>",
+      "max":115,
+      "min":3,
+      "pattern":"([a-z0-9]+-[a-z0-9-]+|arn:aws(-[^:]+)?:bedrock::aws:trusted-access-program/[a-z0-9]+-[a-z0-9-]+)"
+    },
+    "TrustedAccessProgramName":{
+      "type":"string",
+      "documentation":"<p>Display name of a trusted access program.</p>",
+      "max":128,
+      "min":1
+    },
+    "TrustedAccessProgramOptIn":{
+      "type":"string",
+      "documentation":"<p>Customer preference for a trusted access program. Clients must tolerate unknown values.</p>",
+      "enum":[
+        "inherit",
+        "enabled",
+        "disabled"
+      ]
+    },
+    "TrustedAccessProgramProviderHandoff":{
+      "type":"structure",
+      "required":[
+        "applicationToken",
+        "applicationTokenExpiresAt"
+      ],
+      "members":{
+        "enrollmentUrl":{
+          "shape":"TrustedAccessProgramUrl",
+          "documentation":"<p>Provider intake URL. When present, open it and paste the complete application token into the provider's token field. Omitted when the provider receives the application token through a separate integration.</p>"
+        },
+        "applicationToken":{
+          "shape":"TrustedAccessProgramApplicationToken",
+          "documentation":"<p>Opaque token binding the application to the authenticated customer, requested program, and scope.</p>"
+        },
+        "applicationTokenExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Deadline for the provider to accept the application context. Start another application handoff if the token expires before acceptance.</p>"
+        }
+      },
+      "documentation":"<p>Information needed to continue an application with the provider.</p>"
+    },
+    "TrustedAccessProgramScope":{
+      "type":"string",
+      "documentation":"<p>Scope supplying a trusted access decision. Clients must tolerate unknown values.</p>",
+      "enum":[
+        "organization",
+        "account",
+        "project",
+        "program_default"
+      ]
+    },
+    "TrustedAccessProgramStatus":{
+      "type":"string",
+      "documentation":"<p>Resolved participation status for a trusted access program. Clients must tolerate unknown values.</p>",
+      "enum":[
+        "requestable",
+        "eligible",
+        "enabled",
+        "disabled",
+        "revoked"
+      ]
+    },
+    "TrustedAccessProgramSummaries":{
+      "type":"list",
+      "member":{
+        "shape":"TrustedAccessProgramSummary",
+        "documentation":"<p>A visible trusted access program and its resolved participation status.</p>"
+      },
+      "documentation":"<p>Visible programs, ordered by program ID. An empty array is returned when no programs are visible.</p>"
+    },
+    "TrustedAccessProgramSummary":{
+      "type":"structure",
+      "required":[
+        "programId",
+        "name",
+        "description",
+        "providerName",
+        "detailsUrl",
+        "status",
+        "source",
+        "resolvedFor",
+        "optIn"
+      ],
+      "members":{
+        "programId":{
+          "shape":"TrustedAccessProgramId",
+          "documentation":"<p>Identifier of the trusted access program.</p>"
+        },
+        "name":{
+          "shape":"TrustedAccessProgramName",
+          "documentation":"<p>Display name of the program.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>Description of the program and its effects on model access or data handling.</p>"
+        },
+        "providerName":{
+          "shape":"BrandedName",
+          "documentation":"<p>Name of the model provider offering the program.</p>"
+        },
+        "detailsUrl":{
+          "shape":"TrustedAccessProgramUrl",
+          "documentation":"<p>URL with program details, terms, and instructions for obtaining access.</p>"
+        },
+        "enrollmentUrl":{
+          "shape":"TrustedAccessProgramUrl",
+          "documentation":"<p>Provider application intake URL. Omitted when the program has no customer-facing intake URL.</p>"
+        },
+        "status":{
+          "shape":"TrustedAccessProgramStatus",
+          "documentation":"<p>Participation status resolved for the account and optional project context.</p>"
+        },
+        "statusReason":{
+          "shape":"String",
+          "documentation":"<p>Nonempty explanation for requestable or revoked status. Omitted for other statuses.</p>"
+        },
+        "source":{
+          "shape":"TrustedAccessProgramScope",
+          "documentation":"<p>Scope deciding the status. This can differ from the scope supplying the resolved opt-in preference and enrollment timestamps.</p>"
+        },
+        "eligibilityScope":{
+          "shape":"TrustedAccessProgramScope",
+          "documentation":"<p>Scope supplying the applicable approval or most-specific revocation. Omitted when no approval or revocation applies.</p>"
+        },
+        "resolvedFor":{
+          "shape":"TrustedAccessResolutionContext",
+          "documentation":"<p>Account and optional project context for which participation was resolved.</p>"
+        },
+        "optIn":{
+          "shape":"TrustedAccessProgramOptIn",
+          "documentation":"<p>Resolved customer preference, preserved independently of eligibility, including while revoked.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Last change to the enrollment supplying the resolved opt-in. Present for enabled or disabled, including while revoked; omitted for inherit.</p>"
+        }
+      },
+      "documentation":"<p>Program details and participation resolved for the calling account and optional named project.</p>"
+    },
+    "TrustedAccessProgramUrl":{
+      "type":"string",
+      "documentation":"<p>HTTPS URL for trusted access program details or provider application intake.</p>",
+      "max":4096,
+      "min":1,
+      "pattern":"https://[^\\s]+"
+    },
+    "TrustedAccessResolutionContext":{
+      "type":"structure",
+      "required":["accountId"],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>AWS account for which the program status was resolved, including applicable organization settings.</p>"
+        },
+        "projectArn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>The canonical ARN of the authorized named project for which participation was resolved. Omitted when the request has no project context.</p>"
+        }
+      },
+      "documentation":"<p>Account and optional project context evaluated when resolving a trusted access program's status.</p>"
     },
     "UntagResourceRequest":{
       "type":"structure",
@@ -13902,6 +16579,69 @@
           "documentation":"<p>Details about the updated endpoint.</p>"
         }
       }
+    },
+    "UpdateProjectRequest":{
+      "type":"structure",
+      "required":["projectIdentifier"],
+      "members":{
+        "projectIdentifier":{
+          "shape":"ProjectIdentifier",
+          "documentation":"<p>The id or ARN of the project to update.</p>",
+          "location":"uri",
+          "locationName":"projectIdentifier"
+        },
+        "name":{
+          "shape":"ProjectName",
+          "documentation":"<p>The project's new display name. Specify this field only when <code>dataRetention</code> is omitted. Project names do not have to be unique.</p>"
+        },
+        "dataRetention":{
+          "shape":"ProjectDataRetention",
+          "documentation":"<p>The project's new data-retention mode. Must be set on its own.</p>"
+        }
+      },
+      "documentation":"<p>Identifies the project and the field to update. Specify exactly one of <code>name</code> or <code>dataRetention</code>.</p>"
+    },
+    "UpdateProjectResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "name",
+        "status",
+        "createdAt",
+        "dataRetention"
+      ],
+      "members":{
+        "id":{
+          "shape":"ProjectResourceId",
+          "documentation":"<p>The project ID. The account's default project uses <code>default</code>; a named project's generated ID starts with <code>proj_</code>.</p>"
+        },
+        "arn":{
+          "shape":"ProjectArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the project.</p>"
+        },
+        "name":{
+          "shape":"ProjectName",
+          "documentation":"<p>The project's display name. Project names do not have to be unique.</p>"
+        },
+        "status":{
+          "shape":"ProjectStatus",
+          "documentation":"<p>The project's lifecycle status.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was created.</p>"
+        },
+        "archivedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the project was archived.</p>"
+        },
+        "dataRetention":{
+          "shape":"ProjectDataRetention",
+          "documentation":"<p>The project's data retention setting. A mode of <code>inherit</code> defers to the account setting or model default.</p>"
+        }
+      },
+      "documentation":"<p>The project after the update.</p>"
     },
     "UpdateProvisionedModelThroughputRequest":{
       "type":"structure",

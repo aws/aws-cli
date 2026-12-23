@@ -973,7 +973,7 @@
           "documentation": "The reservation could not be deleted because it is currently active."
         }
       ],
-      "documentation": "Delete an expired reservation."
+      "documentation": "Delete an expired reservation, or cancel an active reservation during the calendar month (UTC) in which you purchased it. You can't cancel an active reservation that you purchased in an earlier month, including one that renewed automatically. You also can't cancel an active reservation during the last hour of the month, from 23:00 UTC on the last day of the month."
     },
     "DeleteSchedule": {
       "name": "DeleteSchedule",
@@ -6179,7 +6179,9 @@
       "documentation": "Audio Normalization Algorithm",
       "enum": [
         "ITU_1770_1",
-        "ITU_1770_2"
+        "ITU_1770_2",
+        "ITU_1770_3",
+        "ITU_1770_4"
       ]
     },
     "AudioNormalizationAlgorithmControl": {
@@ -6195,7 +6197,7 @@
         "Algorithm": {
           "shape": "AudioNormalizationAlgorithm",
           "locationName": "algorithm",
-          "documentation": "Audio normalization algorithm to use. itu17701 conforms to the CALM Act specification, itu17702 conforms to the EBU R-128 specification."
+          "documentation": "Choose one of the following audio normalization algorithms:\n\nITU-R BS.1770-1: Ungated loudness. A measurement of ungated average loudness for an entire piece of content,\nsuitable for measurement of short-form content under ATSC recommendation A/85. Supports up to 5.1 audio channels.\n\nITU-R BS.1770-2: Gated loudness. A measurement of gated average loudness compliant with the requirements of\nEBU-R128. Supports up to 5.1 audio channels.\n\nITU-R BS.1770-3: Modified peak. The same loudness measurement algorithm as 1770-2, with an updated true peak\nmeasurement.\n\nITU-R BS.1770-4: Higher channel count. Allows for more audio channels than the other algorithms, including\nconfigurations such as 7.1."
         },
         "AlgorithmControl": {
           "shape": "AudioNormalizationAlgorithmControl",
@@ -6206,6 +6208,16 @@
           "shape": "__doubleMinNegative59Max0",
           "locationName": "targetLkfs",
           "documentation": "Target LKFS(loudness) to adjust volume to. If no value is entered, a default value will be used according to the chosen algorithm.  The CALM Act recommends a target of -24 LKFS. The EBU R-128 specification recommends a target of -23 LKFS."
+        },
+        "PeakCalculation": {
+          "shape": "AudioNormalizationPeakCalculation",
+          "locationName": "peakCalculation",
+          "documentation": "If set to TRUE_PEAK, calculate the TruePeak for each output's audio track loudness."
+        },
+        "PeakLimiterThreshold": {
+          "shape": "__doubleMinNegative8Max0",
+          "locationName": "peakLimiterThreshold",
+          "documentation": "Peak limiter threshold in decibels relative to true peak (dBTP) if TRUE_PEAK is enabled.\nIf TRUE_PEAK is not enabled a full scale (dbFS) value is used.\nThe peak inter-audio sample loudness in your output will be limited to the value that you specify,\nwithout affecting the overall target LKFS. Leave blank to use the default value 0."
         }
       },
       "documentation": "Audio Normalization Settings"
@@ -6261,6 +6273,11 @@
           "shape": "__integerMin0Max8191",
           "locationName": "pid",
           "documentation": "Selects a specific PID from within a source."
+        },
+        "Pids": {
+          "shape": "__listOfAudioPid",
+          "locationName": "pids",
+          "documentation": "Selects one or more unique PIDs from within a source.\nWhen using 'pids', you can specify per-PID audio pre-mixer settings."
         }
       },
       "documentation": "Audio Pid Selection",
@@ -6335,9 +6352,14 @@
           "shape": "__integerMin1",
           "locationName": "track",
           "documentation": "1-based integer value that maps to a specific audio track"
+        },
+        "PremixSettings": {
+          "shape": "AudioPreMixerSettings",
+          "locationName": "premixSettings",
+          "documentation": "Optional audio pre-mixer settings for this track.\nWhen specified, allows per-track audio processing including channel remixing,\ngain adjustment, and loudness normalization before interleaving."
         }
       },
-      "documentation": "Audio Track",
+      "documentation": "Represents a single audio track for selection with optional pre-mixer settings",
       "required": [
         "Track"
       ]
@@ -7319,6 +7341,14 @@
         "TeletextSourceSettings": {
           "shape": "TeletextSourceSettings",
           "locationName": "teletextSourceSettings"
+        },
+        "SmartSubtitleSourceSettings": {
+          "shape": "SmartSubtitleSourceSettings",
+          "locationName": "smartSubtitleSourceSettings"
+        },
+        "WebvttSourceSettings": {
+          "shape": "WebvttSourceSettings",
+          "locationName": "webvttSourceSettings"
         }
       },
       "documentation": "Caption Selector Settings"
@@ -7459,6 +7489,11 @@
           "shape": "DescribeInferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for Channel"
@@ -7625,6 +7660,11 @@
           "shape": "DescribeInferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video. Such a channel uses this specification instead of inputSpecification."
         }
       },
       "documentation": "Placeholder documentation for ChannelSummary"
@@ -7815,6 +7855,11 @@
           "shape": "InferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination."
         }
       },
       "documentation": "Placeholder documentation for CreateChannel"
@@ -7920,6 +7965,11 @@
           "shape": "InferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination."
         }
       },
       "documentation": "A request to create a channel"
@@ -8568,6 +8618,11 @@
           "shape": "DescribeInferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for DeleteChannelResponse"
@@ -9048,6 +9103,11 @@
           "shape": "DescribeInferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for DescribeChannelResponse"
@@ -10463,7 +10523,28 @@
     },
     "EmbeddedDestinationSettings": {
       "type": "structure",
-      "members": {},
+      "members": {
+        "Position": {
+          "shape": "EmbeddedCaptionPositionSettings",
+          "locationName": "position",
+          "documentation": "Specifies the position of the output captions. Applies only when styleControl is set to manual."
+        },
+        "StyleControl": {
+          "shape": "EmbeddedDestinationStyleControl",
+          "locationName": "styleControl",
+          "documentation": "Controls the source of position and style information for the output captions.\n\n- \"passthrough\": Carry the caption position and style from the source captions. When the source captions are embedded, SCTE-20, or ancillary, the position and style are preserved exactly. When the source captions are another format, the position and any supported style are carried over.\n- \"manual\": Applies the specified styling and positioning. All other styling and positioning is given default values."
+        },
+        "CaptionServiceChannel": {
+          "shape": "__integerMin1Max63",
+          "locationName": "captionServiceChannel",
+          "documentation": "CC Channel / Service number for 608/708 encode mode. Serves as both the 608 CC channel\nand the 708 service number (e.g., 1 = CC1 + Service 1). Only takes effect when the source\nis non-embedded (teletext, smart captions, etc.) — ignored in passthrough mode.\n\nRange 1-4: valid for embedded608Only, embedded708Only, or embedded608And708.\nRange 5-63: valid for embedded708Only."
+        },
+        "EmbeddedMode": {
+          "shape": "EmbeddedModeType",
+          "locationName": "embeddedMode",
+          "documentation": "Controls what the encoder generates when in encode mode (non-embedded source → embedded destination).\nIgnored in passthrough mode (embedded source → embedded destination).\n\n- \"embedded608Only\": Generate CEA-608 CC pairs only (channel must be 1-4)\n- \"embedded708Only\": Generate CEA-708 service blocks only (channel 1-63)\n- \"embedded608And708\": Generate both 608 CC pairs and 708 service blocks (channel 1-4 gets both, 5-63 gets 708 only)"
+        }
+      },
       "documentation": "Embedded Destination Settings"
     },
     "EmbeddedPlusScte20DestinationSettings": {
@@ -11086,6 +11167,18 @@
         "BandwidthReductionFilterSettings": {
           "shape": "BandwidthReductionFilterSettings",
           "locationName": "bandwidthReductionFilterSettings"
+        },
+        "AutoFilterSettings": {
+          "shape": "AutoFilterSettings",
+          "locationName": "autoFilterSettings"
+        },
+        "NoneFilterSettings": {
+          "shape": "NoneFilterSettings",
+          "locationName": "noneFilterSettings"
+        },
+        "PerceptualFilterSettings": {
+          "shape": "PerceptualFilterSettings",
+          "locationName": "perceptualFilterSettings"
         }
       },
       "documentation": "H264 Filter Settings"
@@ -11438,6 +11531,11 @@
           "shape": "__integerMin0",
           "locationName": "minBitrate",
           "documentation": "Used for QVBR rate control mode only.\nOptional.\nEnter a minimum bitrate if you want to keep the output bitrate about a threshold, in order to prevent the downstream system from de-allocating network bandwidth for this output."
+        },
+        "AllowExplicitWeightedPrediction": {
+          "shape": "H264AllowExplicitWeightedPrediction",
+          "locationName": "allowExplicitWeightedPrediction",
+          "documentation": "Specifies whether the encoder may apply explicit weighted prediction (EWP), an H.264 coding tool that can improve compression. EWP applies a scaling factor and offset to reference frames, which helps when brightness changes between frames, such as during a fade. When this setting is enabled, the encoder decides whether to apply EWP based on the output's other codec settings, such as profile and quality level. We recommend that you keep the default, enabled. When disabled, the encoder never applies EWP."
         }
       },
       "documentation": "H264 Settings"
@@ -11537,6 +11635,10 @@
         "Hlg2020Settings": {
           "shape": "Hlg2020Settings",
           "locationName": "hlg2020Settings"
+        },
+        "DolbyVision84Settings": {
+          "shape": "DolbyVision84Settings",
+          "locationName": "dolbyVision84Settings"
         }
       },
       "documentation": "H265 Color Space Settings"
@@ -11551,6 +11653,18 @@
         "BandwidthReductionFilterSettings": {
           "shape": "BandwidthReductionFilterSettings",
           "locationName": "bandwidthReductionFilterSettings"
+        },
+        "AutoFilterSettings": {
+          "shape": "AutoFilterSettings",
+          "locationName": "autoFilterSettings"
+        },
+        "NoneFilterSettings": {
+          "shape": "NoneFilterSettings",
+          "locationName": "noneFilterSettings"
+        },
+        "PerceptualFilterSettings": {
+          "shape": "PerceptualFilterSettings",
+          "locationName": "perceptualFilterSettings"
         }
       },
       "documentation": "H265 Filter Settings"
@@ -11649,7 +11763,7 @@
         "AlternativeTransferFunction": {
           "shape": "H265AlternativeTransferFunction",
           "locationName": "alternativeTransferFunction",
-          "documentation": "Whether or not EML should insert an Alternative Transfer Function SEI message to support backwards compatibility with non-HDR decoders and displays."
+          "documentation": "When video uses HLG color space, whether to support backward compatibility with SDR decoders and displays.\n- 'insert': support SDR backward compatibility. Writes the VUI transferCharacteristics to 14 (BT.2020 10-bit) and emits an Alternative Transfer Characteristics SEI carrying preferredTransferCharacteristics=18.\n- 'omit' (the default): do not support SDR backward compatibility. Write the VUI transferCharacteristics to 18 (HLG) and do not insert such SEI.\nFor Dolby Vision 8.4 this field also sets Chroma Location following H.265 (2018-02)"
         },
         "Bitrate": {
           "shape": "__integerMin100000Max40000000",
@@ -12843,7 +12957,8 @@
       "enum": [
         "MPEG2",
         "AVC",
-        "HEVC"
+        "HEVC",
+        "JPEGXS"
       ]
     },
     "InputDeblockFilter": {
@@ -14726,7 +14841,8 @@
       "documentation": "M2ts Scte35 Control",
       "enum": [
         "NONE",
-        "PASSTHROUGH"
+        "PASSTHROUGH",
+        "SCTE_35_WITHOUT_IDR"
       ]
     },
     "M2tsSegmentationMarkers": {
@@ -14945,7 +15061,7 @@
         "Scte35Control": {
           "shape": "M2tsScte35Control",
           "locationName": "scte35Control",
-          "documentation": "Optionally pass SCTE-35 signals from the input source to this output."
+          "documentation": "SCTE-35 control. Option \"none\" indicates that a SCTE-35 marker will not be inserted, nor will an IDR be inserted at the SCTE-35 cue point, nor will the segment be segmented. Option \"scte35WithoutIdr\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, but MediaLive will not insert an IDR on that frame nor will it introduce a new segment boundary there if it wasn't already going to be one (this option is required for use with downstream multiview bitstream stitching workflows). Option \"passthrough\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, and an IDR will be inserted on that frame, and MediaLive itself will introduce a new segment boundary there."
         },
         "Scte35Pid": {
           "shape": "__string",
@@ -15329,6 +15445,11 @@
           "shape": "__string",
           "locationName": "username",
           "documentation": "Documentation update needed"
+        },
+        "Overlays": {
+          "shape": "__listOfMotionGraphicsOverlayActivateSettings",
+          "locationName": "overlays",
+          "documentation": "Content to render into each named motion graphics overlay configured on the channel. Each entry applies only to the overlay it names. The url, username and passwordParam properties of this action apply only to the main motion graphic of the channel. The url property is optional only when this list contains at least one entry."
         }
       },
       "documentation": "Settings to specify the rendering of motion graphics into the video stream."
@@ -15344,6 +15465,11 @@
           "shape": "MotionGraphicsSettings",
           "locationName": "motionGraphicsSettings",
           "documentation": "Motion Graphics Settings"
+        },
+        "MotionGraphicsOverlays": {
+          "shape": "__listOfMotionGraphicsOverlay",
+          "locationName": "motionGraphicsOverlays",
+          "documentation": "Named overlays composited onto specific video descriptions (for example Starfish smart-crop renditions). Each\noverlay is driven independently by schedule actions that reference it by name, alongside the regular full-frame\noverlay."
         }
       },
       "documentation": "Motion Graphics Configuration",
@@ -16319,6 +16445,11 @@
           "shape": "NielsenNaesIiNw",
           "locationName": "nielsenNaesIiNwSettings",
           "documentation": "Complete these fields only if you want to insert watermarks of type Nielsen NAES II (N2) and Nielsen NAES VI (NW)."
+        },
+        "NielsenNwOnlySettings": {
+          "shape": "NielsenNwOnly",
+          "locationName": "nielsenNwOnlySettings",
+          "documentation": "Complete these fields only if you want to insert watermarks of type Nielsen NAES VI (NW) only,\nwithout inserting NAES II (N2) watermarks."
         }
       },
       "documentation": "Nielsen Watermarks Settings"
@@ -16509,6 +16640,11 @@
           "shape": "__string",
           "locationName": "username",
           "documentation": "username for destination"
+        },
+        "VirtualSourceAddress": {
+          "shape": "__string",
+          "locationName": "virtualSourceAddress",
+          "documentation": "Specifies the source IP address for outbound multicast packets."
         }
       },
       "documentation": "Placeholder documentation for OutputDestinationSettings"
@@ -16712,6 +16848,11 @@
           "shape": "ChannelEngineVersionResponse",
           "locationName": "channelEngineVersion",
           "documentation": "Current engine version of the encoder for this pipeline."
+        },
+        "MediaConnectRouterOutputConnectionMap": {
+          "shape": "MediaConnectRouterOutputConnections",
+          "locationName": "mediaConnectRouterOutputConnectionMap",
+          "documentation": "A map of output names to the MediaConnect Router connection for this pipeline. Only present for channels with MediaConnect Router outputs."
         }
       },
       "documentation": "Runtime details of a pipeline when a channel is running."
@@ -17108,7 +17249,8 @@
         "HEVC",
         "AUDIO",
         "LINK",
-        "AV1"
+        "AV1",
+        "JPEGXS"
       ]
     },
     "ReservationMaximumBitrate": {
@@ -17117,7 +17259,8 @@
       "enum": [
         "MAX_10_MBPS",
         "MAX_20_MBPS",
-        "MAX_50_MBPS"
+        "MAX_50_MBPS",
+        "MAX_500_MBPS"
       ]
     },
     "ReservationMaximumFramerate": {
@@ -18131,6 +18274,11 @@
           "shape": "DescribeInferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for StartChannelResponse"
@@ -18570,6 +18718,11 @@
           "shape": "DescribeInferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for StopChannelResponse"
@@ -19038,7 +19191,12 @@
         "StyleControl": {
           "shape": "TtmlDestinationStyleControl",
           "locationName": "styleControl",
-          "documentation": "This field is not currently supported and will not affect the output styling. Leave the default value."
+          "documentation": "Controls the source of style and position information for the output captions.  PASSTHROUGH - Preserve the style and position from the source captions.  USE_CONFIGURED - Don't pass through the style. The output captions will use the default styling.  MANUAL - Applies the specified styling and positioning. All other styling and positioning is given default values."
+        },
+        "Position": {
+          "shape": "TextCaptionPositionSettings",
+          "locationName": "position",
+          "documentation": "Specifies the position of the output captions. Applies only when styleControl is set to manual."
         }
       },
       "documentation": "Ttml Destination Settings"
@@ -19048,7 +19206,8 @@
       "documentation": "Ttml Destination Style Control",
       "enum": [
         "PASSTHROUGH",
-        "USE_CONFIGURED"
+        "USE_CONFIGURED",
+        "MANUAL"
       ]
     },
     "UdpContainerSettings": {
@@ -19260,6 +19419,11 @@
           "shape": "SpecialRouterSettings",
           "locationName": "specialRouterSettings",
           "documentation": "When using MediaConnect Router as the source of a MediaLive input there's a special handoff that occurs when a router output\nis created. This group of settings is set on your behalf by the MediaConnect Router service using this set of settings. This\nsetting object can only by used by that service."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination. To switch an existing channel between inputSpecification and jpegXsInputSpecification, stop the channel first."
         }
       },
       "documentation": "Placeholder documentation for UpdateChannel"
@@ -19405,6 +19569,11 @@
           "shape": "SpecialRouterSettings",
           "locationName": "specialRouterSettings",
           "documentation": "When using MediaConnect Router as the source of a MediaLive input there's a special handoff that occurs when a router output\nis created. This group of settings is set on your behalf by the MediaConnect Router service using this set of settings. This\nsetting object can only by used by that service."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination. To switch an existing channel between inputSpecification and jpegXsInputSpecification, stop the channel first."
         }
       },
       "documentation": "A request to update a channel.",
@@ -20073,6 +20242,21 @@
           "shape": "__integer",
           "locationName": "width",
           "documentation": "Output video width, in pixels. Must be an even number. For most codecs, you can leave this field and height blank in order to use the height and width (resolution) from the source. Note, however, that leaving blank is not recommended. For the Frame Capture codec, height and width are required."
+        },
+        "CropRectangle": {
+          "shape": "VideoPositionRectangle",
+          "locationName": "cropRectangle",
+          "documentation": "Region of the input video to crop before scaling. If not specified, the entire input\nframe is used.\n\nNote: Unlike {@link outputPositionRectangle}, the bounds of cropRectangle are validated\nat ingest time by the encoder/scaler rather than at the API level, because the input\nresolution is not known until the source is probed. Field-level constraints on (x, y,\nwidth, height) defined on {@link VideoPositionRectangle} still apply."
+        },
+        "OutputPositionRectangle": {
+          "shape": "VideoPositionRectangle",
+          "locationName": "outputPositionRectangle",
+          "documentation": "Position of the encoded video within the output frame. The area outside the rectangle\nis filled with black. If not specified, the video fills the entire output frame.\nWhen used, both {@link width} and {@link height} of the VideoDescription must be\nexplicitly specified so that the rectangle can be validated against the output frame."
+        },
+        "Border": {
+          "shape": "__integerMin0Max100",
+          "locationName": "border",
+          "documentation": "Specifies the number of pixels of black border that will be inserted around the edge\nof the encoded picture. Must be an even integer from 0 (no border, the default) up\nto 100. The width and height of the VideoDescription must each be greater than twice\nthis value. Cannot be used together with {@link outputPositionRectangle} -- both\ngovern the position of the encoded content within the output frame."
         }
       },
       "documentation": "Video settings for this stream.",
@@ -20276,7 +20460,12 @@
         "StyleControl": {
           "shape": "WebvttDestinationStyleControl",
           "locationName": "styleControl",
-          "documentation": "Controls whether the color and position of the source captions is passed through to the WebVTT output captions.  PASSTHROUGH - Valid only if the source captions are EMBEDDED or TELETEXT.  NO_STYLE_DATA - Don't pass through the style. The output captions will not contain any font styling information."
+          "documentation": "Controls whether the color and position of the source captions is passed through to the WebVTT output captions.  PASSTHROUGH - Valid only if the source captions are EMBEDDED, TELETEXT, SMART SUBTITLES, or WEBVTT.  NO_STYLE_DATA - Don't pass through the style. The output captions will not contain any font styling information. MANUAL - Applies the specified styling and positioning. All other styling and positioning is given default values."
+        },
+        "Position": {
+          "shape": "TextCaptionPositionSettings",
+          "locationName": "position",
+          "documentation": "Specifies the position of the output captions. Applies only when styleControl is set to manual."
         }
       },
       "documentation": "Webvtt Destination Settings"
@@ -20286,7 +20475,8 @@
       "documentation": "Webvtt Destination Style Control",
       "enum": [
         "NO_STYLE_DATA",
-        "PASSTHROUGH"
+        "PASSTHROUGH",
+        "MANUAL"
       ]
     },
     "__boolean": {
@@ -20320,10 +20510,6 @@
     "__doubleMin1Max65535": {
       "type": "double",
       "documentation": "Placeholder documentation for __doubleMin1Max65535"
-    },
-    "__doubleMin250Max5000": {
-      "type": "double",
-      "documentation": "Placeholder documentation for __doubleMin250Max5000"
     },
     "__doubleMin32Max46": {
       "type": "double",
@@ -21256,6 +21442,11 @@
           "shape": "DescribeInferenceSettings",
           "locationName": "inferenceSettings",
           "documentation": "Include this setting to include Elemental Inference features in this channel."
+        },
+        "JpegXsInputSpecification": {
+          "shape": "JpegXsInputSpecification",
+          "locationName": "jpegXsInputSpecification",
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for RestartChannelPipelinesResponse"
@@ -21323,7 +21514,7 @@
         "Scte35Type": {
           "shape": "Scte35Type",
           "locationName": "scte35Type",
-          "documentation": "Type of scte35 track to add. none or scte35WithoutSegmentation"
+          "documentation": "SCTE-35 insertion type. Option \"none\" indicates that a SCTE-35 marker will not be inserted, nor will an IDR be inserted at the SCTE-35 cue point, nor will the segment be segmented. Option \"scte35WithoutIdr\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, but MediaLive will not insert an IDR on that frame nor will it introduce a new segment boundary there if it wasn't already going to be one (this option is required for use with downstream multiview bitstream stitching workflows). Option \"scte35WithoutSegmentation\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, and an IDR will be inserted on that frame so that a downstream re-packager might split the segment there, but MediaLive itself will not introduce a new segment boundary there."
         },
         "SegmentLength": {
           "shape": "__integerMin1",
@@ -21394,6 +21585,11 @@
           "shape": "__listOfAdditionalDestinations",
           "locationName": "additionalDestinations",
           "documentation": "Optional an array of additional destinational HTTP destinations for the OutputGroup outputs"
+        },
+        "WatermarkingSettings": {
+          "shape": "CmafIngestWatermarkingSettings",
+          "locationName": "watermarkingSettings",
+          "documentation": "Specifies the type of watermarking technology to use."
         }
       },
       "documentation": "Cmaf Ingest Group Settings",
@@ -21494,7 +21690,8 @@
       "documentation": "Scte35 Type",
       "enum": [
         "NONE",
-        "SCTE_35_WITHOUT_SEGMENTATION"
+        "SCTE_35_WITHOUT_SEGMENTATION",
+        "SCTE_35_WITHOUT_IDR"
       ]
     },
     "BadRequestExceptionResponseContent": {
@@ -21690,7 +21887,8 @@
         "MEDIAPACKAGE_ORIGIN_ENDPOINT",
         "MEDIACONNECT_FLOW",
         "S3_BUCKET",
-        "MEDIATAILOR_PLAYBACK_CONFIGURATION"
+        "MEDIATAILOR_PLAYBACK_CONFIGURATION",
+        "ELEMENTAL_INFERENCE_FEED"
       ]
     },
     "CloudWatchAlarmTemplateTreatMissingData": {
@@ -26158,6 +26356,11 @@
           "shape": "Av1BitDepth",
           "locationName": "bitDepth",
           "documentation": "Specifies the bit depth for the output encode. Choose a value. Or leave the field empty to use the default, which is 8 bit."
+        },
+        "FilterSettings": {
+          "shape": "Av1FilterSettings",
+          "locationName": "filterSettings",
+          "documentation": "Optional filters that you can apply to an encode."
         }
       },
       "documentation": "Av1 Settings",
@@ -27952,6 +28155,16 @@
           "shape": "__string",
           "locationName": "url",
           "documentation": "This represents the customer's source URL where multicast stream is pulled from."
+        },
+        "SecondarySourceIp": {
+          "shape": "__string",
+          "locationName": "secondarySourceIp",
+          "documentation": "This represents the ip address of the device sending the secondary multicast stream."
+        },
+        "SecondaryUrl": {
+          "shape": "__string",
+          "locationName": "secondaryUrl",
+          "documentation": "This represents the customer's secondary source URL where the redundant multicast stream (SMPTE 2022-7) is pulled from."
         }
       },
       "documentation": "Pair of multicast url and source ip address (optional) that make up a multicast source.",
@@ -27971,6 +28184,16 @@
           "shape": "__string",
           "locationName": "url",
           "documentation": "This represents the customer's source URL where multicast stream is pulled from."
+        },
+        "SecondarySourceIp": {
+          "shape": "__string",
+          "locationName": "secondarySourceIp",
+          "documentation": "This represents the ip address of the device sending the secondary multicast stream."
+        },
+        "SecondaryUrl": {
+          "shape": "__string",
+          "locationName": "secondaryUrl",
+          "documentation": "This represents the customer's secondary source URL where the redundant multicast stream (SMPTE 2022-7) is pulled from."
         }
       },
       "documentation": "Pair of multicast url and source ip address (optional) that make up a multicast source.",
@@ -27990,6 +28213,16 @@
           "shape": "__string",
           "locationName": "url",
           "documentation": "This represents the customer's source URL where multicast stream is pulled from."
+        },
+        "SecondarySourceIp": {
+          "shape": "__string",
+          "locationName": "secondarySourceIp",
+          "documentation": "This represents the ip address of the device sending the secondary multicast stream."
+        },
+        "SecondaryUrl": {
+          "shape": "__string",
+          "locationName": "secondaryUrl",
+          "documentation": "This represents the customer's secondary source URL where the redundant multicast stream (SMPTE 2022-7) is pulled from."
         }
       },
       "documentation": "Pair of multicast url and source ip address (optional) that make up a multicast source.",
@@ -29004,7 +29237,7 @@
         "Scte35Control": {
           "shape": "M2tsScte35Control",
           "locationName": "scte35Control",
-          "documentation": "Optionally pass SCTE-35 signals from the input source to this output."
+          "documentation": "SCTE-35 control. Option \"none\" indicates that a SCTE-35 marker will not be inserted, nor will an IDR be inserted at the SCTE-35 cue point, nor will the segment be segmented. Option \"scte35WithoutIdr\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, but MediaLive will not insert an IDR on that frame nor will it introduce a new segment boundary there if it wasn't already going to be one (this option is required for use with downstream multiview bitstream stitching workflows). Option \"passthrough\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, and an IDR will be inserted on that frame, and MediaLive itself will introduce a new segment boundary there."
         },
         "Scte35PrerollPullupMilliseconds": {
           "shape": "__doubleMin0Max5000",
@@ -29680,6 +29913,11 @@
           "shape": "HlsDefault",
           "locationName": "hlsDefault",
           "documentation": "Specifies whether MediaPackage should set this output as the default rendition in the HLS manifest. YES means this must be the default. NO means this should never be the default. OMIT means MediaPackage decides what to set on this rendition.\nWhen you consider all the renditions, follow these guidelines. You can set zero or one renditions to YES. You can set zero or more renditions to NO, but you can't set all renditions to NO. You can set zero, some, or all to OMIT."
+        },
+        "OutputUsage": {
+          "shape": "__listOfOutputUsage",
+          "locationName": "outputUsage",
+          "documentation": "List of usage tags declaring how this MediaPackage V2 output is used. Currently these are all multiview-related (multiviewPrimaryView, multiviewSecondaryView, multiviewEqualSizeView) and enable multiview validations and augmentations to help ensure proper multiview configuration and compatibility with MediaPackage. Leave empty (the default) if this output has no multiview role. If any video-carrying MediaPackage V2 output in an output group specifies a multiview value, every video-carrying MediaPackage V2 output in the group must also specify a multiview value; place standalone video outputs in a separate output group."
         }
       },
       "documentation": "Media Package V2 Destination Settings"
@@ -29710,7 +29948,7 @@
         "Scte35Type": {
           "shape": "Scte35Type",
           "locationName": "scte35Type",
-          "documentation": "Type of scte35 track to add. none or scte35WithoutSegmentation"
+          "documentation": "SCTE-35 insertion type. Option \"none\" indicates that a SCTE-35 marker will not be inserted, nor will an IDR be inserted at the SCTE-35 cue point, nor will the segment be segmented. Option \"scte35WithoutIdr\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, but MediaLive will not insert an IDR on that frame nor will it introduce a new segment boundary there if it wasn't already going to be one (this option is required for use with downstream multiview bitstream stitching workflows). Option \"scte35WithoutSegmentation\" indicates that a SCTE-35 marker will be inserted to indicate the cue point, and an IDR will be inserted on that frame so that a downstream re-packager might split the segment there, but MediaLive itself will not introduce a new segment boundary there."
         },
         "SegmentLength": {
           "shape": "__integerMin1",
@@ -29741,6 +29979,16 @@
           "shape": "__listOfMediaPackageAdditionalDestinations",
           "locationName": "additionalDestinations",
           "documentation": "Optional an array of additional destinational HTTP destinations for the OutputGroup outputs"
+        },
+        "WatermarkingSettings": {
+          "shape": "MediaPackageV2WatermarkingSettings",
+          "locationName": "watermarkingSettings",
+          "documentation": "Specifies the type of watermarking technology to use."
+        },
+        "CaptionLanguageSetting": {
+          "shape": "MediaPackageV2CaptionLanguageSetting",
+          "locationName": "captionLanguageSetting",
+          "documentation": "Applies only to 608 Embedded output captions. Controls the CLOSED-CAPTIONS signaling that MediaPackage v2 writes into the HLS manifest it delivers.\nauto: The default. If captionLanguageMappings is non-empty, the HLS manifest includes a CLOSED-CAPTIONS line for each mapped caption channel. If captionLanguageMappings is empty, the HLS manifest omits any CLOSED-CAPTIONS line.\nnone: The HLS manifest carries CLOSED-CAPTIONS=NONE on each EXT-X-STREAM-INF tag, which signals to players that the stream has no closed captions, so they stop offering a CC track. The API rejects none combined with a non-empty captionLanguageMappings."
         }
       },
       "documentation": "Media Package V2 Group Settings"
@@ -30519,6 +30767,16 @@
           "shape": "__string",
           "locationName": "feedArn",
           "documentation": "The ARN of the feed resource that is associated with this channel. The feed is a resource in the Elemental Inference service."
+        },
+        "AudioFeedInputs": {
+          "shape": "__listOfAudioFeedInput",
+          "locationName": "audioFeedInputs",
+          "documentation": "A list of audio feed inputs that map audio selectors in the channel to feed inputs on the associated Elemental Inference feed."
+        },
+        "EnrichmentMethods": {
+          "shape": "__listOfEnrichmentMethod",
+          "locationName": "enrichmentMethods",
+          "documentation": "The set of Contextual Metadata Enrichment methods enabled for this channel. Each method represents a specific way the channel uses the inference feed to augment its output with contextual metadata."
         }
       },
       "documentation": "Configures Elemental Inference features in a channel."
@@ -30530,6 +30788,16 @@
           "shape": "__string",
           "locationName": "feedArn",
           "documentation": "The ARN of the feed resource that is associated with this channel. The feed is a resource in the Elemental Inference service."
+        },
+        "AudioFeedInputs": {
+          "shape": "__listOfAudioFeedInput",
+          "locationName": "audioFeedInputs",
+          "documentation": "A list of audio feed inputs that map audio selectors in the channel to feed inputs on the associated Elemental Inference feed."
+        },
+        "EnrichmentMethods": {
+          "shape": "__listOfEnrichmentMethod",
+          "locationName": "enrichmentMethods",
+          "documentation": "The set of Contextual Metadata Enrichment methods enabled for this channel. Each method represents a specific way the channel will use the inference feed to augment its output with contextual metadata. An empty array (or omitting the field) disables enrichment. Order is not significant; duplicate values are not permitted."
         }
       },
       "documentation": "Configures Elemental Inference features in a channel."
@@ -30601,7 +30869,7 @@
         "ConnectedRouterInputs": {
           "shape": "MediaConnectRouterOutputConnectionMap",
           "locationName": "connectedRouterInputs",
-          "documentation": "Shows the MediaConnect Router Inputs that are connected to this output. This parameter is purely informative, and editing it will have no effect. To connect or disconnect MediaConnect Router Inputs, go to MediaConnect."
+          "documentation": "This parameter is deprecated and unused."
         },
         "ContainerSettings": {
           "shape": "MediaConnectRouterContainerSettings",
@@ -30625,6 +30893,774 @@
         "shape": "MediaConnectRouterOutputDestinationSettings"
       },
       "documentation": "Placeholder documentation for __listOfMediaConnectRouterOutputDestinationSettings"
+    },
+    "__listOfOutputLocationRef": {
+      "type": "list",
+      "member": {
+        "shape": "OutputLocationRef"
+      },
+      "documentation": "Placeholder documentation for __listOfOutputLocationRef"
+    },
+    "MediaConnectRouterOutputConnection": {
+      "type": "structure",
+      "members": {
+        "RouterInputArn": {
+          "shape": "__string",
+          "locationName": "routerInputArn",
+          "documentation": "The ARN of the MediaConnect Router Input connected to this pipeline."
+        }
+      },
+      "documentation": "Connection details for a single pipeline of a MediaConnect Router output."
+    },
+    "MediaConnectRouterOutputConnections": {
+      "type": "map",
+      "documentation": "A map of output names to the MediaConnect Router connection for this pipeline.",
+      "key": {
+        "shape": "__string"
+      },
+      "value": {
+        "shape": "MediaConnectRouterOutputConnection"
+      }
+    },
+    "AudioFeedInput": {
+      "type": "structure",
+      "members": {
+        "AudioSelectorName": {
+          "shape": "__string",
+          "locationName": "audioSelectorName",
+          "documentation": "The name of the audio selector in the channel that will be sent to the Elemental Inference feed input."
+        },
+        "FeedInput": {
+          "shape": "__string",
+          "locationName": "feedInput",
+          "documentation": "The name of the feed input on the Elemental Inference feed that will receive the audio from the specified audio selector."
+        }
+      },
+      "documentation": "Maps an audio selector in the channel to a feed input on the associated Elemental Inference feed."
+    },
+    "CaptionSynchronizationMode": {
+      "type": "string",
+      "documentation": "Controls how MediaLive synchronizes Elemental Inference generated subtitles with video output.\n\nvideo_aligned_captions - MediaLive delays video to ensure captions are synchronized with\n     audio and video.\nno_video_delay - MediaLive does not delay video for caption alignment. Captions output\n     timing is adjusted to align with video as captions become available.",
+      "enum": [
+        "NO_VIDEO_DELAY",
+        "VIDEO_ALIGNED_CAPTIONS"
+      ]
+    },
+    "SmartSubtitleSourceSettings": {
+      "type": "structure",
+      "members": {
+        "CaptionSynchronizationMode": {
+          "shape": "CaptionSynchronizationMode",
+          "locationName": "captionSynchronizationMode",
+          "documentation": "Controls whether MediaLive delays video to synchronize captions with audio and video output."
+        },
+        "InferenceFeedOutput": {
+          "shape": "__string",
+          "locationName": "inferenceFeedOutput",
+          "documentation": "The name of the Elemental Inference feed output that supplies subtitle input into this caption selector."
+        }
+      },
+      "documentation": "Smart Subtitle Source Settings"
+    },
+    "__listOfAudioFeedInput": {
+      "type": "list",
+      "member": {
+        "shape": "AudioFeedInput"
+      },
+      "documentation": "Placeholder documentation for __listOfAudioFeedInput"
+    },
+    "AudioNormalizationPeakCalculation": {
+      "type": "string",
+      "documentation": "Audio Normalization Peak Calculation",
+      "enum": [
+        "NONE",
+        "TRUE_PEAK"
+      ]
+    },
+    "AudioPid": {
+      "type": "structure",
+      "members": {
+        "DolbyEDecode": {
+          "shape": "AudioDolbyEDecode",
+          "locationName": "dolbyEDecode",
+          "documentation": "Configure decoding options for Dolby E streams - these should be Dolby E frames carried in PCM streams tagged with SMPTE-337.\nWhen using the 'pids' array, if this field is not specified and Dolby E content is present,\nthe decoder will extract the specified program. To maintain legacy behavior (allPrograms),\nexplicitly set programSelection to \"allChannels\"."
+        },
+        "Pid": {
+          "shape": "__integerMin0Max8191",
+          "locationName": "pid",
+          "documentation": "PID value from within a source."
+        },
+        "PremixSettings": {
+          "shape": "AudioPreMixerSettings",
+          "locationName": "premixSettings",
+          "documentation": "Optional audio pre-mixer settings for this PID.\nWhen specified, allows per-PID audio processing including channel remixing,\ngain adjustment, and loudness normalization before interleaving."
+        }
+      },
+      "documentation": "Represents a single PID value for audio selection with optional pre-mixer settings",
+      "required": [
+        "Pid"
+      ]
+    },
+    "AudioPreMixerSettings": {
+      "type": "structure",
+      "members": {
+        "AudioNormalizationSettings": {
+          "shape": "AudioNormalizationSettings",
+          "locationName": "audioNormalizationSettings",
+          "documentation": "Audio normalization settings for loudness control.\nWhen specified, audio loudness will be normalized according to the chosen algorithm."
+        },
+        "Channels": {
+          "shape": "__integerMin1Max16",
+          "locationName": "channels",
+          "documentation": "Number of audio channels.\nIf specified, the audio will be remixed to match this channel count.\nIgnored if remixSettings is specified."
+        },
+        "GainDb": {
+          "shape": "__doubleMinNegative60Max60",
+          "locationName": "gainDb",
+          "documentation": "Gain adjustment in dB to apply.\nRange: -60 to +60 dB"
+        },
+        "RemixSettings": {
+          "shape": "RemixSettings",
+          "locationName": "remixSettings",
+          "documentation": "Settings that control how input audio channels are remixed.\nWhen specified, allows fine-grained control over channel mapping and gain levels.\nTakes precedence over the 'channels' setting."
+        }
+      },
+      "documentation": "Audio pre-mixer settings for normalizing audio before interleaving.\nThese settings can be applied to individual PIDs or tracks before they are combined."
+    },
+    "__doubleMinNegative100Max0": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMinNegative100Max0"
+    },
+    "__doubleMinNegative60Max60": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMinNegative60Max60"
+    },
+    "__doubleMinNegative8Max0": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMinNegative8Max0"
+    },
+    "__listOfAudioPid": {
+      "type": "list",
+      "member": {
+        "shape": "AudioPid"
+      },
+      "documentation": "Placeholder documentation for __listOfAudioPid"
+    },
+    "NielsenNwOnly": {
+      "type": "structure",
+      "members": {
+        "CheckDigitString": {
+          "shape": "__stringMin2Max2",
+          "locationName": "checkDigitString",
+          "documentation": "Enter the check digit string for the watermark"
+        },
+        "Sid": {
+          "shape": "__doubleMin1Max65535",
+          "locationName": "sid",
+          "documentation": "Enter the Nielsen Source ID (SID) to include in the watermark"
+        },
+        "Timezone": {
+          "shape": "NielsenWatermarkTimezones",
+          "locationName": "timezone",
+          "documentation": "Choose the timezone for the time stamps in the watermark. If not provided,\nthe timestamps will be in Coordinated Universal Time (UTC)"
+        }
+      },
+      "documentation": "Nielsen Nw Only",
+      "required": [
+        "CheckDigitString",
+        "Sid"
+      ]
+    },
+    "VideoPositionRectangle": {
+      "type": "structure",
+      "members": {
+        "Height": {
+          "shape": "__integerMin2Max8192",
+          "locationName": "height",
+          "documentation": "Height in pixels. Must be an even number."
+        },
+        "Width": {
+          "shape": "__integerMin2Max8192",
+          "locationName": "width",
+          "documentation": "Width in pixels. Must be an even number."
+        },
+        "X": {
+          "shape": "__integerMin0Max8190",
+          "locationName": "x",
+          "documentation": "Left offset in pixels. Must be an even number."
+        },
+        "Y": {
+          "shape": "__integerMin0Max8190",
+          "locationName": "y",
+          "documentation": "Top offset in pixels. Must be an even number."
+        }
+      },
+      "documentation": "A rectangle defined by position (x, y) and dimensions (width, height) in pixels.\nUsed for output positioning and input cropping.",
+      "required": [
+        "X",
+        "Y",
+        "Height",
+        "Width"
+      ]
+    },
+    "__integerMin0Max8190": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMin0Max8190"
+    },
+    "__integerMin2Max8192": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMin2Max8192"
+    },
+    "AbWatermarkerIdLength": {
+      "type": "string",
+      "documentation": "Ab Watermarker Id Length",
+      "enum": [
+        "ID_2048",
+        "ID_512"
+      ]
+    },
+    "AbWatermarkingCustomProfile": {
+      "type": "structure",
+      "members": {
+        "EmbeddingFrequency": {
+          "shape": "__double",
+          "locationName": "embeddingFrequency",
+          "documentation": "The frequency at which watermarks will be embedded\nWhen frequencyMode is milliseconds, this field represents milliseconds\nWhen frequencyMode is frames or periodical, this field represents a frame count\nWhen frequencyMode is none, watermarking is disabled and this field will have no effect\nSee the documentation for frequencyMode for more detail about how these values are used.\nIt is recommended that this setting results in at least one watermarked frame per GOP."
+        },
+        "SceneCut": {
+          "shape": "__doubleMinNegative1Max5",
+          "locationName": "sceneCut",
+          "documentation": "The number of frames after scene-cut to embed the watermark.\nSet to -1 to disable watermarking by scene-cut detection."
+        },
+        "TargetPsnr": {
+          "shape": "__doubleMin32Max46",
+          "locationName": "targetPsnr",
+          "documentation": "The target PSNR of the watermarked frame"
+        },
+        "FrequencyMode": {
+          "shape": "AbWatermarkingFrequencyMode",
+          "locationName": "frequencyMode",
+          "documentation": "The frequency mode to use with the embeddingFrequency and initialOffset parameters. Default is milliseconds.\n'none' - Periodic watermarking is disabled\n'periodical' - The embeddingFrequency parameter specifies a regular distance (in frames) between embedded watermarks. It guarantees that each Nth frame is watermarked\n'frames' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in frames. At least one frame will be watermarked during the specified period.\n'milliseconds' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in milliseconds. At least one frame will be watermarked during the specified period."
+        },
+        "InitialOffset": {
+          "shape": "__integerMinNegative1",
+          "locationName": "initialOffset",
+          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this parameter to -1 if there are no particular preferences."
+        }
+      },
+      "documentation": "Choose this profile when watermark robustness and detectability are your top priority. Provides direct control over embedding strength (PSNR) and frequency.",
+      "required": [
+        "SceneCut",
+        "EmbeddingFrequency",
+        "TargetPsnr"
+      ]
+    },
+    "AbWatermarkingProfile": {
+      "type": "string",
+      "documentation": "Ab Watermarking Profile",
+      "enum": [
+        "CAMCORDING",
+        "CUSTOM",
+        "DEFAULT",
+        "HQ",
+        "MEZZANINE",
+        "ROBUST",
+        "VMASK"
+      ]
+    },
+    "CmafIngestAbWatermarkerIrdetoSettings": {
+      "type": "structure",
+      "members": {
+        "AdditionalDestinationsAlternateDestinations": {
+          "shape": "__listOfOutputLocationRef",
+          "locationName": "additionalDestinationsAlternateDestinations",
+          "documentation": "The \"B\" pipeline renditions for the additional destinations."
+        },
+        "AlternateDestination": {
+          "shape": "OutputLocationRef",
+          "locationName": "alternateDestination",
+          "documentation": "The \"B\" pipeline renditions for the main destination."
+        },
+        "CustomProfile": {
+          "shape": "AbWatermarkingCustomProfile",
+          "locationName": "customProfile",
+          "documentation": "The vendor-provided custom profile values."
+        },
+        "License": {
+          "shape": "__string",
+          "locationName": "license",
+          "documentation": "The name of the Secrets Manager secret containing the license file."
+        },
+        "OperatorId": {
+          "shape": "__integerMin1Max511",
+          "locationName": "operatorId",
+          "documentation": "The vendor-provided Operator ID."
+        },
+        "PolyPeriod": {
+          "shape": "__integerMin1Max1000",
+          "locationName": "polyPeriod",
+          "documentation": "The number of segments per watermarking bit. The total duration of the watermarking bit\nshould be the LCM (least common multiple) of all segments sizes emitted by the downstream packager."
+        },
+        "Profile": {
+          "shape": "AbWatermarkingProfile",
+          "locationName": "profile",
+          "documentation": "The vendor-provided profile choice."
+        },
+        "WatermarkIdLength": {
+          "shape": "AbWatermarkerIdLength",
+          "locationName": "watermarkIdLength",
+          "documentation": "The number of bits that compose the watermarking identifier to be embedded."
+        },
+        "VmaskProfile": {
+          "shape": "AbWatermarkingVmaskProfile",
+          "locationName": "vmaskProfile",
+          "documentation": "The vendor-provided visibility mask profile values. Used when profile is set to \"vmask\".\nVmask provides content-adaptive embedding that masks out frame areas where the watermark\nmay become visible."
+        }
+      },
+      "documentation": "A/B Watermarker settings for CMAF Ingest output groups.",
+      "required": [
+        "AlternateDestination",
+        "OperatorId",
+        "Profile"
+      ]
+    },
+    "CmafIngestWatermarkingSettings": {
+      "type": "structure",
+      "members": {
+        "CmafIngestAbWatermarkerIrdetoSettings": {
+          "shape": "CmafIngestAbWatermarkerIrdetoSettings",
+          "locationName": "cmafIngestAbWatermarkerIrdetoSettings"
+        }
+      },
+      "documentation": "A/B Watermarker settings for CMAF Ingest output groups."
+    },
+    "MediaPackageV2AbWatermarkerIrdetoSettings": {
+      "type": "structure",
+      "members": {
+        "AdditionalDestinationsAlternateDestinations": {
+          "shape": "__listOfOutputLocationRef",
+          "locationName": "additionalDestinationsAlternateDestinations",
+          "documentation": "The \"B\" pipeline renditions for the additional destinations."
+        },
+        "AlternateDestination": {
+          "shape": "OutputLocationRef",
+          "locationName": "alternateDestination",
+          "documentation": "The \"B\" pipeline renditions for the main destination."
+        },
+        "CustomProfile": {
+          "shape": "AbWatermarkingCustomProfile",
+          "locationName": "customProfile",
+          "documentation": "The vendor-provided custom profile values."
+        },
+        "License": {
+          "shape": "__string",
+          "locationName": "license",
+          "documentation": "The name of the Secrets Manager secret containing the license file."
+        },
+        "OperatorId": {
+          "shape": "__integerMin1Max511",
+          "locationName": "operatorId",
+          "documentation": "The vendor-provided Operator ID."
+        },
+        "PolyPeriod": {
+          "shape": "__integerMin1Max1000",
+          "locationName": "polyPeriod",
+          "documentation": "The number of segments per watermarking bit. The total duration of the watermarking bit\nshould be the LCM (least common multiple) of all segments sizes emitted by the downstream packager."
+        },
+        "Profile": {
+          "shape": "AbWatermarkingProfile",
+          "locationName": "profile",
+          "documentation": "The vendor-provided profile choice."
+        },
+        "WatermarkIdLength": {
+          "shape": "AbWatermarkerIdLength",
+          "locationName": "watermarkIdLength",
+          "documentation": "The number of bits that compose the watermarking identifier to be embedded."
+        },
+        "VmaskProfile": {
+          "shape": "AbWatermarkingVmaskProfile",
+          "locationName": "vmaskProfile",
+          "documentation": "The vendor-provided visibility mask profile values. Used when profile is set to \"vmask\".\nVmask provides content-adaptive embedding that masks out frame areas where the watermark\nmay become visible."
+        }
+      },
+      "documentation": "A/B Watermarker settings for MediaPackage V2 output groups.",
+      "required": [
+        "AlternateDestination",
+        "OperatorId",
+        "Profile"
+      ]
+    },
+    "MediaPackageV2WatermarkingSettings": {
+      "type": "structure",
+      "members": {
+        "MediaPackageV2AbWatermarkerIrdetoSettings": {
+          "shape": "MediaPackageV2AbWatermarkerIrdetoSettings",
+          "locationName": "mediaPackageV2AbWatermarkerIrdetoSettings"
+        }
+      },
+      "documentation": "A/B Watermarker settings for MediaPackage V2 output groups."
+    },
+    "__integerMin1Max1000": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMin1Max1000"
+    },
+    "__integerMin1Max511": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMin1Max511"
+    },
+    "EnrichmentMethod": {
+      "type": "string",
+      "documentation": "A Contextual Metadata Enrichment method. Each value selects a strategy for enriching the channel's output with contextual metadata derived from the Elemental Inference feed. SCTE35_ELEMENTAL_INFERENCE_QUERY_PARAMS enriches outbound SCTE-35 messages with query parameters that downstream systems can use to call the Elemental Inference GetMetadata API.",
+      "enum": [
+        "SCTE35_ELEMENTAL_INFERENCE_QUERY_PARAMS"
+      ]
+    },
+    "__listOfEnrichmentMethod": {
+      "type": "list",
+      "member": {
+        "shape": "EnrichmentMethod"
+      },
+      "documentation": "Placeholder documentation for __listOfEnrichmentMethod"
+    },
+    "EmbeddedCaptionPositionSettings": {
+      "type": "structure",
+      "members": {
+        "YPositionLine": {
+          "shape": "__integerMin1Max15",
+          "locationName": "yPositionLine",
+          "documentation": "Specifies the vertical position of the caption as a row counted from the top of the output. Row 1 is the topmost row. Acceptable values are 1 through 15."
+        }
+      },
+      "documentation": "Embedded Caption Position Settings"
+    },
+    "EmbeddedDestinationStyleControl": {
+      "type": "string",
+      "documentation": "Controls the source of position and style information for embedded outputs.\n- \"passthrough\": Carry the caption position and style from the source captions. When the source captions are embedded, SCTE-20, or ancillary, the position and style are preserved exactly. When the source captions are another format, the position and any supported style are carried over.\n- \"manual\": Use the position specified in the destination's position field.",
+      "enum": [
+        "MANUAL",
+        "PASSTHROUGH"
+      ]
+    },
+    "TextCaptionPositionSettings": {
+      "type": "structure",
+      "members": {
+        "YPositionPercentage": {
+          "shape": "__integerMin0Max100",
+          "locationName": "yPositionPercentage",
+          "documentation": "Specifies the vertical position of the top edge of the caption relative to the top of the output as a percentage. A value of 0 places the caption at the top of the output and 100 at the bottom."
+        }
+      },
+      "documentation": "Text Caption Position Settings"
+    },
+    "__integerMin1Max15": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMin1Max15"
+    },
+    "OutputUsage": {
+      "type": "string",
+      "documentation": "Output Usage",
+      "enum": [
+        "MULTIVIEW_EQUAL_SIZE_VIEW",
+        "MULTIVIEW_PRIMARY_VIEW",
+        "MULTIVIEW_SECONDARY_VIEW"
+      ]
+    },
+    "__listOfOutputUsage": {
+      "type": "list",
+      "member": {
+        "shape": "OutputUsage"
+      },
+      "documentation": "Placeholder documentation for __listOfOutputUsage"
+    },
+    "AutoFilterSettings": {
+      "type": "structure",
+      "members": {},
+      "documentation": "System-managed filter selection. Resolves to the perceptual filter at strength 1 where the codec\nis eligible (AV1 and H.265 unconditionally; H.264 only at enhanced_quality), and to no filter\notherwise. An empty / undefined filter_settings_choice is treated as \"auto\".\n\nCarries no body (extends EmptySettings, which sets additionalProperties: false), mirroring the\nColorSpacePassthroughSettings empty-settings pattern."
+    },
+    "Av1FilterSettings": {
+      "type": "structure",
+      "members": {
+        "AutoFilterSettings": {
+          "shape": "AutoFilterSettings",
+          "locationName": "autoFilterSettings"
+        },
+        "NoneFilterSettings": {
+          "shape": "NoneFilterSettings",
+          "locationName": "noneFilterSettings"
+        },
+        "PerceptualFilterSettings": {
+          "shape": "PerceptualFilterSettings",
+          "locationName": "perceptualFilterSettings"
+        }
+      },
+      "documentation": "Av1 Filter Settings"
+    },
+    "H264AllowExplicitWeightedPrediction": {
+      "type": "string",
+      "documentation": "H264 Allow Explicit Weighted Prediction",
+      "enum": [
+        "DISABLED",
+        "ENABLED"
+      ]
+    },
+    "NoneFilterSettings": {
+      "type": "structure",
+      "members": {},
+      "documentation": "Explicitly disables the video filter. This is the customer opt-out: a video description set to\n\"none\" never has a filter applied and is never overridden by the system-managed \"auto\" default.\n\nCarries no body (extends EmptySettings, which sets additionalProperties: false), mirroring the\nColorSpacePassthroughSettings empty-settings pattern."
+    },
+    "PerceptualFilterSettings": {
+      "type": "structure",
+      "members": {
+        "Strength": {
+          "shape": "PerceptualFilterStrength",
+          "locationName": "strength",
+          "documentation": "Selects the perceptual noise filter strength. Strength 1 (perceptual lite) is the recommended default and adds\napproximately 30% of an AVC encode of compute on the highest rendition. Strength 2 adds approximately 60% of an\nAVC encode of compute and can introduce slight softening on noisy content."
+        }
+      },
+      "documentation": "Perceptual Filter Settings",
+      "required": [
+        "Strength"
+      ]
+    },
+    "PerceptualFilterStrength": {
+      "type": "string",
+      "documentation": "Perceptual Filter Strength",
+      "enum": [
+        "STRENGTH_1",
+        "STRENGTH_2"
+      ]
+    },
+    "MediaPackageV2CaptionLanguageSetting": {
+      "type": "string",
+      "documentation": "Media Package V2 Caption Language Setting",
+      "enum": [
+        "AUTO",
+        "NONE"
+      ]
+    },
+    "JpegXsInputMaximumBitrate": {
+      "type": "string",
+      "documentation": "The maximum bitrate of a JPEG XS input, in megabits per second. MAX_500_MBPS is 500 Mbps.",
+      "enum": [
+        "MAX_500_MBPS"
+      ]
+    },
+    "JpegXsInputResolution": {
+      "type": "string",
+      "documentation": "The maximum resolution of a JPEG XS input. HD is 720 to 1080 lines of vertical resolution.",
+      "enum": [
+        "HD"
+      ]
+    },
+    "JpegXsInputSpecification": {
+      "type": "structure",
+      "members": {
+        "Codec": {
+          "shape": "InputCodec",
+          "locationName": "codec",
+          "documentation": "The input codec. The only valid value is JPEGXS."
+        },
+        "MaximumBitrate": {
+          "shape": "JpegXsInputMaximumBitrate",
+          "locationName": "maximumBitrate",
+          "documentation": "The maximum input bitrate. The only valid value is MAX_500_MBPS."
+        },
+        "Resolution": {
+          "shape": "JpegXsInputResolution",
+          "locationName": "resolution",
+          "documentation": "The maximum input resolution. The only valid value is HD."
+        }
+      },
+      "documentation": "Specification of the JPEG XS (TR-07) input for a channel. Use this specification instead of InputSpecification for a channel that ingests JPEG XS video in an MPEG-2 transport stream from MEDIACONNECT or MEDIACONNECT_ROUTER inputs. All three fields are required, and each field has one valid value."
+    },
+    "EmbeddedModeType": {
+      "type": "string",
+      "documentation": "Controls what the embedded encoder generates.\n- \"embedded_608_only\": CEA-608 CC pairs only\n- \"embedded_708_only\": CEA-708 service blocks only\n- \"embedded_608_and_708\": Both 608 and 708",
+      "enum": [
+        "EMBEDDED_608_AND_708",
+        "EMBEDDED_608_ONLY",
+        "EMBEDDED_708_ONLY"
+      ]
+    },
+    "WebvttSourceSettings": {
+      "type": "structure",
+      "members": {
+        "GroupId": {
+          "shape": "__stringMin1",
+          "locationName": "groupId",
+          "documentation": "Optional. The \"GROUP-ID\" attribute of the #EXT-X-MEDIA subtitle rendition to use from the HLS source. Specify it\ntogether with name; the pair must exactly match one rendition, otherwise this caption selector produces no\ncaptions. If neither groupId nor name is specified, MediaLive selects the rendition whose LANGUAGE matches the\ncaption selector's language code (case-insensitive), then the DEFAULT=YES rendition, then the first subtitle\nrendition listed in the master playlist."
+        },
+        "Name": {
+          "shape": "__stringMin1",
+          "locationName": "name",
+          "documentation": "Optional. The \"NAME\" attribute of the #EXT-X-MEDIA subtitle rendition to use from the HLS source. Specify it\ntogether with groupId; the pair must exactly match one rendition, otherwise this caption selector produces no\ncaptions. If neither groupId nor name is specified, MediaLive selects the rendition whose LANGUAGE matches the\ncaption selector's language code (case-insensitive), then the DEFAULT=YES rendition, then the first subtitle\nrendition listed in the master playlist."
+        }
+      },
+      "documentation": "Webvtt Source Settings"
+    },
+    "__integerMin1Max63": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMin1Max63"
+    },
+    "AbWatermarkingFrequencyMode": {
+      "type": "string",
+      "documentation": "The frequency mode for watermark embedding.\nControls how embedding_frequency and initial_offset parameters are interpreted.",
+      "enum": [
+        "FRAMES",
+        "MILLISECONDS",
+        "NONE",
+        "PERIODICAL"
+      ]
+    },
+    "AbWatermarkingVmaskPreset": {
+      "type": "string",
+      "documentation": "Preset for the visibility mask mode.",
+      "enum": [
+        "CUSTOM",
+        "LIGHT",
+        "MEDIUM",
+        "STRONG"
+      ]
+    },
+    "AbWatermarkingVmaskProfile": {
+      "type": "structure",
+      "members": {
+        "EmbeddingFrequency": {
+          "shape": "__double",
+          "locationName": "embeddingFrequency",
+          "documentation": "The frequency at which watermarks will be embedded\nWhen frequencyMode is milliseconds, this field represents milliseconds\nWhen frequencyMode is frames or periodical, this field represents a frame count\nWhen frequencyMode is none, watermarking is disabled and this field will have no effect\nSee the documentation for frequencyMode for more detail about how these values are used.\nIt is recommended that this setting results in at least one watermarked frame per GOP."
+        },
+        "FrequencyMode": {
+          "shape": "AbWatermarkingFrequencyMode",
+          "locationName": "frequencyMode",
+          "documentation": "The frequency mode to use with the embeddingFrequency and initialOffset parameters. Default is milliseconds.\n'none' - Periodic watermarking is disabled\n'periodical' - The embeddingFrequency parameter specifies a regular distance (in frames) between embedded watermarks. It guarantees that each Nth frame is watermarked\n'frames' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in frames. At least one frame will be watermarked during the specified period.\n'milliseconds' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in milliseconds. At least one frame will be watermarked during the specified period."
+        },
+        "InitialOffset": {
+          "shape": "__integerMinNegative1",
+          "locationName": "initialOffset",
+          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this parameter to -1 if there are no particular preferences."
+        },
+        "Preset": {
+          "shape": "AbWatermarkingVmaskPreset",
+          "locationName": "preset",
+          "documentation": "The visibility mask preset. When set to \"custom\", the psnrLf, psnrHf, and strength\nvalues are used directly. Other presets use predefined PSNR and strength values."
+        },
+        "PsnrHf": {
+          "shape": "__doubleMin34Max40",
+          "locationName": "psnrHf",
+          "documentation": "The base PSNR value for high-frequency embedding.\nControls watermark strength in textured/detailed areas of the frame.\nThis value is required when preset is set to \"custom\""
+        },
+        "PsnrLf": {
+          "shape": "__doubleMin40Max48",
+          "locationName": "psnrLf",
+          "documentation": "The base PSNR value for low-frequency embedding.\nControls watermark strength in smooth/flat areas of the frame.\nThis value is required when preset is set to \"custom\""
+        },
+        "SceneCut": {
+          "shape": "__doubleMinNegative1Max5",
+          "locationName": "sceneCut",
+          "documentation": "The number of frames after scene-cut to embed the watermark.\nSet to -1 to disable watermarking by scene-cut detection."
+        },
+        "Strength": {
+          "shape": "__doubleMin1Max10",
+          "locationName": "strength",
+          "documentation": "The visibility mask strength.\nHigher values provide stronger masking of the watermark in visually sensitive regions.\nThis value is required when preset is set to \"custom\""
+        }
+      },
+      "documentation": "Choose this profile when preserving video fidelity is your top priority. Offers content-aware watermark placement with fine-grained control over visibility.",
+      "required": [
+        "Preset",
+        "SceneCut",
+        "EmbeddingFrequency"
+      ]
+    },
+    "DolbyVision84Settings": {
+      "type": "structure",
+      "members": {},
+      "documentation": "Dolby Vision Profile 8.4 is the HLG-based variant of Dolby Vision Profile 8.\nTwo signaling forms exist, depending on whether or not to support SDR backward compatibility, selected by the `alternative_transfer_function` field in H265Settings."
+    },
+    "__doubleMin1Max10": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMin1Max10"
+    },
+    "__doubleMin34Max40": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMin34Max40"
+    },
+    "__doubleMin40Max48": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMin40Max48"
+    },
+    "__integerMinNegative1": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMinNegative1"
+    },
+    "MotionGraphicsOverlay": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "shape": "__stringMin1Max64",
+          "locationName": "name",
+          "documentation": "A name for this overlay, unique within motionGraphicsOverlays. Schedule action overlays reference it by name."
+        },
+        "VideoDescriptionNames": {
+          "shape": "__listOf__string",
+          "locationName": "videoDescriptionNames",
+          "documentation": "The names of the video descriptions this overlay is composited onto."
+        }
+      },
+      "documentation": "A named motion graphics overlay composited onto one or more named video descriptions (for example a Starfish\nsmart-crop rendition). An activate action references an overlay by name to give it its own HTML content; a\ndeactivate action clears every overlay.",
+      "required": [
+        "VideoDescriptionNames",
+        "Name"
+      ]
+    },
+    "MotionGraphicsOverlayActivateSettings": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "shape": "__stringMin1Max64",
+          "locationName": "name",
+          "documentation": "The name of a motion graphics overlay configured in encoderSettings.motionGraphicsConfiguration.motionGraphicsOverlays[].name on the channel."
+        },
+        "PasswordParam": {
+          "shape": "__string",
+          "locationName": "passwordParam",
+          "documentation": "Key used to extract the password from EC2 Parameter store"
+        },
+        "Url": {
+          "shape": "__string",
+          "locationName": "url",
+          "documentation": "URI of the HTML5 content to be rendered into this overlay."
+        },
+        "Username": {
+          "shape": "__string",
+          "locationName": "username",
+          "documentation": "Documentation update needed"
+        }
+      },
+      "documentation": "Settings to specify the content to render into one named motion graphics overlay.",
+      "required": [
+        "Url",
+        "Name"
+      ]
+    },
+    "__listOfMotionGraphicsOverlay": {
+      "type": "list",
+      "member": {
+        "shape": "MotionGraphicsOverlay"
+      },
+      "documentation": "Placeholder documentation for __listOfMotionGraphicsOverlay"
+    },
+    "__listOfMotionGraphicsOverlayActivateSettings": {
+      "type": "list",
+      "member": {
+        "shape": "MotionGraphicsOverlayActivateSettings"
+      },
+      "documentation": "Placeholder documentation for __listOfMotionGraphicsOverlayActivateSettings"
+    },
+    "__stringMin1Max64": {
+      "type": "string",
+      "documentation": "Placeholder documentation for __stringMin1Max64"
     }
   },
   "documentation": "API for AWS Elemental MediaLive"

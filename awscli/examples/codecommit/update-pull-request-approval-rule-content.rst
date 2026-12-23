@@ -5,7 +5,7 @@ The following ``update-pull-request-approval-rule-content`` example updates she 
     aws codecommit update-pull-request-approval-rule-content \
         --pull-request-id 27  \
         --approval-rule-name "Require two approved approvers" \
-        --approval-rule-content "{Version: 2018-11-08, Statements: [{Type: \"Approvers\", NumberOfApprovalsNeeded: 1, ApprovalPoolMembers:[\"CodeCommitApprovers:123456789012:user/*\"]}]}}" 
+        --new-rule-content "{Version: 2018-11-08, Statements: [{Type: \"Approvers\", NumberOfApprovalsNeeded: 1, ApprovalPoolMembers:[\"CodeCommitApprovers:123456789012:user/*\"]}]}}" 
 
 Output::
 
@@ -16,9 +16,9 @@ Output::
             "originApprovalRuleTemplate": {},
             "creationDate": 1570752871.932,
             "lastModifiedDate": 1570754058.333,
-            "approvalRuleName": Require two approved approvers",
+            "approvalRuleName": "Require two approved approvers",
             "lastModifiedUser": "arn:aws:iam::123456789012:user/Mary_Major",
-            "ruleContentSha256": "cd93921cEXAMPLE",
+            "ruleContentSha256": "cd93921cEXAMPLE"
         }
     }
 

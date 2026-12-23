@@ -15,6 +15,25 @@
     "uid":"billing-2023-09-07"
   },
   "operations":{
+    "AssociateContract":{
+      "name":"AssociateContract",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AssociateContractRequest"},
+      "output":{"shape":"AssociateContractResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Private Pricing contracts let eligible payer accounts manage private pricing agreements with Amazon Web Services. This operation associates a private pricing contract with the caller's Amazon Web Services account. The caller must be a payer (management) account listed on the contract. This operation is idempotent, so retrying a request that already succeeded is safe.</p>",
+      "idempotent":true
+    },
     "AssociateSourceViews":{
       "name":"AssociateSourceViews",
       "http":{
@@ -34,6 +53,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p> Associates one or more source billing views with an existing billing view. This allows creating aggregate billing views that combine data from multiple sources. </p>",
+      "idempotent":true
+    },
+    "CancelContractualInvestmentAttestation":{
+      "name":"CancelContractualInvestmentAttestation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CancelContractualInvestmentAttestationRequest"},
+      "output":{"shape":"CancelContractualInvestmentAttestationResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Cancels a contractual investment attestation. This operation is idempotent, so retrying is safe. You can cancel an attestation only while it is still pending (its <code>isCancellable</code> value is <code>true</code>).</p>",
       "idempotent":true
     },
     "CreateBillingView":{
@@ -57,6 +95,24 @@
       "documentation":"<p> Creates a billing view with the specified billing view attributes. </p>",
       "idempotent":true
     },
+    "CreateContractualInvestmentAttestation":{
+      "name":"CreateContractualInvestmentAttestation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateContractualInvestmentAttestationRequest"},
+      "output":{"shape":"CreateContractualInvestmentAttestationResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates an attestation that claims an investment award for a completed milestone or outcome within a private pricing contract. Supply a <code>clientToken</code> to make the request idempotent so a safe retry does not create a duplicate attestation. This operation starts an asynchronous review and returns an <code>attestationId</code> while the attestation is pending.</p>"
+    },
     "DeleteBillingView":{
       "name":"DeleteBillingView",
       "http":{
@@ -73,6 +129,24 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Deletes the specified billing view.</p>",
+      "idempotent":true
+    },
+    "DisassociateContract":{
+      "name":"DisassociateContract",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DisassociateContractRequest"},
+      "output":{"shape":"DisassociateContractResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Removes the association between a private pricing contract and your Amazon Web Services account. The account must have been associated with the contract previously. This operation is idempotent, so retrying is safe.</p>",
       "idempotent":true
     },
     "DisassociateSourceViews":{
@@ -95,6 +169,22 @@
       "documentation":"<p> Removes the association between one or more source billing views and an existing billing view. This allows modifying the composition of aggregate billing views. </p>",
       "idempotent":true
     },
+    "GetBillingPreferences":{
+      "name":"GetBillingPreferences",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBillingPreferencesRequest"},
+      "output":{"shape":"GetBillingPreferencesResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves billing preferences for the specified feature. Each feature controls a distinct billing capability: which accounts can share Reserved Instances or credits, whether billing alerts are enabled, the historical record of sharing changes, per-credit options, and which accounts an individual Reserved Instance or Savings Plan is shared with.</p>"
+    },
     "GetBillingView":{
       "name":"GetBillingView",
       "http":{
@@ -111,6 +201,92 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Returns the metadata associated to the specified billing view ARN. </p>",
+      "readonly":true
+    },
+    "GetContractInformation":{
+      "name":"GetContractInformation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetContractInformationRequest"},
+      "output":{"shape":"GetContractInformationResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about a specific private pricing contract, including its term (duration), eligible payer accounts, investment accounts, and legal entities. This operation is read-only.</p>",
+      "readonly":true
+    },
+    "GetCreditAllocationHistory":{
+      "name":"GetCreditAllocationHistory",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetCreditAllocationHistoryRequest"},
+      "output":{"shape":"GetCreditAllocationHistoryResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the per-billing-month allocation history for credits applied to an Amazon Web Services account's bills. Traverses the consolidated billing family to capture cross-account credit applications. Supports pagination and optional filtering to a single credit.</p>"
+    },
+    "GetCredits":{
+      "name":"GetCredits",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetCreditsRequest"},
+      "output":{"shape":"GetCreditsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the list of Amazon Web Services account credits for the specified account. Each credit includes its identifier, type, monetary amounts, applicable products, expiration, sharing configuration, and current enabled status.</p> <p>When the caller is the management account of a consolidated billing family and <code>payerAccountFlag</code> is <code>true</code>, the response aggregates credits across the entire family. Otherwise, the response includes only credits owned by the account specified in <code>accountId</code>.</p>"
+    },
+    "GetEnterpriseSupportChargeSummary":{
+      "name":"GetEnterpriseSupportChargeSummary",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetEnterpriseSupportChargeSummaryRequest"},
+      "output":{"shape":"GetEnterpriseSupportChargeSummaryResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a summary of Enterprise Support data aggregated across all accounts in the Enterprise Support profile.</p>",
+      "readonly":true
+    },
+    "GetEnterpriseSupportContractDetails":{
+      "name":"GetEnterpriseSupportContractDetails",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetEnterpriseSupportContractDetailsRequest"},
+      "output":{"shape":"GetEnterpriseSupportContractDetailsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns Enterprise Support contract details.</p>",
       "readonly":true
     },
     "GetResourcePolicy":{
@@ -131,6 +307,25 @@
       "documentation":"<p>Returns the resource-based policy document attached to the resource in <code>JSON</code> format. </p>",
       "readonly":true
     },
+    "ListBillingViewSegments":{
+      "name":"ListBillingViewSegments",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBillingViewSegmentsRequest"},
+      "output":{"shape":"ListBillingViewSegmentsResponse"},
+      "errors":[
+        {"shape":"BillingViewHealthStatusException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the segments of a billing view over a given time period. Each segment identifies the billing domain (<code>PRO_FORMA</code> or <code>BILLABLE</code>) and the account relationships that apply during its time range.</p> <p>If you don't provide an <code>arn</code>, the response includes segments for the caller's <code>PRIMARY</code> billing view.</p> <p>If a mid-period change occurs, the response includes multiple segments, each with its own time range. The response omits hidden segments, so the segments it returns might not cover the entire requested time period.</p>",
+      "readonly":true
+    },
     "ListBillingViews":{
       "name":"ListBillingViews",
       "http":{
@@ -146,6 +341,131 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Lists the billing views available for a given time period. </p> <p>Every Amazon Web Services account has a unique <code>PRIMARY</code> billing view that represents the billing data available by default. Accounts that use Billing Conductor also have <code>BILLING_GROUP</code> billing views representing pro forma costs associated with each created billing group.</p>",
+      "readonly":true
+    },
+    "ListBusinessSupportAccountCharges":{
+      "name":"ListBusinessSupportAccountCharges",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessSupportAccountChargesRequest"},
+      "output":{"shape":"ListBusinessSupportAccountChargesResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns Business Support charges broken down at the linked account level for a given billing month.</p>",
+      "readonly":true
+    },
+    "ListBusinessSupportSubscriptionHistory":{
+      "name":"ListBusinessSupportSubscriptionHistory",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessSupportSubscriptionHistoryRequest"},
+      "output":{"shape":"ListBusinessSupportSubscriptionHistoryResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the history of Business Support subscription contracts across accounts.</p>",
+      "readonly":true
+    },
+    "ListContracts":{
+      "name":"ListContracts",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListContractsRequest"},
+      "output":{"shape":"ListContractsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the private pricing contracts that your Amazon Web Services account is an eligible payer account of. This operation is read-only and paginated.</p>",
+      "readonly":true
+    },
+    "ListContractualInvestmentAttestations":{
+      "name":"ListContractualInvestmentAttestations",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListContractualInvestmentAttestationsRequest"},
+      "output":{"shape":"ListContractualInvestmentAttestationsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the investment attestations submitted under a specific private pricing contract. Use this operation to track attestation status, including the terminal statuses <code>DISBURSED</code>, <code>REJECTED</code>, and <code>CANCELLED</code>. This operation is read-only and paginated.</p>",
+      "readonly":true
+    },
+    "ListContractualInvestmentSummaries":{
+      "name":"ListContractualInvestmentSummaries",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListContractualInvestmentSummariesRequest"},
+      "output":{"shape":"ListContractualInvestmentSummariesResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the investment summaries within a specific private pricing contract. This operation is read-only and paginated.</p>",
+      "readonly":true
+    },
+    "ListContractualInvestments":{
+      "name":"ListContractualInvestments",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListContractualInvestmentsRequest"},
+      "output":{"shape":"ListContractualInvestmentsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the investments within a specific investment summary. This operation is read-only and paginated.</p>",
+      "readonly":true
+    },
+    "ListEnterpriseSupportLinkedAccountCharges":{
+      "name":"ListEnterpriseSupportLinkedAccountCharges",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListEnterpriseSupportLinkedAccountChargesRequest"},
+      "output":{"shape":"ListEnterpriseSupportLinkedAccountChargesResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns Support-eligible spend broken down at linked account level.</p>",
       "readonly":true
     },
     "ListSourceViewsForBillingView":{
@@ -184,6 +504,42 @@
       "documentation":"<p>Lists tags associated with the billing view resource. </p>",
       "readonly":true
     },
+    "RedeemCredits":{
+      "name":"RedeemCredits",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RedeemCreditsRequest"},
+      "output":{"shape":"RedeemCreditsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Redeems an Amazon Web Services promotional credit code on behalf of the calling account. On success, a new credit is added to the account's credit ledger with the amount, validity period, and applicable products defined by the promotion. The credit is then automatically applied to subsequent bills according to the standard credit application order.</p>"
+    },
+    "SplitCredit":{
+      "name":"SplitCredit",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SplitCreditRequest"},
+      "output":{"shape":"SplitCreditResponse"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Splits the available balance of a credit into 2 to 99 new credits in the same account, and cancels the original credit. The new credits keep the original credit's end date and applicable products.</p> <p>The available balance is the remaining balance minus any amount reserved for a bill that isn't finalized. The portions must add up to exactly the available balance. Each portion must be at least 100.00 in the currency of the credit. For example, if the credit is in USD, each portion must be at least USD $100.00. A reserved amount stays on the original credit and still applies to that bill.</p> <p>A credit and every credit split from it count toward a limit of 100 credits. After a split, you can't split or transfer the original credit. You can split or transfer its new credits, and you can split a credit after you transfer it.</p> <p>You must own the credit or be the payer of the account that owns it. You can't undo a split. This operation is idempotent and supports a dry run.</p>",
+      "idempotent":true
+    },
     "TagResource":{
       "name":"TagResource",
       "http":{
@@ -193,6 +549,7 @@
       "input":{"shape":"TagResourceRequest"},
       "output":{"shape":"TagResourceResponse"},
       "errors":[
+        {"shape":"ServiceQuotaExceededException"},
         {"shape":"ThrottlingException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"AccessDeniedException"},
@@ -200,6 +557,26 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p> An API operation for adding one or more tags (key-value pairs) to a resource. </p>"
+    },
+    "TransferCredit":{
+      "name":"TransferCredit",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"TransferCreditRequest"},
+      "output":{"shape":"TransferCreditResponse"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Moves a credit to another account in the same consolidated billing family. The credit keeps its ID, balance, end date, and applicable products. Only the account that owns the credit changes.</p> <p>The transfer removes the credit's sharing settings. The new owner or the payer can set them again. Any amount reserved for a bill that isn't finalized moves with the credit and still applies to that bill.</p> <p>You must be the payer of both accounts. You can't transfer a credit that has ended, has no available balance, or is the original credit of a split. A transfer creates no credit, so it doesn't count toward the split limit, and the payer can transfer the credit back. This operation is idempotent and supports a dry run.</p>",
+      "idempotent":true
     },
     "UntagResource":{
       "name":"UntagResource",
@@ -217,6 +594,22 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p> Removes one or more tags from a resource. Specify only tag keys in your request. Don't specify the value. </p>"
+    },
+    "UpdateBillingPreferences":{
+      "name":"UpdateBillingPreferences",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateBillingPreferencesRequest"},
+      "output":{"shape":"UpdateBillingPreferencesResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates billing preferences for the specified feature. Each feature targets a distinct billing capability and has its own set of supported keys. The action sets the value for each provided key; keys not present in the request are unchanged.</p> <p>To set sharing keys (<code>RI_SHARING</code>, <code>CREDIT_SHARING</code>, <code>CREDIT_LEVEL_SHARING</code>, <code>BENEFIT_LEVEL_SHARING</code>, and sharing keys under <code>CREDIT_PREFERENCE_OPTIONS</code>), you must use the management account of a consolidated billing family. To set the <code>credit/{creditId}/status</code> key, you must own the credit or use the management account of its family.</p>"
     },
     "UpdateBillingView":{
       "name":"UpdateBillingView",
@@ -254,6 +647,18 @@
       "type":"string",
       "pattern":"[0-9]{12}"
     },
+    "AccountList":{
+      "type":"list",
+      "member":{"shape":"AccountId"},
+      "documentation":"<p>A list of 12-digit Amazon Web Services account IDs. The list contains at most 100 account IDs.</p>",
+      "max":100,
+      "min":0
+    },
+    "AccountName":{
+      "type":"string",
+      "max":50,
+      "min":1
+    },
     "ActiveTimeRange":{
       "type":"structure",
       "required":[
@@ -272,6 +677,125 @@
       },
       "documentation":"<p>A time range with a start and end time.</p>"
     },
+    "AdditionalCharge":{
+      "type":"structure",
+      "required":["description"],
+      "members":{
+        "description":{
+          "shape":"String",
+          "documentation":"<p>A description of the additional charge.</p>"
+        },
+        "amount":{
+          "shape":"String",
+          "documentation":"<p>The charge amount.</p>"
+        },
+        "chargeType":{
+          "shape":"String",
+          "documentation":"<p>The type of additional charge.</p>"
+        }
+      },
+      "documentation":"<p>An additional charge applied to an Enterprise Support contract.</p>"
+    },
+    "AdditionalChargeList":{
+      "type":"list",
+      "member":{"shape":"AdditionalCharge"},
+      "documentation":"<p>A list of additional charges.</p>",
+      "max":50,
+      "min":0
+    },
+    "AdditionalRecipient":{
+      "type":"structure",
+      "required":["email"],
+      "members":{
+        "email":{
+          "shape":"SensitiveEmail",
+          "documentation":"<p>The email address of the recipient. This value is 3–256 characters and must be a valid email address.</p>"
+        }
+      },
+      "documentation":"<p>A recipient copied as a viewer on the executive approval request, in addition to the approver.</p>"
+    },
+    "AdditionalRecipients":{
+      "type":"list",
+      "member":{"shape":"AdditionalRecipient"},
+      "documentation":"<p>A list of recipients copied as viewers on the executive approval request. The list contains at most 10 recipients.</p>",
+      "max":10,
+      "min":0
+    },
+    "Amount":{
+      "type":"structure",
+      "required":[
+        "currencyCode",
+        "currencyAmount"
+      ],
+      "members":{
+        "currencyCode":{
+          "shape":"CurrencyCode",
+          "documentation":"<p>The ISO 4217 currency code for the amount (for example, <code>USD</code>).</p>"
+        },
+        "currencyAmount":{
+          "shape":"CurrencyAmount",
+          "documentation":"<p>The amount as a decimal string (for example, <code>\"743.21\"</code>). Negative values represent credits that reduce a bill.</p>"
+        }
+      },
+      "documentation":"<p>A monetary amount with a currency code. Used throughout the Billing API to represent credit balances, allocations, and adjustments.</p>"
+    },
+    "ApplicationType":{
+      "type":"string",
+      "enum":[
+        "BEFORE_CROSS_SERVICE_DISCOUNTS",
+        "AFTER_DISCOUNTS"
+      ]
+    },
+    "ApproverDetails":{
+      "type":"structure",
+      "required":[
+        "name",
+        "title",
+        "email"
+      ],
+      "members":{
+        "name":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The name of the approver as it appears on the contract. This value can be up to 256 characters.</p>"
+        },
+        "title":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The title of the approver, such as <code>Chief Financial Officer</code>. This value can be up to 256 characters.</p>"
+        },
+        "email":{
+          "shape":"SensitiveEmail",
+          "documentation":"<p>The email address of the approver. This value is 3–256 characters and must be a valid email address.</p>"
+        }
+      },
+      "documentation":"<p>Information about the executive approver who signs off on an investment attestation.</p>"
+    },
+    "ArnString":{
+      "type":"string",
+      "max":500,
+      "min":1,
+      "pattern":"arn:aws[a-z-]*:billing::[0-9]{12}:contract/[a-zA-Z0-9_\\+=\\.\\@-]{0,70}[a-zA-Z0-9]"
+    },
+    "AssociateContractRequest":{
+      "type":"structure",
+      "required":[
+        "contractArn",
+        "contractDocumentId"
+      ],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract to associate with your account.</p>"
+        },
+        "contractDocumentId":{
+          "shape":"ContractDocumentId",
+          "documentation":"<p>The contract ID from the contract document. It can be found in the top right corner of your contract's pages. This value confirms that you have access to the contract you are associating.</p>"
+        }
+      }
+    },
+    "AssociateContractResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "AssociateSourceViewsRequest":{
       "type":"structure",
       "required":[
@@ -285,7 +809,7 @@
         },
         "sourceViews":{
           "shape":"BillingViewSourceViewsList",
-          "documentation":"<p> A list of ARNs of the source billing views to associate. </p>"
+          "documentation":"<p>A list of ARNs of the source billing views to associate. Source views can be of the following types:</p> <ul> <li> <p> <code>PRIMARY</code> - The billing view that contains all cost management data associated with an account.</p> </li> <li> <p> <code>CUSTOM</code> - A billing view that a customer creates from one or more source views.</p> </li> <li> <p> <code>BILLING_GROUP</code> - The billing view for an Billing Conductor billing group.</p> </li> <li> <p> <code>BILLING_TRANSFER</code> - The billing view for the billing data that a bill transfer account is financially responsible for.</p> </li> <li> <p> <code>BILLING_TRANSFER_SHOWBACK</code> - The billing view for billing data configured for showback or chargeback purposes.</p> </li> </ul>"
         }
       }
     },
@@ -298,6 +822,222 @@
           "documentation":"<p> The ARN of the billing view that the source views were associated with. </p>"
         }
       }
+    },
+    "AssociationStatus":{
+      "type":"string",
+      "documentation":"<p>Indicates whether a contract is associated with your account. A value of <code>ASSOCIATED</code> indicates that the contract is associated with your account. A value of <code>NOT_ASSOCIATED</code> indicates that the contract is not associated with your account.</p>",
+      "enum":[
+        "ASSOCIATED",
+        "NOT_ASSOCIATED"
+      ]
+    },
+    "AttestationClientToken":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[!-~]+"
+    },
+    "AttestationDetails":{
+      "type":"structure",
+      "required":["attestationValue"],
+      "members":{
+        "attestationValue":{
+          "shape":"AttestationValue",
+          "documentation":"<p>The value being attested, expressed as either a monetary amount or one or more quantities. Exactly one form is set.</p>"
+        },
+        "investmentDistributions":{
+          "shape":"InvestmentDistributions",
+          "documentation":"<p>The distribution of the resulting investment across the eligible investment accounts on the contract. If you omit this value, the full investment is allocated to the single eligible investment account on the contract. This value is required when multiple investment accounts are eligible. When you provide this value, the sum of all distributions must equal the resulting monetary investment value (the attested amount, or the value computed from the attested quantities using the investment multipliers). The list contains at most 200 distributions.</p>"
+        }
+      },
+      "documentation":"<p>The details of an investment attestation submission, including the value being attested and how the resulting investment is distributed.</p>"
+    },
+    "AttestationQuantities":{
+      "type":"list",
+      "member":{"shape":"AttestationQuantity"},
+      "documentation":"<p>A list of quantity-based attestation values. The list contains at most 50 quantities.</p>",
+      "max":50,
+      "min":0
+    },
+    "AttestationQuantity":{
+      "type":"structure",
+      "required":[
+        "attestationVolume",
+        "attestationUnit"
+      ],
+      "members":{
+        "attestationVolume":{
+          "shape":"AttestationQuantityAttestationVolumeString",
+          "documentation":"<p>The number of units being attested, expressed as a decimal string to preserve precision. The value is digits with an optional decimal point and is 1–1000 characters.</p>"
+        },
+        "attestationUnit":{
+          "shape":"AttestationQuantityAttestationUnitString",
+          "documentation":"<p>The unit of the attestation, such as <code>workloads migrated</code>. This value is 1–1000 characters.</p>"
+        }
+      },
+      "documentation":"<p>A quantity-based attestation value, such as a count of workloads migrated.</p>"
+    },
+    "AttestationQuantityAttestationUnitString":{
+      "type":"string",
+      "max":1000,
+      "min":1
+    },
+    "AttestationQuantityAttestationVolumeString":{
+      "type":"string",
+      "max":1000,
+      "min":1,
+      "pattern":"[0-9]+(\\.[0-9]+)?"
+    },
+    "AttestationValue":{
+      "type":"structure",
+      "members":{
+        "attestationAmount":{
+          "shape":"Amount",
+          "documentation":"<p>The value attested as a monetary amount. This form is valid only when the investment has no multiplier.</p>"
+        },
+        "attestationQuantities":{
+          "shape":"AttestationQuantities",
+          "documentation":"<p>The value attested as one or more quantities, each with its own unit. The list contains at most 50 quantities.</p>"
+        }
+      },
+      "documentation":"<p>The value being attested. This is a union in which exactly one member is set. Set <code>attestationAmount</code> to attest a monetary amount directly, or set <code>attestationQuantities</code> to attest one or more quantities that are converted to a value using the investment's multipliers.</p>",
+      "union":true
+    },
+    "BillingDomain":{
+      "type":"string",
+      "documentation":"<p>The billing domain for a billing view segment. The following values are valid:</p> <ul> <li> <p> <code>PRO_FORMA</code> - Data shaped by Billing Conductor that doesn't reflect the final charges owed to Amazon Web Services.</p> </li> <li> <p> <code>BILLABLE</code> - Data that represents the final charges owed to Amazon Web Services.</p> </li> </ul>",
+      "enum":[
+        "BILLABLE",
+        "PRO_FORMA"
+      ]
+    },
+    "BillingFeature":{
+      "type":"string",
+      "enum":[
+        "RI_SHARING",
+        "RI_SHARING_HISTORY",
+        "CREDIT_SHARING",
+        "CREDIT_SHARING_HISTORY",
+        "CREDIT_LEVEL_SHARING",
+        "BILLING_ALERTS",
+        "CREDIT_PREFERENCE_OPTIONS",
+        "BENEFIT_LEVEL_SHARING"
+      ]
+    },
+    "BillingFeatureFilter":{
+      "type":"structure",
+      "members":{
+        "name":{
+          "shape":"BillingFeatureFilterName",
+          "documentation":"<p>The filter name. Currently the only supported value is <code>PREFERENCE_KEY</code>.</p>"
+        },
+        "value":{
+          "shape":"BillingFeatureFilterValues",
+          "documentation":"<p>The filter values to match. For <code>PREFERENCE_KEY</code>, supply 1 to 10 preference key values to match.</p>"
+        }
+      },
+      "documentation":"<p>A filter that narrows the set of preferences returned by <code>GetBillingPreferences</code>.</p>"
+    },
+    "BillingFeatureFilterName":{
+      "type":"string",
+      "enum":["PREFERENCE_KEY"]
+    },
+    "BillingFeatureFilterValue":{
+      "type":"string",
+      "max":100,
+      "min":1,
+      "pattern":"[a-zA-Z0-9-/]+"
+    },
+    "BillingFeatureFilterValues":{
+      "type":"list",
+      "member":{"shape":"BillingFeatureFilterValue"},
+      "max":10,
+      "min":1
+    },
+    "BillingMonth":{
+      "type":"string",
+      "max":7,
+      "min":1
+    },
+    "BillingPeriod":{
+      "type":"structure",
+      "required":[
+        "year",
+        "month"
+      ],
+      "members":{
+        "year":{
+          "shape":"BillingYear",
+          "documentation":"<p>The four-digit year of the billing period.</p>"
+        },
+        "month":{
+          "shape":"Month",
+          "documentation":"<p>The month of the billing period as an integer between 1 and 12.</p>"
+        }
+      },
+      "documentation":"<p>A specific billing period identified by year and month.</p>"
+    },
+    "BillingPreferenceForKey":{
+      "type":"structure",
+      "required":[
+        "key",
+        "value"
+      ],
+      "members":{
+        "key":{
+          "shape":"PreferenceKey",
+          "documentation":"<p>The preference key. Format depends on the feature being updated.</p>"
+        },
+        "value":{
+          "shape":"PreferenceValue",
+          "documentation":"<p>The preference value. Valid values: <code>ENABLED</code> or <code>DISABLED</code>.</p>"
+        }
+      },
+      "documentation":"<p>A single key/value entry used to update a billing preference.</p>"
+    },
+    "BillingPreferenceSummary":{
+      "type":"structure",
+      "required":[
+        "feature",
+        "key",
+        "value"
+      ],
+      "members":{
+        "feature":{
+          "shape":"BillingFeature",
+          "documentation":"<p>The feature this preference belongs to.</p>"
+        },
+        "key":{
+          "shape":"PreferenceKey",
+          "documentation":"<p>The preference key. Format depends on the feature.</p>"
+        },
+        "value":{
+          "shape":"PreferenceValue",
+          "documentation":"<p>The preference value. Valid values: <code>ENABLED</code> or <code>DISABLED</code>.</p>"
+        },
+        "accountName":{
+          "shape":"AccountName",
+          "documentation":"<p>The display name of the account. Populated together with <code>accountId</code>; <code>null</code> otherwise.</p>"
+        },
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The associated Amazon Web Services account ID. Populated for account-list keys; <code>null</code> otherwise.</p>"
+        },
+        "billingPeriod":{
+          "shape":"BillingPeriod",
+          "documentation":"<p>The billing period associated with the preference change. Populated only for the history features <code>RI_SHARING_HISTORY</code> and <code>CREDIT_SHARING_HISTORY</code>.</p>"
+        }
+      },
+      "documentation":"<p>A single billing preference entry returned by <code>GetBillingPreferences</code>.</p>"
+    },
+    "BillingPreferences":{
+      "type":"list",
+      "member":{"shape":"BillingPreferenceSummary"}
+    },
+    "BillingPreferencesPerKey":{
+      "type":"list",
+      "member":{"shape":"BillingPreferenceForKey"},
+      "min":1
     },
     "BillingViewArn":{
       "type":"string",
@@ -333,7 +1073,7 @@
         },
         "billingViewType":{
           "shape":"BillingViewType",
-          "documentation":"<p>The type of billing group. </p>"
+          "documentation":"<p>The type of billing view. The following values are valid:</p> <ul> <li> <p> <code>PRIMARY</code> - The billing view that contains all cost management data associated with an account.</p> </li> <li> <p> <code>CUSTOM</code> - A billing view that a customer creates from one or more source views.</p> </li> <li> <p> <code>BILLING_GROUP</code> - The billing view for an Billing Conductor billing group.</p> </li> <li> <p> <code>BILLING_TRANSFER</code> - The billing view for the billing data that a bill transfer account is financially responsible for.</p> </li> <li> <p> <code>BILLING_TRANSFER_SHOWBACK</code> - The billing view for billing data configured for showback or chargeback purposes.</p> </li> </ul>"
         },
         "ownerAccountId":{
           "shape":"AccountId",
@@ -426,7 +1166,7 @@
         },
         "billingViewType":{
           "shape":"BillingViewType",
-          "documentation":"<p>The type of billing view.</p>"
+          "documentation":"<p>The type of billing view. The following values are valid:</p> <ul> <li> <p> <code>PRIMARY</code> - The billing view that contains all cost management data associated with an account.</p> </li> <li> <p> <code>CUSTOM</code> - A billing view that a customer creates from one or more source views.</p> </li> <li> <p> <code>BILLING_GROUP</code> - The billing view for an Billing Conductor billing group.</p> </li> <li> <p> <code>BILLING_TRANSFER</code> - The billing view for the billing data that a bill transfer account is financially responsible for.</p> </li> <li> <p> <code>BILLING_TRANSFER_SHOWBACK</code> - The billing view for billing data configured for showback or chargeback purposes.</p> </li> </ul>"
         },
         "healthStatus":{
           "shape":"BillingViewHealthStatus",
@@ -441,6 +1181,51 @@
       "min":1,
       "pattern":"[ a-zA-Z0-9_\\+=\\.\\-@]+",
       "sensitive":true
+    },
+    "BillingViewSegmentTimeRange":{
+      "type":"structure",
+      "members":{
+        "beginDateInclusive":{
+          "shape":"Timestamp",
+          "documentation":"<p> The inclusive start of the time range. This value can't be in the future. </p>"
+        },
+        "endDateExclusive":{
+          "shape":"Timestamp",
+          "documentation":"<p> The exclusive end of the time range. This value must be after <code>beginDateInclusive</code>. </p>"
+        }
+      },
+      "documentation":"<p> Specifies a time range with an inclusive begin date and an exclusive end date. </p>"
+    },
+    "BillingViewSegmentsList":{
+      "type":"list",
+      "member":{"shape":"BillingViewSegmentsListElement"},
+      "documentation":"<p> A list of billing view segments. </p>"
+    },
+    "BillingViewSegmentsListElement":{
+      "type":"structure",
+      "members":{
+        "domain":{
+          "shape":"BillingDomain",
+          "documentation":"<p>The billing domain for this segment. The following values are valid:</p> <ul> <li> <p> <code>PRO_FORMA</code> - Data shaped by Billing Conductor that doesn't reflect the final charges owed to Amazon Web Services.</p> </li> <li> <p> <code>BILLABLE</code> - Data that represents the final charges owed to Amazon Web Services.</p> </li> </ul>"
+        },
+        "timeRange":{
+          "shape":"BillingViewSegmentTimeRange",
+          "documentation":"<p> The time range during which this segment is effective. </p>"
+        },
+        "billingTransferAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p> The billing transfer account ID. The response includes this field only when the caller is a billing transfer source account. The response omits this field for billing group billing views. </p>"
+        },
+        "managementAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p> The management account ID of the organization. The response includes this field for organization member accounts. </p>"
+        },
+        "billingGroupPrimaryAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p> The billing group primary account ID. The response includes this field for billing group members. Compare this value to your own account ID to determine whether you are the primary account. </p>"
+        }
+      },
+      "documentation":"<p> A billing view segment. A segment represents a time range during which the billing domain and account relationships for a billing view remained unchanged. </p>"
     },
     "BillingViewSourceViewsList":{
       "type":"list",
@@ -494,9 +1279,284 @@
       "max":100,
       "min":1
     },
+    "BillingYear":{
+      "type":"integer",
+      "box":true,
+      "max":2120,
+      "min":2005
+    },
     "Boolean":{
       "type":"boolean",
       "box":true
+    },
+    "BusinessSupportAccountCharge":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "supportPlanName",
+        "totalCharge",
+        "totalUsageBasis"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The linked account ID.</p>"
+        },
+        "supportPlanName":{
+          "shape":"String",
+          "documentation":"<p>The Support plan name for this account. Valid values: <code>AWSSupportBusiness</code> (Business Support plan), <code>AWSSupportDeveloper</code> (Developer Support plan), <code>AWSSupportEssential</code> (Basic Support plan).</p>"
+        },
+        "totalCharge":{
+          "shape":"String",
+          "documentation":"<p>The total Business Support charge amount for this account in the billing month.</p>"
+        },
+        "totalUsageBasis":{
+          "shape":"String",
+          "documentation":"<p>The total Support-eligible spend used as the basis for calculating the Business Support charge for this account.</p>"
+        },
+        "tierCharges":{
+          "shape":"BusinessSupportTierChargeList",
+          "documentation":"<p>The tier-level charges that make up the total Business Support charge for this account. Each tier represents a spend range with its own rate.</p>"
+        },
+        "supportDiscount":{
+          "shape":"BusinessSupportDiscount",
+          "documentation":"<p>The discount applied to the Business Support charge for this account, if any. This field is absent when no discount applies.</p>"
+        },
+        "supportEligibleSpendByService":{
+          "shape":"BusinessSupportServiceSpendList",
+          "documentation":"<p>The Support-eligible spend broken down by contributing service for this account.</p>"
+        }
+      },
+      "documentation":"<p>Business Support charges for a linked account.</p>"
+    },
+    "BusinessSupportAccountChargeList":{
+      "type":"list",
+      "member":{"shape":"BusinessSupportAccountCharge"},
+      "documentation":"<p>A list of Business Support account charges.</p>",
+      "max":100,
+      "min":0
+    },
+    "BusinessSupportBillingMonth":{
+      "type":"string",
+      "documentation":"<p>A billing month in YYYY-MM format. Supports the current month (estimated charges) and past months (finalized charges).</p>",
+      "pattern":"\\d{4}-(0[1-9]|1[0-2])"
+    },
+    "BusinessSupportDiscount":{
+      "type":"structure",
+      "members":{
+        "discountAmount":{
+          "shape":"String",
+          "documentation":"<p>The discount amount applied to the Business Support charge. This value is negative, representing a reduction in the charge.</p>"
+        },
+        "discountPercentage":{
+          "shape":"String",
+          "documentation":"<p>The discount percentage applied to the Business Support charge, expressed as a decimal (for example, <code>0.12</code> for a 12% discount).</p>"
+        },
+        "discountType":{
+          "shape":"String",
+          "documentation":"<p>The type of discount applied. Valid values: <code>Distributor_Discount</code> (a discount applied through a distributor arrangement), <code>SPP_Discount</code> (a discount applied through the Solution Provider Program).</p>"
+        },
+        "discountSource":{
+          "shape":"String",
+          "documentation":"<p>The source or program through which the discount was applied.</p>"
+        }
+      },
+      "documentation":"<p>A discount applied to a Business Support account charge, including the discount amount, percentage, type, and source.</p>"
+    },
+    "BusinessSupportServiceSpend":{
+      "type":"structure",
+      "required":[
+        "contributingService",
+        "itemType",
+        "chargeAmount",
+        "currency"
+      ],
+      "members":{
+        "contributingService":{
+          "shape":"String",
+          "documentation":"<p>The name of the Amazon Web Services service contributing to the Support-eligible spend.</p>"
+        },
+        "itemType":{
+          "shape":"String",
+          "documentation":"<p>The type of the line item. Valid values: <code>Usage</code>.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>A human-readable description of the service spend entry.</p>"
+        },
+        "chargeAmount":{
+          "shape":"String",
+          "documentation":"<p>The Support-eligible spend amount for this service.</p>"
+        },
+        "currency":{
+          "shape":"String",
+          "documentation":"<p>The ISO 4217 currency code for the charge amount (for example, <code>USD</code>).</p>"
+        }
+      },
+      "documentation":"<p>A service-level spend entry contributing to Business Support eligible spend.</p>"
+    },
+    "BusinessSupportServiceSpendList":{
+      "type":"list",
+      "member":{"shape":"BusinessSupportServiceSpend"},
+      "documentation":"<p>A list of Business Support service spend entries.</p>",
+      "max":50,
+      "min":0
+    },
+    "BusinessSupportSubscriptionContract":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "planName",
+        "contractStartDate",
+        "contractEndDate"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account ID associated with this subscription contract.</p>"
+        },
+        "planName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Support plan for this subscription contract. Valid values: <code>AWSSupportBusiness</code> (Business Support plan), <code>AWSSupportDeveloper</code> (Developer Support plan), <code>AWSSupportEssential</code> (Basic Support plan).</p>"
+        },
+        "contractStartDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date of the subscription contract.</p>"
+        },
+        "contractEndDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date of the subscription contract.</p>"
+        }
+      },
+      "documentation":"<p>A Business Support subscription contract for an account.</p>"
+    },
+    "BusinessSupportSubscriptionContractList":{
+      "type":"list",
+      "member":{"shape":"BusinessSupportSubscriptionContract"},
+      "documentation":"<p>A list of Business Support subscription contracts.</p>",
+      "max":1000,
+      "min":0
+    },
+    "BusinessSupportTierCharge":{
+      "type":"structure",
+      "required":[
+        "tierDescription",
+        "tierRate",
+        "usageSlice",
+        "tierCharge"
+      ],
+      "members":{
+        "tierDescription":{
+          "shape":"String",
+          "documentation":"<p>A human-readable description of the pricing tier, including the spend range and percentage rate applied.</p>"
+        },
+        "tierRate":{
+          "shape":"String",
+          "documentation":"<p>The percentage rate applied to Support-eligible spend within this pricing tier.</p>"
+        },
+        "usageSlice":{
+          "shape":"String",
+          "documentation":"<p>The amount of Support-eligible spend that falls within this pricing tier.</p>"
+        },
+        "tierCharge":{
+          "shape":"String",
+          "documentation":"<p>The Business Support charge amount calculated for this pricing tier.</p>"
+        },
+        "chargePeriodStartDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date of the charge period for this tier charge.</p>"
+        },
+        "chargePeriodEndDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date of the charge period for this tier charge.</p>"
+        }
+      },
+      "documentation":"<p>A tier-level charge within a Business Support pricing plan. Business Support uses tiered pricing where different percentage rates apply to different ranges of Support-eligible spend.</p>"
+    },
+    "BusinessSupportTierChargeList":{
+      "type":"list",
+      "member":{"shape":"BusinessSupportTierCharge"},
+      "documentation":"<p>A list of Business Support tier charges.</p>",
+      "max":20,
+      "min":0
+    },
+    "CancelContractualInvestmentAttestationRequest":{
+      "type":"structure",
+      "required":[
+        "attestationId",
+        "contractArn",
+        "reason"
+      ],
+      "members":{
+        "attestationId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment attestation to cancel.</p>"
+        },
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract that contains the attested investment.</p>"
+        },
+        "reason":{
+          "shape":"CancellationReason",
+          "documentation":"<p>The reason for the cancellation. This value can be 1 to 80 characters.</p>"
+        }
+      }
+    },
+    "CancelContractualInvestmentAttestationResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "CancellationReason":{
+      "type":"string",
+      "max":80,
+      "min":1
+    },
+    "ChargeAccount":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "chargePercentage"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account ID.</p>"
+        },
+        "chargePercentage":{
+          "shape":"String",
+          "documentation":"<p>The percentage of the total Support charge allocated to this account. This is 0.0 when supportAllocationMethod = Proportional.</p>"
+        }
+      },
+      "documentation":"<p>An account that is charged all or a portion of the total Support charge and the percentage of the charge allocated to it.</p>"
+    },
+    "ChargeAccountList":{
+      "type":"list",
+      "member":{"shape":"ChargeAccount"},
+      "documentation":"<p>A list of charge accounts.</p>",
+      "max":1000,
+      "min":0
+    },
+    "ChildCredit":{
+      "type":"structure",
+      "required":["amount"],
+      "members":{
+        "creditId":{
+          "shape":"CreditId",
+          "documentation":"<p>The ID of the new credit. A dry run omits this field.</p>"
+        },
+        "amount":{
+          "shape":"DecimalAmountString",
+          "documentation":"<p>The amount of the new credit.</p>"
+        }
+      },
+      "documentation":"<p>A new credit that a split created.</p>"
+    },
+    "ChildCredits":{
+      "type":"list",
+      "member":{"shape":"ChildCredit"},
+      "documentation":"<p>The new credits that a split created, or would create in a dry run.</p>",
+      "max":99,
+      "min":2
     },
     "ClientToken":{
       "type":"string",
@@ -522,6 +1582,105 @@
       },
       "documentation":"<p> The requested operation would cause a conflict with the current state of a service resource associated with the request. Resolve the conflict before retrying this request. </p>",
       "exception":true
+    },
+    "ContractAccount":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "isGdn"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account ID.</p>"
+        },
+        "isGdn":{
+          "shape":"Boolean",
+          "documentation":"<p>When true, Support charges are calculated on charges before private discounts. When false, they are calculated after private discounts.</p>"
+        }
+      },
+      "documentation":"<p>An account that is covered by the Enterprise Support contract.</p>"
+    },
+    "ContractAccountList":{
+      "type":"list",
+      "member":{"shape":"ContractAccount"},
+      "documentation":"<p>A list of accounts that appear in the Enterprise Support Contract.</p>",
+      "max":2000,
+      "min":0
+    },
+    "ContractDetails":{
+      "type":"structure",
+      "members":{
+        "privatePricingAddendum":{
+          "shape":"PrivatePricingAddendum",
+          "documentation":"<p>The details of a private pricing addendum contract. This member is set when the contract is a private pricing addendum.</p>"
+        }
+      },
+      "documentation":"<p>The details of a contract returned by <code>GetContractInformation</code>. This is a union in which exactly one member is set, corresponding to the contract type. For a private pricing addendum, the <code>privatePricingAddendum</code> member is set. Check which member is present to determine the contract type.</p>",
+      "union":true
+    },
+    "ContractDocumentId":{
+      "type":"string",
+      "max":36,
+      "min":1,
+      "sensitive":true
+    },
+    "ContractRestriction":{
+      "type":"string",
+      "documentation":"<p>A restriction that limits the self-service actions you can take on a contract. A contract with no restrictions supports all self-service actions.</p>",
+      "enum":["ATTESTATION_SELF_SERVICE_BLOCKED"]
+    },
+    "ContractRestrictions":{
+      "type":"list",
+      "member":{"shape":"ContractRestriction"},
+      "documentation":"<p>A list of restrictions that apply to a contract. An empty or absent value indicates that no restrictions apply. The list contains at most 10 restrictions.</p>",
+      "max":10,
+      "min":0
+    },
+    "ContractSummaries":{
+      "type":"list",
+      "member":{"shape":"ContractSummary"},
+      "documentation":"<p>A list of private pricing contract summaries, as returned by <code>ListContracts</code>.</p>"
+    },
+    "ContractSummary":{
+      "type":"structure",
+      "required":[
+        "contractArn",
+        "contractTerm",
+        "associationStatus"
+      ],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract. Pass this value to operations such as <code>GetContractInformation</code>, <code>ListContractualInvestmentSummaries</code>, and <code>AssociateContract</code>.</p>"
+        },
+        "contractTerm":{
+          "shape":"Interval",
+          "documentation":"<p>The contract term period of the contract, expressed as an interval with an inclusive start date and an inclusive end date.</p>"
+        },
+        "contractType":{
+          "shape":"ContractType",
+          "documentation":"<p>The classification of the contract. Valid values are <code>Cross-Service</code>, <code>Service-Specific</code>, and <code>Other</code>. <code>Cross-Service</code> applies across multiple Amazon Web Services services. <code>Service-Specific</code> applies to a specific Amazon Web Services service. <code>Other</code> applies to other arrangements.</p>"
+        },
+        "associationStatus":{
+          "shape":"AssociationStatus",
+          "documentation":"<p>Indicates whether the contract is currently associated with your account. Valid values are <code>ASSOCIATED</code> and <code>NOT_ASSOCIATED</code>. <code>ASSOCIATED</code> means the contract is associated with your account. <code>NOT_ASSOCIATED</code> means the contract is not associated with your account.</p>"
+        },
+        "lastUpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time when the contract was last associated with your account.</p>"
+        }
+      },
+      "documentation":"<p>A summary of a private pricing contract visible to your account. <code>ListContracts</code> returns these summaries.</p>"
+    },
+    "ContractType":{
+      "type":"string",
+      "documentation":"<p>The classification of a private pricing contract. A value of <code>Cross-Service</code> indicates that the contract terms apply across multiple Amazon Web Services services. A value of <code>Service-Specific</code> indicates that the contract terms apply to a specific Amazon Web Services service. A value of <code>Other</code> indicates that the contract terms apply to other arrangements.</p>",
+      "enum":[
+        "Cross-Service",
+        "Service-Specific",
+        "Other"
+      ]
     },
     "CostCategoryName":{
       "type":"string",
@@ -564,7 +1723,7 @@
         },
         "sourceViews":{
           "shape":"BillingViewSourceViewsList",
-          "documentation":"<p>A list of billing views used as the data source for the custom billing view.</p>"
+          "documentation":"<p>A list of billing views used as the data source for the custom billing view. Source views can be of the following types:</p> <ul> <li> <p> <code>PRIMARY</code> - The billing view that contains all cost management data associated with an account.</p> </li> <li> <p> <code>CUSTOM</code> - A billing view that a customer creates from one or more source views.</p> </li> <li> <p> <code>BILLING_GROUP</code> - The billing view for an Billing Conductor billing group.</p> </li> <li> <p> <code>BILLING_TRANSFER</code> - The billing view for the billing data that a bill transfer account is financially responsible for.</p> </li> <li> <p> <code>BILLING_TRANSFER_SHOWBACK</code> - The billing view for billing data configured for showback or chargeback purposes.</p> </li> </ul>"
         },
         "dataFilterExpression":{
           "shape":"Expression",
@@ -594,6 +1753,248 @@
           "documentation":"<p> The time when the billing view was created. </p>"
         }
       }
+    },
+    "CreateContractualInvestmentAttestationRequest":{
+      "type":"structure",
+      "required":[
+        "contractArn",
+        "investmentSummaryId",
+        "investmentId",
+        "contractDocumentId",
+        "approverDetails",
+        "attestationDetails"
+      ],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract that contains the investment being attested.</p>"
+        },
+        "investmentSummaryId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment summary being attested. This is the parent to the investmentId.</p>"
+        },
+        "investmentId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment (outcome) being attested.</p>"
+        },
+        "contractDocumentId":{
+          "shape":"ContractDocumentId",
+          "documentation":"<p>The contract ID from the contract document, located in the top-right corner of the private pricing contract pages. This value confirms that you have access to the contract.</p>"
+        },
+        "approverDetails":{
+          "shape":"ApproverDetails",
+          "documentation":"<p>The details of the executive who authorized the attestation, under the terms of the private pricing contract. The executive receives a click-to-accept email to confirm the attestation.</p>"
+        },
+        "investmentDisbursedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date on which the investment is disbursed to the investment accounts. The disbursement date is subject to review timelines.</p>"
+        },
+        "attestationDetails":{
+          "shape":"AttestationDetails",
+          "documentation":"<p>The details of the attestation, including the value being claimed and how the resulting investment is distributed across investment accounts.</p>"
+        },
+        "additionalRecipients":{
+          "shape":"AdditionalRecipients",
+          "documentation":"<p>The email addresses to copy as viewers on the executive approval request.</p>"
+        },
+        "clientToken":{
+          "shape":"AttestationClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request that completed successfully using the same client token and parameters, the retry completes without performing any further actions.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateContractualInvestmentAttestationResponse":{
+      "type":"structure",
+      "required":["attestationId"],
+      "members":{
+        "attestationId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the submitted attestation.</p>"
+        }
+      }
+    },
+    "CreditAllocationHistoryEntry":{
+      "type":"structure",
+      "required":[
+        "creditId",
+        "creditAmount",
+        "accountId",
+        "appliedServiceName",
+        "billingMonth",
+        "isEstimatedBill"
+      ],
+      "members":{
+        "creditId":{
+          "shape":"CreditId",
+          "documentation":"<p>The identifier of the credit that was applied.</p>"
+        },
+        "creditAmount":{
+          "shape":"Amount",
+          "documentation":"<p>The amount of credit applied. Negative values represent credits that reduced the bill.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>A human-readable description of the credit allocation.</p>"
+        },
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The Amazon Web Services account the credit was applied to.</p>"
+        },
+        "appliedServiceName":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Web Services service the credit was applied to.</p>"
+        },
+        "billingMonth":{
+          "shape":"BillingMonth",
+          "documentation":"<p>The billing month of the application in <code>YYYY-MM</code> format.</p>"
+        },
+        "isEstimatedBill":{
+          "shape":"Boolean",
+          "documentation":"<p> <code>true</code> when the entry was applied to an in-flight bill that has not yet been finalized.</p>"
+        }
+      },
+      "documentation":"<p>A single entry in the credit allocation history, representing how a credit was applied to a specific service during a billing month.</p>"
+    },
+    "CreditAllocationHistoryList":{
+      "type":"list",
+      "member":{"shape":"CreditAllocationHistoryEntry"}
+    },
+    "CreditData":{
+      "type":"structure",
+      "required":[
+        "creditId",
+        "accountId",
+        "creditType",
+        "initialAmount",
+        "remainingAmount",
+        "description",
+        "startDate"
+      ],
+      "members":{
+        "creditId":{
+          "shape":"CreditId",
+          "documentation":"<p>The unique identifier for the credit.</p>"
+        },
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The Amazon Web Services account ID that owns the credit.</p>"
+        },
+        "creditType":{
+          "shape":"String",
+          "documentation":"<p>The type of credit. Examples: <code>Promotion</code>, <code>Refund</code>, <code>TrueUp</code>.</p>"
+        },
+        "initialAmount":{
+          "shape":"Amount",
+          "documentation":"<p>The initial amount of the credit when it was issued.</p>"
+        },
+        "remainingAmount":{
+          "shape":"Amount",
+          "documentation":"<p>The unused balance of the credit.</p>"
+        },
+        "estimatedAmount":{
+          "shape":"Amount",
+          "documentation":"<p>The estimated remaining balance, including in-flight (open) bills that have not yet been finalized.</p>"
+        },
+        "applicableProductNames":{
+          "shape":"ProductNames",
+          "documentation":"<p>The names of Amazon Web Services services this credit applies to.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>A human-readable description of the credit.</p>"
+        },
+        "startDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date the credit becomes valid, as Unix epoch seconds.</p>"
+        },
+        "endDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date the credit expires, as Unix epoch seconds.</p>"
+        },
+        "exhaustDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date the credit balance reached zero, as Unix epoch seconds.</p>"
+        },
+        "applicationType":{
+          "shape":"ApplicationType",
+          "documentation":"<p>When the credit is applied during bill computation. Valid values: <code>BEFORE_CROSS_SERVICE_DISCOUNTS</code>, <code>AFTER_DISCOUNTS</code>.</p>"
+        },
+        "shareableAccounts":{
+          "shape":"ShareableAccountIds",
+          "documentation":"<p>The Amazon Web Services account IDs entitled to apply this credit.</p>"
+        },
+        "accountHasCreditSharingEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether the owning account has account-level credit sharing turned on.</p>"
+        },
+        "creditConsoleVisibility":{
+          "shape":"String",
+          "documentation":"<p>The display configuration for the credit in the Amazon Web Services Billing console.</p>"
+        },
+        "creditSharingType":{
+          "shape":"CreditSharingType",
+          "documentation":"<p>The sharing configuration for the credit. Valid values: <code>DEFAULT</code>, <code>DISABLED</code>, <code>CUSTOM</code>, <code>COST_CATEGORY_RULE</code>.</p>"
+        },
+        "costCategoryArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Cost Category controlling the credit's sharing scope. Present only when <code>creditSharingType</code> is <code>COST_CATEGORY_RULE</code>.</p>"
+        },
+        "ruleName":{
+          "shape":"String",
+          "documentation":"<p>The rule name within the Cost Category. Present only when <code>creditSharingType</code> is <code>COST_CATEGORY_RULE</code>.</p>"
+        },
+        "creditStatus":{
+          "shape":"CreditStatus",
+          "documentation":"<p>Whether the credit participates in billing runs. Valid values: <code>ENABLED</code>, <code>DISABLED</code>.</p>"
+        },
+        "purchaseTypeApplications":{
+          "shape":"PurchaseTypeApplications",
+          "documentation":"<p>Restricts which purchase types this credit applies to. When <code>null</code> or omitted, the credit applies to all purchase types.</p>"
+        }
+      },
+      "documentation":"<p>Detailed information about an Amazon Web Services credit, including its identifier, type, monetary amounts, applicable products, sharing configuration, and current enabled status.</p>"
+    },
+    "CreditDataList":{
+      "type":"list",
+      "member":{"shape":"CreditData"}
+    },
+    "CreditId":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"[0-9]+"
+    },
+    "CreditSharingType":{
+      "type":"string",
+      "enum":[
+        "DEFAULT",
+        "DISABLED",
+        "CUSTOM",
+        "COST_CATEGORY_RULE"
+      ]
+    },
+    "CreditStatus":{
+      "type":"string",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "CurrencyAmount":{
+      "type":"string",
+      "pattern":"[0-9]+(.[0-9]+)"
+    },
+    "CurrencyCode":{
+      "type":"string",
+      "pattern":"[A-Z]{3}"
+    },
+    "DecimalAmountString":{
+      "type":"string",
+      "documentation":"<p>The amount, as a decimal string with at most six decimal places, for example <code>2400.000000</code>. The amount is always in the currency of the credit, so unlike <code>Amount</code> it carries no currency code. A decimal string, not a floating-point number, lets portions add up exactly to a balance.</p>",
+      "max":32,
+      "min":1,
+      "pattern":"[0-9]{1,25}(\\.[0-9]{1,6})?"
     },
     "DeleteBillingViewRequest":{
       "type":"structure",
@@ -641,6 +2042,20 @@
       },
       "documentation":"<p> The metadata that you can use to filter and group your results. </p>"
     },
+    "DisassociateContractRequest":{
+      "type":"structure",
+      "required":["contractArn"],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract to disassociate from your account.</p>"
+        }
+      }
+    },
+    "DisassociateContractResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "DisassociateSourceViewsRequest":{
       "type":"structure",
       "required":[
@@ -667,6 +2082,26 @@
           "documentation":"<p> The ARN of the billing view that the source views were disassociated from. </p>"
         }
       }
+    },
+    "EnterpriseSupportBillingMonth":{
+      "type":"string",
+      "documentation":"<p>The billing month in YYYY-MM format. This must be a month in the past.</p>",
+      "pattern":"\\d{4}-(0[1-9]|1[0-2])"
+    },
+    "EnterpriseSupportTimePeriod":{
+      "type":"structure",
+      "required":["beginDate"],
+      "members":{
+        "beginDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The begin date of the time period.</p>"
+        },
+        "endDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date of the time period.</p>"
+        }
+      },
+      "documentation":"<p>A time period for Enterprise Support billing.</p>"
     },
     "ErrorMessage":{
       "type":"string",
@@ -695,10 +2130,68 @@
       },
       "documentation":"<p> See <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_billing_Expression.html\">Expression</a>. Billing view only supports <code>LINKED_ACCOUNT</code>, <code>Tags</code>, and <code>CostCategories</code>. </p>"
     },
+    "FailedMonthsList":{
+      "type":"list",
+      "member":{"shape":"BillingMonth"}
+    },
     "FieldName":{
       "type":"string",
       "max":100,
       "min":0
+    },
+    "GetBillingPreferencesRequest":{
+      "type":"structure",
+      "required":["features"],
+      "members":{
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>Pagination token from a previous response. Pass the value returned in <code>nextToken</code> to retrieve the next page of results.</p>"
+        },
+        "maxResults":{
+          "shape":"GetBillingPreferencesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of records to return per page. Range: 1 to 50. Default: 50.</p>"
+        },
+        "features":{
+          "shape":"GetBillingPreferencesRequestFeaturesList",
+          "documentation":"<p>The feature to retrieve. Specify exactly one value. Valid values: <code>BILLING_ALERTS</code>, <code>RI_SHARING</code>, <code>RI_SHARING_HISTORY</code>, <code>CREDIT_SHARING</code>, <code>CREDIT_SHARING_HISTORY</code>, <code>CREDIT_LEVEL_SHARING</code>, <code>CREDIT_PREFERENCE_OPTIONS</code>, <code>BENEFIT_LEVEL_SHARING</code>.</p>"
+        },
+        "filters":{
+          "shape":"GetBillingPreferencesRequestFiltersList",
+          "documentation":"<p>Filters to narrow results. Specify exactly one filter when supplied. The supported filter name is <code>PREFERENCE_KEY</code>, which accepts 1 to 10 values to match preference keys.</p> <p>For <code>BENEFIT_LEVEL_SHARING</code>, this filter is required. Specify exactly one value that identifies the Reserved Instance (RI) or Savings Plan (SP), in the form <code>benefit/{ri|sp}/{benefitId}</code>.</p>"
+        }
+      }
+    },
+    "GetBillingPreferencesRequestFeaturesList":{
+      "type":"list",
+      "member":{"shape":"BillingFeature"},
+      "max":1,
+      "min":1
+    },
+    "GetBillingPreferencesRequestFiltersList":{
+      "type":"list",
+      "member":{"shape":"BillingFeatureFilter"},
+      "max":1,
+      "min":1
+    },
+    "GetBillingPreferencesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":50,
+      "min":1
+    },
+    "GetBillingPreferencesResponse":{
+      "type":"structure",
+      "required":["billingPreferences"],
+      "members":{
+        "billingPreferences":{
+          "shape":"BillingPreferences",
+          "documentation":"<p>The list of preference entries matching the request.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>Pagination token. Present when more pages are available; <code>null</code> when there are no more results.</p>"
+        }
+      }
     },
     "GetBillingViewRequest":{
       "type":"structure",
@@ -719,6 +2212,287 @@
           "documentation":"<p>The billing view element associated with the specified ARN. </p>"
         }
       }
+    },
+    "GetContractInformationRequest":{
+      "type":"structure",
+      "required":["contractArn"],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract to retrieve information about.</p>"
+        }
+      }
+    },
+    "GetContractInformationResponse":{
+      "type":"structure",
+      "required":["contract"],
+      "members":{
+        "contract":{
+          "shape":"ContractDetails",
+          "documentation":"<p>The contract details such as term (duration), eligible payer accounts, investment accounts, and legal entities.</p>"
+        }
+      }
+    },
+    "GetCreditAllocationHistoryRequest":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "startDate",
+        "endDate"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The Amazon Web Services account ID whose allocation history to retrieve. Must be a 12-digit numeric string.</p>"
+        },
+        "creditId":{
+          "shape":"Long",
+          "documentation":"<p>Filters the result to a single credit. When omitted, returns allocation entries for all credits.</p>"
+        },
+        "startDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The inclusive start date of the range, in Unix epoch seconds. This value must be earlier than <code>endDate</code>. You get credit allocations for bills whose billing period starts on or after <code>startDate</code> and before <code>endDate</code>. If <code>startDate</code> is in the middle of a billing period, that period isn't included. The range can't exceed 24 calendar months.</p>"
+        },
+        "endDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The exclusive end date of the range, in Unix epoch seconds. To get one billing month, set <code>startDate</code> to the first day of that month. Then set <code>endDate</code> to the first day of the next month. Use 00:00 UTC for both.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>Pagination token from a previous response. Pass the value returned in <code>nextToken</code> to retrieve the next page of results.</p>"
+        },
+        "maxResults":{
+          "shape":"GetCreditAllocationHistoryRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of records to return per page. Range: 1 to 1000. Default: 100.</p>"
+        }
+      }
+    },
+    "GetCreditAllocationHistoryRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":1000,
+      "min":1
+    },
+    "GetCreditAllocationHistoryResponse":{
+      "type":"structure",
+      "required":["partialResults"],
+      "members":{
+        "creditAllocationHistoryList":{
+          "shape":"CreditAllocationHistoryList",
+          "documentation":"<p>Allocation entries sorted by <code>billingMonth</code> in descending order.</p>"
+        },
+        "partialResults":{
+          "shape":"Boolean",
+          "documentation":"<p> <code>true</code> when data could not be retrieved for one or more billing months. The <code>failedMonths</code> field lists which months are missing.</p>"
+        },
+        "failedMonths":{
+          "shape":"FailedMonthsList",
+          "documentation":"<p>Billing months in <code>YYYY-MM</code> format that failed to return data. Non-empty only when <code>partialResults</code> is <code>true</code>.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>Pagination token. Present when more pages are available; <code>null</code> when there are no more results.</p>"
+        }
+      }
+    },
+    "GetCreditsRequest":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "startDate"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Web Services account ID. Must be a 12-digit numeric string.</p>"
+        },
+        "startDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date for the credit period as Unix epoch seconds. Must be a past date that is not more than one year before the current date.</p>"
+        },
+        "endDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date for the credit period as Unix epoch seconds. Must not be a future date and must be on or after <code>startDate</code>. Defaults to the current date when omitted.</p>"
+        },
+        "payerAccountFlag":{
+          "shape":"Boolean",
+          "documentation":"<p>When <code>true</code> and the caller is the management account, the response aggregates credits across the entire consolidated billing family. When <code>false</code> or omitted, returns only credits for the specified <code>accountId</code>.</p>"
+        }
+      }
+    },
+    "GetCreditsResponse":{
+      "type":"structure",
+      "members":{
+        "credits":{
+          "shape":"CreditDataList",
+          "documentation":"<p>The list of credits matching the request. Returns an empty list when no credits exist.</p>"
+        }
+      }
+    },
+    "GetEnterpriseSupportChargeSummaryRequest":{
+      "type":"structure",
+      "required":["billingMonth"],
+      "members":{
+        "billingMonth":{
+          "shape":"EnterpriseSupportBillingMonth",
+          "documentation":"<p>The billing month in YYYY-MM format. This must be a month in the past.</p>"
+        }
+      },
+      "documentation":"<p>The request structure for GetEnterpriseSupportChargeSummary.</p>"
+    },
+    "GetEnterpriseSupportChargeSummaryResponse":{
+      "type":"structure",
+      "required":[
+        "payerAccountId",
+        "billingMonth",
+        "billingPeriodStartDate",
+        "billingPeriodEndDate",
+        "isEstimated",
+        "billDate",
+        "supportCharge",
+        "totalSupportCharge",
+        "supportDiscount",
+        "totalSupportEligibleSpend",
+        "totalSupportEligibleUsageSpend",
+        "totalSupportEligibleReservedInstanceSpend",
+        "totalSupportEligibleSavingsPlanSpend",
+        "supportChargePercentage",
+        "supportEffectivePricingPlan"
+      ],
+      "members":{
+        "payerAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The payer account ID that is authorized to view Enterprise Support data for all accounts in its Support profile.</p>"
+        },
+        "billingMonth":{
+          "shape":"EnterpriseSupportBillingMonth",
+          "documentation":"<p>The billing month in YYYY-MM format. This must be a month in the past.</p>"
+        },
+        "billingPeriodStartDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date of the billing period.</p>"
+        },
+        "billingPeriodEndDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date of the billing period.</p>"
+        },
+        "isEstimated":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the Support charge amount is estimated. When false, the charge amount is finalized.</p>"
+        },
+        "billDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date the bill was generated.</p>"
+        },
+        "supportCharge":{
+          "shape":"String",
+          "documentation":"<p>The Support charge amount for the account.</p>"
+        },
+        "totalSupportCharge":{
+          "shape":"String",
+          "documentation":"<p>The total Support charge amount for all accounts in the Support profile.</p>"
+        },
+        "supportDiscount":{
+          "shape":"String",
+          "documentation":"<p>The support discount amount.</p>"
+        },
+        "totalSupportEligibleSpend":{
+          "shape":"String",
+          "documentation":"<p>The total Support-eligible Spend from all accounts in the Support profile. This includes eligible spend from usage of Amazon Web Services, Reserved Instances, and Savings Plans.</p>"
+        },
+        "totalSupportEligibleUsageSpend":{
+          "shape":"String",
+          "documentation":"<p>The total Support-eligible spend from usage of Amazon Web Services from all accounts in the Support profile.</p>"
+        },
+        "totalSupportEligibleReservedInstanceSpend":{
+          "shape":"String",
+          "documentation":"<p>The total Support-eligible Reserved Instance spend from all accounts in the Support profile.</p>"
+        },
+        "totalSupportEligibleSavingsPlanSpend":{
+          "shape":"String",
+          "documentation":"<p>The total Support-eligible Savings Plan spend from all accounts in the Support profile.</p>"
+        },
+        "supportChargePercentage":{
+          "shape":"String",
+          "documentation":"<p>The percentage applied to the total Support-eligible spend to calculate the total Support charge across all accounts in the Support profile.</p>"
+        },
+        "supportEffectivePricingPlan":{
+          "shape":"PricingPlan",
+          "documentation":"<p>The effective pricing plan used for the support charge calculation.</p>"
+        }
+      },
+      "documentation":"<p>The response structure for GetEnterpriseSupportChargeSummary.</p>"
+    },
+    "GetEnterpriseSupportContractDetailsRequest":{
+      "type":"structure",
+      "required":["billingMonth"],
+      "members":{
+        "billingMonth":{
+          "shape":"EnterpriseSupportBillingMonth",
+          "documentation":"<p>The billing month in YYYY-MM format. This must be a month in the past.</p>"
+        }
+      },
+      "documentation":"<p>The request structure for GetEnterpriseSupportContractDetails.</p>"
+    },
+    "GetEnterpriseSupportContractDetailsResponse":{
+      "type":"structure",
+      "required":[
+        "supportAllocationMethod",
+        "contractPayerAccountIds",
+        "chargedPayerAccountIds",
+        "pricingPlans"
+      ],
+      "members":{
+        "isContractActive":{
+          "shape":"Boolean",
+          "documentation":"<p>When true, the Enterprise Support contract is active. When false, the Enterprise Support Contract is inactive.</p>"
+        },
+        "supportAllocationMethod":{
+          "shape":"String",
+          "documentation":"<p>The method used to distribute the total Support charge amount across each account in the Support profile. Valid values: Proportional, Fixed_Percentage. Proportional means support charges are distributed to each account in proportion to its eligible Spend. Fixed_Percentage means support charges are distributed across accounts according to pre-configured percentages from the contract.</p>"
+        },
+        "supportReservedInstanceAmortizationStartDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>When supportReservedInstanceTreatmentMethod = AmortizedCustom, only amortized fees for Reserved Instances purchased on or after this date are included in the calculation. This field is Null for all other treatment methods.</p>"
+        },
+        "supportReservedInstanceTreatmentMethod":{
+          "shape":"String",
+          "documentation":"<p>The method used to include Reserved Instance (RI) fees in the Enterprise Support charge calculation. Valid values: None (RI fees excluded from Support-eligible spend), Upfront (full upfront RI fees included in month of purchase), Amortized (RI fees spread over commitment term for RIs purchased on or after Support subscription start date), AmortizedCustom (same as Amortized but only for RIs purchased on or after a specified custom start date), AmortizedAll (RI fees amortized for all active RIs including those purchased before Support subscription started).</p>"
+        },
+        "supportSavingsPlansAmortizationStartDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>This is applicable when supportSavingsPlansTreatmentMethod = Amortized and is Null for all other methods. It shows the start date from which Savings Plan fees are included in Support Eligible Spend.</p>"
+        },
+        "supportSavingsPlansTreatmentMethod":{
+          "shape":"String",
+          "documentation":"<p>The method used to include Savings Plans fees in Enterprise Support charge calculations. Valid values: None (Savings Plan fees excluded from Support-eligible spend), Upfront (full upfront Savings Plan fees included in month of purchase), Amortized (Savings Plan fees spread over commitment term for Savings Plans purchased on or after Support subscription start date), AmortizedCustom (same as Amortized but only for Savings Plans purchased on or after a specified custom start date), AmortizedAll (Savings Plan fees amortized for all active Savings Plans including those purchased before Support subscription started).</p>"
+        },
+        "supportProrateStartDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date for accounts subscribed or unsubscribed to Support billing during the billing month.</p>"
+        },
+        "contractPayerAccountIds":{
+          "shape":"ContractAccountList",
+          "documentation":"<p>The list of accounts covered by the Enterprise Support contract.</p>"
+        },
+        "chargedPayerAccountIds":{
+          "shape":"ChargeAccountList",
+          "documentation":"<p>The list of payer accounts and their charge allocation percentages.</p>"
+        },
+        "additionalSupportCharge":{
+          "shape":"AdditionalChargeList",
+          "documentation":"<p>Any Additional support charges applied to the contract.</p>"
+        },
+        "additionalSupportEligibleUsageSpend":{
+          "shape":"AdditionalChargeList",
+          "documentation":"<p>Any Additional support-eligible usage spend charges.</p>"
+        },
+        "pricingPlans":{
+          "shape":"PricingPlanList",
+          "documentation":"<p>The pricing plans associated with this Enterprise Support contract.</p>"
+        }
+      },
+      "documentation":"<p>The response structure for GetEnterpriseSupportContractDetails.</p>"
     },
     "GetResourcePolicyRequest":{
       "type":"structure",
@@ -744,6 +2518,12 @@
         }
       }
     },
+    "IdentifierString":{
+      "type":"string",
+      "max":36,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_\\-]+"
+    },
     "Integer":{
       "type":"integer",
       "box":true
@@ -757,6 +2537,390 @@
       "documentation":"<p>The request processing failed because of an unknown error, exception, or failure. </p>",
       "exception":true,
       "fault":true
+    },
+    "Interval":{
+      "type":"structure",
+      "required":[
+        "startDateInclusive",
+        "endDateInclusive"
+      ],
+      "members":{
+        "startDateInclusive":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date of the interval. This date is included in the interval.</p>"
+        },
+        "endDateInclusive":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date of the interval. This date is included in the interval.</p>"
+        }
+      },
+      "documentation":"<p>A time period bounded by an inclusive start date and an inclusive end date.</p>"
+    },
+    "Investment":{
+      "type":"structure",
+      "members":{
+        "milestoneBasedInvestment":{
+          "shape":"MilestoneBasedInvestment",
+          "documentation":"<p>An investment with a fixed value that is disbursed on a schedule. This member is set for a milestone-based investment and corresponds to the <code>MILESTONE_BASED</code> investment type.</p>"
+        },
+        "outcomeBasedInvestment":{
+          "shape":"OutcomeBasedInvestment",
+          "documentation":"<p>An investment that is awarded upon completion of a defined outcome. This member is set for an outcome-based (attestable) investment and corresponds to the <code>OUTCOME_BASED</code> investment type.</p>"
+        }
+      },
+      "documentation":"<p>An investment within an investment summary. This is a union in which exactly one member is set. The <code>milestoneBasedInvestment</code> member represents a fixed, scheduled investment. The <code>outcomeBasedInvestment</code> member represents an attestable investment awarded upon completion of a defined outcome. Check which member is present to determine the investment type.</p>",
+      "union":true
+    },
+    "InvestmentAttestation":{
+      "type":"structure",
+      "required":[
+        "attestationId",
+        "investmentName",
+        "outcomeDescription",
+        "investmentSummaryId",
+        "investmentId",
+        "attestedAt",
+        "updatedAt",
+        "attestationStatus"
+      ],
+      "members":{
+        "attestationId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the attestation. This value is returned by <code>CreateContractualInvestmentAttestation</code> and is used to cancel the attestation with <code>CancelContractualInvestmentAttestation</code>. This value is 1–36 characters.</p>"
+        },
+        "investmentName":{
+          "shape":"InvestmentAttestationInvestmentNameString",
+          "documentation":"<p>The name of the investment summary that contains the attested outcome. This value is 1–400 characters.</p>"
+        },
+        "outcomeDescription":{
+          "shape":"InvestmentAttestationOutcomeDescriptionString",
+          "documentation":"<p>The description of the attested outcome. This value is 1–2048 characters.</p>"
+        },
+        "investmentSummaryId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment summary that was attested, as returned by <code>ListContractualInvestmentSummaries</code>.</p>"
+        },
+        "investmentId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment that was attested, as returned by <code>ListContractualInvestments</code>.</p>"
+        },
+        "attestedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date on which the attestation was submitted.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date on which the attestation was last updated.</p>"
+        },
+        "attestationStatus":{
+          "shape":"InvestmentAttestationStatus",
+          "documentation":"<p>The current status of the attestation. Valid values are <code>PENDING_REVIEW</code>, <code>PENDING_C_LEVEL_APPROVAL</code>, <code>PENDING_CANCELLATION</code>, <code>REJECTED</code>, <code>CANCELLED</code>, and <code>DISBURSED</code>. The values <code>DISBURSED</code>, <code>REJECTED</code>, and <code>CANCELLED</code> are terminal. The other values indicate the attestation is still in progress.</p>"
+        },
+        "investmentDisbursedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date on which the investment is disbursed to the investment accounts. This is not the same as the time of disbursement, but reflects the date you submitted with the attestation.</p>"
+        },
+        "attestedValue":{
+          "shape":"Amount",
+          "documentation":"<p>The monetary value attested.</p>"
+        },
+        "investmentDistributions":{
+          "shape":"InvestmentDistributions",
+          "documentation":"<p>The distribution of the attested investment across the eligible investment accounts. The list contains at most 200 distributions.</p>"
+        },
+        "rejectionReasons":{
+          "shape":"RejectionReasons",
+          "documentation":"<p>The reasons the attestation was rejected. This value is present only when <code>attestationStatus</code> is <code>REJECTED</code>. The list contains at most 30 reasons.</p>"
+        },
+        "isCancellable":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether the attestation can be canceled with <code>CancelContractualInvestmentAttestation</code>.</p>"
+        }
+      },
+      "documentation":"<p>A summary of a submitted investment attestation, as returned by <code>ListContractualInvestmentAttestations</code>.</p>"
+    },
+    "InvestmentAttestationInvestmentNameString":{
+      "type":"string",
+      "max":400,
+      "min":1
+    },
+    "InvestmentAttestationOutcomeDescriptionString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "InvestmentAttestationStatus":{
+      "type":"string",
+      "documentation":"<p>The current state of a submitted investment attestation in its lifecycle. Valid values are <code>PENDING_REVIEW</code>, <code>PENDING_C_LEVEL_APPROVAL</code>, <code>PENDING_CANCELLATION</code>, <code>REJECTED</code>, <code>CANCELLED</code>, and <code>DISBURSED</code>. The values <code>DISBURSED</code>, <code>REJECTED</code>, and <code>CANCELLED</code> are terminal. The values <code>PENDING_REVIEW</code>, <code>PENDING_C_LEVEL_APPROVAL</code>, and <code>PENDING_CANCELLATION</code> indicate the attestation is still in progress.</p>",
+      "enum":[
+        "PENDING_REVIEW",
+        "PENDING_C_LEVEL_APPROVAL",
+        "PENDING_CANCELLATION",
+        "REJECTED",
+        "CANCELLED",
+        "DISBURSED"
+      ]
+    },
+    "InvestmentAttestations":{
+      "type":"list",
+      "member":{"shape":"InvestmentAttestation"},
+      "documentation":"<p>A list of investment attestations submitted under a private pricing contract, as returned by <code>ListContractualInvestmentAttestations</code>.</p>"
+    },
+    "InvestmentDistribution":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "investmentAmount"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The recipient Amazon Web Services account ID that receives this portion of the investment. This must be one of the eligible investment accounts on the contract.</p>"
+        },
+        "investmentAmount":{
+          "shape":"Amount",
+          "documentation":"<p>The monetary value allocated to the recipient account.</p>"
+        }
+      },
+      "documentation":"<p>An allocation of an investment disbursement to a specific recipient account. The account is the target account that receives the investment, not your account.</p>"
+    },
+    "InvestmentDistributions":{
+      "type":"list",
+      "member":{"shape":"InvestmentDistribution"},
+      "documentation":"<p>A list of investment distributions that allocate an attested investment across recipient accounts. The list contains at most 200 distributions.</p>",
+      "max":200,
+      "min":0
+    },
+    "InvestmentMultiplier":{
+      "type":"structure",
+      "required":[
+        "value",
+        "investmentAttestationInputUnit",
+        "multiplierType"
+      ],
+      "members":{
+        "value":{
+          "shape":"InvestmentMultiplierValueString",
+          "documentation":"<p>The multiplier value, expressed as a decimal string to preserve precision. The value is digits with an optional decimal point and is 1–1000 characters. The terms of the contract define this value.</p>"
+        },
+        "investmentAttestationInputUnit":{
+          "shape":"InvestmentMultiplierInvestmentAttestationInputUnitString",
+          "documentation":"<p>The unit of the attestation input that the multiplier applies to, such as <code>workloads migrated</code>. This value is 1–1000 characters. The terms of the contract define this value.</p>"
+        },
+        "multiplierType":{
+          "shape":"MultiplierType",
+          "documentation":"<p>The type of the multiplier. A value of <code>PERCENTAGE</code> applies a percentage of a value. A value of <code>CURRENCY_AMOUNT</code> applies a currency amount per unit of attestation input. The terms of the contract define this value.</p>"
+        }
+      },
+      "documentation":"<p>A multiplier used to convert attestation input into an investment value.</p>"
+    },
+    "InvestmentMultiplierInvestmentAttestationInputUnitString":{
+      "type":"string",
+      "max":1000,
+      "min":1
+    },
+    "InvestmentMultiplierValueString":{
+      "type":"string",
+      "max":1000,
+      "min":1,
+      "pattern":"[0-9]+(\\.[0-9]+)?"
+    },
+    "InvestmentMultipliers":{
+      "type":"list",
+      "member":{"shape":"InvestmentMultiplier"},
+      "documentation":"<p>A list of multipliers used to compute investment value from attestation input, derived from the terms of the contract. The list contains at most 200 multipliers.</p>",
+      "max":200,
+      "min":0
+    },
+    "InvestmentRestriction":{
+      "type":"structure",
+      "required":["amount"],
+      "members":{
+        "amount":{
+          "shape":"Amount",
+          "documentation":"<p>The maximum monetary amount allowed under the restriction.</p>"
+        }
+      },
+      "documentation":"<p>A restriction that caps the value that can be disbursed for an investment. The cap applies for each attestation window.</p>"
+    },
+    "InvestmentRestrictions":{
+      "type":"list",
+      "member":{"shape":"InvestmentRestriction"},
+      "documentation":"<p>A list of restrictions that cap the value that can be disbursed for an investment. The list contains at most 10 restrictions.</p>",
+      "max":10,
+      "min":0
+    },
+    "InvestmentSummaries":{
+      "type":"list",
+      "member":{"shape":"InvestmentSummary"},
+      "documentation":"<p>A list of investment summaries within a contract or a private pricing addendum, as returned by <code>ListContractualInvestmentSummaries</code>.</p>"
+    },
+    "InvestmentSummary":{
+      "type":"structure",
+      "required":[
+        "investmentSummaryId",
+        "investmentName",
+        "investmentType"
+      ],
+      "members":{
+        "investmentSummaryId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment summary. Pass this value to <code>ListContractualInvestments</code> to list the investments within the summary, and to <code>CreateContractualInvestmentAttestation</code> to attest an investment. This value is 1–36 characters.</p>"
+        },
+        "investmentName":{
+          "shape":"InvestmentSummaryInvestmentNameString",
+          "documentation":"<p>The name of the investment summary, used to reference the investment against a term in the physical contract. This value is 1–400 characters.</p>"
+        },
+        "investmentType":{
+          "shape":"InvestmentType",
+          "documentation":"<p>The type of the investment summary. Valid values are <code>MILESTONE_BASED</code> and <code>OUTCOME_BASED</code>. <code>OUTCOME_BASED</code> investments can be attested to, upon completion of outcomes. <code>MILESTONE_BASED</code> are automatically triggered by Amazon Web Services, based on the time schedule in the contract.</p>"
+        },
+        "maxAllowedInvestmentDisbursementValue":{
+          "shape":"Amount",
+          "documentation":"<p>The maximum monetary value that can be disbursed against the investment summary, inclusive of all outcomes combined under the summary.</p>"
+        }
+      },
+      "documentation":"<p>Detailed information about an investment summary within a contract or a private pricing addendum.</p>"
+    },
+    "InvestmentSummaryInvestmentNameString":{
+      "type":"string",
+      "max":400,
+      "min":1
+    },
+    "InvestmentType":{
+      "type":"string",
+      "documentation":"<p>The type of an investment summary. A value of <code>MILESTONE_BASED</code> indicates a fixed investment amount disbursed on a schedule. A value of <code>OUTCOME_BASED</code> indicates an investment awarded based on the completion of a defined outcome or milestone.</p>",
+      "enum":[
+        "MILESTONE_BASED",
+        "OUTCOME_BASED"
+      ]
+    },
+    "Investments":{
+      "type":"list",
+      "member":{"shape":"Investment"},
+      "documentation":"<p>A list of investments within an investment summary, as returned by <code>ListContractualInvestments</code>. For <code>OUTCOME_BASED</code> investments, they are referred to as <code>outcomes</code>.</p>"
+    },
+    "LegalEntities":{
+      "type":"list",
+      "member":{"shape":"LegalEntity"},
+      "documentation":"<p>A list of legal entities on a private pricing contract. The list contains at most 10 legal entities.</p>",
+      "max":10,
+      "min":0
+    },
+    "LegalEntity":{
+      "type":"structure",
+      "required":["legalEntityName"],
+      "members":{
+        "legalEntityName":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The name of the legal entity as it appears on the contract document. This value can be up to 256 characters.</p>"
+        }
+      },
+      "documentation":"<p>A legal entity on a private pricing contract. It can be found on your contract's signature page.</p>"
+    },
+    "LinkedAccountCharge":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "payerAccountId",
+        "billableSeconds",
+        "totalSeconds",
+        "totalSupportEligibleSpend",
+        "proratedTotalSupportEligibleSpend"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The linked account ID.</p>"
+        },
+        "payerAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The payer account ID that is authorized to view Enterprise Support data for all accounts in its Support profile.</p>"
+        },
+        "accountType":{
+          "shape":"String",
+          "documentation":"<p>The type of account.</p>"
+        },
+        "billableSeconds":{
+          "shape":"Long",
+          "documentation":"<p>The number of billable seconds in the billing period based on when the account was subscribed to Enterprise Support.</p>"
+        },
+        "totalSeconds":{
+          "shape":"Long",
+          "documentation":"<p>The total number of seconds in the billing period.</p>"
+        },
+        "totalSupportEligibleSpend":{
+          "shape":"String",
+          "documentation":"<p>The total support-eligible spend for this account.</p>"
+        },
+        "proratedTotalSupportEligibleSpend":{
+          "shape":"String",
+          "documentation":"<p>The prorated total support-eligible spend based on when the account was subscribed to Enterprise Support.</p>"
+        },
+        "linkedTimePeriods":{
+          "shape":"TimePeriodList",
+          "documentation":"<p>The time periods during which this account was linked.</p>"
+        },
+        "subscriptionTimePeriods":{
+          "shape":"TimePeriodList",
+          "documentation":"<p>The subscription time periods for this account.</p>"
+        },
+        "totalSupportEligibleReservedInstanceSpend":{
+          "shape":"String",
+          "documentation":"<p>The total support-eligible Reserved Instance spend for this account.</p>"
+        },
+        "totalSupportEligibleSavingsPlanSpend":{
+          "shape":"String",
+          "documentation":"<p>The total support-eligible Savings Plan spend for this account.</p>"
+        },
+        "supportEligibleSpendByService":{
+          "shape":"ServiceLevelAccountUsageList",
+          "documentation":"<p>The support-eligible spend broken down by service.</p>"
+        }
+      },
+      "documentation":"<p>Enterprise Support charges for a linked account.</p>"
+    },
+    "LinkedAccountChargeList":{
+      "type":"list",
+      "member":{"shape":"LinkedAccountCharge"},
+      "documentation":"<p>A list of linked account charges.</p>",
+      "max":100,
+      "min":0
+    },
+    "ListBillingViewSegmentsRequest":{
+      "type":"structure",
+      "members":{
+        "timeRange":{
+          "shape":"BillingViewSegmentTimeRange",
+          "documentation":"<p> The billing period to query. If you don't provide a time range, the current billing period, which is the calendar month in UTC, is used. </p>"
+        },
+        "arn":{
+          "shape":"BillingViewArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the billing view to query. If you don't provide an ARN, the request uses your <code>PRIMARY</code> billing view. The billing view must be one of the following valid types:</p> <ul> <li> <p> <code>PRIMARY</code> - The billing view that contains all cost management data associated with an account.</p> </li> <li> <p> <code>BILLING_GROUP</code> - The billing view for an Billing Conductor billing group.</p> </li> <li> <p> <code>BILLING_TRANSFER</code> - The billing view for the billing data that a bill transfer account is financially responsible for.</p> </li> <li> <p> <code>BILLING_TRANSFER_SHOWBACK</code> - The billing view for billing data configured for showback or chargeback purposes.</p> </li> </ul> <p> <code>CUSTOM</code> billing views aren't supported.</p> <p>In a billing transfer, the bill transfer account pays the bill of another organization, the bill source. The bill transfer account reads the bill source's segments from its own <code>BILLING_TRANSFER</code> and <code>BILLING_TRANSFER_SHOWBACK</code> views. It can't read the bill source's <code>PRIMARY</code> view.</p>"
+        },
+        "maxResults":{
+          "shape":"BillingViewsMaxResults",
+          "documentation":"<p> The number of entries a paginated response contains. Valid values range from 1 to 100. The default is 100. </p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p> The pagination token that is used on subsequent calls to list billing view segments. </p>"
+        }
+      }
+    },
+    "ListBillingViewSegmentsResponse":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"BillingViewSegmentsList",
+          "documentation":"<p> A list of billing view segments. Each segment covers a portion of the requested time period. The response omits hidden segments, so the segments it returns might not cover the entire requested time period. </p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p> The pagination token that is used on subsequent calls to list billing view segments. </p>"
+        }
+      }
     },
     "ListBillingViewsRequest":{
       "type":"structure",
@@ -809,6 +2973,330 @@
         }
       }
     },
+    "ListBusinessSupportAccountChargesRequest":{
+      "type":"structure",
+      "required":["billingMonth"],
+      "members":{
+        "billingMonth":{
+          "shape":"BusinessSupportBillingMonth",
+          "documentation":"<p>The billing month to retrieve Business Support charges for, in YYYY-MM format. You can request the current month (charges will be estimated) or a past month (charges will be finalized).</p>"
+        },
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The linked account ID to filter results to a specific account. If you don't specify a value, the response includes charges for all linked accounts.</p>"
+        },
+        "maxResults":{
+          "shape":"ListBusinessSupportAccountChargesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. Default is 100.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token for the next page of results.</p>"
+        }
+      },
+      "documentation":"<p>Contains the billing month and optional filters used to retrieve Business Support charges broken down by linked account.</p>"
+    },
+    "ListBusinessSupportAccountChargesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListBusinessSupportAccountChargesResponse":{
+      "type":"structure",
+      "required":[
+        "billingMonth",
+        "isEstimated",
+        "totalSupportCharge",
+        "totalSupportEligibleSpend",
+        "accountCount",
+        "accountCharges"
+      ],
+      "members":{
+        "billingMonth":{
+          "shape":"BusinessSupportBillingMonth",
+          "documentation":"<p>The billing month for the returned charges, in YYYY-MM format.</p>"
+        },
+        "isEstimated":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the Support charge amount is estimated. When false, the charge amount is finalized.</p>"
+        },
+        "totalSupportCharge":{
+          "shape":"String",
+          "documentation":"<p>The total Business Support charge amount for all accounts in the billing month.</p>"
+        },
+        "totalSupportEligibleSpend":{
+          "shape":"String",
+          "documentation":"<p>The total Support-eligible spend from all accounts in the billing month. This includes eligible spend from usage of Amazon Web Services.</p>"
+        },
+        "accountCount":{
+          "shape":"Integer",
+          "documentation":"<p>The total number of linked accounts with Business Support charges in the billing month.</p>"
+        },
+        "accountCharges":{
+          "shape":"BusinessSupportAccountChargeList",
+          "documentation":"<p>The list of Business Support charges per linked account.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token for the next page of results.</p>"
+        }
+      },
+      "documentation":"<p>Contains the Business Support charges broken down by linked account for the specified billing month, along with account and spend totals.</p>"
+    },
+    "ListBusinessSupportSubscriptionHistoryRequest":{
+      "type":"structure",
+      "members":{
+        "billingMonth":{
+          "shape":"BusinessSupportBillingMonth",
+          "documentation":"<p>The billing month to retrieve subscription contracts for, in YYYY-MM format. If you don't specify a value, defaults to the current month.</p>"
+        },
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account ID to filter results to a specific account. If you don't specify a value, the response includes subscription history for all accounts.</p>"
+        },
+        "startDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date to filter subscription contracts from.</p>"
+        },
+        "endDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date to filter subscription contracts to.</p>"
+        },
+        "maxResults":{
+          "shape":"ListBusinessSupportSubscriptionHistoryRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. Default is 100.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token for the next page of results.</p>"
+        }
+      },
+      "documentation":"<p>Contains the optional filters used to retrieve the history of Business Support subscription contracts across accounts.</p>"
+    },
+    "ListBusinessSupportSubscriptionHistoryRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListBusinessSupportSubscriptionHistoryResponse":{
+      "type":"structure",
+      "required":["subscriptionContracts"],
+      "members":{
+        "subscriptionContracts":{
+          "shape":"BusinessSupportSubscriptionContractList",
+          "documentation":"<p>The list of Business Support subscription contracts.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token for the next page of results.</p>"
+        }
+      },
+      "documentation":"<p>Contains the list of Business Support subscription contracts that match the request filters.</p>"
+    },
+    "ListContractsRequest":{
+      "type":"structure",
+      "members":{
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token that indicates the next set of results to retrieve.</p>"
+        },
+        "maxResults":{
+          "shape":"ListContractsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of contracts to return in a single call. Minimum value of 1, maximum value of 100.</p>"
+        }
+      }
+    },
+    "ListContractsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListContractsResponse":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"ContractSummaries",
+          "documentation":"<p>The list of contracts that your Amazon Web Services account is an eligible payer account of.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token to use on subsequent calls to retrieve the next set of results.</p>"
+        }
+      }
+    },
+    "ListContractualInvestmentAttestationsRequest":{
+      "type":"structure",
+      "required":["contractArn"],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract whose attestations you want to list.</p>"
+        },
+        "investmentSummaryId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of a specific investment summary to filter the attestations by. If omitted, attestations for all investment summaries in the contract are returned.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token that indicates the next set of results to retrieve.</p>"
+        },
+        "maxResults":{
+          "shape":"ListContractualInvestmentAttestationsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of attestations to return in a single call. Minimum value of 1, maximum value of 100.</p>"
+        }
+      }
+    },
+    "ListContractualInvestmentAttestationsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListContractualInvestmentAttestationsResponse":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"InvestmentAttestations",
+          "documentation":"<p>The list of investment attestations submitted under the contract.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token to use on subsequent calls to retrieve the next set of results.</p>"
+        }
+      }
+    },
+    "ListContractualInvestmentSummariesRequest":{
+      "type":"structure",
+      "required":["contractArn"],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract whose investment summaries you want to list.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token that indicates the next set of results to retrieve.</p>"
+        },
+        "maxResults":{
+          "shape":"ListContractualInvestmentSummariesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of investment summaries to return in a single call. Minimum value of 1, maximum value of 100.</p>"
+        }
+      }
+    },
+    "ListContractualInvestmentSummariesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListContractualInvestmentSummariesResponse":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"InvestmentSummaries",
+          "documentation":"<p>The list of investment summaries under the contract. It includes the investment name, maximum investment amount, and investment type. It does not provide investment details. Use this to know if the contract has investment terms and what type.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token to use on subsequent calls to retrieve the next set of results.</p>"
+        }
+      }
+    },
+    "ListContractualInvestmentsRequest":{
+      "type":"structure",
+      "required":[
+        "contractArn",
+        "investmentSummaryId"
+      ],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the contract that contains the investment summary.</p>"
+        },
+        "investmentSummaryId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment summary whose investments you want to list.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token that indicates the next set of results to retrieve.</p>"
+        },
+        "maxResults":{
+          "shape":"ListContractualInvestmentsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of investments to return in a single call. Minimum value of 1, maximum value of 100.</p>"
+        }
+      }
+    },
+    "ListContractualInvestmentsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListContractualInvestmentsResponse":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"Investments",
+          "documentation":"<p>The list of investments for the investment summary.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token to use on subsequent calls to retrieve the next set of results.</p>"
+        }
+      }
+    },
+    "ListEnterpriseSupportLinkedAccountChargesRequest":{
+      "type":"structure",
+      "required":["billingMonth"],
+      "members":{
+        "billingMonth":{
+          "shape":"EnterpriseSupportBillingMonth",
+          "documentation":"<p>The billing month in YYYY-MM format. This must be a month in the past.</p>"
+        },
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The linked account ID to filter results to a specific account. If you don't specify a value, the response includes charges for all linked accounts.</p>"
+        },
+        "maxResults":{
+          "shape":"ListEnterpriseSupportLinkedAccountChargesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. Default is 100.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token for the next page of results.</p>"
+        }
+      },
+      "documentation":"<p>The request structure for ListEnterpriseSupportLinkedAccountCharges.</p>"
+    },
+    "ListEnterpriseSupportLinkedAccountChargesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListEnterpriseSupportLinkedAccountChargesResponse":{
+      "type":"structure",
+      "required":["linkedAccount"],
+      "members":{
+        "linkedAccount":{
+          "shape":"LinkedAccountChargeList",
+          "documentation":"<p>The list of Enterprise Support charges per linked account.</p>"
+        },
+        "nextToken":{
+          "shape":"PageToken",
+          "documentation":"<p>The pagination token for the next page of results.</p>"
+        }
+      },
+      "documentation":"<p>The response structure for ListEnterpriseSupportLinkedAccountCharges.</p>"
+    },
     "ListSourceViewsForBillingViewRequest":{
       "type":"structure",
       "required":["arn"],
@@ -860,16 +3348,310 @@
         }
       }
     },
-    "PageToken":{
-      "type":"string",
-      "max":2047,
+    "Long":{
+      "type":"long",
+      "box":true
+    },
+    "MilestoneBasedInvestment":{
+      "type":"structure",
+      "required":[
+        "investmentId",
+        "investmentValue",
+        "investmentDisbursedAt"
+      ],
+      "members":{
+        "investmentId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment, as returned by <code>ListContractualInvestments</code>. This value is 1–36 characters.</p>"
+        },
+        "investmentValue":{
+          "shape":"Amount",
+          "documentation":"<p>The total value of the investment, including its currency and amount.</p>"
+        },
+        "investmentDisbursedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date on which the investment is disbursed to the investment accounts.</p>"
+        }
+      },
+      "documentation":"<p>An investment with a fixed value that is disbursed on a schedule. This corresponds to the <code>MILESTONE_BASED</code> investment type.</p>"
+    },
+    "Month":{
+      "type":"integer",
+      "box":true,
+      "max":12,
       "min":1
     },
+    "MultiplierType":{
+      "type":"string",
+      "documentation":"<p>The type of an investment multiplier. A value of <code>PERCENTAGE</code> applies a percentage of a value, expressed as a decimal string. A value of <code>CURRENCY_AMOUNT</code> applies a currency amount per unit of attestation input.</p>",
+      "enum":[
+        "PERCENTAGE",
+        "CURRENCY_AMOUNT"
+      ]
+    },
+    "OutcomeBasedInvestment":{
+      "type":"structure",
+      "required":[
+        "investmentId",
+        "outcomeDescription",
+        "attestationWindow",
+        "disbursedValue"
+      ],
+      "members":{
+        "investmentId":{
+          "shape":"IdentifierString",
+          "documentation":"<p>The identifier of the investment, as returned by <code>ListContractualInvestments</code>. This value is 1–36 characters.</p>"
+        },
+        "outcomeDescription":{
+          "shape":"OutcomeBasedInvestmentOutcomeDescriptionString",
+          "documentation":"<p>The description of what must be completed to attest the outcome. This value is 1–2048 characters.</p>"
+        },
+        "attestationWindow":{
+          "shape":"Interval",
+          "documentation":"<p>The time window, expressed as an interval with inclusive start and end dates, during which outcomes can be attested to.</p>"
+        },
+        "investmentRestrictions":{
+          "shape":"InvestmentRestrictions",
+          "documentation":"<p>The restrictions that cap the value that can be disbursed for the investment. The list contains at most 10 restrictions.</p>"
+        },
+        "investmentMultipliers":{
+          "shape":"InvestmentMultipliers",
+          "documentation":"<p>The multipliers used to compute the investment value from the attestation input. The list contains at most 200 multipliers. Multipliers are derived from the terms of the private pricing contract.</p>"
+        },
+        "disbursedValue":{
+          "shape":"Amount",
+          "documentation":"<p>The total value already disbursed against the investment. This value can be distributed among the investment accounts distribution.</p>"
+        }
+      },
+      "documentation":"<p>An investment that is awarded upon completion of a defined outcome. This corresponds to the <code>OUTCOME_BASED</code> investment type and is claimed through <code>CreateContractualInvestmentAttestation</code>.</p>"
+    },
+    "OutcomeBasedInvestmentOutcomeDescriptionString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "PageToken":{
+      "type":"string",
+      "max":4095,
+      "min":1,
+      "pattern":"[-a-zA-Z0-9+=/_]+"
+    },
     "PolicyDocument":{"type":"string"},
+    "PreferenceKey":{
+      "type":"string",
+      "max":2148,
+      "min":1,
+      "pattern":"[-a-zA-Z0-9_\\/\\*: ]+"
+    },
+    "PreferenceValue":{
+      "type":"string",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "PricingPlan":{
+      "type":"structure",
+      "required":["tiers"],
+      "members":{
+        "pricingPlanId":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier for the pricing plan.</p>"
+        },
+        "name":{
+          "shape":"String",
+          "documentation":"<p>The name of the pricing plan.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>A description of the pricing plan.</p>"
+        },
+        "startDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start date of the pricing plan.</p>"
+        },
+        "endDate":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end date of the pricing plan.</p>"
+        },
+        "planDiscountPercent":{
+          "shape":"String",
+          "documentation":"<p>The discount percentage applied by this pricing plan.</p>"
+        },
+        "discountAppliesToMinimumCharge":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether the discount applies to the minimum Support charge.</p>"
+        },
+        "minimumCharge":{
+          "shape":"String",
+          "documentation":"<p>The minimum Support charge amount for this pricing plan.</p>"
+        },
+        "tiered":{
+          "shape":"String",
+          "documentation":"<p>Whether the pricing plan uses tiered pricing.</p>"
+        },
+        "tiers":{
+          "shape":"PricingPlanTierList",
+          "documentation":"<p>The pricing tiers within this plan.</p>"
+        }
+      },
+      "documentation":"<p>A pricing plan for Enterprise Support billing.</p>"
+    },
+    "PricingPlanList":{
+      "type":"list",
+      "member":{"shape":"PricingPlan"},
+      "documentation":"<p>A list of pricing plans.</p>",
+      "max":10,
+      "min":0
+    },
+    "PricingPlanTier":{
+      "type":"structure",
+      "required":[
+        "tierMinimum",
+        "baseCharge",
+        "additionalPercentageOfAggregateCharges",
+        "aggregateChargesAdjustment",
+        "incremental"
+      ],
+      "members":{
+        "tierMinimum":{
+          "shape":"String",
+          "documentation":"<p>The minimum spend threshold for this tier.</p>"
+        },
+        "tierMaximum":{
+          "shape":"String",
+          "documentation":"<p>The maximum spend threshold for this tier.</p>"
+        },
+        "baseCharge":{
+          "shape":"String",
+          "documentation":"<p>The base charge for this tier.</p>"
+        },
+        "additionalPercentageOfAggregateCharges":{
+          "shape":"String",
+          "documentation":"<p>The additional percentage applied to aggregate charges in this tier.</p>"
+        },
+        "aggregateChargesAdjustment":{
+          "shape":"String",
+          "documentation":"<p>The adjustment applied to aggregate charges.</p>"
+        },
+        "incremental":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether the tier charges are calculated incrementally.</p>"
+        },
+        "increment":{
+          "shape":"String",
+          "documentation":"<p>The increment amount for incremental tier calculations.</p>"
+        },
+        "incrementCharge":{
+          "shape":"String",
+          "documentation":"<p>The charge per increment.</p>"
+        }
+      },
+      "documentation":"<p>A tier within an Enterprise Support pricing plan.</p>"
+    },
+    "PricingPlanTierList":{
+      "type":"list",
+      "member":{"shape":"PricingPlanTier"},
+      "documentation":"<p>A list of pricing plan tiers.</p>",
+      "max":20,
+      "min":0
+    },
+    "PrivatePricingAddendum":{
+      "type":"structure",
+      "required":[
+        "contractArn",
+        "contractTerm",
+        "eligiblePayerAccounts",
+        "investmentAccounts",
+        "legalEntities"
+      ],
+      "members":{
+        "contractArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the private pricing addendum.</p>"
+        },
+        "contractTerm":{
+          "shape":"Interval",
+          "documentation":"<p>The contract term period of the private pricing addendum, expressed as an interval with an inclusive start date and an inclusive end date.</p>"
+        },
+        "eligiblePayerAccounts":{
+          "shape":"AccountList",
+          "documentation":"<p>The payer accounts that are eligible under the private pricing addendum. The list contains at most 100 account IDs.</p>"
+        },
+        "investmentAccounts":{
+          "shape":"AccountList",
+          "documentation":"<p>The accounts that are eligible to receive investments under the private pricing addendum. An <code>InvestmentDistribution</code> must target one of these accounts. The list contains at most 100 account IDs.</p>"
+        },
+        "legalEntities":{
+          "shape":"LegalEntities",
+          "documentation":"<p>The legal entities on the private pricing addendum. The list contains at most 10 legal entities.</p>"
+        },
+        "contractRestrictions":{
+          "shape":"ContractRestrictions",
+          "documentation":"<p>The restrictions that limit the self-service actions you can take on the private pricing addendum. An empty or absent value indicates that no restrictions apply. The list contains at most 10 restrictions.</p>"
+        }
+      },
+      "documentation":"<p>The details of a private pricing addendum contract.</p>"
+    },
+    "ProductName":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "ProductNames":{
+      "type":"list",
+      "member":{"shape":"ProductName"},
+      "max":1000,
+      "min":0
+    },
+    "PromoCode":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":".*[^<>\"&\\%|'  ]*.*"
+    },
+    "PurchaseType":{
+      "type":"string",
+      "max":64,
+      "min":1
+    },
+    "PurchaseTypeApplications":{
+      "type":"list",
+      "member":{"shape":"PurchaseType"},
+      "max":50,
+      "min":0
+    },
     "QuotaCode":{
       "type":"string",
       "max":1024,
       "min":1
+    },
+    "RedeemCreditsRequest":{
+      "type":"structure",
+      "required":["promoCode"],
+      "members":{
+        "promoCode":{
+          "shape":"PromoCode",
+          "documentation":"<p>The promotional credit code to redeem.</p>"
+        }
+      }
+    },
+    "RedeemCreditsResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "RejectionReason":{
+      "type":"string",
+      "documentation":"<p>A single reason an attestation was rejected. This value is 1–300 characters.</p>",
+      "max":300,
+      "min":1
+    },
+    "RejectionReasons":{
+      "type":"list",
+      "member":{"shape":"RejectionReason"},
+      "documentation":"<p>A list of reasons an attestation was rejected. The list contains at most 30 reasons.</p>",
+      "max":30,
+      "min":0
     },
     "ResourceArn":{
       "type":"string",
@@ -953,10 +3735,44 @@
       "min":1,
       "pattern":"[a-zA-Z0-9_\\+=\\.\\-@ ]+"
     },
+    "SensitiveEmail":{
+      "type":"string",
+      "max":256,
+      "min":3,
+      "pattern":"[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}",
+      "sensitive":true
+    },
+    "SensitiveString":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "sensitive":true
+    },
     "ServiceCode":{
       "type":"string",
       "max":1024,
       "min":1
+    },
+    "ServiceLevelAccountUsage":{
+      "type":"structure",
+      "members":{
+        "serviceCode":{
+          "shape":"String",
+          "documentation":"<p>The service code for which to return Support-eligible spend data.</p>"
+        },
+        "totalSupportEligibleSpend":{
+          "shape":"String",
+          "documentation":"<p>The total support-eligible spend for the service.</p>"
+        }
+      },
+      "documentation":"<p>Service-level usage details by account.</p>"
+    },
+    "ServiceLevelAccountUsageList":{
+      "type":"list",
+      "member":{"shape":"ServiceLevelAccountUsage"},
+      "documentation":"<p>A list of service-level account usages.</p>",
+      "max":200,
+      "min":0
     },
     "ServiceQuotaExceededException":{
       "type":"structure",
@@ -989,6 +3805,87 @@
       "documentation":"<p> You've reached the limit of resources you can create, or exceeded the size of an individual resource. </p>",
       "exception":true
     },
+    "ShareableAccountIds":{
+      "type":"list",
+      "member":{"shape":"AccountId"}
+    },
+    "SplitCreditRequest":{
+      "type":"structure",
+      "required":[
+        "creditId",
+        "portions"
+      ],
+      "members":{
+        "creditId":{
+          "shape":"CreditId",
+          "documentation":"<p>The ID of the credit to split.</p>"
+        },
+        "portions":{
+          "shape":"SplitPortions",
+          "documentation":"<p>The new credits to create, one for each portion, in the order listed.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a successful request with the same client token and parameters, the retry completes without performing any further actions. If you reuse a client token with different parameters, the request fails with a <code>ValidationException</code>.</p>",
+          "idempotencyToken":true
+        },
+        "dryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to validate the request and return the result without changing any credit.</p>"
+        }
+      }
+    },
+    "SplitCreditResponse":{
+      "type":"structure",
+      "required":[
+        "parentCreditId",
+        "childCredits",
+        "dryRun"
+      ],
+      "members":{
+        "parentCreditId":{
+          "shape":"CreditId",
+          "documentation":"<p>The ID of the credit that was split.</p>"
+        },
+        "childCredits":{
+          "shape":"ChildCredits",
+          "documentation":"<p>The new credits, in the order of the requested portions.</p>"
+        },
+        "dryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the request was a dry run. If <code>true</code>, the operation didn't change any credit.</p>"
+        }
+      }
+    },
+    "SplitPortion":{
+      "type":"structure",
+      "required":["amount"],
+      "members":{
+        "amount":{
+          "shape":"DecimalAmountString",
+          "documentation":"<p>The amount of the new credit, in the currency of the credit that you split. The amount must be at least 100.00 in that currency. For example, if the credit is in USD, the amount must be at least USD $100.00.</p>"
+        },
+        "description":{
+          "shape":"SplitPortionDescriptionString",
+          "documentation":"<p>The description of the new credit. If you omit it, the new credit gets the original credit's description followed by its position in the request, for example <code>MAP credit - 1/3</code>. If you split that credit again, the name extends, for example <code>MAP credit - 1/3 - 2/2</code>. A generated name is at most 93 characters. If it would be longer, the name keeps only the beginning of the original description.</p>"
+        }
+      },
+      "documentation":"<p>One new credit to create from a split.</p>"
+    },
+    "SplitPortionDescriptionString":{
+      "type":"string",
+      "max":1024,
+      "min":1,
+      "pattern":"[\\x21-\\x7E\\xA1-\\xFF][\\x20-\\x7E\\xA1-\\xFF]*"
+    },
+    "SplitPortions":{
+      "type":"list",
+      "member":{"shape":"SplitPortion"},
+      "documentation":"<p>The portions of a split. Their amounts must add up to exactly the available balance of the credit. The limit of 100 credits includes the credit that you split, so a credit with no earlier splits can take at most 99 portions. The new credits follow the order of this list.</p>",
+      "max":99,
+      "min":2
+    },
+    "String":{"type":"string"},
     "StringSearch":{
       "type":"structure",
       "required":[
@@ -1067,6 +3964,13 @@
       "documentation":"<p>The request was denied due to request throttling. </p>",
       "exception":true
     },
+    "TimePeriodList":{
+      "type":"list",
+      "member":{"shape":"EnterpriseSupportTimePeriod"},
+      "documentation":"<p>A list of time periods.</p>",
+      "max":500,
+      "min":0
+    },
     "TimeRange":{
       "type":"structure",
       "members":{
@@ -1082,6 +3986,63 @@
       "documentation":"<p> Specifies a time range with inclusive begin and end dates. </p>"
     },
     "Timestamp":{"type":"timestamp"},
+    "TransferCreditRequest":{
+      "type":"structure",
+      "required":[
+        "creditId",
+        "destinationAccountId"
+      ],
+      "members":{
+        "creditId":{
+          "shape":"CreditId",
+          "documentation":"<p>The ID of the credit to transfer.</p>"
+        },
+        "destinationAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The Amazon Web Services account ID that becomes the owner of the credit. The account must be in your consolidated billing family and must not be the current owner.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a successful request with the same client token and parameters, the retry completes without performing any further actions. If you reuse a client token with different parameters, the request fails with a <code>ValidationException</code>.</p>",
+          "idempotencyToken":true
+        },
+        "dryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to validate the request and return the result without changing the credit.</p>"
+        }
+      }
+    },
+    "TransferCreditResponse":{
+      "type":"structure",
+      "required":[
+        "sourceCreditId",
+        "destinationAccountId",
+        "amount",
+        "dryRun"
+      ],
+      "members":{
+        "sourceCreditId":{
+          "shape":"CreditId",
+          "documentation":"<p>The ID of the transferred credit. The credit keeps this ID.</p>"
+        },
+        "newCreditId":{
+          "shape":"CreditId",
+          "documentation":"<p>Always the same as <code>sourceCreditId</code>, because a transfer moves the credit and creates no new one. A dry run omits this field.</p>"
+        },
+        "destinationAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The Amazon Web Services account ID that owns the credit after the transfer.</p>"
+        },
+        "amount":{
+          "shape":"DecimalAmountString",
+          "documentation":"<p>The available balance of the credit, which is its remaining balance minus any amount reserved for a bill that isn't finalized.</p>"
+        },
+        "dryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the request was a dry run. If <code>true</code>, the operation didn't change the credit.</p>"
+        }
+      }
+    },
     "UntagResourceRequest":{
       "type":"structure",
       "required":[
@@ -1100,6 +4061,27 @@
       }
     },
     "UntagResourceResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateBillingPreferencesRequest":{
+      "type":"structure",
+      "required":[
+        "feature",
+        "billingPreferencesPerKey"
+      ],
+      "members":{
+        "feature":{
+          "shape":"BillingFeature",
+          "documentation":"<p>The feature to update. Valid values: <code>BILLING_ALERTS</code>, <code>RI_SHARING</code>, <code>CREDIT_SHARING</code>, <code>CREDIT_LEVEL_SHARING</code>, <code>CREDIT_PREFERENCE_OPTIONS</code>, <code>BENEFIT_LEVEL_SHARING</code>. The history features (<code>RI_SHARING_HISTORY</code> and <code>CREDIT_SHARING_HISTORY</code>) are read-only and cannot be updated.</p>"
+        },
+        "billingPreferencesPerKey":{
+          "shape":"BillingPreferencesPerKey",
+          "documentation":"<p>Key/value pairs to apply. All keys in a single request must be valid for the specified <code>feature</code> and must not be duplicated. For <code>CREDIT_PREFERENCE_OPTIONS</code>, all keys must reference the same <code>creditId</code>.</p> <p>For <code>BENEFIT_LEVEL_SHARING</code>, all keys must reference the same Reserved Instance or Savings Plan. To share it with the accounts in one Cost Category rule, send these three keys with the value <code>ENABLED</code>:</p> <ul> <li> <p> <code>benefit/{ri|sp}/{benefitId}/sharing/costCategoryArn/{costCategoryArn}</code> </p> </li> <li> <p> <code>benefit/{ri|sp}/{benefitId}/sharing/ruleName/{ruleName}</code> </p> </li> <li> <p> <code>benefit/{ri|sp}/{benefitId}/sharing/mode/{prioritized|restricted}</code> </p> </li> </ul> <p>With <code>prioritized</code>, any benefit that the rule's accounts don't use goes to the rest of your consolidated billing family, following your family sharing settings. With <code>restricted</code>, only the owner and the rule's accounts receive it. The Cost Category must belong to your account. To stop sharing, send the same three keys with the value <code>DISABLED</code>.</p> <p>For <code>RI_SHARING</code> and <code>CREDIT_SHARING</code>, you can share benefits by account group. Each rule in a Cost Category is one group. Send exactly one of these group keys with the value <code>ENABLED</code>:</p> <ul> <li> <p> <code>open-sharing</code> - Share across the whole consolidated billing family, with no groups.</p> </li> <li> <p> <code>costcategory-prioritized/{costCategoryArn}</code> - Share within each group first, then with the rest of the family.</p> </li> <li> <p> <code>costcategory-restricted/{costCategoryArn}</code> - An account in a group shares only with accounts in the same group.</p> </li> </ul> <p>For <code>RI_SHARING</code>, the <code>costcategory-</code> keys use a Cost Category that supports the <code>billing:rispgroupsharing</code> resource type. To use a Cost Category that supports the <code>billing:benefitgroupsharing</code> resource type, use the <code>benefitgroup-prioritized/</code> or <code>benefitgroup-restricted/</code> prefix instead. For <code>CREDIT_SHARING</code>, the Cost Category must support the <code>billing:benefitgroupsharing</code> resource type. The Cost Category must belong to your account. <code>GetBillingPreferences</code> returns the group key that is in effect.</p>"
+        }
+      }
+    },
+    "UpdateBillingPreferencesResponse":{
       "type":"structure",
       "members":{}
     },

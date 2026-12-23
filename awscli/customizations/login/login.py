@@ -5,8 +5,8 @@ import webbrowser
 
 import botocore
 from awscrt.crypto import EC, ECType
+from botocore.configprovider import ConfiguredEndpointProvider
 from botocore.exceptions import ProfileNotFound
-from botocore.loaders import Loader
 from botocore.utils import (
     JSONFileCache,
     LoginCredentialsLoader,
@@ -14,25 +14,29 @@ from botocore.utils import (
 )
 
 from awscli.compat import compat_input
-from awscli.customizations.commands import BasicCommand
-from awscli.customizations.configure.sso import (
-    PTKPrompt,
-    RequiredInputValidator,
+from awscli.customizations.agenttoolkit.hint import (
+    maybe_prompt_agent_toolkit,
 )
+from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.utils import (
     CrossDeviceLoginTokenFetcher,
     LoginType,
     SameDeviceLoginTokenFetcher,
+    decode_id_token_payload,
 )
+from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.sso.utils import (
+    REDIRECT_PORT_ARG,
     AuthCodeFetcher,
     OpenBrowserHandler,
     PrintOnlyHandler,
     open_browser_with_original_ld_path,
+    validate_redirect_port,
 )
-from awscli.customizations.utils import uni_print
+from awscli.customizations.utils import load_all_regions, uni_print
+from awscli.utils import is_stdin_a_tty
 
 DEFAULT_REGION_FOR_PROMPT = 'us-east-1'
 
@@ -63,8 +67,11 @@ class LoginCommand(BasicCommand):
                 'intended when running the CLI on remote hosts via SSH '
                 'where a local browser is not available.'
             ),
-        }
+        },
+        REDIRECT_PORT_ARG,
     ]
+    # Sent as the OIDC prompt parameter on the authorize request.
+    AUTHORIZE_PROMPT = None
 
     def __init__(
         self,
@@ -88,6 +95,7 @@ class LoginCommand(BasicCommand):
         self._config_file_writer = config_file_writer
 
     def _run_main(self, parsed_args, parsed_globals):
+        validate_redirect_port(parsed_args.redirect_port)
         region = self._resolve_region(parsed_globals)
         profile_name = self.resolve_profile_name()
         sign_in_type = self.resolve_sign_in_type(parsed_args)
@@ -95,7 +103,8 @@ class LoginCommand(BasicCommand):
         # If the profile specified via --profile doesn't already exist
         # add it to the session so the client creation still succeeds.
         # If the login is successful we'll save the profile at the end.
-        if profile_name not in self._session.available_profiles:
+        is_new_profile = profile_name not in self._session.available_profiles
+        if is_new_profile:
             self._session._profile_map[profile_name] = {}
 
         # Abort if the profile is already configured with a different style
@@ -118,17 +127,21 @@ class LoginCommand(BasicCommand):
         if sign_in_type is LoginType.SAME_DEVICE:
             token_fetcher = SameDeviceLoginTokenFetcher(
                 client=client,
-                auth_code_fetcher=AuthCodeFetcher(),
+                auth_code_fetcher=AuthCodeFetcher(
+                    redirect_port=parsed_args.redirect_port,
+                ),
                 on_pending_authorization=OpenBrowserHandler(
                     open_browser=open_browser_with_original_ld_path
                 ),
                 private_key=private_key,
+                prompt=self.AUTHORIZE_PROMPT,
             )
         else:  # Cross-Device
             token_fetcher = CrossDeviceLoginTokenFetcher(
                 client=client,
                 on_pending_authorization=PrintOnlyHandler(),
                 private_key=private_key,
+                prompt=self.AUTHORIZE_PROMPT,
             )
 
         # Execute the browser flow, and the initial call to the token endpoint
@@ -139,12 +152,23 @@ class LoginCommand(BasicCommand):
         ):
             return
 
+        # Record where we signed in. Refresh tokens are regional, so the
+        # refresh has to go back to the same region rather than whatever
+        # region is configured when it runs. An endpoint override supplies
+        # the host instead, so the region no longer says where the request
+        # went and we leave it out for the refresh to resolve itself.
+        if not self._resolve_endpoint_override(parsed_globals):
+            access_token['signInRegion'] = region
+
         # Cache the access token to disk
         self._token_loader.save_token(session_id, access_token)
 
         # Update the specified profile with the session (and region if not set)
+        profile_region = self._resolve_profile_region(
+            profile_name, region, access_token
+        )
         self._update_profile_with_login_session(
-            profile_name, session_id, region
+            profile_name, session_id, profile_region
         )
 
         uni_print(
@@ -154,6 +178,13 @@ class LoginCommand(BasicCommand):
             uni_print(
                 f'Use "--profile {profile_name}" to use the new credentials, '
                 f'such as "aws sts get-caller-identity --profile {profile_name}"\n'
+            )
+
+        # Only nudge on first-time setup (a newly created profile), not on
+        # routine re-auth of an existing profile.
+        if is_new_profile:
+            maybe_prompt_agent_toolkit(
+                self._session, parsed_globals, region=region
             )
 
     def accept_change_to_existing_profile_if_needed(
@@ -169,19 +200,11 @@ class LoginCommand(BasicCommand):
         if existing_session_id == new_session_id:
             return True
 
-        while True:
-            response = compat_input(
-                f'\nProfile {profile_name} is already configured to use session '
-                f'{existing_session_id}. Do you want to overwrite it to use '
-                f'{new_session_id} instead? (y/n): '
-            )
-
-            if response.lower() in ('y', 'yes'):
-                return True
-            elif response.lower() in ('n', 'no'):
-                return False
-            else:
-                uni_print('Invalid response. Please enter "y" or "n"')
+        return yes_no_choice(
+            f'\nProfile {profile_name} is already configured to use session '
+            f'{existing_session_id}. Do you want to overwrite it to use '
+            f'{new_session_id} instead? (y/n): '
+        )
 
     def ensure_profile_does_not_have_existing_credentials(self, profile_name):
         """
@@ -206,9 +229,9 @@ class LoginCommand(BasicCommand):
             raise ConfigurationError(
                 f'Profile \'{profile_name}\' is already configured '
                 f'with {existing_credentials_style} credentials.\n\n'
-                f'You may run \'aws login --profile new-profile-name\' to '
-                f'create a new profile with the specified name. Otherwise you '
-                f'must first manually remove the existing credentials '
+                f'You may run \'aws {self.NAME} --profile new-profile-name\' '
+                f'to create a new profile with the specified name. Otherwise '
+                f'you must first manually remove the existing credentials '
                 f'from \'{profile_name}\'.\n'
             )
 
@@ -225,6 +248,19 @@ class LoginCommand(BasicCommand):
         profile = self._session.profile
         return profile if profile is not None else 'default'
 
+    def _resolve_endpoint_override(self, parsed_globals):
+        if parsed_globals.endpoint_url:
+            return parsed_globals.endpoint_url
+        if self._session.get_config_variable(
+            'ignore_configured_endpoint_urls'
+        ):
+            return None
+        return ConfiguredEndpointProvider(
+            full_config=self._session.full_config,
+            scoped_config=self._session.get_scoped_config(),
+            client_name='signin',
+        ).provide()
+
     def _resolve_region(self, parsed_globals):
         if parsed_globals.region:
             return parsed_globals.region
@@ -237,6 +273,11 @@ class LoginCommand(BasicCommand):
         return self._prompt_for_region()
 
     def _prompt_for_region(self):
+        from awscli.customizations.configure.sso import (
+            PTKPrompt,
+            RequiredInputValidator,
+        )
+
         prompter = PTKPrompt()
         self._prompted_for_region = True
         uni_print(
@@ -253,18 +294,95 @@ class LoginCommand(BasicCommand):
         new_region = prompter.get_value(
             DEFAULT_REGION_FOR_PROMPT,
             'AWS Region',
-            completions=list(self._load_all_regions()),
+            completions=list(load_all_regions()),
             validator=RequiredInputValidator(DEFAULT_REGION_FOR_PROMPT),
         )
 
         return new_region if new_region else DEFAULT_REGION_FOR_PROMPT
 
+    def _resolve_profile_region(self, profile_name, region, access_token):
+        home_region = self._get_home_region(access_token)
+        if self._prompted_for_region:
+            # The customer picked this before we knew the home region.
+            if self._should_use_home_region(profile_name, region, home_region):
+                return home_region
+            return region
+
+        existing_region = self._get_profile_region(profile_name)
+        if existing_region:
+            if self._should_use_home_region(
+                profile_name, existing_region, home_region
+            ):
+                return home_region
+            return None
+
+        # The region came from --region or the environment. Ask instead of
+        # saving it, since the region used to sign in isn't necessarily the
+        # one the customer wants as the profile's default. The home region
+        # is the better default, as regional services only work there.
+        if not is_stdin_a_tty():
+            # Passing --region is how a login runs without a terminal, so
+            # leave the region unset rather than prompting where no one can
+            # answer. The sign-in has already succeeded either way.
+            return None
+        try:
+            return self._prompt_for_profile_region(
+                profile_name, home_region or region
+            )
+        except (KeyboardInterrupt, EOFError):
+            return None
+
+    def _get_profile_region(self, profile_name):
+        profile = self._session.full_config['profiles'].get(profile_name, {})
+        return profile.get('region')
+
     @staticmethod
-    def _load_all_regions():
-        """Loads all regions from all partitions via partitions.json"""
-        loader = Loader()
-        for partition in loader.load_data('partitions')['partitions']:
-            yield from partition['regions'].keys()
+    def _get_home_region(access_token):
+        # Sign-In only includes this for accounts that have a home region.
+        return decode_id_token_payload(access_token['idToken']).get(
+            'aws_home_region'
+        )
+
+    def _should_use_home_region(self, profile_name, region, home_region):
+        if not home_region or home_region == region:
+            return False
+        if not is_stdin_a_tty():
+            return False
+        try:
+            if not yes_no_choice(
+                f'\nProfile {profile_name} is configured for region '
+                f'{region}, but the home region for this account is '
+                f'{home_region}. Regional services outside the home region '
+                f'are denied. Do you want to set the region to '
+                f'{home_region}? (y/n): '
+            ):
+                return False
+        except (KeyboardInterrupt, EOFError):
+            return False
+        self._print_home_region_set(home_region)
+        return True
+
+    @staticmethod
+    def _print_home_region_set(home_region):
+        uni_print(
+            f'\nSet region to {home_region}, '
+            'the home region for this account.\n'
+        )
+
+    def _prompt_for_profile_region(self, profile_name, default_region):
+        from awscli.customizations.configure.sso import (
+            PTKPrompt,
+            RequiredInputValidator,
+        )
+
+        uni_print(f'\nNo region is set for profile {profile_name}.\n')
+        new_region = PTKPrompt().get_value(
+            default_region,
+            'AWS Region',
+            completions=list(load_all_regions()),
+            validator=RequiredInputValidator(default_region),
+        )
+        return new_region if new_region else default_region
 
     def _update_profile_with_login_session(
         self, profile_name, session_id, region
@@ -284,7 +402,7 @@ class LoginCommand(BasicCommand):
             'login_session': session_id,
         }
 
-        if self._prompted_for_region:
+        if region:
             new_values['region'] = region
 
         self._config_file_writer.update_config(new_values, config_filename)

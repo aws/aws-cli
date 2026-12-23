@@ -30,6 +30,7 @@ from botocore.configprovider import (
     ScopedConfigProvider,
 )
 from botocore.context import start_as_current_context
+from botocore.exceptions import ProfileNotFound
 from botocore.history import get_global_history_recorder
 
 from awscli import __version__
@@ -40,6 +41,8 @@ from awscli.argparser import (
     MainArgParser,
     ServiceArgParser,
     SubCommandArgParser,
+    format_unknown_options_error,
+    get_option_suggestion_candidates,
 )
 from awscli.argprocess import unpack_argument
 from awscli.arguments import (
@@ -49,8 +52,7 @@ from awscli.arguments import (
     ListArgument,
     UnknownArgumentError,
 )
-from awscli.autoprompt.core import AutoPromptDriver
-from awscli.commands import CLICommand
+from awscli.commands import CLICommand, call_command, help_requested
 from awscli.compat import (
     default_pager,
     get_stderr_text_writer,
@@ -58,16 +60,19 @@ from awscli.compat import (
     validate_preferred_output_encoding,
 )
 from awscli.constants import PARAM_VALIDATION_ERROR_RC
+from awscli.customizations.exceptions import ParamValidationError
 from awscli.errorhandler import (
     construct_cli_error_handlers_chain,
     construct_entry_point_handlers_chain,
 )
 from awscli.formatter import get_formatter
+from awscli.handlers_registry import MAIN_COMMAND_TABLE_OPS
 from awscli.help import (
     OperationHelpCommand,
     ProviderHelpCommand,
     ServiceHelpCommand,
 )
+from awscli.lazy_emitter import LazyInitEmitter
 from awscli.logger import (
     disable_crt_logging,
     enable_crt_logging,
@@ -75,7 +80,7 @@ from awscli.logger import (
     set_stream_logger,
 )
 from awscli.plugin import load_plugins
-from awscli.telemetry import add_session_id_component_to_user_agent_extra
+from awscli.telemetry import register_session_id_event
 from awscli.utils import (
     IMDSRegionProvider,
     OutputStreamFactory,
@@ -90,6 +95,10 @@ LOG_FORMAT = (
 )
 HISTORY_RECORDER = get_global_history_recorder()
 METADATA_FILENAME = 'metadata.json'
+INSTALL_FILENAME = 'install.json'
+_NO_AUTO_PROMPT_ARGS = ['help', '--help', '--version']
+_CLI_AUTO_PROMPT_OPTION = '--cli-auto-prompt'
+_NO_CLI_AUTO_PROMPT_OPTION = '--no-cli-auto-prompt'
 # Don't remove this line.  The idna encoding
 # is used by getaddrinfo when dealing with unicode hostnames,
 # and in some cases, there appears to be a race condition
@@ -107,13 +116,17 @@ def main():
         return AWSCLIEntryPoint().main(sys.argv[1:])
 
 
-def create_clidriver(args=None):
+def create_clidriver(args=None, event_hooks=None):
     debug = None
     if args is not None:
         parser = FirstPassGlobalArgParser()
         args, _ = parser.parse_known_args(args)
         debug = args.debug
-    session = botocore.session.Session()
+    if event_hooks is None:
+        event_hooks = LazyInitEmitter(
+            main_command_table_ops=MAIN_COMMAND_TABLE_OPS
+        )
+    session = botocore.session.Session(event_hooks=event_hooks)
     _set_user_agent_for_session(session)
     load_plugins(
         session.full_config.get('plugins', {}),
@@ -126,16 +139,47 @@ def create_clidriver(args=None):
     return driver
 
 
-def _get_distribution_source():
-    metadata_file = os.path.join(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data'),
-        METADATA_FILENAME,
-    )
-    metadata = {}
-    if os.path.isfile(metadata_file):
-        with open(metadata_file) as f:
-            metadata = json.load(f)
-    return metadata.get('distribution_source', 'other')
+def validate_auto_prompt_args_are_mutually_exclusive(args):
+    no_cli_auto_prompt = _NO_CLI_AUTO_PROMPT_OPTION in args
+    cli_auto_prompt = _CLI_AUTO_PROMPT_OPTION in args
+    if cli_auto_prompt and no_cli_auto_prompt:
+        raise ParamValidationError(
+            'Both --cli-auto-prompt and --no-cli-auto-prompt cannot be '
+            'specified at the same time.'
+        )
+
+
+def resolve_auto_prompt_mode(args, session):
+    # Order of precedence to check:
+    # - check if any arg from _NO_AUTO_PROMPT_ARGS in args
+    # - check if '--no-cli-auto-prompt' was specified
+    # - check if '--cli-auto-prompt' was specified
+    # - check configuration chain
+    validate_auto_prompt_args_are_mutually_exclusive(args)
+    if any(arg in args for arg in _NO_AUTO_PROMPT_ARGS):
+        return 'off'
+    if _NO_CLI_AUTO_PROMPT_OPTION in args:
+        return 'off'
+    if _CLI_AUTO_PROMPT_OPTION in args:
+        return 'on'
+    try:
+        config = session.get_config_variable('cli_auto_prompt')
+        return config.lower()
+    except ProfileNotFound:
+        return 'off'
+
+
+def get_distribution_source():
+    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+    for name in (INSTALL_FILENAME, METADATA_FILENAME):
+        path = os.path.join(data_dir, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path) as f:
+            data = json.load(f)
+        if 'distribution_source' in data:
+            return data['distribution_source']
+    return 'other'
 
 
 def _get_distribution():
@@ -159,7 +203,7 @@ def _get_linux_distribution():
 
 def _add_distribution_source_to_user_agent(session):
     add_metadata_component_to_user_agent_extra(
-        session, 'installer', _get_distribution_source()
+        session, 'installer', get_distribution_source()
     )
 
 
@@ -177,7 +221,13 @@ def _set_user_agent_for_session(session):
     session.user_agent_version = __version__
     _add_distribution_source_to_user_agent(session)
     _add_linux_distribution_to_user_agent(session)
-    add_session_id_component_to_user_agent_extra(session)
+
+
+def register_no_pager_handler(event_emitter):
+    event_emitter.register(
+        'session-initialized',
+        no_pager_handler,
+    )
 
 
 def no_pager_handler(session, parsed_args, **kwargs):
@@ -220,12 +270,17 @@ class AWSCLIEntryPoint:
         driver = self._driver
         if driver is None:
             driver = create_clidriver(args)
-        autoprompt_driver = AutoPromptDriver(driver)
-        auto_prompt_mode = autoprompt_driver.resolve_mode(args)
+        auto_prompt_mode = resolve_auto_prompt_mode(args, driver.session)
         if auto_prompt_mode == 'on':
+            from awscli.autoprompt.core import AutoPromptDriver
+
+            autoprompt_driver = AutoPromptDriver(driver)
             args = autoprompt_driver.prompt_for_args(args)
             rc = self._run_driver(driver, args, prompt_mode='on')
         elif auto_prompt_mode == 'on-partial':
+            from awscli.autoprompt.core import AutoPromptDriver
+
+            autoprompt_driver = AutoPromptDriver(driver)
             autoprompt_driver.inject_silence_param_error_msg_handler(driver)
             rc = self._run_driver(driver, args, prompt_mode='off')
             if rc == PARAM_VALIDATION_ERROR_RC:
@@ -244,6 +299,7 @@ class CLIDriver:
             _set_user_agent_for_session(self.session)
         else:
             self.session = session
+        register_session_id_event(self.session)
         self._error_handler = error_handler
         if self._error_handler is None:
             self._error_handler = construct_cli_error_handlers_chain(
@@ -502,7 +558,7 @@ class CLIDriver:
                 f' exec-env/{os.environ.get("AWS_EXECUTION_ENV")}'
             )
 
-        version_string += f' {_get_distribution_source()}/{platform.machine()}'
+        version_string += f' {get_distribution_source()}/{platform.machine()}'
 
         if linux_distribution := _get_distribution():
             version_string += f'.{linux_distribution}'
@@ -547,7 +603,8 @@ class CLIDriver:
             self._emit_session_event(parsed_args)
             HISTORY_RECORDER.record('CLI_VERSION', self._cli_version(), 'CLI')
             HISTORY_RECORDER.record('CLI_ARGUMENTS', args, 'CLI')
-            return command_table[parsed_args.command](remaining, parsed_args)
+            command = self._get_command(command_table, parsed_args)
+            return call_command(command, remaining, parsed_args)
         except BaseException as e:
             # when --version action executed default argparser prints out
             # version string and calls sys.exit(0)
@@ -560,6 +617,18 @@ class CLIDriver:
                 stderr=get_stderr_text_writer(),
                 parsed_globals=parsed_args,
             )
+
+    def _get_command(self, command_table, parsed_args):
+        if help_requested(parsed_args) and parsed_args.command in (
+            None,
+            'help',
+        ):
+            # Create the top-level help now instead of using the one in
+            # the command table. That one was created before
+            # _handle_top_level_args applied --profile, so it would
+            # ignore the profile's cli_help_output setting.
+            return self.create_help_command()
+        return command_table[parsed_args.command]
 
     def _emit_session_event(self, parsed_args):
         # This event is guaranteed to run after the session has been
@@ -613,6 +682,8 @@ class ServiceCommand(CLICommand):
     object that represents the ec2 service.
 
     """
+
+    _HANDLES_HELP_FLAG = True
 
     def __init__(self, cli_name, session, service_name=None):
         # The cli_name is the name the user types, the name we show
@@ -682,10 +753,17 @@ class ServiceCommand(CLICommand):
         # Once we know we're trying to call a service for this operation
         # we can go ahead and create the parser for it.  We
         # can also grab the Service object from botocore.
-        service_parser = self.create_parser()
+        service_parser = self.create_parser(
+            help_mode=help_requested(parsed_globals)
+        )
         parsed_args, remaining = service_parser.parse_known_args(args)
         command_table = self._get_command_table()
-        return command_table[parsed_args.operation](remaining, parsed_globals)
+        # The operation is only missing for "aws <service> --help",
+        # which shows the same page as "aws <service> help".
+        operation = parsed_args.operation or 'help'
+        return call_command(
+            command_table[operation], remaining, parsed_globals
+        )
 
     def _create_command_table(self):
         command_table = OrderedDict()
@@ -725,12 +803,14 @@ class ServiceCommand(CLICommand):
             name=self._name,
         )
 
-    def create_parser(self):
+    def create_parser(self, help_mode=False):
         command_table = self._get_command_table()
         # Also add a 'help' command.
         command_table['help'] = self.create_help_command()
         return ServiceArgParser(
-            operations_table=command_table, service_name=self._name
+            operations_table=command_table,
+            service_name=self._name,
+            help_mode=help_mode,
         )
 
 
@@ -747,6 +827,7 @@ class ServiceOperation:
         'boolean': BooleanArgument,
     }
     DEFAULT_ARG_CLASS = CLIArgument
+    _HANDLES_HELP_FLAG = True
 
     def __init__(
         self, name, parent_name, operation_caller, operation_model, session
@@ -855,7 +936,14 @@ class ServiceOperation:
         )
         if maybe_parsed_subcommand is not None:
             new_args, subcommand_name = maybe_parsed_subcommand
-            return subcommand_table[subcommand_name](new_args, parsed_globals)
+            return call_command(
+                subcommand_table[subcommand_name], new_args, parsed_globals
+            )
+        if help_requested(parsed_globals):
+            # Show help without parsing the operation's arguments, so
+            # missing or invalid values can't prevent it and the
+            # operation is never called.
+            return self.create_help_command()([], parsed_globals)
         operation_parser = self._create_operation_parser(
             self.arg_table, subcommand_table
         )
@@ -868,7 +956,12 @@ class ServiceOperation:
             remaining.append(parsed_args.help)
         if remaining:
             raise UnknownArgumentError(
-                f"Unknown options: {', '.join(remaining)}"
+                format_unknown_options_error(
+                    remaining,
+                    get_option_suggestion_candidates(
+                        self.arg_table, self._session
+                    ),
+                )
             )
         event = f'operation-args-parsed.{self._parent_name}.{self._name}'
         self._emit(

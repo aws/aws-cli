@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "waiters": {
+    "ImageScanComplete": {
+      "description": "Wait until an image scan is complete and findings can be accessed",
+      "operation": "DescribeImageScanFindings",
+      "delay": 10,
+      "maxAttempts": 30,
+      "acceptors": [
+        {
+          "state": "success",
+          "matcher": "path",
+          "argument": "imageScanStatus.status",
+          "expected": "COMPLETE"
+        },
+        {
+          "state": "success",
+          "matcher": "path",
+          "argument": "imageScanStatus.status",
+          "expected": "ACTIVE"
+        },
+        {
+          "state": "retry",
+          "matcher": "error",
+          "expected": "ScanNotFoundException"
+        },
+        {
+          "state": "failure",
+          "matcher": "path",
+          "argument": "imageScanStatus.status",
+          "expected": "FAILED"
+        },
+        {
+          "state": "failure",
+          "matcher": "path",
+          "argument": "imageScanStatus.status",
+          "expected": "UNSUPPORTED_IMAGE"
+        },
+        {
+          "state": "failure",
+          "matcher": "path",
+          "argument": "imageScanStatus.status",
+          "expected": "SCAN_ELIGIBILITY_EXPIRED"
+        },
+        {
+          "state": "failure",
+          "matcher": "path",
+          "argument": "imageScanStatus.status",
+          "expected": "FINDINGS_UNAVAILABLE"
+        }
+      ]
+    }
+  }
+}

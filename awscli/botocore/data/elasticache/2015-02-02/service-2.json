@@ -40,9 +40,11 @@
         {"shape":"ServerlessCacheSnapshotNotFoundFault"},
         {"shape":"InvalidServerlessCacheSnapshotStateFault"},
         {"shape":"TagQuotaPerResourceExceeded"},
-        {"shape":"InvalidARNFault"}
+        {"shape":"InvalidARNFault"},
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"GlobalReplicationGroupNotFoundFault"}
       ],
-      "documentation":"<p>A tag is a key-value pair where the key and value are case-sensitive. You can use tags to categorize and track all your ElastiCache resources, with the exception of global replication group. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. For more information, see <a href=\"http://docs.aws.amazon.com/AmazonElastiCache/latest/dg/IAM.ResourceLevelPermissions.html\">Resource-level permissions</a>.</p> <p> For example, you can use cost-allocation tags to your ElastiCache resources, Amazon generates a cost allocation report as a comma-separated value (CSV) file with your usage and costs aggregated by your tags. You can apply tags that represent business categories (such as cost centers, application names, or owners) to organize your costs across multiple services.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Tagging.html\">Using Cost Allocation Tags in Amazon ElastiCache</a> in the <i>ElastiCache User Guide</i>.</p>"
+      "documentation":"<p>A tag is a key-value pair where the key and value are case-sensitive. You can use tags to categorize and track all your ElastiCache resources. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. For more information, see <a href=\"http://docs.aws.amazon.com/AmazonElastiCache/latest/dg/IAM.ResourceLevelPermissions.html\">Resource-level permissions</a>.</p> <p> For example, you can use cost-allocation tags to your ElastiCache resources, Amazon generates a cost allocation report as a comma-separated value (CSV) file with your usage and costs aggregated by your tags. You can apply tags that represent business categories (such as cost centers, application names, or owners) to organize your costs across multiple services.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Tagging.html\">Using Cost Allocation Tags in Amazon ElastiCache</a> in the <i>ElastiCache User Guide</i>.</p>"
     },
     "AuthorizeCacheSecurityGroupIngress":{
       "name":"AuthorizeCacheSecurityGroupIngress",
@@ -112,9 +114,16 @@
       "errors":[
         {"shape":"ReplicationGroupNotFoundFault"},
         {"shape":"InvalidReplicationGroupStateFault"},
-        {"shape":"ReplicationGroupNotUnderMigrationFault"}
+        {"shape":"ReplicationGroupNotUnderMigrationFault"},
+        {"shape":"InvalidCacheClusterStateFault"},
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"ServerlessCacheNotFoundFault"},
+        {"shape":"InvalidServerlessCacheStateFault"},
+        {"shape":"ServerlessCacheNotUnderMigrationFault"},
+        {"shape":"MigrationHealthFault"}
       ],
-      "documentation":"<p>Complete the migration of data.</p>"
+      "documentation":"<p>Completes the migration of data.</p>"
     },
     "CopyServerlessCacheSnapshot":{
       "name":"CopyServerlessCacheSnapshot",
@@ -268,6 +277,7 @@
         {"shape":"InvalidReplicationGroupStateFault"},
         {"shape":"GlobalReplicationGroupAlreadyExistsFault"},
         {"shape":"ServiceLinkedRoleNotFoundFault"},
+        {"shape":"TagQuotaPerResourceExceeded"},
         {"shape":"InvalidParameterValueException"}
       ],
       "documentation":"<p>Global Datastore offers fully managed, fast, reliable and secure cross-region replication. Using Global Datastore with Valkey or Redis OSS, you can create cross-region read replica clusters for ElastiCache to enable low-latency reads and disaster recovery across regions. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html\">Replication Across Regions Using Global Datastore</a>. </p> <ul> <li> <p>The <b>GlobalReplicationGroupIdSuffix</b> is the name of the Global datastore.</p> </li> <li> <p>The <b>PrimaryReplicationGroupId</b> represents the name of the primary cluster that accepts writes and will replicate updates to the secondary cluster.</p> </li> </ul>"
@@ -1156,9 +1166,11 @@
         {"shape":"InvalidServerlessCacheStateFault"},
         {"shape":"ServerlessCacheSnapshotNotFoundFault"},
         {"shape":"InvalidServerlessCacheSnapshotStateFault"},
-        {"shape":"InvalidARNFault"}
+        {"shape":"InvalidARNFault"},
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"GlobalReplicationGroupNotFoundFault"}
       ],
-      "documentation":"<p>Lists all tags currently on a named resource.</p> <p> A tag is a key-value pair where the key and value are case-sensitive. You can use tags to categorize and track all your ElastiCache resources, with the exception of global replication group. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. For more information, see <a href=\"http://docs.aws.amazon.com/AmazonElastiCache/latest/dg/IAM.ResourceLevelPermissions.html\">Resource-level permissions</a>.</p> <p>If the cluster is not in the <i>available</i> state, <code>ListTagsForResource</code> returns an error.</p>"
+      "documentation":"<p>Lists all tags currently on a named resource.</p> <p> A tag is a key-value pair where the key and value are case-sensitive. You can use tags to categorize and track all your ElastiCache resources. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. For more information, see <a href=\"http://docs.aws.amazon.com/AmazonElastiCache/latest/dg/IAM.ResourceLevelPermissions.html\">Resource-level permissions</a>.</p> <p>If the cluster is not in the <i>available</i> state, <code>ListTagsForResource</code> returns an error.</p>"
     },
     "ModifyCacheCluster":{
       "name":"ModifyCacheCluster",
@@ -1366,6 +1378,25 @@
       ],
       "documentation":"<p>Changes the list of users that belong to the user group.</p>"
     },
+    "PrepareMigration":{
+      "name":"PrepareMigration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PrepareMigrationRequest"},
+      "output":{
+        "shape":"PrepareMigrationResponse",
+        "resultWrapper":"PrepareMigrationResult"
+      },
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ServerlessCacheNotFoundFault"},
+        {"shape":"InvalidServerlessCacheStateFault"},
+        {"shape":"ServerlessCacheAlreadyUnderMigrationFault"}
+      ],
+      "documentation":"<p>Prepares the serverless cache for data migration by validating the configuration and setting up the migration resources.</p>"
+    },
     "PurchaseReservedCacheNodesOffering":{
       "name":"PurchaseReservedCacheNodesOffering",
       "http":{
@@ -1449,9 +1480,11 @@
         {"shape":"ServerlessCacheSnapshotNotFoundFault"},
         {"shape":"InvalidServerlessCacheSnapshotStateFault"},
         {"shape":"InvalidARNFault"},
-        {"shape":"TagNotFoundFault"}
+        {"shape":"TagNotFoundFault"},
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"GlobalReplicationGroupNotFoundFault"}
       ],
-      "documentation":"<p>Removes the tags identified by the <code>TagKeys</code> list from the named resource. A tag is a key-value pair where the key and value are case-sensitive. You can use tags to categorize and track all your ElastiCache resources, with the exception of global replication group. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. For more information, see <a href=\"http://docs.aws.amazon.com/AmazonElastiCache/latest/dg/IAM.ResourceLevelPermissions.html\">Resource-level permissions</a>.</p>"
+      "documentation":"<p>Removes the tags identified by the <code>TagKeys</code> list from the named resource. A tag is a key-value pair where the key and value are case-sensitive. You can use tags to categorize and track all your ElastiCache resources. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. For more information, see <a href=\"http://docs.aws.amazon.com/AmazonElastiCache/latest/dg/IAM.ResourceLevelPermissions.html\">Resource-level permissions</a>.</p>"
     },
     "ResetCacheParameterGroup":{
       "name":"ResetCacheParameterGroup",
@@ -1508,9 +1541,34 @@
         {"shape":"ReplicationGroupNotFoundFault"},
         {"shape":"InvalidReplicationGroupStateFault"},
         {"shape":"ReplicationGroupAlreadyUnderMigrationFault"},
-        {"shape":"InvalidParameterValueException"}
+        {"shape":"InvalidCacheClusterStateFault"},
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"ServerlessCacheNotFoundFault"},
+        {"shape":"InvalidServerlessCacheStateFault"},
+        {"shape":"ServerlessCacheNotUnderMigrationFault"},
+        {"shape":"MigrationHealthFault"}
       ],
-      "documentation":"<p>Start the migration of data.</p>"
+      "documentation":"<p>Starts the migration of data.</p>"
+    },
+    "StopMigration":{
+      "name":"StopMigration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"StopMigrationRequest"},
+      "output":{
+        "shape":"StopMigrationResponse",
+        "resultWrapper":"StopMigrationResult"
+      },
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ServerlessCacheNotFoundFault"},
+        {"shape":"InvalidServerlessCacheStateFault"},
+        {"shape":"ServerlessCacheNotUnderMigrationFault"}
+      ],
+      "documentation":"<p>Stops an ongoing data sync between the source and the serverless cache. The migration remains open and the data sync can be restarted. This operation is valid only while the migration is syncing; during cutover it returns <code>InvalidServerlessCacheStateFault</code>.</p>"
     },
     "TestFailover":{
       "name":"TestFailover",
@@ -1551,7 +1609,9 @@
         {"shape":"ReplicationGroupNotFoundFault"},
         {"shape":"InvalidReplicationGroupStateFault"},
         {"shape":"ReplicationGroupAlreadyUnderMigrationFault"},
-        {"shape":"InvalidParameterValueException"}
+        {"shape":"InvalidCacheClusterStateFault"},
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"InvalidParameterCombinationException"}
       ],
       "documentation":"<p> Async API to test connection between source and target replication group. </p>"
     }
@@ -2582,11 +2642,14 @@
     },
     "CompleteMigrationMessage":{
       "type":"structure",
-      "required":["ReplicationGroupId"],
       "members":{
         "ReplicationGroupId":{
           "shape":"String",
           "documentation":"<p>The ID of the replication group to which data is being migrated.</p>"
+        },
+        "ServerlessCacheName":{
+          "shape":"String",
+          "documentation":"<p>The name of the serverless cache to which data is being migrated.</p>"
         },
         "Force":{
           "shape":"Boolean",
@@ -2597,7 +2660,11 @@
     "CompleteMigrationResponse":{
       "type":"structure",
       "members":{
-        "ReplicationGroup":{"shape":"ReplicationGroup"}
+        "ReplicationGroup":{"shape":"ReplicationGroup"},
+        "ServerlessCache":{
+          "shape":"ServerlessCache",
+          "documentation":"<p>Provides the details of the serverless cache for which the migration completed.</p>"
+        }
       }
     },
     "ConfigureShard":{
@@ -2625,6 +2692,13 @@
         }
       },
       "documentation":"<p>Node group (shard) configuration options when adding or removing replicas. Each node group (shard) configuration has the following members: NodeGroupId, NewReplicaCount, and PreferredAvailabilityZones. </p>"
+    },
+    "ConnectionType":{
+      "type":"string",
+      "enum":[
+        "vpc",
+        "public"
+      ]
     },
     "CopyServerlessCacheSnapshotRequest":{
       "type":"structure",
@@ -2941,6 +3015,10 @@
         "PrimaryReplicationGroupId":{
           "shape":"String",
           "documentation":"<p>The name of the primary cluster that accepts writes and will replicate updates to the secondary cluster. This value is stored as a lowercase string.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>A list of tags to be added to this resource. A tag is a key-value pair. A tag key must be accompanied by a tag value, although null is accepted.</p>"
         }
       }
     },
@@ -3075,7 +3153,7 @@
         },
         "AtRestEncryptionEnabled":{
           "shape":"BooleanOptional",
-          "documentation":"<p>A flag that enables encryption at rest when set to <code>true</code>.</p> <p>You cannot modify the value of <code>AtRestEncryptionEnabled</code> after the replication group is created. To enable encryption at rest on a replication group you must set <code>AtRestEncryptionEnabled</code> to <code>true</code> when you create the replication group. </p> <p> <b>Required:</b> Only available when creating a replication group in an Amazon VPC using Valkey <code>7.2</code> and later, Redis OSS version <code>3.2.6</code>, or Redis OSS <code>4.x</code> and later.</p> <p>Default: <code>true</code> when using Valkey, <code>false</code> when using Redis OSS</p>"
+          "documentation":"<p>A flag that enables encryption at-rest on the replication group when set to <code>true</code>. In some cases, encryption at-rest may be enabled even when this value is false. Use <code>StorageEncryptionType</code> to view the effective encryption state of a cluster.</p> <p>You cannot modify the value of <code>AtRestEncryptionEnabled</code> after the replication group is created.</p> <p>Default: <code>true</code> when using Valkey, <code>false</code> when using Redis OSS</p>"
         },
         "KmsKeyId":{
           "shape":"String",
@@ -3112,6 +3190,10 @@
         "ServerlessCacheSnapshotName":{
           "shape":"String",
           "documentation":"<p>The name of the snapshot used to create a replication group. Available for Valkey, Redis OSS only.</p>"
+        },
+        "Durability":{
+          "shape":"Durability",
+          "documentation":"<p>Specifies the durability setting for the replication group. When set to <code>default</code>, the service determines the effective durability based on the engine version, cluster mode, and other parameters. The resolved setting is reflected in the <code>EffectiveDurability</code> property of the replication group. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html\">Durability</a>.</p>"
         }
       },
       "documentation":"<p>Represents the input of a <code>CreateReplicationGroup</code> operation.</p>"
@@ -3183,7 +3265,15 @@
         },
         "NetworkType":{
           "shape":"NetworkType",
-          "documentation":"<p>The IP protocol version used by the serverless cache. Must be either <code>ipv4</code> | <code>ipv6</code> | <code>dual_stack</code>. <code>ipv6</code> is only supported with ipv6-only subnets. If not specified, defaults to <code>ipv4</code>, unless all provided subnets are IPv6-only, in which case it defaults to <code>ipv6</code>. </p>"
+          "documentation":"<p>The IP protocol version used by the serverless cache. Must be either <code>ipv4</code> | <code>ipv6</code> | <code>dual_stack</code>. <code>ipv6</code> is only supported with IPv6-only subnets. If not specified, defaults to <code>ipv4</code>, unless all provided subnets are IPv6-only, in which case it defaults to <code>ipv6</code>. </p>"
+        },
+        "ConnectionType":{
+          "shape":"ConnectionType",
+          "documentation":"<p>The connection type for the serverless cache. Must be either <code>vpc</code> | <code>public</code>. Use <code>vpc</code> to access the cache through a VPC endpoint, or <code>public</code> to access the cache over the internet. If not specified, defaults to <code>vpc</code>. This value cannot be changed after the serverless cache is created. Setting this to <code>public</code> requires Valkey 9 or above.</p>"
+        },
+        "Integrations":{
+          "shape":"IntegrationRequestList",
+          "documentation":"<p>Which serverless cache integrations to enable. Valid values are:</p> <ul> <li> <p> <code>dynamodb</code> – DynamoDB integration.</p> </li> </ul> <p>DynamoDB integration requires the Valkey engine with a major engine version of 9 or above. If not specified, no integrations are enabled.</p>"
         }
       }
     },
@@ -4280,6 +4370,15 @@
       },
       "exception":true
     },
+    "Durability":{
+      "type":"string",
+      "enum":[
+        "default",
+        "async",
+        "sync",
+        "disabled"
+      ]
+    },
     "EC2SecurityGroup":{
       "type":"structure",
       "members":{
@@ -4318,6 +4417,14 @@
         }
       },
       "documentation":"<p>The configuration for the number of ElastiCache Processing Units (ECPU) the cache can consume per second.</p>"
+    },
+    "EffectiveDurability":{
+      "type":"string",
+      "enum":[
+        "async",
+        "sync",
+        "disabled"
+      ]
     },
     "Endpoint":{
       "type":"structure",
@@ -4740,6 +4847,58 @@
     },
     "Integer":{"type":"integer"},
     "IntegerOptional":{"type":"integer"},
+    "Integration":{
+      "type":"structure",
+      "members":{
+        "IntegrationType":{
+          "shape":"IntegrationType",
+          "documentation":"<p>The integration type. ElastiCache supports <code>dynamodb</code>.</p>"
+        },
+        "Status":{
+          "shape":"IntegrationStatus",
+          "documentation":"<p>The current status of the integration. Valid values are:</p> <ul> <li> <p> <code>enabled</code> – The integration is enabled.</p> </li> <li> <p> <code>disabled</code> – The integration is disabled.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>An integration configured on the serverless cache, and its current status. ElastiCache supports DynamoDB integration.</p>"
+    },
+    "IntegrationList":{
+      "type":"list",
+      "member":{
+        "shape":"Integration",
+        "locationName":"Integration"
+      }
+    },
+    "IntegrationRequest":{
+      "type":"structure",
+      "members":{
+        "IntegrationType":{
+          "shape":"IntegrationType",
+          "documentation":"<p>The integration type to enable. Must be <code>dynamodb</code>.</p>"
+        }
+      },
+      "documentation":"<p>Specifies an integration to enable on the serverless cache when you create it.</p>"
+    },
+    "IntegrationRequestList":{
+      "type":"list",
+      "member":{
+        "shape":"IntegrationRequest",
+        "locationName":"IntegrationRequest"
+      }
+    },
+    "IntegrationStatus":{
+      "type":"string",
+      "enum":[
+        "enabled",
+        "disabled",
+        "enabling",
+        "disabling",
+        "failed"
+      ]
+    },
+    "IntegrationType":{
+      "type":"string",
+      "enum":["dynamodb"]
+    },
     "InvalidARNFault":{
       "type":"structure",
       "members":{},
@@ -5079,6 +5238,35 @@
         "engine-log"
       ]
     },
+    "MigrationHealthFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The migration is not healthy. Check the events for this serverless cache for more details. For <code>CompleteMigration</code>, set <code>Force</code> to true to bypass this check.</p>",
+      "error":{
+        "code":"MigrationHealthFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "MigrationSummary":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"String",
+          "documentation":"<p>The current status of the migration.</p>"
+        },
+        "MigrationEndpoint":{
+          "shape":"Endpoint",
+          "documentation":"<p>The migration endpoint, which is the standard endpoint of the serverless cache. Point your application at this endpoint during the migration. Until cutover, ElastiCache routes requests on this endpoint to your source.</p>"
+        },
+        "CutoverMode":{
+          "shape":"String",
+          "documentation":"<p>The cutover configuration for the migration.</p>"
+        }
+      },
+      "documentation":"<p>Provides a summary of the current migration status for a serverless cache.</p>"
+    },
     "ModifyCacheClusterMessage":{
       "type":"structure",
       "required":["CacheClusterId"],
@@ -5129,7 +5317,7 @@
         },
         "ApplyImmediately":{
           "shape":"Boolean",
-          "documentation":"<p>If <code>true</code>, this parameter causes the modifications in this request and any pending modifications to be applied, asynchronously and as soon as possible, regardless of the <code>PreferredMaintenanceWindow</code> setting for the cluster.</p> <p>If <code>false</code>, changes to the cluster are applied on the next maintenance reboot, or the next failure reboot, whichever occurs first.</p> <important> <p>If you perform a <code>ModifyCacheCluster</code> before a pending modification is applied, the pending modification is replaced by the newer modification.</p> </important> <p>Valid values: <code>true</code> | <code>false</code> </p> <p>Default: <code>false</code> </p>"
+          "documentation":"<p>If <code>true</code>, this parameter causes the modifications in this request and any pending modifications to be applied, asynchronously and as soon as possible, regardless of the <code>PreferredMaintenanceWindow</code> setting for the cluster.</p> <p>If <code>false</code>, changes to the cluster are applied on the next maintenance reboot, or the next failure reboot, whichever occurs first.</p> <important> <p>If you perform a <code>ModifyCacheCluster</code> before a pending modification is applied, the pending modification is replaced by the newer modification. However, a pending node-count increase on Memcached clusters cannot be superseded by a request to add fewer nodes. To change a pending node addition, first cancel it by setting <code>NumCacheNodes</code> equal to the current number of nodes in the cluster, then submit the new request. See the <code>NumCacheNodes</code> parameter for details on node scaling behavior.</p> </important> <p>Valid values: <code>true</code> | <code>false</code> </p> <p>Default: <code>false</code> </p>"
         },
         "Engine":{
           "shape":"String",
@@ -5398,6 +5586,10 @@
         "ClusterMode":{
           "shape":"ClusterMode",
           "documentation":"<p>Enabled or Disabled. To modify cluster mode from Disabled to Enabled, you must first set the cluster mode to Compatible. Compatible mode allows your Valkey or Redis OSS clients to connect using both cluster mode enabled and cluster mode disabled. After you migrate all Valkey or Redis OSS clients to use cluster mode enabled, you can then complete cluster mode configuration and set the cluster mode to Enabled.</p>"
+        },
+        "Durability":{
+          "shape":"Durability",
+          "documentation":"<p>Specifies the durability setting for the replication group. Use this parameter to change the durability mode of an existing replication group, for example from <code>sync</code> to <code>async</code> or vice versa. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html\">Durability</a>.</p>"
         }
       },
       "documentation":"<p>Represents the input of a <code>ModifyReplicationGroups</code> operation.</p>"
@@ -6090,6 +6282,40 @@
         "locationName":"PreferredOutpostArn"
       }
     },
+    "PrepareMigrationRequest":{
+      "type":"structure",
+      "required":[
+        "ServerlessCacheName",
+        "CustomerNodeEndpointList"
+      ],
+      "members":{
+        "ServerlessCacheName":{
+          "shape":"String",
+          "documentation":"<p>The name of the serverless cache to prepare for migration.</p>"
+        },
+        "CustomerNodeEndpointList":{
+          "shape":"CustomerNodeEndpointList",
+          "documentation":"<p>The list of endpoints from which to migrate data. For serverless cache migrations, the list should have only one element.</p>"
+        },
+        "SourceAuthenticationConfiguration":{
+          "shape":"SourceAuthenticationConfiguration",
+          "documentation":"<p>The authentication configuration for connecting to the source during migration.</p>"
+        },
+        "SourceTlsConfiguration":{
+          "shape":"SourceTlsConfiguration",
+          "documentation":"<p>The TLS configuration for connecting to the source during migration.</p>"
+        }
+      }
+    },
+    "PrepareMigrationResponse":{
+      "type":"structure",
+      "members":{
+        "ServerlessCache":{
+          "shape":"ServerlessCache",
+          "documentation":"<p>Provides the details of the serverless cache prepared for migration.</p>"
+        }
+      }
+    },
     "ProcessedUpdateAction":{
       "type":"structure",
       "members":{
@@ -6353,7 +6579,7 @@
         },
         "AtRestEncryptionEnabled":{
           "shape":"BooleanOptional",
-          "documentation":"<p>A flag that enables encryption at-rest when set to <code>true</code>.</p> <p>You cannot modify the value of <code>AtRestEncryptionEnabled</code> after the cluster is created. To enable encryption at-rest on a cluster you must set <code>AtRestEncryptionEnabled</code> to <code>true</code> when you create a cluster.</p> <p> <b>Required:</b> Only available when creating a replication group in an Amazon VPC using Redis OSS version <code>3.2.6</code>, <code>4.x</code> or later.</p> <p>Default: <code>false</code> </p>"
+          "documentation":"<p>A flag that enables encryption at-rest on the cluster when set to <code>true</code>. In some cases, encryption at-rest may be enabled even when this value is false. Use <code>StorageEncryptionType</code> to view the effective encryption state of a cluster.</p> <p>You cannot modify the value of <code>AtRestEncryptionEnabled</code> after the cluster is created.</p> <p>Default: <code>true</code> when using Valkey, <code>false</code> when using Redis OSS</p>"
         },
         "MemberClustersOutpostArns":{
           "shape":"ReplicationGroupOutpostArnList",
@@ -6362,6 +6588,10 @@
         "KmsKeyId":{
           "shape":"String",
           "documentation":"<p>The ID of the KMS key used to encrypt the disk in the cluster.</p>"
+        },
+        "StorageEncryptionType":{
+          "shape":"StorageEncryptionType",
+          "documentation":"<p>Indicates the type of encryption for data stored at rest in the replication group. The value is <code>none</code> if at-rest encryption is not enabled, <code>sse-elasticache</code> if an ElastiCache service-managed key is used, or <code>sse-kms</code> if a customer-managed KMS key is used.</p>"
         },
         "ARN":{
           "shape":"String",
@@ -6406,6 +6636,14 @@
         "Engine":{
           "shape":"String",
           "documentation":"<p>The engine used in a replication group. The options are valkey, memcached or redis.</p>"
+        },
+        "Durability":{
+          "shape":"Durability",
+          "documentation":"<p>The durability setting of the replication group. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html\">Durability</a>.</p>"
+        },
+        "EffectiveDurability":{
+          "shape":"EffectiveDurability",
+          "documentation":"<p>The effective durability of the replication group. When <code>Durability</code> is set to <code>default</code>, the service resolves the actual durability based on the engine version, cluster mode, and other parameters. This field reflects the resolved value. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Configuring.html\">Configuring Durability</a>.</p>"
         }
       },
       "documentation":"<p>Contains all of the attributes of a specific Valkey or Redis OSS replication group.</p>",
@@ -6807,6 +7045,16 @@
       },
       "documentation":"<p>Configuration settings for horizontal or vertical scaling operations on Memcached clusters.</p>"
     },
+    "SecretManagerAuthConfig":{
+      "type":"structure",
+      "members":{
+        "SecretArn":{
+          "shape":"String",
+          "documentation":"<p>The ARN of the secret in Secrets Manager that contains the credentials for authenticating with the source.</p>"
+        }
+      },
+      "documentation":"<p>Configuration for authenticating with the source using Secrets Manager during migration.</p>"
+    },
     "SecurityGroupIdsList":{
       "type":"list",
       "member":{
@@ -6871,6 +7119,10 @@
           "shape":"String",
           "documentation":"<p>The ID of the Amazon Web Services Key Management Service (KMS) key that is used to encrypt data at rest in the serverless cache.</p>"
         },
+        "StorageEncryptionType":{
+          "shape":"StorageEncryptionType",
+          "documentation":"<p>Indicates the type of encryption for data stored at rest in the serverless cache. Serverless caches are always encrypted at rest. The value is <code>sse-elasticache</code> if an ElastiCache service-managed key is used, or <code>sse-kms</code> if a customer-managed KMS key is used.</p>"
+        },
         "SecurityGroupIds":{
           "shape":"SecurityGroupIdsList",
           "documentation":"<p>The IDs of the EC2 security groups associated with the serverless cache.</p>"
@@ -6900,6 +7152,18 @@
         "NetworkType":{
           "shape":"NetworkType",
           "documentation":"<p>The type of IP address protocol used by the serverless cache. Must be either <code>ipv4</code> | <code>ipv6</code> | <code>dual_stack</code>. <code>ipv6</code> is only supported with IPv6-only subnets. If not specified, defaults to <code>ipv4</code>, unless all provided subnets are IPv6-only, in which case it defaults to <code>ipv6</code>.</p>"
+        },
+        "ConnectionType":{
+          "shape":"ConnectionType",
+          "documentation":"<p>The connection type for the serverless cache. Must be either <code>vpc</code> | <code>public</code>. If not specified, defaults to <code>vpc</code>.</p>"
+        },
+        "Migration":{
+          "shape":"MigrationSummary",
+          "documentation":"<p>Provides a summary of the migration status for the serverless cache.</p>"
+        },
+        "Integrations":{
+          "shape":"IntegrationList",
+          "documentation":"<p>Configured integrations and their status.</p>"
         }
       },
       "documentation":"<p>The resource representing a serverless cache.</p>"
@@ -6910,6 +7174,17 @@
       "documentation":"<p>A serverless cache with this name already exists.</p>",
       "error":{
         "code":"ServerlessCacheAlreadyExistsFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ServerlessCacheAlreadyUnderMigrationFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>A migration is already in progress for this serverless cache. You cannot start another migration until the current one completes.</p>",
+      "error":{
+        "code":"ServerlessCacheAlreadyUnderMigrationFault",
         "httpStatusCode":400,
         "senderFault":true
       },
@@ -6944,6 +7219,17 @@
       "error":{
         "code":"ServerlessCacheNotFoundFault",
         "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ServerlessCacheNotUnderMigrationFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The serverless cache is not currently under migration.</p>",
+      "error":{
+        "code":"ServerlessCacheNotUnderMigrationFault",
+        "httpStatusCode":400,
         "senderFault":true
       },
       "exception":true
@@ -7295,6 +7581,10 @@
         "DataTiering":{
           "shape":"DataTieringStatus",
           "documentation":"<p>Enables data tiering. Data tiering is only supported for replication groups using the r6gd node type. This parameter must be set to true when using r6gd nodes. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html\">Data tiering</a>.</p>"
+        },
+        "Durability":{
+          "shape":"Durability",
+          "documentation":"<p>The durability setting of the cluster when the snapshot was taken. When restoring from this snapshot, the cluster uses this durability setting unless overridden in the restore request. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html\">Durability</a>.</p>"
         }
       },
       "documentation":"<p>Represents a copy of an entire Valkey or Redis OSS cluster as of the time when the snapshot was taken.</p>",
@@ -7358,6 +7648,30 @@
       },
       "exception":true
     },
+    "SourceAuthenticationConfiguration":{
+      "type":"structure",
+      "members":{
+        "SecretManagerConfig":{
+          "shape":"SecretManagerAuthConfig",
+          "documentation":"<p>The Secrets Manager configuration used for authenticating with the source during migration.</p>"
+        }
+      },
+      "documentation":"<p>The authentication configuration for connecting to the source during migration.</p>"
+    },
+    "SourceTlsConfiguration":{
+      "type":"structure",
+      "members":{
+        "SourceTlsMode":{
+          "shape":"TlsMode",
+          "documentation":"<p>The TLS mode to use when connecting to the source. Valid values are <code>none</code> and <code>verify-ca</code>.</p>"
+        },
+        "SourceTlsCertificate":{
+          "shape":"String",
+          "documentation":"<p>The TLS certificate used to verify the identity of the source during migration.</p>"
+        }
+      },
+      "documentation":"<p>The TLS configuration for connecting to the source during migration.</p>"
+    },
     "SourceType":{
       "type":"string",
       "enum":[
@@ -7374,26 +7688,65 @@
     },
     "StartMigrationMessage":{
       "type":"structure",
-      "required":[
-        "ReplicationGroupId",
-        "CustomerNodeEndpointList"
-      ],
       "members":{
+        "ServerlessCacheName":{
+          "shape":"String",
+          "documentation":"<p>The name of the serverless cache to which data is being migrated.</p>"
+        },
         "ReplicationGroupId":{
           "shape":"String",
           "documentation":"<p>The ID of the replication group to which data should be migrated.</p>"
         },
         "CustomerNodeEndpointList":{
           "shape":"CustomerNodeEndpointList",
-          "documentation":"<p>List of endpoints from which data should be migrated. For Valkey or Redis OSS (cluster mode disabled), the list should have only one element.</p>"
+          "documentation":"<p>The list of endpoints from which to migrate data. For Valkey or Redis OSS (cluster mode disabled), the list should have only one element. For serverless cache migrations, ElastiCache uses the endpoint that you provided in <code>PrepareMigration</code>.</p>"
+        },
+        "AutoCutover":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether ElastiCache automatically attempts to complete the migration after data sync is established.</p>"
+        },
+        "ClearTargetCacheData":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether ElastiCache deletes existing data in the serverless cache before migration begins. After <code>StopMigration</code>, <code>StartMigration</code> requires this option to restart the data sync.</p>"
         }
       }
     },
     "StartMigrationResponse":{
       "type":"structure",
       "members":{
-        "ReplicationGroup":{"shape":"ReplicationGroup"}
+        "ReplicationGroup":{"shape":"ReplicationGroup"},
+        "ServerlessCache":{
+          "shape":"ServerlessCache",
+          "documentation":"<p>Provides the details of the serverless cache to which ElastiCache is migrating data.</p>"
+        }
       }
+    },
+    "StopMigrationRequest":{
+      "type":"structure",
+      "required":["ServerlessCacheName"],
+      "members":{
+        "ServerlessCacheName":{
+          "shape":"String",
+          "documentation":"<p>The name of the serverless cache for which to stop the data sync.</p>"
+        }
+      }
+    },
+    "StopMigrationResponse":{
+      "type":"structure",
+      "members":{
+        "ServerlessCache":{
+          "shape":"ServerlessCache",
+          "documentation":"<p>Provides the details of the serverless cache for which the data sync stopped.</p>"
+        }
+      }
+    },
+    "StorageEncryptionType":{
+      "type":"string",
+      "enum":[
+        "none",
+        "sse-elasticache",
+        "sse-kms"
+      ]
     },
     "String":{"type":"string"},
     "Subnet":{
@@ -7484,7 +7837,7 @@
           "documentation":"<p>The tag's value. May be null.</p>"
         }
       },
-      "documentation":"<p>A tag that can be added to an ElastiCache cluster or replication group. Tags are composed of a Key/Value pair. You can use tags to categorize and track all your ElastiCache resources, with the exception of global replication group. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. A tag with a null Value is permitted.</p>"
+      "documentation":"<p>A tag that can be added to an ElastiCache cluster or replication group. Tags are composed of a Key/Value pair. You can use tags to categorize and track all your ElastiCache resources. When you add or remove tags on replication groups, those actions will be replicated to all nodes in the replication group. A tag with a null Value is permitted.</p>"
     },
     "TagList":{
       "type":"list",
@@ -7595,6 +7948,13 @@
         }
       },
       "documentation":"<p>Filters update actions from the service updates that are in available status during the time range.</p>"
+    },
+    "TlsMode":{
+      "type":"string",
+      "enum":[
+        "none",
+        "verify-ca"
+      ]
     },
     "TransitEncryptionMode":{
       "type":"string",

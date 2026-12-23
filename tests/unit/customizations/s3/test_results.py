@@ -13,7 +13,7 @@
 
 import time
 
-from botocore.exceptions import HTTPClientError
+from botocore.exceptions import HTTPClientError, ReadTimeoutError
 from s3transfer.exceptions import CancelledError, FatalError
 
 from awscli.compat import StringIO, queue
@@ -176,6 +176,9 @@ class TestResultSubscribers(unittest.TestCase):
             error='PreconditionFailed',
         )
         precondition_failed_future = self.get_failed_transfer_future(precondition_failed)
+        precondition_failed_future.meta.call_args.extra_args = {
+            'IfNoneMatch': '*'
+        }
         subscriber.on_done(precondition_failed_future)
         result = self.get_queued_result()
         self.assert_result_queue_is_empty()
@@ -184,6 +187,70 @@ class TestResultSubscribers(unittest.TestCase):
             SkipFileResult(transfer_type=mock.ANY, src=mock.ANY, dest=mock.ANY)
         )
 
+    def test_on_done_precondition_failed_without_if_none_match(self):
+        subscriber = self.get_result_subscriber(DoneResultSubscriber)
+        precondition_failed = HTTPClientError(
+            request=mock.Mock(),
+            response={'Error': {'Code': 'PreconditionFailed'}},
+            error='PreconditionFailed',
+        )
+        precondition_failed_future = self.get_failed_transfer_future(
+            precondition_failed
+        )
+        precondition_failed_future.meta.call_args.extra_args = {
+            'IfMatch': '"etag"'
+        }
+        subscriber.on_done(precondition_failed_future)
+        result = self.get_queued_result()
+        self.assert_result_queue_is_empty()
+        self.assertEqual(
+            result,
+            FailureResult(
+                transfer_type=mock.ANY,
+                src=mock.ANY,
+                dest=mock.ANY,
+                exception=precondition_failed,
+            ),
+        )
+
+
+    def test_on_done_failure_with_none_response(self):
+        subscriber = self.get_result_subscriber(DoneResultSubscriber)
+        read_timeout_error = ReadTimeoutError(endpoint_url='https://s3.amazonaws.com')
+        failure_future = self.get_failed_transfer_future(read_timeout_error)
+        subscriber.on_done(failure_future)
+        result = self.get_queued_result()
+        self.assert_result_queue_is_empty()
+        self.assertEqual(
+            result,
+            FailureResult(
+                transfer_type=self.transfer_type,
+                src=self.src,
+                dest=self.dest,
+                exception=read_timeout_error,
+            ),
+        )
+
+    def test_on_done_failure_with_malformed_error_field(self):
+        subscriber = self.get_result_subscriber(DoneResultSubscriber)
+        malformed_error = HTTPClientError(
+            request=mock.Mock(),
+            response={'Error': 'not-a-dict'},
+            error='not-a-dict',
+        )
+        failure_future = self.get_failed_transfer_future(malformed_error)
+        subscriber.on_done(failure_future)
+        result = self.get_queued_result()
+        self.assert_result_queue_is_empty()
+        self.assertEqual(
+            result,
+            FailureResult(
+                transfer_type=self.transfer_type,
+                src=self.src,
+                dest=self.dest,
+                exception=malformed_error,
+            ),
+        )
 
     def test_on_done_unexpected_cancelled(self):
         subscriber = self.get_result_subscriber(DoneResultSubscriber)

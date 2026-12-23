@@ -32,6 +32,24 @@
       ],
       "documentation":"<p>Associates a new key value with a specific profile, such as a Contact Record ContactId.</p> <p>A profile object can have a single unique key and any number of additional keys that can be used to identify the profile that it belongs to.</p>"
     },
+    "AssociateStreamForSegments":{
+      "name":"AssociateStreamForSegments",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/segment-streams",
+        "responseCode":200
+      },
+      "input":{"shape":"AssociateStreamForSegmentsRequest"},
+      "output":{"shape":"AssociateStreamForSegmentsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Associates an Amazon Kinesis data stream to receive segment membership events for a given domain. This is a domain-level configuration that applies to all segment subscriptions within the domain. A domain can have only one associated stream at a time. </p>"
+    },
     "BatchGetCalculatedAttributeForProfile":{
       "name":"BatchGetCalculatedAttributeForProfile",
       "http":{
@@ -49,6 +67,24 @@
       ],
       "documentation":"<p>Fetch the possible attribute values given the attribute name.</p>"
     },
+    "BatchGetIntentForProfile":{
+      "name":"BatchGetIntentForProfile",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}/batch-get-for-profile",
+        "responseCode":200
+      },
+      "input":{"shape":"BatchGetIntentForProfileRequest"},
+      "output":{"shape":"BatchGetIntentForProfileResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns intents for a profile. Predictive Intent analyzes the recent web clickstream activity of the profile to generate the requested intents. The profile is identified using a search key, which consists of a <code>KeyName</code> and a <code>KeyValues</code> list.</p> <p>The search key must match exactly one profile. If no profile matches the search key, the operation returns a <code>ResourceNotFoundException</code>. If more than one profile matches the search key, the operation returns a <code>BadRequestException</code>.</p> <p>The operation supports partial success. Intents that can't be generated, for example because the intent type isn't enabled in the intent definition or the profile doesn't have enough recent activity, are returned in <code>Errors</code>.</p>"
+    },
     "BatchGetProfile":{
       "name":"BatchGetProfile",
       "http":{
@@ -65,6 +101,23 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Get a batch of profiles.</p>"
+    },
+    "BatchPutProfileObject":{
+      "name":"BatchPutProfileObject",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/domains/{DomainName}/profiles/objects/batch-put-profile-object"
+      },
+      "input":{"shape":"BatchPutProfileObjectRequest"},
+      "output":{"shape":"BatchPutProfileObjectResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Adds multiple profile objects to a domain of a given ObjectType in a single API call.</p> <p>When adding a specific profile object, like a Contact Record, an inferred profile can get created if it is not mapped to an existing profile. The resulting profile will only have a phone number populated in the standard ProfileObject. Any additional Contact Records with the same phone number will be mapped to the same inferred profile.</p> <p>When a ProfileObject is created and if a ProfileObjectType already exists for the ProfileObject, it will provide data to a standard profile depending on the ProfileObjectType definition.</p> <p>BatchPutProfileObject needs an ObjectType, which can be created using PutProfileObjectType.</p>"
     },
     "CreateCalculatedAttributeDefinition":{
       "name":"CreateCalculatedAttributeDefinition",
@@ -98,7 +151,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Creates a domain, which is a container for all customer data, such as customer profile attributes, object types, profile keys, and encryption keys. You can create multiple domains, and each domain can have multiple third-party integrations.</p> <p>Each Amazon Connect instance can be associated with only one domain. Multiple Amazon Connect instances can be associated with one domain.</p> <p>Use this API or <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_UpdateDomain.html\">UpdateDomain</a> to enable <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_GetMatches.html\">identity resolution</a>: set <code>Matching</code> to true.</p> <p>To prevent cross-service impersonation when you call this API, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/cross-service-confused-deputy-prevention.html\">Cross-service confused deputy prevention</a> for sample policies that you should apply. </p> <note> <p>It is not possible to associate a Customer Profiles domain with an Amazon Connect Instance directly from the API. If you would like to create a domain and associate a Customer Profiles domain, use the Amazon Connect admin website. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/enable-customer-profiles.html#enable-customer-profiles-step1\">Enable Customer Profiles</a>.</p> <p>Each Amazon Connect instance can be associated with only one domain. Multiple Amazon Connect instances can be associated with one domain.</p> </note>"
+      "documentation":"<p>Creates a domain, which is a container for all customer data, such as customer profile attributes, object types, profile keys, and encryption keys. You can create multiple domains, and each domain can have multiple third-party integrations.</p> <p>Each Connect Customer instance can be associated with only one domain. Multiple Connect Customer instances can be associated with one domain.</p> <p>Use this API or <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_UpdateDomain.html\">UpdateDomain</a> to enable <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_GetMatches.html\">identity resolution</a>: set <code>Matching</code> to true.</p> <p>To prevent cross-service impersonation when you call this API, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/cross-service-confused-deputy-prevention.html\">Cross-service confused deputy prevention</a> for sample policies that you should apply. </p> <note> <p>It is not possible to associate a Customer Profiles domain with an Amazon Connect Instance directly from the API. If you would like to create a domain and associate a Customer Profiles domain, use the Amazon Connect admin website. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/enable-customer-profiles.html#enable-customer-profiles-step1\">Enable Customer Profiles</a>.</p> <p>Each Amazon Connect instance can be associated with only one domain. Multiple Amazon Connect instances can be associated with one domain.</p> </note>"
     },
     "CreateDomainLayout":{
       "name":"CreateDomainLayout",
@@ -117,6 +170,24 @@
       ],
       "documentation":"<p>Creates the layout to view data for a specific domain. This API can only be invoked from the Amazon Connect admin website.</p>"
     },
+    "CreateDomainReplicaDefinition":{
+      "name":"CreateDomainReplicaDefinition",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/replica-definitions"
+      },
+      "input":{"shape":"CreateDomainReplicaDefinitionRequest"},
+      "output":{"shape":"CreateDomainReplicaDefinitionResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a replica definition for a domain. The replica definition enables replication of the domain's Customer Profiles configuration to the specified replica Region.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p> <p>A domain can have only one replica definition. Replication is supported between US East (N. Virginia) and US West (Oregon), so the replica Region is the other Region of this pair. You can create a replica definition only for a domain that contains no profiles, and you cannot create one for a domain that was itself created by replication. After you create a replica definition, you cannot change its <code>KmsKey</code>.</p> <p>If the domain is associated with an Amazon Connect instance, it must be an Amazon Connect Customer instance, and the caller must have permission to call <code>connect:DescribeInstanceAttribute</code> on it.</p>"
+    },
     "CreateEventStream":{
       "name":"CreateEventStream",
       "http":{
@@ -132,7 +203,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Creates an event stream, which is a subscription to real-time events, such as when profiles are created and updated through Amazon Connect Customer Profiles.</p> <p>Each event stream can be associated with only one Kinesis Data Stream destination in the same region and Amazon Web Services account as the customer profiles domain</p>"
+      "documentation":"<p>Creates an event stream, which is a subscription to real-time events, such as when profiles are created and updated through Connect Customer Customer Profiles.</p> <p>Each event stream can be associated with only one Kinesis Data Stream destination in the same region and Amazon Web Services account as the customer profiles domain</p>"
     },
     "CreateEventTrigger":{
       "name":"CreateEventTrigger",
@@ -430,6 +501,25 @@
       ],
       "documentation":"<p>Removes an integration from a specific domain.</p>"
     },
+    "DeleteIntentDefinition":{
+      "name":"DeleteIntentDefinition",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteIntentDefinitionRequest"},
+      "output":{"shape":"DeleteIntentDefinitionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Deletes the intent definition for an intent domain in a domain.</p>",
+      "idempotent":true
+    },
     "DeleteProfile":{
       "name":"DeleteProfile",
       "http":{
@@ -571,6 +661,25 @@
       "documentation":"<p>Deletes a segment definition from the domain.</p>",
       "idempotent":true
     },
+    "DeleteSegmentSubscription":{
+      "name":"DeleteSegmentSubscription",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/domains/{DomainName}/segment-definitions/{SegmentDefinitionName}/subscriptions",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteSegmentSubscriptionRequest"},
+      "output":{"shape":"DeleteSegmentSubscriptionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Deletes a segment subscription for membership events. All active event notifications for this segment are stopped. </p>",
+      "idempotent":true
+    },
     "DeleteWorkflow":{
       "name":"DeleteWorkflow",
       "http":{
@@ -604,6 +713,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>The process of detecting profile object type mapping by using given objects.</p>"
+    },
+    "DisassociateStreamForSegments":{
+      "name":"DisassociateStreamForSegments",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/domains/{DomainName}/segment-streams",
+        "responseCode":200
+      },
+      "input":{"shape":"DisassociateStreamForSegmentsRequest"},
+      "output":{"shape":"DisassociateStreamForSegmentsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Disassociates the Amazon Kinesis data stream configured for segment membership events. All active segment subscriptions delivering events to this stream are eventually stopped. </p>",
+      "idempotent":true
     },
     "GetAutoMergingPreview":{
       "name":"GetAutoMergingPreview",
@@ -707,6 +835,23 @@
       ],
       "documentation":"<p>Return a DomainObjectType for the input Domain and ObjectType names. </p>"
     },
+    "GetDomainReplicaDefinition":{
+      "name":"GetDomainReplicaDefinition",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/replica-definitions/{Region}"
+      },
+      "input":{"shape":"GetDomainReplicaDefinitionRequest"},
+      "output":{"shape":"GetDomainReplicaDefinitionResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the replica definition of a domain for the specified replica Region.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p>"
+    },
     "GetEventStream":{
       "name":"GetEventStream",
       "http":{
@@ -774,6 +919,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Returns an integration for a domain.</p>"
+    },
+    "GetIntentDefinition":{
+      "name":"GetIntentDefinition",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetIntentDefinitionRequest"},
+      "output":{"shape":"GetIntentDefinitionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the intent definition for an intent domain in a domain.</p>",
+      "readonly":true
     },
     "GetMatches":{
       "name":"GetMatches",
@@ -1006,6 +1170,25 @@
       ],
       "documentation":"<p>Retrieve the latest status of a segment snapshot.</p>"
     },
+    "GetSegmentSubscription":{
+      "name":"GetSegmentSubscription",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/segment-definitions/{SegmentDefinitionName}/subscriptions",
+        "responseCode":200
+      },
+      "input":{"shape":"GetSegmentSubscriptionRequest"},
+      "output":{"shape":"GetSegmentSubscriptionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the current subscription configuration, execution schedule, and status for segment membership events. </p>",
+      "readonly":true
+    },
     "GetSimilarProfiles":{
       "name":"GetSimilarProfiles",
       "http":{
@@ -1022,6 +1205,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Returns a set of profiles that belong to the same matching group using the <code>matchId</code> or <code>profileId</code>. You can also specify the type of matching that you want for finding similar profiles using either <code>RULE_BASED_MATCHING</code> or <code>ML_BASED_MATCHING</code>.</p>"
+    },
+    "GetStreamForSegments":{
+      "name":"GetStreamForSegments",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/segment-streams",
+        "responseCode":200
+      },
+      "input":{"shape":"GetStreamForSegmentsRequest"},
+      "output":{"shape":"GetStreamForSegmentsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns information about the segment membership event stream configured for a specific domain, including the stream state and associated segments. </p>",
+      "readonly":true
     },
     "GetUploadJob":{
       "name":"GetUploadJob",
@@ -1180,6 +1382,23 @@
       ],
       "documentation":"<p>List all DomainObjectType(s) in a Customer Profiles domain. </p>"
     },
+    "ListDomainReplicaDefinitions":{
+      "name":"ListDomainReplicaDefinitions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/replica-definitions"
+      },
+      "input":{"shape":"ListDomainReplicaDefinitionsRequest"},
+      "output":{"shape":"ListDomainReplicaDefinitionsResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the replica definitions of a domain.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p>"
+    },
     "ListDomains":{
       "name":"ListDomains",
       "http":{
@@ -1264,6 +1483,24 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Lists all of the integrations in your domain.</p>"
+    },
+    "ListIntentTypes":{
+      "name":"ListIntentTypes",
+      "http":{
+        "method":"GET",
+        "requestUri":"/intent-types",
+        "responseCode":200
+      },
+      "input":{"shape":"ListIntentTypesRequest"},
+      "output":{"shape":"ListIntentTypesResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the Predictive Intent types that you can enable in an intent definition, grouped by intent domain.</p>",
+      "readonly":true
     },
     "ListObjectTypeAttributeValues":{
       "name":"ListObjectTypeAttributeValues",
@@ -1495,6 +1732,25 @@
       "documentation":"<p>Lists all segment definitions under a domain.</p>",
       "readonly":true
     },
+    "ListSegmentSubscriptionEvents":{
+      "name":"ListSegmentSubscriptionEvents",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/segment-definitions/{SegmentDefinitionName}/subscription-events",
+        "responseCode":200
+      },
+      "input":{"shape":"ListSegmentSubscriptionEventsRequest"},
+      "output":{"shape":"ListSegmentSubscriptionEventsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the most recent membership events for a segment. Each event represents a profile that entered or exited the segment. </p> <p>This operation is paginated. </p>",
+      "readonly":true
+    },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
       "http":{
@@ -1596,6 +1852,25 @@
       ],
       "documentation":"<p>Adds an integration between the service and a third-party service, which includes Amazon AppFlow and Amazon Connect.</p> <p>An integration can belong to only one domain.</p> <p>To add or remove tags on an existing Integration, see <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_TagResource.html\"> TagResource </a>/<a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_UntagResource.html\"> UntagResource</a>.</p>"
     },
+    "PutIntentDefinition":{
+      "name":"PutIntentDefinition",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}",
+        "responseCode":200
+      },
+      "input":{"shape":"PutIntentDefinitionRequest"},
+      "output":{"shape":"PutIntentDefinitionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Creates or updates the intent definition for an intent domain in a domain. The intent definition specifies which Predictive Intent types are enabled. Each request replaces the full set of intent configurations, so include every intent type that you want to keep.</p> <p>To add or remove tags on an existing intent definition, see <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_TagResource.html\">TagResource</a>/<a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_UntagResource.html\">UntagResource</a>.</p>",
+      "idempotent":true
+    },
     "PutProfileObject":{
       "name":"PutProfileObject",
       "http":{
@@ -1630,6 +1905,25 @@
       ],
       "documentation":"<p>Defines a ProfileObjectType.</p> <p>To add or remove tags on an existing ObjectType, see <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_TagResource.html\"> TagResource</a>/<a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_UntagResource.html\">UntagResource</a>.</p>"
     },
+    "PutSegmentSubscription":{
+      "name":"PutSegmentSubscription",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/domains/{DomainName}/segment-definitions/{SegmentDefinitionName}/subscriptions",
+        "responseCode":200
+      },
+      "input":{"shape":"PutSegmentSubscriptionRequest"},
+      "output":{"shape":"PutSegmentSubscriptionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Creates or updates a segment subscription for membership events. When a subscription is created, an initial snapshot is taken and the system begins monitoring for membership changes. </p> <p>You can optionally set a schedule configuration interval to control how often membership snapshots are run. The interval can be from 1 to 24 hours. If not set, the interval defaults to 24 hours. Scheduled snapshots run on a best-effort basis. If a scheduled snapshot takes longer than the configured interval, the next scheduled run does not start until the in-progress snapshot completes, so a run might be delayed or skipped and is not guaranteed to occur at exactly the requested time. </p> <p>For Classic segments, membership events are generated from these scheduled snapshots and also in near real-time as profile attribute changes occur. For SQL segments, membership events are generated only from the scheduled snapshots. </p>",
+      "idempotent":true
+    },
     "SearchProfiles":{
       "name":"SearchProfiles",
       "http":{
@@ -1646,6 +1940,23 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Searches for profiles within a specific domain using one or more predefined search keys (e.g., _fullName, _phone, _email, _account, etc.) and/or custom-defined search keys. A search key is a data type pair that consists of a <code>KeyName</code> and <code>Values</code> list.</p> <p>This operation supports searching for profiles with a minimum of 1 key-value(s) pair and up to 5 key-value(s) pairs using either <code>AND</code> or <code>OR</code> logic.</p>"
+    },
+    "SearchRecommendations":{
+      "name":"SearchRecommendations",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/recommendations"
+      },
+      "input":{"shape":"SearchRecommendationsRequest"},
+      "output":{"shape":"SearchRecommendationsResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves recommendations for a profile in a specific domain. The profile is identified using a search key, which consists of a <code>KeyName</code> and a <code>KeyValues</code> list. The <code>KeyName</code> can be a predefined key (for example, <code>_profileId</code>, <code>_phone</code>, <code>_email</code>) or a custom-defined key.</p> <p>The search key must match exactly one profile. If no profile matches the search key, the operation returns a <code>ResourceNotFoundException</code>. If more than one profile matches the search key, the operation returns a <code>BadRequestException</code>. You can use the SearchProfiles API to review the matching profiles.</p>"
     },
     "StartRecommender":{
       "name":"StartRecommender",
@@ -1800,6 +2111,23 @@
       ],
       "documentation":"<p>Updates the layout used to view data for a specific domain. This API can only be invoked from the Amazon Connect admin website.</p>"
     },
+    "UpdateDomainReplicaDefinition":{
+      "name":"UpdateDomainReplicaDefinition",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/replica-definitions/{Region}"
+      },
+      "input":{"shape":"UpdateDomainReplicaDefinitionRequest"},
+      "output":{"shape":"UpdateDomainReplicaDefinitionResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the replica definition of a domain for the specified replica Region. Only <code>DeadLetterQueueUrl</code> can be updated. <code>Region</code> and <code>KmsKey</code> cannot be changed.</p> <p>If the domain is associated with an Amazon Connect instance, it must be an Amazon Connect Customer instance, and the caller must have permission to call <code>connect:DescribeInstanceAttribute</code> on it.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p>"
+    },
     "UpdateEventTrigger":{
       "name":"UpdateEventTrigger",
       "http":{
@@ -1859,6 +2187,11 @@
       "max":64,
       "min":1,
       "pattern":"^[a-zA-Z0-9_-]+$"
+    },
+    "responseCode":{
+      "type":"integer",
+      "max":599,
+      "min":200
     },
     "AccessDeniedException":{
       "type":"structure",
@@ -2141,6 +2474,59 @@
       "type":"string",
       "pattern":"arn:([a-z\\d-]+):profile:.*:.*:.+"
     },
+    "AssociateStreamForSegmentsRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "DestinationArn",
+        "DestinationRoleArn"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "DestinationArn":{
+          "shape":"DestinationArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Kinesis data stream to deliver segment membership events to. For example, <code>arn:aws:kinesis:region:account-id:stream/stream-name</code>. </p>"
+        },
+        "DestinationRoleArn":{
+          "shape":"DestinationRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that allows Customer Profiles service principal to assume the role for conducting AWS Key Management Service (KMS) and Amazon Kinesis operations. The role must grant the following Amazon Kinesis permissions to deliver segment membership events to the stream: </p> <ul> <li> <p> <code>kinesis:PutRecord</code> </p> </li> <li> <p> <code>kinesis:PutRecords</code> </p> </li> <li> <p> <code>kinesis:DescribeStream</code> </p> </li> </ul>"
+        }
+      }
+    },
+    "AssociateStreamForSegmentsResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "AssociatedSegment":{
+      "type":"structure",
+      "members":{
+        "SegmentName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the segment definition. </p>",
+          "locationName":"SegmentName"
+        },
+        "Status":{
+          "shape":"EventSubscriptionSegmentStatus",
+          "documentation":"<p>The subscription status of the segment. The following are valid values: </p> <ul> <li> <p> <b>STARTING</b>: The segment is being prepared to publish membership events. </p> </li> <li> <p> <b>RUNNING</b>: The segment is actively publishing membership events to the stream. </p> </li> <li> <p> <b>STOPPED</b>: The segment has stopped publishing membership events. </p> </li> <li> <p> <b>FAILED</b>: The segment failed to publish membership events. </p> </li> </ul>",
+          "locationName":"Status"
+        },
+        "Message":{
+          "shape":"string1To1000",
+          "documentation":"<p>An optional message providing context, such as a failure reason. </p>",
+          "locationName":"Message"
+        }
+      },
+      "documentation":"<p>Represents a segment associated with a membership event stream. </p>"
+    },
+    "AssociatedSegmentsList":{
+      "type":"list",
+      "member":{"shape":"AssociatedSegment"}
+    },
     "AttributeDetails":{
       "type":"structure",
       "required":[
@@ -2174,7 +2560,7 @@
         },
         "Values":{
           "shape":"Values",
-          "documentation":"<p>The values to apply the DimensionType on.</p>",
+          "documentation":"<p>The values to apply the DimensionType on. To reference a calculated attribute or profile attribute as a dynamic value, use handlebar notation: <code>{{_profile.ProfileAttributeName}}</code> or <code>{{_calculated_attribute.CalculatedAttributeName}}</code>.</p>",
           "locationName":"Values"
         }
       },
@@ -2197,7 +2583,9 @@
         "LESS_THAN",
         "GREATER_THAN_OR_EQUAL",
         "LESS_THAN_OR_EQUAL",
-        "EQUAL"
+        "EQUAL",
+        "LIST_CONTAINS",
+        "LIST_CONTAINS_ALL"
       ]
     },
     "AttributeItem":{
@@ -2407,6 +2795,65 @@
         }
       }
     },
+    "BatchGetIntentForProfileRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "Intents",
+        "KeyName",
+        "KeyValues"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        },
+        "Intents":{
+          "shape":"IntentTypeList",
+          "documentation":"<p>A list of intent types to generate. Intent types that aren't enabled in the intent definition are returned in <code>Errors</code> with the <code>INTENT_NOT_ENABLED</code> error code.</p>"
+        },
+        "KeyName":{
+          "shape":"BatchGetIntentForProfileRequestKeyNameString",
+          "documentation":"<p>A searchable identifier of a customer profile. You can use a predefined key, such as <code>_profileId</code>, <code>_phone</code>, or <code>_email</code>, or a custom-defined key. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/mapping-key-definitions.html#object-type-mapping-default-search-keys\">Key definitions in Customer Profiles object type mappings</a>.</p>"
+        },
+        "KeyValues":{
+          "shape":"KeyValues",
+          "documentation":"<p>A list of key values. Provide one value for each field of the search key.</p>"
+        }
+      }
+    },
+    "BatchGetIntentForProfileRequestKeyNameString":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_-]+"
+    },
+    "BatchGetIntentForProfileResponse":{
+      "type":"structure",
+      "required":[
+        "Intents",
+        "Errors"
+      ],
+      "members":{
+        "Intents":{
+          "shape":"IntentResultList",
+          "documentation":"<p>A list of the intents that were generated. The list is empty if no intent could be generated.</p>"
+        },
+        "Errors":{
+          "shape":"IntentErrorList",
+          "documentation":"<p>A list of errors for the requested intent types that couldn't be generated. The list is empty if every requested intent was generated.</p>"
+        }
+      }
+    },
     "BatchGetProfileError":{
       "type":"structure",
       "required":[
@@ -2472,6 +2919,115 @@
         }
       }
     },
+    "BatchPutProfileObjectErrorItem":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Code"
+      ],
+      "members":{
+        "Id":{
+          "shape":"name",
+          "documentation":"<p>The unique identifier of the item in the batch request that failed.</p>"
+        },
+        "Code":{
+          "shape":"responseCode",
+          "documentation":"<p>The HTTP status code for the error.</p>"
+        },
+        "Message":{
+          "shape":"text",
+          "documentation":"<p>A message describing the error.</p>"
+        }
+      },
+      "documentation":"<p>An item that failed to be added to the domain.</p>"
+    },
+    "BatchPutProfileObjectErrorList":{
+      "type":"list",
+      "member":{"shape":"BatchPutProfileObjectErrorItem"}
+    },
+    "BatchPutProfileObjectRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "ObjectTypeName",
+        "Items"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "ObjectTypeName":{
+          "shape":"typeName",
+          "documentation":"<p>The name of the profile object type.</p>"
+        },
+        "Items":{
+          "shape":"BatchPutProfileObjectRequestItemList",
+          "documentation":"<p>A list of items to add to the domain.</p>"
+        }
+      }
+    },
+    "BatchPutProfileObjectRequestItem":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Object"
+      ],
+      "members":{
+        "Id":{
+          "shape":"name",
+          "documentation":"<p>A unique identifier for this item in the batch request. Used to correlate items in the response.</p>"
+        },
+        "Object":{
+          "shape":"stringifiedJson",
+          "documentation":"<p>A string that is serialized from a JSON object.</p>"
+        }
+      },
+      "documentation":"<p>An item to add to the domain as part of a batch request.</p>"
+    },
+    "BatchPutProfileObjectRequestItemList":{
+      "type":"list",
+      "member":{"shape":"BatchPutProfileObjectRequestItem"},
+      "max":10,
+      "min":1
+    },
+    "BatchPutProfileObjectResponse":{
+      "type":"structure",
+      "members":{
+        "Successful":{
+          "shape":"BatchPutProfileObjectResponseList",
+          "documentation":"<p>A list of items that were successfully added to the domain.</p>"
+        },
+        "Failed":{
+          "shape":"BatchPutProfileObjectErrorList",
+          "documentation":"<p>A list of items that failed to be added to the domain.</p>"
+        }
+      }
+    },
+    "BatchPutProfileObjectResponseItem":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "ProfileObjectUniqueKey"
+      ],
+      "members":{
+        "Id":{
+          "shape":"name",
+          "documentation":"<p>The unique identifier of the item in the batch request.</p>"
+        },
+        "ProfileObjectUniqueKey":{
+          "shape":"string1To255",
+          "documentation":"<p>The unique identifier of the profile object generated by the service.</p>"
+        }
+      },
+      "documentation":"<p>An item that was successfully added to the domain.</p>"
+    },
+    "BatchPutProfileObjectResponseList":{
+      "type":"list",
+      "member":{"shape":"BatchPutProfileObjectResponseItem"}
+    },
     "Batches":{
       "type":"list",
       "member":{"shape":"Batch"}
@@ -2506,7 +3062,7 @@
         },
         "Values":{
           "shape":"Values",
-          "documentation":"<p>The values to apply the DimensionType with.</p>",
+          "documentation":"<p>The values to apply the DimensionType with. To reference a calculated attribute or profile attribute as a dynamic value, use handlebar notation: <code>{{_profile.ProfileAttributeName}}</code> or <code>{{_calculated_attribute.CalculatedAttributeName}}</code>.</p>",
           "locationName":"Values"
         },
         "ConditionOverrides":{
@@ -2678,6 +3234,24 @@
       },
       "documentation":"<p>The conditions including range, object count, and threshold for the calculated attribute.</p>",
       "sensitive":true
+    },
+    "ConflictException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"message"},
+        "ResourceId":{
+          "shape":"string1To255",
+          "documentation":"<p>The identifier of the resource that caused the conflict, if available.</p>"
+        },
+        "ResourceType":{
+          "shape":"string1To255",
+          "documentation":"<p>The type of the resource that caused the conflict, if available.</p>"
+        }
+      },
+      "documentation":"<p>The request conflicts with the current state of the resource.</p>",
+      "error":{"httpStatusCode":409},
+      "exception":true
     },
     "ConflictResolution":{
       "type":"structure",
@@ -3005,6 +3579,44 @@
         }
       }
     },
+    "CreateDomainReplicaDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "Region",
+        "KmsKey"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The Region to replicate the domain to. If you call this API in US East (N. Virginia), this must be US West (Oregon), and the other way around.</p>"
+        },
+        "KmsKey":{
+          "shape":"encryptionKey",
+          "documentation":"<p>The customer managed AWS Key Management Service key ARN in the replica Region. Customer Profiles uses this key to encrypt the domain's data in the replica Region. You cannot change this value after the replica definition is created.</p>"
+        },
+        "DeadLetterQueueUrl":{
+          "shape":"sqsQueueUrl",
+          "documentation":"<p>The URL of the SQS dead letter queue in the replica Region, which is used for reporting errors associated with ingesting data from third party applications.</p>"
+        }
+      }
+    },
+    "CreateDomainReplicaDefinitionResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinition"],
+      "members":{
+        "DomainReplicaDefinition":{
+          "shape":"DomainReplicaDefinition",
+          "documentation":"<p>The replica definition that was created.</p>"
+        }
+      }
+    },
     "CreateDomainRequest":{
       "type":"structure",
       "required":[
@@ -3036,7 +3648,7 @@
         },
         "RuleBasedMatching":{
           "shape":"RuleBasedMatchingRequest",
-          "documentation":"<p>The process of matching duplicate profiles using the Rule-Based matching. If <code>RuleBasedMatching</code> = true, Amazon Connect Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
+          "documentation":"<p>The process of matching duplicate profiles using the Rule-Based matching. If <code>RuleBasedMatching</code> = true, Connect Customer Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
         },
         "DataStore":{
           "shape":"DataStoreRequest",
@@ -3079,7 +3691,7 @@
         },
         "RuleBasedMatching":{
           "shape":"RuleBasedMatchingResponse",
-          "documentation":"<p>The process of matching duplicate profiles using the Rule-Based matching. If <code>RuleBasedMatching</code> = true, Amazon Connect Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
+          "documentation":"<p>The process of matching duplicate profiles using the Rule-Based matching. If <code>RuleBasedMatching</code> = true, Connect Customer Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
         },
         "DataStore":{
           "shape":"DataStoreResponse",
@@ -3180,6 +3792,10 @@
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
         },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>Defines a filter on the intents of a profile. When set, the destination is triggered only if the event trigger conditions are met and the profile's intents also meet this filter. The intent types used in the filter must be enabled in the intent definition of the domain.</p>"
+        },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
           "documentation":"<p>Defines limits controlling whether an event triggers the destination, based on ingestion latency and the number of invocations per profile over specific time periods.</p>"
@@ -3212,6 +3828,10 @@
         "SegmentFilter":{
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
+        },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>The filter on the intents of a profile. The destination is triggered only for profiles whose intents meet this filter.</p>"
         },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
@@ -3538,7 +4158,7 @@
         },
         "Fields":{
           "shape":"RecommenderSchemaFields",
-          "documentation":"<p>A map of dataset type to column definitions that specifies which data columns to include in the schema. Currently only the <code>_webAnalytics</code> key is supported.</p>"
+          "documentation":"<p>A map of dataset type to column definitions that specifies which data columns to include in the schema. The <code>_webAnalytics</code> and <code>_catalogItem</code> keys are supported.</p>"
         },
         "Tags":{
           "shape":"TagMap",
@@ -3736,7 +4356,7 @@
         },
         "DestinationUri":{
           "shape":"string1To255",
-          "documentation":"<p>The destination to which the segment will be exported. This field must be provided if the request is not submitted from the Amazon Connect Admin Website.</p>"
+          "documentation":"<p>The destination to which the segment will be exported. This field must be provided if the request is not submitted from the Connect Customer Admin Website.</p>"
         }
       }
     },
@@ -3850,7 +4470,7 @@
         },
         "Values":{
           "shape":"DateValues",
-          "documentation":"<p>The values to apply the DimensionType on.</p>",
+          "documentation":"<p>The values to apply the DimensionType on. To reference a calculated attribute or profile attribute as a dynamic value, use handlebar notation: <code>{{_profile.ProfileAttributeName}}</code> or <code>{{_calculated_attribute.CalculatedAttributeName}}</code>.</p>",
           "locationName":"Values"
         }
       },
@@ -4064,6 +4684,31 @@
           "documentation":"<p>A message that indicates the delete request is done.</p>"
         }
       }
+    },
+    "DeleteIntentDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        }
+      }
+    },
+    "DeleteIntentDefinitionResponse":{
+      "type":"structure",
+      "members":{}
     },
     "DeleteProfileKeyRequest":{
       "type":"structure",
@@ -4312,6 +4957,37 @@
         }
       }
     },
+    "DeleteSegmentSubscriptionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "SegmentDefinitionName"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "SegmentDefinitionName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the segment definition. </p>",
+          "location":"uri",
+          "locationName":"SegmentDefinitionName"
+        }
+      }
+    },
+    "DeleteSegmentSubscriptionResponse":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"string1To1000",
+          "documentation":"<p>A confirmation message indicating the subscription was deleted successfully. </p>",
+          "locationName":"Message"
+        }
+      }
+    },
     "DeleteWorkflowRequest":{
       "type":"structure",
       "required":[
@@ -4337,10 +5013,21 @@
       "type":"structure",
       "members":{}
     },
+    "DestinationArnString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
     "DestinationField":{
       "type":"string",
       "max":256,
       "pattern":".*"
+    },
+    "DestinationRoleArn":{
+      "type":"string",
+      "max":512,
+      "min":1,
+      "pattern":".*arn:aws:iam:.*:[0-9]+:.*"
     },
     "DestinationSummary":{
       "type":"structure",
@@ -4435,6 +5122,97 @@
       "type":"list",
       "member":{"shape":"Dimension"}
     },
+    "DisassociateStreamForSegmentsRequest":{
+      "type":"structure",
+      "required":["DomainName"],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        }
+      }
+    },
+    "DisassociateStreamForSegmentsResponse":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"string1To1000",
+          "documentation":"<p>A confirmation message indicating the stream was disassociated successfully. </p>",
+          "locationName":"Message"
+        }
+      }
+    },
+    "DiversityCapType":{
+      "type":"string",
+      "enum":[
+        "PERCENTAGE",
+        "VALUE"
+      ]
+    },
+    "DiversityCapValue":{
+      "type":"integer",
+      "max":200,
+      "min":1
+    },
+    "DiversityColumn":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "CapType",
+        "Target"
+      ],
+      "members":{
+        "Name":{
+          "shape":"text",
+          "documentation":"<p>The name of the item catalog column on which to apply the diversity cap. The column must be defined in the recommender schema.</p>"
+        },
+        "CapType":{
+          "shape":"DiversityCapType",
+          "documentation":"<p>The type of diversity cap to apply. Valid values are <code>PERCENTAGE</code> (interpret <code>Target</code> as a percentage of returned items) and <code>VALUE</code> (interpret <code>Target</code> as an absolute count).</p>"
+        },
+        "Target":{
+          "shape":"DiversityTargetExpression",
+          "documentation":"<p>The diversity cap target. Either an integer literal (for example, <code>\"25\"</code>) or a placeholder expression of the form <code>$name</code> whose value is supplied at inference time through <code>GetProfileRecommendations</code>.</p>"
+        }
+      },
+      "documentation":"<p>Defines a diversity constraint for a single item column, specifying a cap type and a target value or placeholder that controls how many recommended items may share the same column value.</p>"
+    },
+    "DiversityColumnsList":{
+      "type":"list",
+      "member":{"shape":"DiversityColumn"},
+      "max":2,
+      "min":0
+    },
+    "DiversityConfig":{
+      "type":"structure",
+      "members":{
+        "DiversityColumns":{
+          "shape":"DiversityColumnsList",
+          "documentation":"<p>A list of up to two diversity columns. Each column defines a cap on the number or percentage of recommended items that share the same value for that column.</p>"
+        }
+      },
+      "documentation":"<p>Configuration that controls diversity of recommendation results by capping the representation of specified item columns.</p>"
+    },
+    "DiversityPlaceholderName":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"^[a-zA-Z][a-zA-Z0-9_]*$"
+    },
+    "DiversityTargetExpression":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"(\\d+|\\$[A-Za-z0-9_]+)"
+    },
+    "DiversityValuesMap":{
+      "type":"map",
+      "key":{"shape":"DiversityPlaceholderName"},
+      "value":{"shape":"DiversityCapValue"},
+      "max":2
+    },
     "DomainList":{
       "type":"list",
       "member":{"shape":"ListDomainItem"}
@@ -4507,6 +5285,42 @@
         }
       },
       "documentation":"<p>Represents an item in the list of domain object types, containing basic information about a specific object type within a domain.</p>"
+    },
+    "DomainReplicaDefinition":{
+      "type":"structure",
+      "required":[
+        "Region",
+        "KmsKey",
+        "CreatedAt",
+        "LastUpdatedAt"
+      ],
+      "members":{
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The Region that the domain is replicated to.</p>"
+        },
+        "KmsKey":{
+          "shape":"encryptionKey",
+          "documentation":"<p>The customer managed AWS Key Management Service key ARN in the replica Region that is used to encrypt the domain's data in the replica Region.</p>"
+        },
+        "DeadLetterQueueUrl":{
+          "shape":"sqsQueueUrl",
+          "documentation":"<p>The URL of the SQS dead letter queue in the replica Region, which is used for reporting errors associated with ingesting data from third party applications.</p>"
+        },
+        "CreatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the replica definition was created.</p>"
+        },
+        "LastUpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the replica definition was most recently updated.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for replicating a domain to a replica Region.</p>"
+    },
+    "DomainReplicaDefinitionList":{
+      "type":"list",
+      "member":{"shape":"DomainReplicaDefinition"}
     },
     "DomainStats":{
       "type":"structure",
@@ -4690,6 +5504,23 @@
       "type":"list",
       "member":{"shape":"EventStreamSummary"}
     },
+    "EventSubscriptionSegmentStatus":{
+      "type":"string",
+      "enum":[
+        "STARTING",
+        "RUNNING",
+        "STOPPED",
+        "FAILED"
+      ]
+    },
+    "EventSubscriptionState":{
+      "type":"string",
+      "enum":[
+        "RUNNING",
+        "UNHEALTHY",
+        "STOPPED"
+      ]
+    },
     "EventTriggerCondition":{
       "type":"structure",
       "required":[
@@ -4846,7 +5677,7 @@
         },
         "Values":{
           "shape":"ExtraLengthValues",
-          "documentation":"<p>The values to apply the DimensionType on.</p>",
+          "documentation":"<p>The values to apply the DimensionType on. To reference a calculated attribute or profile attribute as a dynamic value, use handlebar notation: <code>{{_profile.ProfileAttributeName}}</code> or <code>{{_calculated_attribute.CalculatedAttributeName}}</code>.</p>",
           "locationName":"Values"
         }
       },
@@ -5462,6 +6293,37 @@
         }
       }
     },
+    "GetDomainReplicaDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "Region"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The replica Region of the definition to return.</p>",
+          "location":"uri",
+          "locationName":"Region"
+        }
+      }
+    },
+    "GetDomainReplicaDefinitionResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinition"],
+      "members":{
+        "DomainReplicaDefinition":{
+          "shape":"DomainReplicaDefinition",
+          "documentation":"<p>The replica definition for the specified Region.</p>"
+        }
+      }
+    },
     "GetDomainRequest":{
       "type":"structure",
       "required":["DomainName"],
@@ -5508,7 +6370,7 @@
         },
         "RuleBasedMatching":{
           "shape":"RuleBasedMatchingResponse",
-          "documentation":"<p>The process of matching duplicate profiles using the Rule-Based matching. If <code>RuleBasedMatching</code> = true, Amazon Connect Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
+          "documentation":"<p>The process of matching duplicate profiles using the Rule-Based matching. If <code>RuleBasedMatching</code> = true, Connect Customer Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
         },
         "DataStore":{
           "shape":"DataStoreResponse",
@@ -5632,6 +6494,10 @@
         "SegmentFilter":{
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
+        },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>The filter on the intents of a profile. The destination is triggered only for profiles whose intents meet this filter.</p>"
         },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
@@ -5796,6 +6662,59 @@
         "Scope":{
           "shape":"Scope",
           "documentation":"<p>Specifies whether the integration applies to profile level data (associated with profiles) or domain level data (not associated with any specific profile). The default value is PROFILE.</p>"
+        }
+      }
+    },
+    "GetIntentDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        }
+      }
+    },
+    "GetIntentDefinitionResponse":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "Intents",
+        "CreatedAt",
+        "LastUpdatedAt"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition.</p>"
+        },
+        "Intents":{
+          "shape":"IntentConfigList",
+          "documentation":"<p>The intent configurations of the intent definition.</p>"
+        },
+        "CreatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was created.</p>"
+        },
+        "LastUpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was most recently updated.</p>"
         }
       }
     },
@@ -6143,6 +7062,18 @@
           "shape":"name",
           "documentation":"<p>The source of the object template.</p>"
         },
+        "DefaultMaxProfileObjectCount":{
+          "shape":"minSize0",
+          "documentation":"<p>The default maximum number of objects of this object type that can be stored per profile. This default applies when you don't set <code>MaxProfileObjectCount</code> on an object type created from this template. If this value isn't present, no default limit applies.</p>"
+        },
+        "DefaultMaxProfileObjectCountEffectiveAfter":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp after which <code>DefaultMaxProfileObjectCount</code> takes effect. The default limit applies only to domains created after this time.</p>"
+        },
+        "StoreOnly":{
+          "shape":"boolean",
+          "documentation":"<p>Indicates whether the template is store-only. Objects of an object type created from a store-only template are ingested and stored, but the object type can't be used by calculated attributes or event triggers.</p>"
+        },
         "AllowProfileCreation":{
           "shape":"boolean",
           "documentation":"<p>Indicates whether a profile should be created when data is received if one doesn’t exist for an object of this type. The default is <code>FALSE</code>. If the AllowProfileCreation flag is set to <code>FALSE</code>, then the service tries to fetch a standard profile and associate this object with the profile. If it is set to <code>TRUE</code>, and if no match is found, then the service creates a new standard profile.</p>"
@@ -6208,6 +7139,10 @@
         "MetadataConfig":{
           "shape":"MetadataConfig",
           "documentation":"<p>Configuration for including item metadata in the recommendation response. Use this to specify which metadata columns to return alongside recommended items.</p>"
+        },
+        "DiversityConfig":{
+          "shape":"RecommendationDiversityConfig",
+          "documentation":"<p>Runtime diversity configuration for this request. Enables diversity-aware recommendations and optionally supplies values for placeholder-based diversity caps configured on the recommender.</p>"
         }
       }
     },
@@ -6364,6 +7299,10 @@
         "LatestRecommenderUpdate":{
           "shape":"RecommenderUpdate",
           "documentation":"<p>Information about the most recent update performed on the recommender, including status and timestamp.</p>"
+        },
+        "ActiveRecommenderVersionName":{
+          "shape":"RecommenderVersionName",
+          "documentation":"<p>The name of the recommender version currently serving recommendations. Omitted when no active recommender version is set.</p>"
         },
         "TrainingMetrics":{
           "shape":"TrainingMetricsList",
@@ -6670,7 +7609,63 @@
         },
         "DestinationUri":{
           "shape":"string1To255",
-          "documentation":"<p>The destination to which the segment will be exported. This field must be provided if the request is not submitted from the Amazon Connect Admin Website.</p>"
+          "documentation":"<p>The destination to which the segment will be exported. This field must be provided if the request is not submitted from the Connect Customer Admin Website.</p>"
+        }
+      }
+    },
+    "GetSegmentSubscriptionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "SegmentDefinitionName"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "SegmentDefinitionName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the segment definition. </p>",
+          "location":"uri",
+          "locationName":"SegmentDefinitionName"
+        }
+      }
+    },
+    "GetSegmentSubscriptionResponse":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"SegmentSubscriptionStatus",
+          "documentation":"<p>The current lifecycle status of the subscription. The following are valid values: </p> <ul> <li> <p> <b>STARTING</b>: Initial snapshot is in progress. </p> </li> <li> <p> <b>RUNNING</b>: Notifications are active and running. </p> </li> <li> <p> <b>STOPPED</b>: Notifications have been stopped. </p> </li> <li> <p> <b>FAILED</b>: Notifications failed (for example, the Amazon Kinesis data stream became inaccessible). </p> </li> </ul>",
+          "locationName":"Status"
+        },
+        "Message":{
+          "shape":"string1To1000",
+          "documentation":"<p>A status message providing additional context, such as a failure reason. </p>",
+          "locationName":"Message"
+        },
+        "ScheduleConfiguration":{
+          "shape":"ScheduleConfiguration",
+          "documentation":"<p>The schedule configuration for periodic membership event notifications. </p>",
+          "locationName":"ScheduleConfiguration"
+        },
+        "ScheduledExecutions":{
+          "shape":"ScheduledExecutions",
+          "documentation":"<p>Information about scheduled execution timestamps. </p>",
+          "locationName":"ScheduledExecutions"
+        },
+        "StartedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the subscription was first started. </p>",
+          "locationName":"StartedAt"
+        },
+        "LastUpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of the most recent configuration change. </p>",
+          "locationName":"LastUpdatedAt"
         }
       }
     },
@@ -6741,6 +7736,63 @@
         "NextToken":{
           "shape":"token",
           "documentation":"<p>The pagination token from the previous <code>GetSimilarProfiles</code> API call.</p>"
+        }
+      }
+    },
+    "GetStreamForSegmentsRequest":{
+      "type":"structure",
+      "required":["DomainName"],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        }
+      }
+    },
+    "GetStreamForSegmentsResponse":{
+      "type":"structure",
+      "members":{
+        "AssociatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the stream was associated. </p>",
+          "locationName":"AssociatedAt"
+        },
+        "AssociatedSegments":{
+          "shape":"AssociatedSegmentsList",
+          "documentation":"<p>A list of segments currently associated with the stream and their subscription status. </p>",
+          "locationName":"AssociatedSegments"
+        },
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "locationName":"DomainName"
+        },
+        "DestinationArn":{
+          "shape":"DestinationArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Kinesis data stream receiving segment membership events. </p>",
+          "locationName":"DestinationArn"
+        },
+        "DestinationRoleArn":{
+          "shape":"DestinationRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role used for Amazon Kinesis and AWS Key Management Service (KMS) operations. </p>",
+          "locationName":"DestinationRoleArn"
+        },
+        "State":{
+          "shape":"EventSubscriptionState",
+          "documentation":"<p>The operational state of the destination stream. The following are valid values: </p> <ul> <li> <p> <b>RUNNING</b>: The stream is associated and healthy. Segment membership events are being published. </p> </li> <li> <p> <b>UNHEALTHY</b>: The stream is associated but events cannot currently be published. See <code>FailureReason</code> for details. </p> </li> <li> <p> <b>STOPPED</b>: The stream is no longer publishing segment membership events. </p> </li> </ul>",
+          "locationName":"State"
+        },
+        "DisassociatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the stream was disassociated. </p>",
+          "locationName":"DisassociatedAt"
+        },
+        "FailureReason":{
+          "shape":"string1To255",
+          "documentation":"<p>The reason why the stream is in an unhealthy state, if applicable. </p>",
+          "locationName":"FailureReason"
         }
       }
     },
@@ -7106,7 +8158,7 @@
     "InferenceConfigMinProvisionedTPSInteger":{
       "type":"integer",
       "box":true,
-      "max":500,
+      "max":1000,
       "min":1
     },
     "IntegrationConfig":{
@@ -7123,6 +8175,280 @@
       "type":"list",
       "member":{"shape":"ListIntegrationItem"}
     },
+    "Intent":{
+      "type":"structure",
+      "required":[
+        "IntentDomain",
+        "Type"
+      ],
+      "members":{
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent. The only supported value is <code>DEFAULT</code>.</p>"
+        },
+        "Type":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type. You can use <code>PRICE_SENSITIVITY</code>, <code>UPGRADE_UPSELL_PROPENSITY</code>, or <code>LAST_SEARCH_INTENT</code>. <code>WEB_SESSION_SUMMARY</code> can't be used in an intent filter.</p>"
+        }
+      },
+      "documentation":"<p>Identifies an intent by its intent domain and intent type.</p>"
+    },
+    "IntentConfig":{
+      "type":"structure",
+      "members":{
+        "PriceSensitivityConfig":{
+          "shape":"PriceSensitivityConfig",
+          "documentation":"<p>The configuration of the <code>PRICE_SENSITIVITY</code> intent type.</p>"
+        },
+        "WebSessionSummaryConfig":{
+          "shape":"WebSessionSummaryConfig",
+          "documentation":"<p>The configuration of the <code>WEB_SESSION_SUMMARY</code> intent type.</p>"
+        },
+        "UpgradeUpsellPropensityConfig":{
+          "shape":"UpgradeUpsellPropensityConfig",
+          "documentation":"<p>The configuration of the <code>UPGRADE_UPSELL_PROPENSITY</code> intent type.</p>"
+        },
+        "LastSearchIntentConfig":{
+          "shape":"LastSearchIntentConfig",
+          "documentation":"<p>The configuration of the <code>LAST_SEARCH_INTENT</code> intent type.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of a single intent type. Specify exactly one member.</p>",
+      "union":true
+    },
+    "IntentConfigList":{
+      "type":"list",
+      "member":{"shape":"IntentConfig"},
+      "max":20,
+      "min":1
+    },
+    "IntentDomain":{
+      "type":"string",
+      "enum":["DEFAULT"]
+    },
+    "IntentError":{
+      "type":"structure",
+      "required":[
+        "IntentType",
+        "Code"
+      ],
+      "members":{
+        "IntentType":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type that couldn't be generated.</p>"
+        },
+        "Code":{
+          "shape":"IntentErrorCode",
+          "documentation":"<p>The error code that describes why the intent couldn't be generated.</p>"
+        },
+        "Message":{
+          "shape":"IntentErrorMessageString",
+          "documentation":"<p>A message that describes the error.</p>"
+        }
+      },
+      "documentation":"<p>An error for an intent type that couldn't be generated.</p>"
+    },
+    "IntentErrorCode":{
+      "type":"string",
+      "documentation":"<p>Error codes for intents that couldn't be generated.</p>",
+      "enum":[
+        "INSUFFICIENT_DATA",
+        "INTENT_NOT_ENABLED",
+        "INTERNAL_SERVER_ERROR"
+      ]
+    },
+    "IntentErrorList":{
+      "type":"list",
+      "member":{"shape":"IntentError"},
+      "documentation":"<p>A list of errors for intents that couldn't be generated.</p>",
+      "max":10,
+      "min":0
+    },
+    "IntentErrorMessageString":{
+      "type":"string",
+      "max":1024,
+      "min":0
+    },
+    "IntentFilterComparisonOperator":{
+      "type":"string",
+      "enum":[
+        "INCLUSIVE",
+        "EXCLUSIVE",
+        "CONTAINS",
+        "GREATER_THAN",
+        "LESS_THAN",
+        "GREATER_THAN_OR_EQUAL",
+        "LESS_THAN_OR_EQUAL",
+        "EQUAL"
+      ]
+    },
+    "IntentFilterCondition":{
+      "type":"structure",
+      "required":[
+        "Intent",
+        "ComparisonOperator",
+        "Values"
+      ],
+      "members":{
+        "Intent":{
+          "shape":"Intent",
+          "documentation":"<p>The intent to evaluate.</p>"
+        },
+        "ComparisonOperator":{
+          "shape":"IntentFilterComparisonOperator",
+          "documentation":"<p>The operator used to compare the intent against the values. For <code>PRICE_SENSITIVITY</code> and <code>UPGRADE_UPSELL_PROPENSITY</code>, use <code>INCLUSIVE</code>, <code>EXCLUSIVE</code>, <code>EQUAL</code>, <code>GREATER_THAN</code>, <code>GREATER_THAN_OR_EQUAL</code>, <code>LESS_THAN</code>, or <code>LESS_THAN_OR_EQUAL</code>. For <code>LAST_SEARCH_INTENT</code>, use <code>CONTAINS</code>.</p>"
+        },
+        "Values":{
+          "shape":"IntentFilterValues",
+          "documentation":"<p>A list of values used for comparison. For <code>PRICE_SENSITIVITY</code> and <code>UPGRADE_UPSELL_PROPENSITY</code>, specify exactly one value, <code>HIGH</code> or <code>LOW</code>. For <code>LAST_SEARCH_INTENT</code>, specify up to 10 search phrases. The condition is met if the last search intent of the profile contains any of the phrases.</p>"
+        }
+      },
+      "documentation":"<p>A condition that an intent of a profile must meet.</p>"
+    },
+    "IntentFilterConditions":{
+      "type":"list",
+      "member":{"shape":"IntentFilterCondition"},
+      "max":5,
+      "min":1
+    },
+    "IntentFilterDefinition":{
+      "type":"structure",
+      "required":[
+        "Groups",
+        "LogicalOperator"
+      ],
+      "members":{
+        "Groups":{
+          "shape":"IntentFilterGroups",
+          "documentation":"<p>A list of groups of intent conditions. Only one group is supported.</p>"
+        },
+        "LogicalOperator":{
+          "shape":"EventTriggerLogicalOperator",
+          "documentation":"<p>The operator used to combine the groups.</p>"
+        }
+      },
+      "documentation":"<p>Defines a filter on the intents of a profile. An event trigger with an intent filter triggers the destination only for profiles whose intents meet the filter.</p>"
+    },
+    "IntentFilterGroup":{
+      "type":"structure",
+      "required":[
+        "Conditions",
+        "LogicalOperator"
+      ],
+      "members":{
+        "Conditions":{
+          "shape":"IntentFilterConditions",
+          "documentation":"<p>A list of intent conditions. You can specify up to 5 conditions, and each intent type can appear at most once in a group.</p>"
+        },
+        "LogicalOperator":{
+          "shape":"EventTriggerLogicalOperator",
+          "documentation":"<p>The operator used to combine the conditions in the group.</p>"
+        }
+      },
+      "documentation":"<p>A group of intent conditions that are combined using a logical operator.</p>"
+    },
+    "IntentFilterGroups":{
+      "type":"list",
+      "member":{"shape":"IntentFilterGroup"},
+      "max":1,
+      "min":1
+    },
+    "IntentFilterValues":{
+      "type":"list",
+      "member":{"shape":"string1To255"},
+      "max":10,
+      "min":1
+    },
+    "IntentResult":{
+      "type":"structure",
+      "required":["IntentType"],
+      "members":{
+        "IntentType":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type.</p>"
+        },
+        "Summary":{
+          "shape":"sensitiveString1To4000",
+          "documentation":"<p>A natural language summary of the intent. This is returned for the <code>WEB_SESSION_SUMMARY</code> and <code>LAST_SEARCH_INTENT</code> intent types.</p>"
+        },
+        "Value":{
+          "shape":"sensitiveString1To255",
+          "documentation":"<p>The classification of the intent, such as <code>HIGH</code> or <code>LOW</code>. This is returned for the <code>PRICE_SENSITIVITY</code> and <code>UPGRADE_UPSELL_PROPENSITY</code> intent types.</p>"
+        }
+      },
+      "documentation":"<p>An intent generated for a profile.</p>"
+    },
+    "IntentResultList":{
+      "type":"list",
+      "member":{"shape":"IntentResult"},
+      "documentation":"<p>List of successfully resolved intent results.</p>",
+      "max":10,
+      "min":0
+    },
+    "IntentType":{
+      "type":"string",
+      "enum":[
+        "PRICE_SENSITIVITY",
+        "WEB_SESSION_SUMMARY",
+        "UPGRADE_UPSELL_PROPENSITY",
+        "LAST_SEARCH_INTENT"
+      ]
+    },
+    "IntentTypeGroup":{
+      "type":"structure",
+      "required":[
+        "IntentDomain",
+        "Types"
+      ],
+      "members":{
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain.</p>"
+        },
+        "Types":{
+          "shape":"IntentTypeInfoList",
+          "documentation":"<p>The intent types that are available for the intent domain.</p>"
+        }
+      },
+      "documentation":"<p>The intent types that are available for an intent domain.</p>"
+    },
+    "IntentTypeGroupList":{
+      "type":"list",
+      "member":{"shape":"IntentTypeGroup"},
+      "max":25,
+      "min":0
+    },
+    "IntentTypeInfo":{
+      "type":"structure",
+      "required":[
+        "IntentType",
+        "Description"
+      ],
+      "members":{
+        "IntentType":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type.</p>"
+        },
+        "Description":{
+          "shape":"text",
+          "documentation":"<p>A description of the intent type.</p>"
+        }
+      },
+      "documentation":"<p>Information about an intent type.</p>"
+    },
+    "IntentTypeInfoList":{
+      "type":"list",
+      "member":{"shape":"IntentTypeInfo"},
+      "max":25,
+      "min":0
+    },
+    "IntentTypeList":{
+      "type":"list",
+      "member":{"shape":"IntentType"},
+      "documentation":"<p>The intent types that can be requested and returned.</p>",
+      "max":10,
+      "min":1
+    },
     "InternalServerException":{
       "type":"structure",
       "members":{
@@ -7132,6 +8458,12 @@
       "error":{"httpStatusCode":500},
       "exception":true,
       "fault":true
+    },
+    "IntervalValue":{
+      "type":"integer",
+      "box":true,
+      "max":24,
+      "min":1
     },
     "JobSchedule":{
       "type":"structure",
@@ -7193,11 +8525,41 @@
       "value":{"shape":"ObjectTypeKeyList"},
       "sensitive":true
     },
+    "KeyValueMember":{
+      "type":"string",
+      "max":255,
+      "min":1
+    },
+    "KeyValues":{
+      "type":"list",
+      "member":{"shape":"KeyValueMember"},
+      "max":10,
+      "min":1,
+      "sensitive":true
+    },
+    "KeyValuesList":{
+      "type":"list",
+      "member":{"shape":"string1To255"},
+      "max":10,
+      "min":1,
+      "sensitive":true
+    },
     "KmsArn":{
       "type":"string",
       "max":2048,
       "min":20,
       "pattern":"arn:aws:kms:.*:[0-9]+:.*"
+    },
+    "LastSearchIntentConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>LAST_SEARCH_INTENT</code> intent type.</p>"
     },
     "LayoutItem":{
       "type":"structure",
@@ -7542,6 +8904,44 @@
         }
       }
     },
+    "ListDomainReplicaDefinitionsRequest":{
+      "type":"structure",
+      "required":["DomainName"],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "MaxResults":{
+          "shape":"maxSize100",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "location":"querystring",
+          "locationName":"max-results"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"next-token"
+        }
+      }
+    },
+    "ListDomainReplicaDefinitionsResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinitions"],
+      "members":{
+        "DomainReplicaDefinitions":{
+          "shape":"DomainReplicaDefinitionList",
+          "documentation":"<p>The replica definitions of the domain.</p>"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
+        }
+      }
+    },
     "ListDomainsRequest":{
       "type":"structure",
       "members":{
@@ -7783,6 +9183,49 @@
         "NextToken":{
           "shape":"token",
           "documentation":"<p>The pagination token from the previous ListIntegrations API call.</p>"
+        }
+      }
+    },
+    "ListIntentTypesRequest":{
+      "type":"structure",
+      "members":{
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain to return intent types for. If you don't specify a value, intent types for all intent domains are returned.</p>",
+          "location":"querystring",
+          "locationName":"intent-domain"
+        },
+        "MaxResults":{
+          "shape":"ListIntentTypesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. The value must be between 10 and 100. The default value is 10.</p>",
+          "location":"querystring",
+          "locationName":"max-results"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"next-token"
+        }
+      }
+    },
+    "ListIntentTypesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":10
+    },
+    "ListIntentTypesResponse":{
+      "type":"structure",
+      "required":["Items"],
+      "members":{
+        "Items":{
+          "shape":"IntentTypeGroupList",
+          "documentation":"<p>A list of intent types, grouped by intent domain.</p>"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
         }
       }
     },
@@ -8412,6 +9855,54 @@
         }
       }
     },
+    "ListSegmentSubscriptionEventsRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "SegmentDefinitionName"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "SegmentDefinitionName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the segment definition. </p>",
+          "location":"uri",
+          "locationName":"SegmentDefinitionName"
+        },
+        "MaxResults":{
+          "shape":"maxSize100",
+          "documentation":"<p>The maximum number of events to return per page. </p>",
+          "location":"querystring",
+          "locationName":"max-results"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>The pagination token from the previous call to retrieve the next page of results. </p>",
+          "location":"querystring",
+          "locationName":"next-token"
+        }
+      }
+    },
+    "ListSegmentSubscriptionEventsResponse":{
+      "type":"structure",
+      "members":{
+        "Events":{
+          "shape":"SubscriptionEventsList",
+          "documentation":"<p>A list of segment membership events. </p>",
+          "locationName":"Events"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>The pagination token to use to retrieve the next page of results. </p>",
+          "locationName":"NextToken"
+        }
+      }
+    },
     "ListTagsForResourceRequest":{
       "type":"structure",
       "required":["resourceArn"],
@@ -8949,7 +10440,7 @@
           "documentation":"<p>The unit of time.</p>"
         },
         "Value":{
-          "shape":"maxSize24",
+          "shape":"maxSize60",
           "documentation":"<p>The amount of time of the specified unit.</p>"
         },
         "MaxInvocationsPerProfile":{
@@ -8966,6 +10457,7 @@
     "PeriodUnit":{
       "type":"string",
       "enum":[
+        "MINUTES",
         "HOURS",
         "DAYS",
         "WEEKS",
@@ -8987,6 +10479,17 @@
     "PhonePreferenceList":{
       "type":"list",
       "member":{"shape":"ContactPreference"}
+    },
+    "PriceSensitivityConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>PRICE_SENSITIVITY</code> intent type.</p>"
     },
     "Profile":{
       "type":"structure",
@@ -9276,7 +10779,7 @@
         },
         "Values":{
           "shape":"Values",
-          "documentation":"<p>The values to apply the DimensionType on.</p>",
+          "documentation":"<p>The values to apply the DimensionType on. To reference a calculated attribute or profile attribute as a dynamic value, use handlebar notation: <code>{{_profile.ProfileAttributeName}}</code> or <code>{{_calculated_attribute.CalculatedAttributeName}}</code>.</p>",
           "locationName":"Values"
         }
       },
@@ -9633,6 +11136,77 @@
         }
       }
     },
+    "PutIntentDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "Intents"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        },
+        "Intents":{
+          "shape":"IntentConfigList",
+          "documentation":"<p>A list of intent configurations. Each entry configures one intent type, and each intent type can appear at most once. At least one intent type must be enabled.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource. You can specify tags only when you create the intent definition. If you specify tags when you update an existing intent definition, the operation returns a <code>BadRequestException</code>.</p>"
+        }
+      }
+    },
+    "PutIntentDefinitionResponse":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "IntentDefinitionArn",
+        "Intents",
+        "CreatedAt",
+        "LastUpdatedAt"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition.</p>"
+        },
+        "IntentDefinitionArn":{
+          "shape":"Arn",
+          "documentation":"<p>The Amazon Resource Name of the intent definition.</p>"
+        },
+        "Intents":{
+          "shape":"IntentConfigList",
+          "documentation":"<p>The intent configurations of the intent definition.</p>"
+        },
+        "CreatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was created.</p>"
+        },
+        "LastUpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was most recently updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        }
+      }
+    },
     "PutProfileObjectRequest":{
       "type":"structure",
       "required":[
@@ -9801,6 +11375,51 @@
         }
       }
     },
+    "PutSegmentSubscriptionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "SegmentDefinitionName"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "SegmentDefinitionName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the segment definition. </p>",
+          "location":"uri",
+          "locationName":"SegmentDefinitionName"
+        },
+        "ScheduleConfiguration":{
+          "shape":"ScheduleConfiguration",
+          "documentation":"<p>The optional schedule configuration that controls how often membership snapshots are run. If not provided, the subscription defaults to a 24-hour interval. </p>"
+        }
+      }
+    },
+    "PutSegmentSubscriptionResponse":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"SegmentSubscriptionStatus",
+          "documentation":"<p>The current lifecycle status of the subscription. The following are valid values: </p> <ul> <li> <p> <b>STARTING</b>: Initial snapshot is in progress. </p> </li> <li> <p> <b>RUNNING</b>: Notifications are active and running. </p> </li> <li> <p> <b>STOPPED</b>: Notifications have been stopped. </p> </li> <li> <p> <b>FAILED</b>: Notifications failed (for example, the Amazon Kinesis data stream became inaccessible). </p> </li> </ul>",
+          "locationName":"Status"
+        },
+        "ScheduleConfiguration":{
+          "shape":"ScheduleConfiguration",
+          "documentation":"<p>The schedule configuration for the subscription, if configured. </p>",
+          "locationName":"ScheduleConfiguration"
+        },
+        "StartedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the subscription was started. </p>",
+          "locationName":"StartedAt"
+        }
+      }
+    },
     "QueryResult":{
       "type":"string",
       "enum":[
@@ -9897,10 +11516,54 @@
       },
       "documentation":"<p>Represents a single recommendation generated by the recommender system.</p>"
     },
+    "RecommendationDiversityConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether diversity-aware recommendations are enabled for this request.</p>"
+        },
+        "Values":{
+          "shape":"DiversityValuesMap",
+          "documentation":"<p>An optional map of placeholder name to integer cap value used to resolve <code>$name</code> placeholders defined in the recommender's <code>DiversityConfig</code> at inference time. Up to 2 entries are supported.</p>"
+        }
+      },
+      "documentation":"<p>Runtime diversity configuration for a <code>GetProfileRecommendations</code> request.</p>"
+    },
+    "RecommendationMetadata":{
+      "type":"structure",
+      "members":{
+        "Columns":{
+          "shape":"MetadataColumnsList",
+          "documentation":"<p>A list of metadata column names from your Items dataset to include in the recommendation response.</p>"
+        }
+      },
+      "documentation":"<p>Configuration for metadata to include in recommendation responses.</p>"
+    },
     "Recommendations":{
       "type":"list",
       "member":{"shape":"Recommendation"},
       "sensitive":true
+    },
+    "Recommender":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "Name":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the recommender.</p>"
+        },
+        "Filters":{
+          "shape":"RecommenderFilters",
+          "documentation":"<p>A list of filters to apply to the returned recommendations. Filters define criteria for including or excluding items from the recommendation results.</p>"
+        },
+        "PromotionalFilters":{
+          "shape":"RecommenderPromotionalFilters",
+          "documentation":"<p>A list of promotional filters to apply to the recommendations. Promotional filters allow you to promote specific items within a configurable subset of recommendation results.</p>"
+        }
+      },
+      "documentation":"<p>The recommender used to generate the recommendations.</p>"
     },
     "RecommenderConfig":{
       "type":"structure",
@@ -9911,7 +11574,7 @@
         },
         "TrainingFrequency":{
           "shape":"RecommenderConfigTrainingFrequencyInteger",
-          "documentation":"<p>How often the recommender should retrain its model with new data.</p>"
+          "documentation":"<p>How often the recommender should retrain its model with new data. If set to 0, automatic retraining will not be enabled.</p>"
         },
         "InferenceConfig":{
           "shape":"InferenceConfig",
@@ -9919,7 +11582,15 @@
         },
         "IncludedColumns":{
           "shape":"IncludedColumns",
-          "documentation":"<p>A map of dataset type to a list of column names to train on. The column names must be a subset of the columns defined in the recommender schema. If not specified, all columns in the schema are used for training. The following columns are always included and do not need to be specified: <code>Item.Id</code>, <code>ItemList[].Id</code>, <code>EventTimestamp</code>, <code>EventType</code>, and <code>EventValue</code>.</p>"
+          "documentation":"<p>A map of dataset type to a list of column names to train on. The <code>_webAnalytics</code> and <code>_catalogItem</code> keys are supported. The column names must be a subset of the columns defined in the recommender schema. If not specified, all columns in the schema are used for training. The following columns are always included in training and do not need to be specified: <code>Item.Id</code>, <code>EventTimestamp</code>, and <code>EventType</code> for <code>_webAnalytics</code>; <code>Id</code> for <code>_catalogItem</code>. Mutually exclusive with ExcludedColumns — both cannot be specified in the same request.</p>"
+        },
+        "ExcludedColumns":{
+          "shape":"IncludedColumns",
+          "documentation":"<p>A map of dataset type to a list of column names to exclude from training. The <code>_webAnalytics</code> and <code>_catalogItem</code> keys are supported. The column names must be valid columns defined in the recommender schema. All columns in the schema except the listed columns will be used for training. The following columns are mandatory and cannot be excluded: <code>Item.Id</code>, <code>EventTimestamp</code>, and <code>EventType</code> for <code>_webAnalytics</code>; <code>Id</code> for <code>_catalogItem</code>. Mutually exclusive with IncludedColumns — both cannot be specified in the same request.</p>"
+        },
+        "DiversityConfig":{
+          "shape":"DiversityConfig",
+          "documentation":"<p>Configuration for diversity-aware recommendations. When set, the recommender applies diversity constraints defined per item column to reduce over-concentration of similar items in the results.</p>"
         }
       },
       "documentation":"<p>Configuration settings that define the behavior and parameters of a recommender.</p>"
@@ -9928,7 +11599,7 @@
       "type":"integer",
       "box":true,
       "max":30,
-      "min":1
+      "min":0
     },
     "RecommenderContext":{
       "type":"map",
@@ -10113,14 +11784,14 @@
     "RecommenderSchemaFieldList":{
       "type":"list",
       "member":{"shape":"RecommenderSchemaField"},
-      "max":9,
+      "max":100,
       "min":1
     },
     "RecommenderSchemaFields":{
       "type":"map",
       "key":{"shape":"String"},
       "value":{"shape":"RecommenderSchemaFieldList"},
-      "max":1,
+      "max":2,
       "min":1
     },
     "RecommenderSchemaStatus":{
@@ -10251,9 +11922,19 @@
         "FailureReason":{
           "shape":"String",
           "documentation":"<p>If the update operation failed, provides the reason for the failure.</p>"
+        },
+        "RecommenderVersionName":{
+          "shape":"RecommenderVersionName",
+          "documentation":"<p>The name of the recommender version associated with this update operation.</p>"
         }
       },
       "documentation":"<p>Contains information about an update operation performed on a recommender.</p>"
+    },
+    "RecommenderVersionName":{
+      "type":"string",
+      "max":100,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_-]+/\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}Z"
     },
     "ResourceNotFoundException":{
       "type":"structure",
@@ -10478,6 +12159,27 @@
       },
       "documentation":"<p>The properties that are applied when Salesforce is being used as a source.</p>"
     },
+    "ScheduleConfiguration":{
+      "type":"structure",
+      "required":["Interval"],
+      "members":{
+        "Interval":{
+          "shape":"IntervalValue",
+          "documentation":"<p>The interval between scheduled executions. </p>",
+          "locationName":"Interval"
+        },
+        "Unit":{
+          "shape":"ScheduleConfigurationUnit",
+          "documentation":"<p>The unit for the interval. The following are valid values: </p> <ul> <li> <p> <b>HOURLY</b>: The interval is measured in hours. </p> </li> </ul>",
+          "locationName":"Unit"
+        }
+      },
+      "documentation":"<p>Configuration for scheduled segment membership event notifications. </p>"
+    },
+    "ScheduleConfigurationUnit":{
+      "type":"string",
+      "enum":["HOURLY"]
+    },
     "ScheduleExpression":{
       "type":"string",
       "max":256,
@@ -10487,6 +12189,22 @@
       "type":"long",
       "max":36000,
       "min":0
+    },
+    "ScheduledExecutions":{
+      "type":"structure",
+      "members":{
+        "NextExecutedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of the next scheduled execution. </p>",
+          "locationName":"NextExecutedAt"
+        },
+        "LastExecutedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of the last successful scheduled execution. </p>",
+          "locationName":"LastExecutedAt"
+        }
+      },
+      "documentation":"<p>Information about scheduled execution timestamps. </p>"
     },
     "ScheduledTriggerProperties":{
       "type":"structure",
@@ -10585,6 +12303,68 @@
         "NextToken":{
           "shape":"token",
           "documentation":"<p>The pagination token from the previous SearchProfiles API call.</p>"
+        }
+      }
+    },
+    "SearchRecommendationsRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "KeyName",
+        "KeyValues",
+        "Recommender"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "KeyName":{
+          "shape":"name",
+          "documentation":"<p>A searchable identifier of a customer profile. You can use a predefined key, such as <code>_profileId</code>, <code>_phone</code>, or <code>_email</code>, or a custom-defined key.</p>"
+        },
+        "KeyValues":{
+          "shape":"KeyValuesList",
+          "documentation":"<p>A list of key values. Provide one value for each field of the search key.</p>"
+        },
+        "Recommender":{
+          "shape":"Recommender",
+          "documentation":"<p>The recommender used to generate the recommendations.</p>"
+        },
+        "CandidateIds":{
+          "shape":"CandidateIdList",
+          "documentation":"<p>A list of item IDs to rank for the user. Use this when you want to re-rank a specific set of items rather than getting recommendations from the full item catalog. Required for personalized-ranking use cases.</p>"
+        },
+        "Context":{
+          "shape":"RecommenderContext",
+          "documentation":"<p>The contextual metadata used to provide dynamic runtime information to tailor recommendations.</p>"
+        },
+        "Diversity":{
+          "shape":"RecommendationDiversityConfig",
+          "documentation":"<p>Runtime diversity configuration for this request. Enables diversity-aware recommendations and optionally supplies values for placeholder-based diversity caps configured on the recommender.</p>"
+        },
+        "Metadata":{
+          "shape":"RecommendationMetadata",
+          "documentation":"<p>Configuration for metadata to include in recommendation responses.</p>"
+        },
+        "MaxRecommendations":{
+          "shape":"maxSize500",
+          "documentation":"<p>The maximum number of recommendations to return. The default value is 5.</p>"
+        }
+      }
+    },
+    "SearchRecommendationsResponse":{
+      "type":"structure",
+      "members":{
+        "ProfileId":{
+          "shape":"uuid",
+          "documentation":"<p>The unique identifier of the profile for which to retrieve recommendations.</p>"
+        },
+        "Recommendations":{
+          "shape":"Recommendations",
+          "documentation":"<p>List of recommendations generated by the recommender.</p>"
         }
       }
     },
@@ -10707,6 +12487,15 @@
       "enum":[
         "ASC",
         "DESC"
+      ]
+    },
+    "SegmentSubscriptionStatus":{
+      "type":"string",
+      "enum":[
+        "STARTING",
+        "RUNNING",
+        "STOPPED",
+        "FAILED"
       ]
     },
     "SegmentType":{
@@ -10967,7 +12756,8 @@
         "MINIMUM",
         "MAXIMUM",
         "AVERAGE",
-        "MAX_OCCURRENCE"
+        "MAX_OCCURRENCE",
+        "RECENT_OCCURRENCES"
       ],
       "sensitive":true
     },
@@ -11051,6 +12841,50 @@
         "BEGINS_WITH",
         "ENDS_WITH"
       ]
+    },
+    "SubscriptionEvent":{
+      "type":"string",
+      "enum":[
+        "JOINED",
+        "LEFT"
+      ]
+    },
+    "SubscriptionEventItem":{
+      "type":"structure",
+      "members":{
+        "ProfileId":{
+          "shape":"uuid",
+          "documentation":"<p>The unique identifier of a customer profile.</p>",
+          "locationName":"ProfileId"
+        },
+        "UpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the membership change was detected. </p>",
+          "locationName":"UpdatedAt"
+        },
+        "EventType":{
+          "shape":"SubscriptionEventType",
+          "documentation":"<p>The type of event that triggered the membership change. The following are valid values: </p> <ul> <li> <p> <b>LIVE</b>: Real-time event triggered by a profile or calculated attribute change (Classic segments only). </p> </li> <li> <p> <b>SCHEDULE</b>: Event generated during a scheduled execution. </p> </li> </ul>",
+          "locationName":"EventType"
+        },
+        "Event":{
+          "shape":"SubscriptionEvent",
+          "documentation":"<p>Whether the profile joined or left the segment. The following are valid values: </p> <ul> <li> <p> <b>JOINED</b>: The profile joined the segment. </p> </li> <li> <p> <b>LEFT</b>: The profile left the segment. </p> </li> </ul>",
+          "locationName":"Event"
+        }
+      },
+      "documentation":"<p>Represents a single segment membership event. </p>"
+    },
+    "SubscriptionEventType":{
+      "type":"string",
+      "enum":[
+        "LIVE",
+        "SCHEDULE"
+      ]
+    },
+    "SubscriptionEventsList":{
+      "type":"list",
+      "member":{"shape":"SubscriptionEventItem"}
     },
     "TagArn":{
       "type":"string",
@@ -11214,6 +13048,10 @@
         "Metrics":{
           "shape":"Metrics",
           "documentation":"<p>A collection of performance metrics and statistics from the training process.</p>"
+        },
+        "RecommenderVersionName":{
+          "shape":"RecommenderVersionName",
+          "documentation":"<p>The name of the recommender version that produced these training metrics.</p>"
         }
       },
       "documentation":"<p>Contains metrics and performance indicators from the training of a recommender model.</p>"
@@ -11517,6 +13355,42 @@
         }
       }
     },
+    "UpdateDomainReplicaDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "Region",
+        "DeadLetterQueueUrl"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The replica Region of the definition to update.</p>",
+          "location":"uri",
+          "locationName":"Region"
+        },
+        "DeadLetterQueueUrl":{
+          "shape":"sqsQueueUrl",
+          "documentation":"<p>The URL of the SQS dead letter queue in the replica Region, which is used for reporting errors associated with ingesting data from third party applications. To remove the dead letter queue, specify an empty string.</p>"
+        }
+      }
+    },
+    "UpdateDomainReplicaDefinitionResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinition"],
+      "members":{
+        "DomainReplicaDefinition":{
+          "shape":"DomainReplicaDefinition",
+          "documentation":"<p>The updated replica definition.</p>"
+        }
+      }
+    },
     "UpdateDomainRequest":{
       "type":"structure",
       "required":["DomainName"],
@@ -11545,7 +13419,7 @@
         },
         "RuleBasedMatching":{
           "shape":"RuleBasedMatchingRequest",
-          "documentation":"<p>The process of matching duplicate profiles using the rule-Based matching. If <code>RuleBasedMatching</code> = true, Amazon Connect Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
+          "documentation":"<p>The process of matching duplicate profiles using the rule-Based matching. If <code>RuleBasedMatching</code> = true, Connect Customer Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
         },
         "DataStore":{
           "shape":"DataStoreRequest",
@@ -11587,7 +13461,7 @@
         },
         "RuleBasedMatching":{
           "shape":"RuleBasedMatchingResponse",
-          "documentation":"<p>The process of matching duplicate profiles using the rule-Based matching. If <code>RuleBasedMatching</code> = true, Amazon Connect Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
+          "documentation":"<p>The process of matching duplicate profiles using the rule-Based matching. If <code>RuleBasedMatching</code> = true, Connect Customer Customer Profiles will start to match and merge your profiles according to your configuration in the <code>RuleBasedMatchingRequest</code>. You can use the <code>ListRuleBasedMatches</code> and <code>GetSimilarProfiles</code> API to return and review the results. Also, if you have configured <code>ExportingConfig</code> in the <code>RuleBasedMatchingRequest</code>, you can download the results from S3.</p>"
         },
         "DataStore":{
           "shape":"DataStoreResponse",
@@ -11642,6 +13516,10 @@
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
         },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>Defines a filter on the intents of a profile. When set, the destination is triggered only if the event trigger conditions are met and the profile's intents also meet this filter. The intent types used in the filter must be enabled in the intent definition of the domain.</p>"
+        },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
           "documentation":"<p>Defines limits controlling whether an event triggers the destination, based on ingestion latency and the number of invocations per profile over specific time periods.</p>"
@@ -11670,6 +13548,10 @@
         "SegmentFilter":{
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
+        },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>The filter on the intents of a profile. The destination is triggered only for profiles whose intents meet this filter.</p>"
         },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
@@ -11844,6 +13726,10 @@
         "RecommenderConfig":{
           "shape":"RecommenderConfig",
           "documentation":"<p>The new configuration settings to apply to the recommender, including updated parameters and settings that define its behavior.</p>"
+        },
+        "RecommenderVersionName":{
+          "shape":"RecommenderVersionName",
+          "documentation":"<p>The name of a specific recommender version to activate as part of this update (for example, to roll back to a previously trained version).</p>"
         }
       }
     },
@@ -11856,6 +13742,17 @@
           "documentation":"<p>The name of the recommender that was updated.</p>"
         }
       }
+    },
+    "UpgradeUpsellPropensityConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>UPGRADE_UPSELL_PROPENSITY</code> intent type.</p>"
     },
     "UploadJobItem":{
       "type":"structure",
@@ -11950,6 +13847,17 @@
       "max":50,
       "min":1
     },
+    "WebSessionSummaryConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>WEB_SESSION_SUMMARY</code> intent type.</p>"
+    },
     "WorkflowAttributes":{
       "type":"structure",
       "members":{
@@ -12034,6 +13942,12 @@
       "min":1,
       "pattern":"^[a-zA-Z0-9_.-]+$"
     },
+    "awsRegion":{
+      "type":"string",
+      "max":31,
+      "min":8,
+      "pattern":"^[a-z]{2,4}(-[a-z]+){1,3}(-[0-9]+)?$"
+    },
     "boolean":{"type":"boolean"},
     "displayName":{
       "type":"string",
@@ -12085,14 +13999,14 @@
       "max":1000,
       "min":1
     },
-    "maxSize24":{
-      "type":"integer",
-      "max":24,
-      "min":1
-    },
     "maxSize500":{
       "type":"integer",
       "max":500,
+      "min":1
+    },
+    "maxSize60":{
+      "type":"integer",
+      "max":60,
       "min":1
     },
     "message":{"type":"string"},
@@ -12240,5 +14154,5 @@
       "pattern":"[a-f0-9]{32}"
     }
   },
-  "documentation":"<fullname>Amazon Connect Customer Profiles</fullname> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Operations_Amazon_Connect_Customer_Profiles.html\">Customer Profiles actions</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Types_Amazon_Connect_Customer_Profiles.html\">Customer Profiles data types</a> </p> </li> </ul> <p>Amazon Connect Customer Profiles is a unified customer profile for your contact center that has pre-built connectors powered by AppFlow that make it easy to combine customer information from third party applications, such as Salesforce (CRM), ServiceNow (ITSM), and your enterprise resource planning (ERP), with contact history from your Amazon Connect contact center. </p> <p>For more information about the Amazon Connect Customer Profiles feature, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/customer-profiles.html\">Use Customer Profiles</a> in the <i>Amazon Connect Administrator's Guide</i>. </p>"
+  "documentation":"<fullname>Connect Customer Customer Profiles</fullname> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Operations_Amazon_Connect_Customer_Profiles.html\">Customer Profiles actions</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Types_Amazon_Connect_Customer_Profiles.html\">Customer Profiles data types</a> </p> </li> </ul> <p>Connect Customer Customer Profiles is a unified customer profile for your contact center that has pre-built connectors powered by AppFlow that make it easy to combine customer information from third party applications, such as Salesforce (CRM), ServiceNow (ITSM), and your enterprise resource planning (ERP), with contact history from your Connect Customer contact center. </p> <p>For more information about the Connect Customer Customer Profiles feature, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/customer-profiles.html\">Use Customer Profiles</a> in the <i>Connect Customer Administrator's Guide</i>. </p>"
 }

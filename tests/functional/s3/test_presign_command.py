@@ -11,8 +11,13 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import datetime
+import json
+import os
+import shutil
+import tempfile
 
-from botocore.compat import urlsplit
+from botocore.compat import parse_qsl, urlsplit
+from botocore.loaders import Loader
 
 from awscli.clidriver import AWSCLIEntryPoint
 from awscli.testutils import (
@@ -241,3 +246,181 @@ class TestPresignCommand(BaseAWSCommandParamsTest):
                 },
             },
         )
+
+
+GET_PART_OPERATION = {
+    'name': 'GetPart',
+    'http': {
+        'method': 'GET',
+        'requestUri': '/{Bucket}/{Key+}?part',
+    },
+    'input': {'shape': 'GetPartRequest'},
+    'output': {'shape': 'GetPartOutput'},
+}
+GET_PART_SHAPES = {
+    'GetPartRequest': {
+        'type': 'structure',
+        'required': ['Bucket', 'Key', 'UploadId', 'PartNumber'],
+        'members': {
+            'Bucket': {
+                'shape': 'BucketName',
+                'contextParam': {'name': 'Bucket'},
+                'location': 'uri',
+                'locationName': 'Bucket',
+            },
+            'Key': {
+                'shape': 'ObjectKey',
+                'contextParam': {'name': 'Key'},
+                'location': 'uri',
+                'locationName': 'Key',
+            },
+            'UploadId': {
+                'shape': 'MultipartUploadId',
+                'location': 'querystring',
+                'locationName': 'uploadId',
+            },
+            'PartNumber': {
+                'shape': 'PartNumber',
+                'location': 'querystring',
+                'locationName': 'partNumber',
+            },
+        },
+    },
+    'GetPartOutput': {
+        'type': 'structure',
+        'members': {
+            'Body': {'shape': 'Body', 'streaming': True},
+        },
+        'payload': 'Body',
+    },
+}
+
+
+class TestPresignGetPartCommand(BaseAWSCommandParamsTest):
+    prefix = 's3 presign '
+
+    def setUp(self):
+        super().setUp()
+        self.data_path = tempfile.mkdtemp()
+        self._write_s3_model_with_get_part()
+        self._create_driver()
+
+    def tearDown(self):
+        super().tearDown()
+        shutil.rmtree(self.data_path)
+
+    def _create_driver(self):
+        # Use a dedicated loader that searches the temporary data path
+        # first. The loader shared by create_clidriver() caches models
+        # across tests and searches extra data paths last.
+        self.driver = create_clidriver()
+        session = self.driver.session
+        search_paths = session.get_component('data_loader').search_paths
+        session.register_component(
+            'data_loader',
+            Loader(extra_search_paths=[self.data_path, *search_paths]),
+        )
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+
+    def _write_s3_model_with_get_part(self):
+        # GetPart may not be in the bundled S3 model yet, so write a copy
+        # of the model with the operation added. A fresh loader returns an
+        # uncached model, so the shared cached model is left untouched.
+        model = Loader().load_service_model('s3', 'service-2')
+        model['operations'].setdefault('GetPart', GET_PART_OPERATION)
+        for name, shape in GET_PART_SHAPES.items():
+            model['shapes'].setdefault(name, shape)
+        model_dir = os.path.join(
+            self.data_path, 's3', model['metadata']['apiVersion']
+        )
+        os.makedirs(model_dir)
+        with open(os.path.join(model_dir, 'service-2.json'), 'w') as f:
+            json.dump(model, f)
+
+    def get_presigned_url_for_cmd(self, cmdline):
+        with mock.patch('time.time', FROZEN_TIME):
+            with mock.patch('datetime.datetime') as d:
+                d.utcnow = FROZEN_DATETIME
+                stdout = self.assert_params_for_cmd(cmdline, None)[0].strip()
+                return stdout
+
+    def get_query_params(self, url):
+        return dict(parse_qsl(urlsplit(url).query, keep_blank_values=True))
+
+    def assert_is_get_part_url(self, url, hostname, path):
+        parts = urlsplit(url)
+        self.assertEqual(parts.netloc, hostname)
+        self.assertEqual(parts.path, path)
+        query_params = self.get_query_params(url)
+        self.assertIn('part', query_params)
+        self.assertEqual(query_params['uploadId'], 'myupload')
+        self.assertEqual(query_params['partNumber'], '3')
+        self.assertEqual(query_params['X-Amz-Algorithm'], 'AWS4-HMAC-SHA256')
+        self.assertEqual(query_params['X-Amz-SignedHeaders'], 'host')
+        self.assertEqual(query_params['X-Amz-Expires'], '3600')
+        self.assertIn('X-Amz-Signature', query_params)
+
+    def test_generates_get_part_url(self):
+        stdout = self.get_presigned_url_for_cmd(
+            self.prefix
+            + 's3://bucket/key --upload-id myupload --part-number 3'
+        )
+        self.assert_is_get_part_url(
+            stdout, 'bucket.s3.us-east-1.amazonaws.com', '/key'
+        )
+
+    def test_get_part_url_with_path_style_addressing(self):
+        with temporary_file('w') as f:
+            f.write("[default]\ns3 =\n    addressing_style = path\n")
+            f.flush()
+            self.environ['AWS_CONFIG_FILE'] = f.name
+            self._create_driver()
+            stdout = self.get_presigned_url_for_cmd(
+                self.prefix
+                + 's3://bucket/key --upload-id myupload --part-number 3'
+            )
+        self.assert_is_get_part_url(
+            stdout, 's3.us-east-1.amazonaws.com', '/bucket/key'
+        )
+
+    def test_get_part_url_signature_covers_part_params(self):
+        url = self.get_presigned_url_for_cmd(
+            self.prefix
+            + 's3://bucket/key --upload-id myupload --part-number 3'
+        )
+        other_part_url = self.get_presigned_url_for_cmd(
+            self.prefix
+            + 's3://bucket/key --upload-id myupload --part-number 4'
+        )
+        other_upload_url = self.get_presigned_url_for_cmd(
+            self.prefix
+            + 's3://bucket/key --upload-id otherupload --part-number 3'
+        )
+        signatures = {
+            self.get_query_params(u)['X-Amz-Signature']
+            for u in (url, other_part_url, other_upload_url)
+        }
+        self.assertEqual(len(signatures), 3)
+
+    def test_without_part_args_uses_get_object(self):
+        stdout = self.get_presigned_url_for_cmd(
+            self.prefix + 's3://bucket/key'
+        )
+        query_params = self.get_query_params(stdout)
+        self.assertNotIn('part', query_params)
+        self.assertNotIn('uploadId', query_params)
+        self.assertNotIn('partNumber', query_params)
+
+    def test_upload_id_requires_part_number(self):
+        _, stderr, _ = self.run_cmd(
+            self.prefix + 's3://bucket/key --upload-id myupload',
+            expected_rc=252,
+        )
+        self.assertIn('--upload-id and --part-number', stderr)
+
+    def test_part_number_requires_upload_id(self):
+        _, stderr, _ = self.run_cmd(
+            self.prefix + 's3://bucket/key --part-number 3',
+            expected_rc=252,
+        )
+        self.assertIn('--upload-id and --part-number', stderr)

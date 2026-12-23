@@ -32,6 +32,50 @@ class ArgParseException(Exception):
     pass
 
 
+def get_option_suggestion_candidates(arg_table, session):
+    """Return the option names to consider when suggesting a correction.
+
+    Includes the documented options in ``arg_table`` plus the global
+    options, without the leading ``--``.
+    """
+    candidates = [
+        arg.cli_name[2:]
+        for arg in arg_table.values()
+        if arg.cli_name.startswith('--')
+        and not getattr(arg, '_UNDOCUMENTED', False)
+    ]
+    # Misspelled global options (e.g. --regoin) aren't recognized by
+    # the main parser either, so they end up as unknown options of the
+    # command.
+    candidates.extend(session.get_data('cli')['options'])
+    return candidates
+
+
+def format_unknown_options_error(unknown, candidates):
+    """Build the error message for unrecognized options.
+
+    :param unknown: The unparsed args, which can include the values
+        that followed an unknown option (e.g. ``['--regoin', 'us-west-2']``).
+    :param candidates: Valid option names, without the leading ``--``.
+    """
+    msg = f"Unknown options: {', '.join(unknown)}"
+    suggestions = []
+    for arg in unknown:
+        if not arg.startswith('--'):
+            continue
+        name = arg[2:].split('=', 1)[0]
+        # Compare without the shared '--' prefix, which would otherwise
+        # inflate the similarity of every candidate.
+        for match in get_close_matches(name, candidates, cutoff=0.8):
+            suggestion = f'  * --{match} (instead of --{name})'
+            # The same unknown option may be passed more than once.
+            if suggestion not in suggestions:
+                suggestions.append(suggestion)
+    if suggestions:
+        msg += '\n\nMaybe you meant:\n' + '\n'.join(suggestions)
+    return msg
+
+
 class CommandAction(argparse.Action):
     """Custom action for CLI command arguments
 
@@ -117,6 +161,12 @@ class CLIArgParser(argparse.ArgumentParser):
 
 
 class MainArgParser(CLIArgParser):
+    """Parser for the global arguments and the command name.
+
+    With ``help_mode=True``, the command name and the values of global
+    options are optional, because rendering help uses neither.
+    """
+
     Formatter = argparse.RawTextHelpFormatter
 
     def __init__(
@@ -126,6 +176,7 @@ class MainArgParser(CLIArgParser):
         description,
         argument_table,
         prog=None,
+        help_mode=False,
     ):
         super().__init__(
             formatter_class=self.Formatter,
@@ -135,7 +186,41 @@ class MainArgParser(CLIArgParser):
             usage=USAGE,
             prog=prog,
         )
+        self._init_args = (
+            command_table,
+            version_string,
+            description,
+            argument_table,
+            prog,
+        )
+        self._help_mode = help_mode
         self._build(command_table, version_string, argument_table)
+
+    def parse_known_args(self, args, namespace=None):
+        try:
+            return super().parse_known_args(args, namespace)
+        except ArgParseException:
+            help_request = self._parse_help_request(args)
+            if help_request is None:
+                raise
+            return help_request
+
+    def _parse_help_request(self, args):
+        # --help shows help even when the other global arguments don't
+        # parse, such as "--query --help" leaving --query without a
+        # value, or "aws --help" having no command. Parse again with
+        # those parts optional, and use the result only if it asks for
+        # help. Otherwise the caller raises the original error.
+        if self._help_mode:
+            return None
+        help_parser = MainArgParser(*self._init_args, help_mode=True)
+        try:
+            parsed, remaining = help_parser.parse_known_args(args)
+        except ArgParseException:
+            return None
+        if not getattr(parsed, 'help', False):
+            return None
+        return parsed, remaining
 
     def _create_choice_help(self, choices):
         help_str = ''
@@ -147,6 +232,10 @@ class MainArgParser(CLIArgParser):
         for argument_name in argument_table:
             argument = argument_table[argument_name]
             argument.add_to_parser(self)
+        if self._help_mode:
+            for action in self._actions:
+                if action.option_strings and action.nargs is None:
+                    action.nargs = argparse.OPTIONAL
         self.add_argument(
             '--version',
             action="version",
@@ -154,24 +243,37 @@ class MainArgParser(CLIArgParser):
             help='Display the version of this tool',
         )
         self.add_argument(
-            'command', action=CommandAction, command_table=command_table
+            'command',
+            action=CommandAction,
+            command_table=command_table,
+            nargs=argparse.OPTIONAL if self._help_mode else None,
         )
 
 
 class ServiceArgParser(CLIArgParser):
-    def __init__(self, operations_table, service_name):
+    """Parser for a service's operation name.
+
+    With ``help_mode=True``, the operation name is optional so that
+    ``aws <service> --help`` can show the service's help.
+    """
+
+    def __init__(self, operations_table, service_name, help_mode=False):
         super().__init__(
             formatter_class=argparse.RawTextHelpFormatter,
             add_help=False,
             conflict_handler='resolve',
             usage=USAGE,
         )
+        self._help_mode = help_mode
         self._build(operations_table)
         self._service_name = service_name
 
     def _build(self, operations_table):
         self.add_argument(
-            'operation', action=CommandAction, command_table=operations_table
+            'operation',
+            action=CommandAction,
+            command_table=operations_table,
+            nargs=argparse.OPTIONAL if self._help_mode else None,
         )
 
 

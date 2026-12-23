@@ -27,6 +27,11 @@ from awscli.customizations.commands import BasicCommand
 _O_BINARY = getattr(os, 'O_BINARY', 0)
 
 
+def _get_mode(path):
+    """Return the permission bits of ``path``."""
+    return stat.S_IMODE(os.stat(path).st_mode)
+
+
 def _create_posix_config_dir(config_dir):
     """Create ``config_dir`` and its parent, or tighten them if they exist.
 
@@ -35,7 +40,7 @@ def _create_posix_config_dir(config_dir):
     """
     for path in (os.path.dirname(config_dir), config_dir):
         os.makedirs(path, 0o755, exist_ok=True)
-        mode = stat.S_IMODE(os.stat(path).st_mode)
+        mode = _get_mode(path)
         if mode & 0o022:
             os.chmod(path, mode & ~0o022)
 

@@ -72,11 +72,11 @@ class TestInstall(unittest.TestCase):
         self.makedirs_patcher = mock.patch('os.makedirs')
         self.makedirs = self.makedirs_patcher.start()
 
-        self.os_stat_patcher = mock.patch(
-            'awscli.customizations.codedeploy.install.os.stat',
-            return_value=mock.Mock(st_mode=stat.S_IFDIR | 0o755),
+        self.get_mode_patcher = mock.patch(
+            'awscli.customizations.codedeploy.install._get_mode',
+            return_value=0o755,
         )
-        self.os_stat = self.os_stat_patcher.start()
+        self.get_mode = self.get_mode_patcher.start()
 
         self.config_open_patcher = mock.patch(
             'awscli.customizations.codedeploy.install.open',
@@ -139,7 +139,7 @@ class TestInstall(unittest.TestCase):
         self.geteuid_patcher.stop()
         self.isfile_patcher.stop()
         self.makedirs_patcher.stop()
-        self.os_stat_patcher.stop()
+        self.get_mode_patcher.stop()
         self.config_open_patcher.stop()
         self.os_open_patcher.stop()
         self.os_fdopen_patcher.stop()

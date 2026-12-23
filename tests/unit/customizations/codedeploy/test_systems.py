@@ -144,7 +144,7 @@ class TestWindows(unittest.TestCase):
         self.user_sid = 'S-1-5-21-1-2-3-500'
         owners = owners or {}
         patchers = {
-            'makedirs': mock.patch(module + 'os.makedirs'),
+            'makedirs': mock.patch(module + '_makedirs'),
             'reparse_tag': mock.patch(
                 module + '_get_windows_reparse_tag', return_value=reparse_tag
             ),
@@ -169,7 +169,7 @@ class TestWindows(unittest.TestCase):
     def test_secure_config_dir_creates_a_new_dir_with_its_acl(self):
         mocks = self._patch_secure(created=True)
         self.windows._secure_config_dir()
-        mocks['makedirs'].assert_called_with(self.parent_dir, exist_ok=True)
+        mocks['makedirs'].assert_called_with(self.parent_dir)
         mocks['owner'].assert_called_once_with(self.parent_dir)
         mocks['create'].assert_called_with(
             self.config_dir, 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'

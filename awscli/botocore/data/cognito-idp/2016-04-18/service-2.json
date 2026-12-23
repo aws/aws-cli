@@ -49,7 +49,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Creates a new client secret for an existing confidential user pool app client. Supports up to 2 active secrets per app client for zero-downtime credential rotation workflows.</p>"
+      "documentation":"<p>Creates a new client secret for an existing confidential user pool app client. Supports up to 2 active secrets per app client for zero-downtime credential rotation workflows.</p> <p> <code>DescribeUserPoolClient</code> and <code>UpdateUserPoolClient</code> don't return secrets that you add with this operation.</p>"
     },
     "AdminAddUserToGroup":{
       "name":"AdminAddUserToGroup",
@@ -685,6 +685,25 @@
       ],
       "documentation":"<p>Invalidates the identity, access, and refresh tokens that Amazon Cognito issued to a user. Call this operation with your administrative credentials when your user signs out of your app. This results in the following behavior.</p> <ul> <li> <p>Amazon Cognito no longer accepts <i>token-authorized</i> user operations that you authorize with a signed-out user's access tokens. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a>.</p> <p>Amazon Cognito returns an <code>Access Token has been revoked</code> error when your app attempts to authorize a user pools API request with a revoked access token that contains the scope <code>aws.cognito.signin.user.admin</code>.</p> </li> <li> <p>Amazon Cognito no longer accepts a signed-out user's ID token in a <a href=\"https://docs.aws.amazon.com/cognitoidentity/latest/APIReference/API_GetId.html\">GetId </a> request to an identity pool with <code>ServerSideTokenCheck</code> enabled for its user pool IdP configuration in <a href=\"https://docs.aws.amazon.com/cognitoidentity/latest/APIReference/API_CognitoIdentityProvider.html\">CognitoIdentityProvider</a>.</p> </li> <li> <p>Amazon Cognito no longer accepts a signed-out user's refresh tokens in refresh requests.</p> </li> </ul> <p>Other requests might be valid until your user's token expires. This operation doesn't clear the <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html\">managed login</a> session cookie. To clear the session for a user who signed in with managed login or the classic hosted UI, direct their browser session to the <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/logout-endpoint.html\">logout endpoint</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
+    "AssociateManagedLoginBranding":{
+      "name":"AssociateManagedLoginBranding",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AssociateManagedLoginBrandingRequest"},
+      "output":{"shape":"AssociateManagedLoginBrandingResponse"},
+      "errors":[
+        {"shape":"ConcurrentModificationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"NotAuthorizedException"},
+        {"shape":"OperationNotEnabledException"},
+        {"shape":"InternalErrorException"}
+      ],
+      "documentation":"<p>Assigns an Amazon Cognito managed login branding style to an app client. The app client then displays that style in managed login. You can assign one style to multiple app clients and reuse a single style across your user pool.</p> <p>When the app client currently displays another style, this operation moves it to the requested style in one step, so that managed login is never without a style. The style that the app client left remains in your user pool, even when it has no other app clients. You can assign it to app clients again, or delete it.</p> <p>When the app client already displays the requested style, this operation changes nothing and returns the existing assignment.</p> <p>You can assign a style to a maximum of 100 app clients. For more information about quotas, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html\">Quotas in Amazon Cognito</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+    },
     "AssociateSoftwareToken":{
       "name":"AssociateSoftwareToken",
       "http":{
@@ -706,6 +725,25 @@
       "documentation":"<p>Begins setup of time-based one-time password (TOTP) multi-factor authentication (MFA) for a user, with a unique private key that Amazon Cognito generates and returns in the API response. You can authorize an <code>AssociateSoftwareToken</code> request with either the user's access token, or a session string from a challenge response that you received from Amazon Cognito.</p> <note> <p>Amazon Cognito doesn't evaluate Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you can't use IAM credentials to authorize requests, and you can't grant IAM permissions in policies. For more information about authorization models in Amazon Cognito, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a>.</p> </note> <p>Authorize this action with a signed-in user's access token. It must include the scope <code>aws.cognito.signin.user.admin</code>.</p>",
       "authtype":"none",
       "auth":["smithy.api#noAuth"]
+    },
+    "AssociateTerms":{
+      "name":"AssociateTerms",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AssociateTermsRequest"},
+      "output":{"shape":"AssociateTermsResponse"},
+      "errors":[
+        {"shape":"ConcurrentModificationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"NotAuthorizedException"},
+        {"shape":"OperationNotEnabledException"},
+        {"shape":"InternalErrorException"}
+      ],
+      "documentation":"<p>Assigns a set of Amazon Cognito terms documents to an app client. The app client then displays links to those documents in the sign-up page of managed login. You can assign one set of terms documents to multiple app clients and reuse a single set across your user pool.</p> <p>An app client displays one set of terms documents for each <code>TermsName</code>, for example one <code>terms-of-use</code> document and one <code>privacy-policy</code> document. When the app client is already assigned another set with the same <code>TermsName</code>, this operation moves it to the requested set in one step. The set that the app client left remains in your user pool, even when it has no other app clients. You can assign it to app clients again, or delete it.</p> <p>When the <code>TermsName</code> differs, the app client keeps its existing assignment and gains an additional one.</p> <p>When the app client is already assigned the requested terms documents, this operation changes nothing and returns the existing assignment.</p> <p>You can assign a set of terms documents to a maximum of 100 app clients. For more information about quotas, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html\">Quotas in Amazon Cognito</a>.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "CancelPointInTimeRecovery":{
       "name":"CancelPointInTimeRecovery",
@@ -892,7 +930,7 @@
         {"shape":"InternalErrorException"},
         {"shape":"FeatureUnavailableInTierException"}
       ],
-      "documentation":"<p>Creates a Client ID Metadata Document (CIMD) policy for an app client. A CIMD policy lets OAuth clients identify themselves to your user pool with an HTTPS URL as their client ID. Amazon Cognito retrieves the client metadata document from that URL and accepts the client only when the URL matches one of the URL patterns in the policy.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Creates a Client ID Metadata Document (CIMD) policy for an app client. With a CIMD policy, OAuth clients can identify themselves to your user pool with an HTTPS URL as their client ID. Amazon Cognito retrieves the client metadata document from that URL and accepts the client only when the URL matches one of the URL patterns in the policy.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "CreateGroup":{
       "name":"CreateGroup",
@@ -952,7 +990,7 @@
         {"shape":"OperationNotEnabledException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Creates a new set of branding settings for a user pool style and associates it with an app client. This operation is the programmatic option for the creation of a new style in the branding editor.</p> <p>Provides values for UI customization in a <code>Settings</code> JSON object and image files in an <code>Assets</code> array. To send the JSON object <code>Document</code> type parameter in <code>Settings</code>, you might need to update to the most recent version of your Amazon Web Services SDK. To create a new style with default settings, set <code>UseCognitoProvidedValues</code> to <code>true</code> and don't provide values for any other options.</p> <p> This operation has a 2-megabyte request-size limit and include the CSS settings and image assets for your app client. Your branding settings might exceed 2MB in size. Amazon Cognito doesn't require that you pass all parameters in one request and preserves existing style settings that you don't specify. If your request is larger than 2MB, separate it into multiple requests, each with a size smaller than the limit. </p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Creates a new set of branding settings for a user pool style in Amazon Cognito. This operation programmatically creates a new style in the branding editor.</p> <p>To assign the new style to an app client immediately, provide a <code>ClientId</code>. To create a style that you want to assign to app clients later, omit <code>ClientId</code> and then assign the style with .</p> <p>Provides values for UI customization in a <code>Settings</code> JSON object and image files in an <code>Assets</code> array. To send the JSON object <code>Document</code> type parameter in <code>Settings</code>, you might need to update to the most recent version of your Amazon Web Services SDK. To create a new style with default settings, set <code>UseCognitoProvidedValues</code> to <code>true</code> and don't provide values for any other options.</p> <p> This operation has a 2-megabyte request-size limit and include the CSS settings and image assets for your app client. Your branding settings might exceed 2MB in size. Amazon Cognito doesn't require that you pass all parameters in one request and preserves existing style settings that you don't specify. If your request is larger than 2MB, separate it into multiple requests, each with a size smaller than the limit. </p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "CreateResourceServer":{
       "name":"CreateResourceServer",
@@ -992,7 +1030,7 @@
         {"shape":"OperationNotEnabledException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Creates terms documents for the requested app client. When Terms and conditions and Privacy policy documents are configured, the app client displays links to them in the sign-up page of managed login for the app client.</p> <p>You can provide URLs for terms documents in the languages that are supported by <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-localization\">managed login localization</a>. Amazon Cognito directs users to the terms documents for their current language, with fallback to <code>default</code> if no document exists for the language.</p> <p>Each request accepts one type of terms document and a map of language-to-link for that document type. You must provide both types of terms documents in at least one language before Amazon Cognito displays your terms documents. Supply each type in separate requests.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Creates terms documents in an Amazon Cognito user pool. When Terms and conditions and Privacy policy documents are configured, an app client that is assigned them displays links to them in the sign-up page of managed login for the app client.</p> <p>To assign the new terms documents to an app client immediately, provide a <code>ClientId</code>. To create terms documents that you want to assign to app clients later, omit <code>ClientId</code> and then assign them with .</p> <p>You can provide URLs for terms documents in the languages that are supported by <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-localization\">managed login localization</a>. Amazon Cognito directs users to the terms documents for their current language, with fallback to <code>default</code> if no document exists for the language.</p> <p>Each request accepts one type of terms document and a map of language-to-link for that document type. You must provide both types of terms documents in at least one language before Amazon Cognito displays your terms documents. Supply each type in separate requests.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "CreateUserImportJob":{
       "name":"CreateUserImportJob",
@@ -1170,7 +1208,7 @@
         {"shape":"OperationNotEnabledException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Deletes a managed login branding style. When you delete a style, you delete the branding association for an app client. When an app client doesn't have a style assigned, your managed login pages for that app client are nonfunctional until you create a new style or switch the domain branding version.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Deletes a managed login branding style. When you delete a style, you delete the branding association for an app client. When an app client doesn't have a style assigned, your managed login pages for that app client are nonfunctional until you create a new style or switch the domain branding version.</p> <note> <p>You can't delete a style that more than one app client displays. Remove the additional assignments with before you delete the style.</p> </note> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "DeleteResourceServer":{
       "name":"DeleteResourceServer",
@@ -1205,7 +1243,7 @@
         {"shape":"OperationNotEnabledException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Deletes the terms documents with the requested ID from your app client.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Deletes the terms documents with the requested ID from your app client.</p> <note> <p>You can't delete terms documents that more than one app client displays. Remove the additional assignments with before you delete the documents.</p> </note> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "DeleteUser":{
       "name":"DeleteUser",
@@ -1288,7 +1326,7 @@
         {"shape":"OperationNotEnabledException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Deletes a user pool app client. After you delete an app client, users can no longer sign in to the associated application.</p>"
+      "documentation":"<p>Deletes a user pool app client. After you delete an app client, users can no longer sign in to the associated application.</p> <note> <p>Deleting an app client doesn't delete the managed login branding style or the terms documents that the app client displayed. Those resources remain in your user pool, and you can assign them to other app clients or delete them.</p> </note>"
     },
     "DeleteUserPoolClientSecret":{
       "name":"DeleteUserPoolClientSecret",
@@ -1305,7 +1343,7 @@
         {"shape":"LimitExceededException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Deletes a specific client secret from a user pool app client. You cannot delete the last remaining secret for an app client.</p>"
+      "documentation":"<p>Deletes a specific client secret from a user pool app client. You cannot delete the last remaining secret for an app client.</p> <p>When you delete the secret that the app client had when you created it, <code>DescribeUserPoolClient</code> and <code>UpdateUserPoolClient</code> no longer return <code>ClientSecret</code> for the app client.</p>"
     },
     "DeleteUserPoolDomain":{
       "name":"DeleteUserPoolDomain",
@@ -1581,7 +1619,7 @@
         {"shape":"NotAuthorizedException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Given an app client ID, returns configuration information. This operation is useful when you want to inspect an existing app client and programmatically replicate the configuration to another app client. For more information about app clients, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-client-apps.html\">App clients</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Given an app client ID, returns configuration information. This operation is useful when you want to inspect an existing app client and programmatically replicate the configuration to another app client. For more information about app clients, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-client-apps.html\">App clients</a>.</p> <p>The response includes <code>ClientSecret</code> only when Amazon Cognito generated the app client's original secret and you haven't deleted it. The response doesn't include custom secrets that you provided, or secrets that you added with <code>AddUserPoolClientSecret</code>. After you delete the original secret with <code>DeleteUserPoolClientSecret</code>, the response doesn't include <code>ClientSecret</code>. To get the IDs and creation dates of all of an app client's secrets without their values, use <code>ListUserPoolClientSecrets</code>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "DescribeUserPoolDomain":{
       "name":"DescribeUserPoolDomain",
@@ -1599,6 +1637,44 @@
         {"shape":"InternalErrorException"}
       ],
       "documentation":"<p>Given a user pool domain name, returns information about the domain configuration.</p> <note> <p>This operation doesn't return results when you query a prefix domain in a secondary Region. Prefix domains are Region-specific and can only be described in the Region where they were created. To describe a prefix domain for a replica user pool, make the request to the primary Region's endpoint.</p> </note> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+    },
+    "DisassociateManagedLoginBranding":{
+      "name":"DisassociateManagedLoginBranding",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DisassociateManagedLoginBrandingRequest"},
+      "output":{"shape":"DisassociateManagedLoginBrandingResponse"},
+      "errors":[
+        {"shape":"ConcurrentModificationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"NotAuthorizedException"},
+        {"shape":"OperationNotEnabledException"},
+        {"shape":"InternalErrorException"}
+      ],
+      "documentation":"<p>Removes the assignment of a managed login branding style from an app client. The app client then displays the default Amazon Cognito style in managed login.</p> <p>The branding style remains in your user pool, even when the requested app client was its last one. You can assign it to app clients again, or delete it with .</p> <p>When the requested app client doesn't display the requested style, this operation changes nothing and succeeds. When the requested style doesn't exist, this operation returns a <code>ResourceNotFoundException</code> error.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+    },
+    "DisassociateTerms":{
+      "name":"DisassociateTerms",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DisassociateTermsRequest"},
+      "output":{"shape":"DisassociateTermsResponse"},
+      "errors":[
+        {"shape":"ConcurrentModificationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"NotAuthorizedException"},
+        {"shape":"OperationNotEnabledException"},
+        {"shape":"InternalErrorException"}
+      ],
+      "documentation":"<p>Removes the assignment of a set of terms documents from an app client. The sign-up page of managed login for the app client stops displaying links to those documents.</p> <p>The terms documents remain in your user pool, even when the requested app client was their last one. You can assign them to app clients again, or delete them with .</p> <p>When the requested app client isn't assigned the requested terms documents, this operation changes nothing and succeeds. When the requested terms documents don't exist, this operation returns a <code>ResourceNotFoundException</code> error.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "ForgetDevice":{
       "name":"ForgetDevice",
@@ -2174,6 +2250,42 @@
       ],
       "documentation":"<p>Given a user pool ID, returns information about configured identity providers (IdPs). For more information about IdPs, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html\">Third-party IdP sign-in</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
+    "ListManagedLoginBrandingAssociations":{
+      "name":"ListManagedLoginBrandingAssociations",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListManagedLoginBrandingAssociationsRequest"},
+      "output":{"shape":"ListManagedLoginBrandingAssociationsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"NotAuthorizedException"},
+        {"shape":"OperationNotEnabledException"},
+        {"shape":"InternalErrorException"}
+      ],
+      "documentation":"<p>Returns the app clients that display a managed login branding style. Results are paginated. To retrieve additional results, present the pagination token from the response in a new request with the same parameters.</p> <p>A pagination token is bound to the user pool and the branding style that you requested it with. To list the app clients of another style, start a new request without a pagination token.</p> <p>When the requested style doesn't exist in the requested user pool, this operation returns a <code>ResourceNotFoundException</code> error.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+    },
+    "ListManagedLoginBrandings":{
+      "name":"ListManagedLoginBrandings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListManagedLoginBrandingsRequest"},
+      "output":{"shape":"ListManagedLoginBrandingsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"NotAuthorizedException"},
+        {"shape":"OperationNotEnabledException"},
+        {"shape":"InternalErrorException"}
+      ],
+      "documentation":"<p>Returns the managed login branding styles in a user pool, with a summary of each. Results are paginated. To retrieve additional results, present the pagination token from the response in a new request with the same parameters.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+    },
     "ListPointInTimeRecoveries":{
       "name":"ListPointInTimeRecoveries",
       "http":{
@@ -2246,6 +2358,24 @@
         {"shape":"InternalErrorException"}
       ],
       "documentation":"<p>Returns details about all terms documents for the requested user pool.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+    },
+    "ListTermsAssociations":{
+      "name":"ListTermsAssociations",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListTermsAssociationsRequest"},
+      "output":{"shape":"ListTermsAssociationsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"NotAuthorizedException"},
+        {"shape":"OperationNotEnabledException"},
+        {"shape":"InternalErrorException"}
+      ],
+      "documentation":"<p>Returns the app clients that display a set of terms documents. Results are paginated. To retrieve additional results, present the pagination token from the response in a new request with the same parameters.</p> <p>A pagination token is bound to the user pool and the terms documents that you requested it with. To list the app clients of another set of terms documents, start a new request without a pagination token.</p> <p>When the requested terms documents don't exist in the requested user pool, this operation returns a <code>ResourceNotFoundException</code> error.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "ListUserImportJobs":{
       "name":"ListUserImportJobs",
@@ -2906,7 +3036,7 @@
         {"shape":"InternalErrorException"},
         {"shape":"FeatureUnavailableInTierException"}
       ],
-      "documentation":"<p>Changes the cache state of a client metadata document URL for a client ID metadata document (CIMD) policy. Refresh a URL to make Amazon Cognito retrieve the client metadata document again, or invalidate it to remove the cached document.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Changes the cache state of a client metadata document URL for a Client ID Metadata Document (CIMD) policy. Refresh a URL to make Amazon Cognito retrieve the client metadata document again, or invalidate it to remove the cached document.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "UpdateDeviceStatus":{
       "name":"UpdateDeviceStatus",
@@ -3005,7 +3135,7 @@
         {"shape":"ServiceQuotaExceededException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Sets the provisioned limit for a specific API category. The value must be between the default limit and your account-level maximum limit in Service Quotas.</p> <p>Managed login user pools don't support adjustments to the <code>UserAuthentication</code> or <code>UserFederation</code> categories. To increase these limits, submit a Service Quotas increase request.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Sets the provisioned limit for a specific API category. The value must be between the default limit and your account-level maximum limit in Service Quotas.</p> <p>If you use managed login user pools, submit an Amazon Web Services Support case and receive Amazon Cognito approval before you adjust the <code>UserAuthentication</code> or <code>UserFederation</code> categories. Without approval, adjustments succeed but don't apply to managed login.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "UpdateResourceServer":{
       "name":"UpdateResourceServer",
@@ -3043,7 +3173,7 @@
         {"shape":"OperationNotEnabledException"},
         {"shape":"InternalErrorException"}
       ],
-      "documentation":"<p>Modifies existing terms documents for the requested app client. When Terms and conditions and Privacy policy documents are configured, the app client displays links to them in the sign-up page of managed login for the app client.</p> <p>You can provide URLs for terms documents in the languages that are supported by <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-localization\">managed login localization</a>. Amazon Cognito directs users to the terms documents for their current language, with fallback to <code>default</code> if no document exists for the language.</p> <p>Each request accepts one type of terms document and a map of language-to-link for that document type. You must provide both types of terms documents in at least one language before Amazon Cognito displays your terms documents. Supply each type in separate requests.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
+      "documentation":"<p>Modifies existing terms documents for the requested app client. When Terms and conditions and Privacy policy documents are configured, the app client displays links to them in the sign-up page of managed login for the app client.</p> <p>You can provide URLs for terms documents in the languages that are supported by <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-localization\">managed login localization</a>. Amazon Cognito directs users to the terms documents for their current language, with fallback to <code>default</code> if no document exists for the language.</p> <p>Each request accepts one type of terms document and a map of language-to-link for that document type. You must provide both types of terms documents in at least one language before Amazon Cognito displays your terms documents. Supply each type in separate requests.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p> <note> <p>You can't rename terms documents that more than one app client displays. To give an app client terms documents with a different name, assign it another set of documents with . To change where the current documents point, update <code>Links</code>.</p> </note> <note> <p>Amazon Cognito evaluates Identity and Access Management (IAM) policies in requests for this API operation. For this operation, you must use IAM credentials to authorize requests, and you must grant yourself the corresponding IAM permission in a policy.</p> <p class=\"title\"> <b>Learn more</b> </p> <ul> <li> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_aws-signing.html\">Signing Amazon Web Services API Requests</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/user-pools-API-operations.html\">Using the Amazon Cognito user pools API and user pool endpoints</a> </p> </li> </ul> </note>"
     },
     "UpdateUserAttributes":{
       "name":"UpdateUserAttributes",
@@ -4095,6 +4225,13 @@
         }
       }
     },
+    "AdminResetUserPasswordMessageActionType":{
+      "type":"string",
+      "enum":[
+        "SEND",
+        "SUPPRESS"
+      ]
+    },
     "AdminResetUserPasswordRequest":{
       "type":"structure",
       "required":[
@@ -4113,6 +4250,10 @@
         "ClientMetadata":{
           "shape":"ClientMetadataType",
           "documentation":"<p>A map of custom key-value pairs that you can provide as input for any custom workflows that this action triggers. You create custom workflows by assigning Lambda functions to user pool triggers.</p> <p>When Amazon Cognito invokes any of these functions, it passes a JSON payload, which the function receives as input. This payload contains a <code>clientMetadata</code> attribute that provides the data that you assigned to the ClientMetadata parameter in your request. In your function code, you can process the <code>clientMetadata</code> value to enhance your workflow for your specific needs.</p> <p>To review the Lambda trigger types that Amazon Cognito invokes at runtime with API requests, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-working-with-lambda-triggers.html#lambda-triggers-by-event\"> Connecting API actions to Lambda triggers</a> in the <i>Amazon Cognito Developer Guide</i>.</p> <note> <p>When you use the <code>ClientMetadata</code> parameter, note that Amazon Cognito won't do the following:</p> <ul> <li> <p>Store the <code>ClientMetadata</code> value. This data is available only to Lambda triggers that are assigned to a user pool to support custom workflows. If your user pool configuration doesn't include triggers, the <code>ClientMetadata</code> parameter serves no purpose.</p> </li> <li> <p>Validate the <code>ClientMetadata</code> value.</p> </li> <li> <p>Encrypt the <code>ClientMetadata</code> value. Don't send sensitive information in this parameter.</p> </li> </ul> </note>"
+        },
+        "MessageAction":{
+          "shape":"AdminResetUserPasswordMessageActionType",
+          "documentation":"<p>Set to <code>SUPPRESS</code> to suppress sending the password-reset message. Set to <code>SEND</code>, or omit this parameter, to send the user a message with a password-reset code. You can specify only one value.</p>"
         }
       },
       "documentation":"<p>Represents the request to reset a user's password as an administrator.</p>"
@@ -4601,6 +4742,38 @@
       },
       "documentation":"<p>An image file from a managed login branding style in a user pool.</p>"
     },
+    "AssociateManagedLoginBrandingRequest":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "ManagedLoginBrandingId",
+        "ClientId"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the branding style and the app client.</p>"
+        },
+        "ManagedLoginBrandingId":{
+          "shape":"ManagedLoginBrandingIdType",
+          "documentation":"<p>The ID of the branding style that you want the app client to display.</p>"
+        },
+        "ClientId":{
+          "shape":"ClientIdType",
+          "documentation":"<p>The ID of the app client that you want to display the requested branding style. Must be an app client in the requested user pool.</p>"
+        }
+      }
+    },
+    "AssociateManagedLoginBrandingResponse":{
+      "type":"structure",
+      "required":["ManagedLoginBrandingAssociation"],
+      "members":{
+        "ManagedLoginBrandingAssociation":{
+          "shape":"ManagedLoginBrandingAssociationType",
+          "documentation":"<p>The details of the assignment between the branding style and the app client.</p>"
+        }
+      }
+    },
     "AssociateSoftwareTokenRequest":{
       "type":"structure",
       "members":{
@@ -4624,6 +4797,38 @@
         "Session":{
           "shape":"SessionType",
           "documentation":"<p>The session identifier that maintains the state of authentication requests and challenge responses.</p>"
+        }
+      }
+    },
+    "AssociateTermsRequest":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "TermsId",
+        "ClientId"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the terms documents and the app client.</p>"
+        },
+        "TermsId":{
+          "shape":"TermsIdType",
+          "documentation":"<p>The ID of the terms documents that you want the app client to display.</p>"
+        },
+        "ClientId":{
+          "shape":"ClientIdType",
+          "documentation":"<p>The ID of the app client that you want to display the requested terms documents. Must be an app client in the requested user pool.</p>"
+        }
+      }
+    },
+    "AssociateTermsResponse":{
+      "type":"structure",
+      "required":["TermsAssociation"],
+      "members":{
+        "TermsAssociation":{
+          "shape":"TermsAssociationType",
+          "documentation":"<p>The details of the assignment between the terms documents and the app client.</p>"
         }
       }
     },
@@ -4856,15 +5061,15 @@
         },
         "CacheDuration":{
           "shape":"CacheDurationType",
-          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document that it retrieved from a URL that matches the policy.</p>"
+          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document when the document's <code>Cache-Control</code> header doesn't set a <code>max-age</code> between one day and one year. When the header sets a <code>max-age</code> in that range, Amazon Cognito uses the header value instead.</p>"
         },
         "CreationDate":{
           "shape":"DateType",
-          "documentation":"<p>The date and time when the CIMD policy was created.</p>"
+          "documentation":"<p>The date and time when the item was created. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
         },
         "LastModifiedDate":{
           "shape":"DateType",
-          "documentation":"<p>The date and time when the CIMD policy was last modified.</p>"
+          "documentation":"<p>The date and time when the item was modified. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
         }
       },
       "documentation":"<p>A summary of a Client ID Metadata Document (CIMD) policy, returned by .</p>"
@@ -4895,22 +5100,22 @@
         },
         "CacheDuration":{
           "shape":"CacheDurationType",
-          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document that it retrieved from a URL that matches the policy.</p>"
+          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document when the document's <code>Cache-Control</code> header doesn't set a <code>max-age</code> between one day and one year. When the header sets a <code>max-age</code> in that range, Amazon Cognito uses the header value instead.</p>"
         },
         "URLPatterns":{
           "shape":"URLPatternListType",
-          "documentation":"<p>The HTTPS URL patterns that a client ID metadata document URL must match.</p>"
+          "documentation":"<p>The HTTPS URL patterns that a client ID metadata document URL must match. Each pattern contains at most one <code>*</code> wildcard.</p>"
         },
         "CreationDate":{
           "shape":"DateType",
-          "documentation":"<p>The date and time when the CIMD policy was created.</p>"
+          "documentation":"<p>The date and time when the item was created. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
         },
         "LastModifiedDate":{
           "shape":"DateType",
-          "documentation":"<p>The date and time when the CIMD policy was last modified.</p>"
+          "documentation":"<p>The date and time when the item was modified. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
         }
       },
-      "documentation":"<p>The configuration of a Client ID Metadata Document (CIMD) policy.</p>"
+      "documentation":"<p>The configuration of a Client ID Metadata Document (CIMD) policy, including its app client, name, cache duration, and URL patterns.</p>"
     },
     "CSSType":{
       "type":"string",
@@ -5100,11 +5305,11 @@
         },
         "CachedDate":{
           "shape":"DateType",
-          "documentation":"<p>The date and time when Amazon Cognito cached the client metadata document from this URL.</p>"
+          "documentation":"<p>The date and time when Amazon Cognito cached the client metadata document from this URL. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
         },
         "ExpirationDate":{
           "shape":"DateType",
-          "documentation":"<p>The date and time when the cached client metadata document expires.</p>"
+          "documentation":"<p>The date and time when the cached client metadata document expires. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
         }
       },
       "documentation":"<p>A client metadata document URL that Amazon Cognito has received for a Client ID Metadata Document (CIMD) policy, with its cache state.</p>"
@@ -5525,11 +5730,11 @@
         },
         "CacheDuration":{
           "shape":"CacheDurationType",
-          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document that it retrieved from a URL that matches the policy. The value must be between 86,400 seconds (one day) and 31,556,952 seconds (one year).</p>"
+          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document when the document's <code>Cache-Control</code> header doesn't set a <code>max-age</code> between one day and one year. When the header sets a <code>max-age</code> in that range, Amazon Cognito uses the header value instead. The value must be between 86,400 seconds (one day) and 31,556,952 seconds (one year). If you don't set a value, the default is 86,400 seconds.</p>"
         },
         "URLPatterns":{
           "shape":"URLPatternListType",
-          "documentation":"<p>One to five HTTPS URL patterns. Amazon Cognito accepts a client ID metadata document URL only when it matches one of these patterns. Patterns can contain the <code>*</code> wildcard character.</p>"
+          "documentation":"<p>One to five HTTPS URL patterns. Amazon Cognito accepts a client ID metadata document URL only when it matches one of these patterns. Each pattern can contain at most one <code>*</code> wildcard, which must replace a whole domain label or path segment. For example, <code>https://*.example.com/client.json</code> or <code>https://client.example.com/cimd/*</code>.</p>"
         }
       }
     },
@@ -5632,18 +5837,19 @@
     },
     "CreateManagedLoginBrandingRequest":{
       "type":"structure",
-      "required":[
-        "UserPoolId",
-        "ClientId"
-      ],
+      "required":["UserPoolId"],
       "members":{
         "UserPoolId":{
           "shape":"UserPoolIdType",
           "documentation":"<p>The ID of the user pool where you want to create a new branding style.</p>"
         },
         "ClientId":{
-          "shape":"ClientIdType",
-          "documentation":"<p>The app client that you want to create the branding style for. Each style is linked to an app client until you delete it.</p>"
+          "shape":"OptionalClientIdType",
+          "documentation":"<p>The app client that you want to display the new branding style. Must be an app client in the requested user pool.</p> <p>When you omit this parameter, Amazon Cognito creates the style without an app client. Assign it to app clients later with .</p>"
+        },
+        "ManagedLoginBrandingName":{
+          "shape":"ManagedLoginBrandingNameType",
+          "documentation":"<p>A friendly name that identifies the new branding style in responses and in the branding editor. When you reuse a style across app clients, a name tells you what the style is for.</p>"
         },
         "UseCognitoProvidedValues":{
           "shape":"BooleanType",
@@ -5708,7 +5914,6 @@
       "type":"structure",
       "required":[
         "UserPoolId",
-        "ClientId",
         "TermsName",
         "TermsSource",
         "Enforcement"
@@ -5719,8 +5924,8 @@
           "documentation":"<p>The ID of the user pool where you want to create terms documents.</p>"
         },
         "ClientId":{
-          "shape":"ClientIdType",
-          "documentation":"<p>The ID of the app client where you want to create terms documents. Must be an app client in the requested user pool.</p>"
+          "shape":"OptionalClientIdType",
+          "documentation":"<p>The ID of the app client that you want to display the new terms documents. Must be an app client in the requested user pool.</p> <p>When you omit this parameter, Amazon Cognito creates the terms documents without an app client. Assign them to app clients later with .</p>"
         },
         "TermsName":{
           "shape":"TermsNameType",
@@ -5831,7 +6036,7 @@
         },
         "WriteAttributes":{
           "shape":"ClientPermissionListType",
-          "documentation":"<p>The list of user attributes that you want your app client to have write access to. After your user authenticates in your app, their access token authorizes them to set or modify their own attribute value for any attribute in this list.</p> <p>When you don't specify the <code>WriteAttributes</code> for your app client, your app can write the values of the Standard attributes of your user pool. When your user pool has write access to these default attributes, <code>WriteAttributes</code> doesn't return any information. Amazon Cognito only populates <code>WriteAttributes</code> in the API response if you have specified your own custom set of write attributes.</p> <p>If your app client allows users to sign in through an IdP, this array must include all attributes that you have mapped to IdP attributes. Amazon Cognito updates mapped attributes when users sign in to your application through an IdP. If your app client does not have write access to a mapped attribute, Amazon Cognito throws an error when it tries to update the attribute. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-specifying-attribute-mapping.html\">Specifying IdP Attribute Mappings for Your user pool</a>.</p>"
+          "documentation":"<p>The list of user attributes that you want your app client to have write access to. After your user authenticates in your app, their access token authorizes them to set or modify their own attribute value for any attribute in this list.</p> <p>When you don't specify the <code>WriteAttributes</code> for your app client, your app can write the values of all standard and custom attributes of your user pool. When your user pool has write access to these default attributes, <code>WriteAttributes</code> doesn't return any information. Amazon Cognito only populates <code>WriteAttributes</code> in the API response if you have specified your own custom set of write attributes.</p> <p>User attributes are shared by all app clients in a user pool. A value that a user writes through one app client appears in the tokens that every app client issues for that user. If you use an attribute for authorization decisions, for example as a principal tag in an identity pool, remove that attribute from the <code>WriteAttributes</code> of every app client in your user pool. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/attributes-for-access-control.html\">Using attributes for access control</a>.</p> <p>If your app client allows users to sign in through an IdP, this array must include all attributes that you have mapped to IdP attributes. Amazon Cognito updates mapped attributes when users sign in to your application through an IdP. If your app client does not have write access to a mapped attribute, Amazon Cognito throws an error when it tries to update the attribute. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-specifying-attribute-mapping.html\">Specifying IdP Attribute Mappings for Your user pool</a>.</p>"
         },
         "ExplicitAuthFlows":{
           "shape":"ExplicitAuthFlowsListType",
@@ -6931,6 +7136,58 @@
       },
       "documentation":"<p>Information about a user's device that they've registered for device SRP authentication in your application. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-device-tracking.html\">Working with user devices in your user pool</a>.</p>"
     },
+    "DisassociateManagedLoginBrandingRequest":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "ManagedLoginBrandingId",
+        "ClientId"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the branding style and the app client.</p>"
+        },
+        "ManagedLoginBrandingId":{
+          "shape":"ManagedLoginBrandingIdType",
+          "documentation":"<p>The ID of the branding style that you want the app client to stop displaying.</p>"
+        },
+        "ClientId":{
+          "shape":"ClientIdType",
+          "documentation":"<p>The ID of the app client that you want to stop displaying the requested branding style.</p>"
+        }
+      }
+    },
+    "DisassociateManagedLoginBrandingResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "DisassociateTermsRequest":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "TermsId",
+        "ClientId"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the terms documents and the app client.</p>"
+        },
+        "TermsId":{
+          "shape":"TermsIdType",
+          "documentation":"<p>The ID of the terms documents that you want the app client to stop displaying.</p>"
+        },
+        "ClientId":{
+          "shape":"ClientIdType",
+          "documentation":"<p>The ID of the app client that you want to stop displaying the requested terms documents.</p>"
+        }
+      }
+    },
+    "DisassociateTermsResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "Document":{
       "type":"structure",
       "members":{},
@@ -7523,7 +7780,7 @@
         },
         "SubjectToken":{
           "shape":"GetDerivedTokenTokenModelType",
-          "documentation":"<p>The token that you want to exchange for a new token. This is the credential that represents the identity of the party on behalf of whom the request is being made.</p>"
+          "documentation":"<p>The token that you want to exchange for a new token. This is the credential that represents the identity of the party on behalf of whom the request is being made. If you use a Amazon Cognito token, use one that belongs to the user pool of the app client that you use to make the request.</p>"
         },
         "SubjectTokenType":{
           "shape":"TokenTypeIdentifierType",
@@ -7535,7 +7792,7 @@
         },
         "ActorToken":{
           "shape":"GetDerivedTokenTokenModelType",
-          "documentation":"<p>A token that identifies the intermediary service that is exchanging the token on behalf of the user. When you provide an <code>ActorToken</code>, the token that Amazon Cognito issues carries an <code>act</code> claim that identifies the intermediary, so that downstream services can distinguish a user acting directly from an intermediary acting on the user's behalf.</p>"
+          "documentation":"<p>A token that identifies the intermediary service that is exchanging the token on behalf of the user. When you provide an <code>ActorToken</code>, the token that Amazon Cognito issues carries an <code>act</code> claim that identifies the intermediary, so that downstream services can distinguish a user acting directly from an intermediary acting on the user's behalf. This token is subject to the same user pool restriction as <code>SubjectToken</code>.</p>"
         },
         "ActorTokenType":{
           "shape":"TokenTypeIdentifierType",
@@ -8520,7 +8777,7 @@
         },
         "Attributes":{
           "shape":"StringToStringMapType",
-          "documentation":"<p>The attributes that identify the specific limit. For API rate limits, specify the <code>Category</code> key with a value like <code>UserAuthentication</code> or <code>UserCreation</code>.</p>"
+          "documentation":"<p>The attributes that identify the specific limit. For API rate limits, specify the <code>Category</code> key with a value like <code>UserAuthentication</code>, <code>UserFederation</code>, or <code>UserCreation</code>.</p>"
         }
       },
       "documentation":"<p>The class and attributes that identify a specific limit at the account level.</p>"
@@ -8739,6 +8996,82 @@
         }
       }
     },
+    "ListManagedLoginBrandingAssociationsRequest":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "ManagedLoginBrandingId"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the branding style.</p>"
+        },
+        "ManagedLoginBrandingId":{
+          "shape":"ManagedLoginBrandingIdType",
+          "documentation":"<p>The ID of the branding style whose app clients you want to list.</p>"
+        },
+        "MaxResults":{
+          "shape":"ListMaxResultsType",
+          "documentation":"<p>The maximum number of app clients that you want Amazon Cognito to return in the response. When you don't provide a value, Amazon Cognito returns up to 60 app clients.</p>"
+        },
+        "NextToken":{
+          "shape":"StringType",
+          "documentation":"<p>This API operation returns a limited number of results. The pagination token is an identifier that you can present in an additional API request with the same parameters. When you include the pagination token, Amazon Cognito returns the next set of items after the current list. Subsequent requests return a new pagination token. By use of this token, you can paginate through the full list of items.</p>"
+        }
+      }
+    },
+    "ListManagedLoginBrandingAssociationsResponse":{
+      "type":"structure",
+      "required":["ManagedLoginBrandingAssociations"],
+      "members":{
+        "ManagedLoginBrandingAssociations":{
+          "shape":"ManagedLoginBrandingAssociationListType",
+          "documentation":"<p>The assignments between the requested branding style and the app clients that display it.</p>"
+        },
+        "NextToken":{
+          "shape":"StringType",
+          "documentation":"<p>The identifier that Amazon Cognito returned with the previous request to this operation. When you include a pagination token in your request, Amazon Cognito returns the next set of items in the list. By use of this token, you can paginate through the full list of items.</p>"
+        }
+      }
+    },
+    "ListManagedLoginBrandingsRequest":{
+      "type":"structure",
+      "required":["UserPoolId"],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool where you want to list branding styles.</p>"
+        },
+        "MaxResults":{
+          "shape":"ListMaxResultsType",
+          "documentation":"<p>The maximum number of branding styles that you want Amazon Cognito to return in the response. When you don't provide a value, Amazon Cognito returns up to 60 branding styles.</p>"
+        },
+        "NextToken":{
+          "shape":"StringType",
+          "documentation":"<p>This API operation returns a limited number of results. The pagination token is an identifier that you can present in an additional API request with the same parameters. When you include the pagination token, Amazon Cognito returns the next set of items after the current list. Subsequent requests return a new pagination token. By use of this token, you can paginate through the full list of items.</p>"
+        }
+      }
+    },
+    "ListManagedLoginBrandingsResponse":{
+      "type":"structure",
+      "required":["ManagedLoginBrandings"],
+      "members":{
+        "ManagedLoginBrandings":{
+          "shape":"ManagedLoginBrandingsDescriptionListType",
+          "documentation":"<p>A summary of each branding style in the requested user pool. Includes the unique identifier for later changes to a style.</p>"
+        },
+        "NextToken":{
+          "shape":"StringType",
+          "documentation":"<p>The identifier that Amazon Cognito returned with the previous request to this operation. When you include a pagination token in your request, Amazon Cognito returns the next set of items in the list. By use of this token, you can paginate through the full list of items.</p>"
+        }
+      }
+    },
+    "ListMaxResultsType":{
+      "type":"integer",
+      "max":60,
+      "min":1
+    },
     "ListOfStringTypes":{
       "type":"list",
       "member":{"shape":"StringType"}
@@ -8832,6 +9165,45 @@
         "Tags":{
           "shape":"UserPoolTagsType",
           "documentation":"<p>The tags that are assigned to the user pool.</p>"
+        }
+      }
+    },
+    "ListTermsAssociationsRequest":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "TermsId"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the terms documents.</p>"
+        },
+        "TermsId":{
+          "shape":"TermsIdType",
+          "documentation":"<p>The ID of the terms documents whose app clients you want to list.</p>"
+        },
+        "MaxResults":{
+          "shape":"ListMaxResultsType",
+          "documentation":"<p>The maximum number of app clients that you want Amazon Cognito to return in the response. When you don't provide a value, Amazon Cognito returns up to 60 app clients.</p>"
+        },
+        "NextToken":{
+          "shape":"StringType",
+          "documentation":"<p>This API operation returns a limited number of results. The pagination token is an identifier that you can present in an additional API request with the same parameters. When you include the pagination token, Amazon Cognito returns the next set of items after the current list. Subsequent requests return a new pagination token. By use of this token, you can paginate through the full list of items.</p>"
+        }
+      }
+    },
+    "ListTermsAssociationsResponse":{
+      "type":"structure",
+      "required":["TermsAssociations"],
+      "members":{
+        "TermsAssociations":{
+          "shape":"TermsAssociationListType",
+          "documentation":"<p>The assignments between the requested terms documents and the app clients that display them.</p>"
+        },
+        "NextToken":{
+          "shape":"StringType",
+          "documentation":"<p>The identifier that Amazon Cognito returned with the previous request to this operation. When you include a pagination token in your request, Amazon Cognito returns the next set of items in the list. By use of this token, you can paginate through the full list of items.</p>"
         }
       }
     },
@@ -9272,6 +9644,40 @@
       },
       "documentation":"<p> <i>This data type is no longer supported.</i> Applies only to SMS multi-factor authentication (MFA) configurations. Does not apply to time-based one-time password (TOTP) software token MFA configurations.</p>"
     },
+    "ManagedLoginBrandingAssociationListType":{
+      "type":"list",
+      "member":{"shape":"ManagedLoginBrandingAssociationType"},
+      "max":60,
+      "min":0
+    },
+    "ManagedLoginBrandingAssociationType":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "ManagedLoginBrandingId",
+        "ClientId",
+        "CreationDate"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the branding style and the app client.</p>"
+        },
+        "ManagedLoginBrandingId":{
+          "shape":"ManagedLoginBrandingIdType",
+          "documentation":"<p>The ID of the branding style that the app client displays.</p>"
+        },
+        "ClientId":{
+          "shape":"ClientIdType",
+          "documentation":"<p>The ID of the app client that displays the branding style.</p>"
+        },
+        "CreationDate":{
+          "shape":"DateType",
+          "documentation":"<p>The date and time when the app client was assigned the branding style. When you move an app client from one style to another, this is the date and time of the move. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601.</p>"
+        }
+      },
+      "documentation":"<p>The assignment between a managed login branding style and a user pool app client. The app client displays the style that it's assigned.</p>"
+    },
     "ManagedLoginBrandingExistsException":{
       "type":"structure",
       "members":{
@@ -9284,12 +9690,22 @@
       "type":"string",
       "pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[4][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
     },
+    "ManagedLoginBrandingNameType":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[\\w\\s+=,.@-]+"
+    },
     "ManagedLoginBrandingType":{
       "type":"structure",
       "members":{
         "ManagedLoginBrandingId":{
           "shape":"ManagedLoginBrandingIdType",
           "documentation":"<p>The ID of the managed login branding style.</p>"
+        },
+        "ManagedLoginBrandingName":{
+          "shape":"ManagedLoginBrandingNameType",
+          "documentation":"<p>The friendly name of the branding style. Amazon Cognito returns this name in responses and displays it in the branding editor.</p>"
         },
         "UserPoolId":{
           "shape":"UserPoolIdType",
@@ -9316,7 +9732,41 @@
           "documentation":"<p>The date and time when the item was modified. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
         }
       },
-      "documentation":"<p>A managed login branding style that's assigned to a user pool app client.</p>"
+      "documentation":"<p>A managed login branding style in a user pool. You can assign a style to multiple app clients, and a style can have no app clients.</p>"
+    },
+    "ManagedLoginBrandingsDescriptionListType":{
+      "type":"list",
+      "member":{"shape":"ManagedLoginBrandingsDescriptionType"}
+    },
+    "ManagedLoginBrandingsDescriptionType":{
+      "type":"structure",
+      "members":{
+        "ManagedLoginBrandingId":{
+          "shape":"ManagedLoginBrandingIdType",
+          "documentation":"<p>The ID of the branding style.</p>"
+        },
+        "ManagedLoginBrandingName":{
+          "shape":"ManagedLoginBrandingNameType",
+          "documentation":"<p>The friendly name of the branding style.</p>"
+        },
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the branding style.</p>"
+        },
+        "UseCognitoProvidedValues":{
+          "shape":"BooleanType",
+          "documentation":"<p>Specifies whether the style applies the default branding style options that are managed by Amazon Cognito.</p>"
+        },
+        "CreationDate":{
+          "shape":"DateType",
+          "documentation":"<p>The date and time when the item was created. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
+        },
+        "LastModifiedDate":{
+          "shape":"DateType",
+          "documentation":"<p>The date and time when the item was modified. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601 or a Java <code>Date</code> object.</p>"
+        }
+      },
+      "documentation":"<p>A summary of a managed login branding style. Doesn't include the style's settings and assets.</p>"
     },
     "MaxSessionsPerUserType":{
       "type":"integer",
@@ -9478,6 +9928,12 @@
       "max":2048,
       "min":0,
       "pattern":"(arn:[\\w+=/,.@-]+:[\\w+=/,.@-]+:([\\w+=/,.@-]*)?:[0-9]+:[\\w+=/,.@-]+(:[\\w+=/,.@-]+)?(:[\\w+=/,.@-]+)?)?"
+    },
+    "OptionalClientIdType":{
+      "type":"string",
+      "max":128,
+      "min":0,
+      "pattern":"[\\w+-]*"
     },
     "PaginationKey":{
       "type":"string",
@@ -11128,6 +11584,40 @@
       "max":365,
       "min":0
     },
+    "TermsAssociationListType":{
+      "type":"list",
+      "member":{"shape":"TermsAssociationType"},
+      "max":60,
+      "min":0
+    },
+    "TermsAssociationType":{
+      "type":"structure",
+      "required":[
+        "UserPoolId",
+        "TermsId",
+        "ClientId",
+        "CreationDate"
+      ],
+      "members":{
+        "UserPoolId":{
+          "shape":"UserPoolIdType",
+          "documentation":"<p>The ID of the user pool that contains the terms documents and the app client.</p>"
+        },
+        "TermsId":{
+          "shape":"TermsIdType",
+          "documentation":"<p>The ID of the terms documents that the app client displays.</p>"
+        },
+        "ClientId":{
+          "shape":"ClientIdType",
+          "documentation":"<p>The ID of the app client that displays the terms documents.</p>"
+        },
+        "CreationDate":{
+          "shape":"DateType",
+          "documentation":"<p>The date and time when the app client was assigned the terms documents. When you move an app client from one set of terms documents to another with the same <code>TermsName</code>, this is the date and time of the move. Amazon Cognito returns this timestamp in UNIX epoch time format. Your SDK might render the output in a human-readable format like ISO 8601.</p>"
+        }
+      },
+      "documentation":"<p>The assignment between a set of terms documents and a user pool app client. The sign-up page of managed login for the app client displays links to the documents that it's assigned. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html#managed-login-terms-documents\">Terms documents</a>.</p>"
+    },
     "TermsDescriptionListType":{
       "type":"list",
       "member":{"shape":"TermsDescriptionType"}
@@ -11194,7 +11684,6 @@
       "required":[
         "TermsId",
         "UserPoolId",
-        "ClientId",
         "TermsName",
         "TermsSource",
         "Enforcement",
@@ -11212,8 +11701,8 @@
           "documentation":"<p>The ID of the user pool that contains the terms documents.</p>"
         },
         "ClientId":{
-          "shape":"ClientIdType",
-          "documentation":"<p>The ID of the app client that the terms documents are assigned to.</p>"
+          "shape":"OptionalClientIdType",
+          "documentation":"<p>The ID of the app client that displays the terms documents. When the terms documents have no app client, Amazon Cognito returns an empty string.</p>"
         },
         "TermsName":{
           "shape":"TermsNameType",
@@ -11492,15 +11981,15 @@
         },
         "PolicyName":{
           "shape":"CIMDPolicyNameType",
-          "documentation":"<p>A friendly name for the CIMD policy.</p>"
+          "documentation":"<p>A friendly name for the CIMD policy. If you don't set a value, Amazon Cognito keeps the current name.</p>"
         },
         "CacheDuration":{
           "shape":"CacheDurationType",
-          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document that it retrieved from a URL that matches the policy. The value must be between 86,400 seconds (one day) and 31,556,952 seconds (one year).</p>"
+          "documentation":"<p>The length of time, in seconds, that Amazon Cognito caches a client metadata document when the document's <code>Cache-Control</code> header doesn't set a <code>max-age</code> between one day and one year. When the header sets a <code>max-age</code> in that range, Amazon Cognito uses the header value instead. The value must be between 86,400 seconds (one day) and 31,556,952 seconds (one year). If you don't set a value, Amazon Cognito keeps the current cache duration.</p>"
         },
         "URLPatterns":{
           "shape":"URLPatternListType",
-          "documentation":"<p>One to five HTTPS URL patterns. Amazon Cognito accepts a client ID metadata document URL only when it matches one of these patterns. Patterns can contain the <code>*</code> wildcard character.</p>"
+          "documentation":"<p>One to five HTTPS URL patterns. Amazon Cognito accepts a client ID metadata document URL only when it matches one of these patterns. Each pattern can contain at most one <code>*</code> wildcard, which must replace a whole domain label or path segment. For example, <code>https://*.example.com/client.json</code> or <code>https://client.example.com/cimd/*</code>.</p>"
         }
       }
     },
@@ -11537,7 +12026,7 @@
         },
         "Action":{
           "shape":"CIMDCacheActionType",
-          "documentation":"<p>The action to take on the cached client metadata document. <code>REFRESH</code> retrieves the document from the URL again. <code>INVALIDATE</code> removes the cached document.</p>"
+          "documentation":"<p>The action to take on the cached client metadata document. Valid values are as follows:</p> <ul> <li> <p> <code>REFRESH</code>: Retrieve the document from the URL again.</p> </li> <li> <p> <code>INVALIDATE</code>: Remove the cached document.</p> </li> </ul>"
         }
       }
     },
@@ -11664,6 +12153,10 @@
           "shape":"ManagedLoginBrandingIdType",
           "documentation":"<p>The ID of the managed login branding style that you want to update.</p>"
         },
+        "ManagedLoginBrandingName":{
+          "shape":"ManagedLoginBrandingNameType",
+          "documentation":"<p>The new friendly name that you want to apply to the requested branding style. Amazon Cognito returns this name in responses and displays it in the branding editor.</p>"
+        },
         "UseCognitoProvidedValues":{
           "shape":"BooleanType",
           "documentation":"<p>When <code>true</code>, applies the default branding style options. This option reverts to default style options that are managed by Amazon Cognito. You can modify them later in the branding editor.</p> <p>When you specify <code>true</code> for this option, you must also omit values for <code>Settings</code> and <code>Assets</code> in the request.</p>"
@@ -11774,7 +12267,7 @@
         },
         "TermsName":{
           "shape":"TermsNameType",
-          "documentation":"<p>The new name that you want to apply to the requested terms documents.</p>"
+          "documentation":"<p>The new name that you want to apply to the requested terms documents. You can't rename terms documents that more than one app client displays.</p>"
         },
         "TermsSource":{
           "shape":"TermsSourceType",
@@ -11872,7 +12365,7 @@
         },
         "WriteAttributes":{
           "shape":"ClientPermissionListType",
-          "documentation":"<p>The list of user attributes that you want your app client to have write access to. After your user authenticates in your app, their access token authorizes them to set or modify their own attribute value for any attribute in this list.</p> <p>When you don't specify the <code>WriteAttributes</code> for your app client, your app can write the values of the Standard attributes of your user pool. When your user pool has write access to these default attributes, <code>WriteAttributes</code> doesn't return any information. Amazon Cognito only populates <code>WriteAttributes</code> in the API response if you have specified your own custom set of write attributes.</p> <p>If your app client allows users to sign in through an IdP, this array must include all attributes that you have mapped to IdP attributes. Amazon Cognito updates mapped attributes when users sign in to your application through an IdP. If your app client does not have write access to a mapped attribute, Amazon Cognito throws an error when it tries to update the attribute. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-specifying-attribute-mapping.html\">Specifying IdP Attribute Mappings for Your user pool</a>.</p>"
+          "documentation":"<p>The list of user attributes that you want your app client to have write access to. After your user authenticates in your app, their access token authorizes them to set or modify their own attribute value for any attribute in this list.</p> <p>When you don't specify the <code>WriteAttributes</code> for your app client, your app can write the values of all standard and custom attributes of your user pool. When your user pool has write access to these default attributes, <code>WriteAttributes</code> doesn't return any information. Amazon Cognito only populates <code>WriteAttributes</code> in the API response if you have specified your own custom set of write attributes.</p> <p>User attributes are shared by all app clients in a user pool. A value that a user writes through one app client appears in the tokens that every app client issues for that user. If you use an attribute for authorization decisions, for example as a principal tag in an identity pool, remove that attribute from the <code>WriteAttributes</code> of every app client in your user pool. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/attributes-for-access-control.html\">Using attributes for access control</a>.</p> <p>If your app client allows users to sign in through an IdP, this array must include all attributes that you have mapped to IdP attributes. Amazon Cognito updates mapped attributes when users sign in to your application through an IdP. If your app client does not have write access to a mapped attribute, Amazon Cognito throws an error when it tries to update the attribute. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-specifying-attribute-mapping.html\">Specifying IdP Attribute Mappings for Your user pool</a>.</p>"
         },
         "ExplicitAuthFlows":{
           "shape":"ExplicitAuthFlowsListType",
@@ -12370,7 +12863,7 @@
         },
         "ClientSecret":{
           "shape":"ClientSecretType",
-          "documentation":"<p>The app client secret.</p>"
+          "documentation":"<p>The app client secret. Amazon Cognito returns this value only for the secret that it generated when you created the app client, and only until you delete that secret. Amazon Cognito doesn't return this value in the following cases:</p> <ul> <li> <p>You provided a custom <code>ClientSecret</code> when you created the app client.</p> </li> <li> <p>You deleted the app client's original secret with <code>DeleteUserPoolClientSecret</code>.</p> </li> <li> <p>Amazon Cognito manages the app client's secret in Amazon Web Services Secrets Manager. Amazon Cognito returns <code>ClientSecretArn</code> instead.</p> </li> </ul> <p>Amazon Cognito never returns a secret that you added with <code>AddUserPoolClientSecret</code> in this field. When an app client has two active secrets, this field contains the original secret.</p>"
         },
         "ClientSecretArn":{
           "shape":"ClientSecretArnType",
@@ -12406,7 +12899,7 @@
         },
         "WriteAttributes":{
           "shape":"ClientPermissionListType",
-          "documentation":"<p>The list of user attributes that you want your app client to have write access to. After your user authenticates in your app, their access token authorizes them to set or modify their own attribute value for any attribute in this list.</p> <p>When you don't specify the <code>WriteAttributes</code> for your app client, your app can write the values of the Standard attributes of your user pool. When your user pool has write access to these default attributes, <code>WriteAttributes</code> doesn't return any information. Amazon Cognito only populates <code>WriteAttributes</code> in the API response if you have specified your own custom set of write attributes.</p> <p>If your app client allows users to sign in through an IdP, this array must include all attributes that you have mapped to IdP attributes. Amazon Cognito updates mapped attributes when users sign in to your application through an IdP. If your app client does not have write access to a mapped attribute, Amazon Cognito throws an error when it tries to update the attribute. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-specifying-attribute-mapping.html\">Specifying IdP Attribute Mappings for Your user pool</a>.</p>"
+          "documentation":"<p>The list of user attributes that you want your app client to have write access to. After your user authenticates in your app, their access token authorizes them to set or modify their own attribute value for any attribute in this list.</p> <p>When you don't specify the <code>WriteAttributes</code> for your app client, your app can write the values of all standard and custom attributes of your user pool. When your user pool has write access to these default attributes, <code>WriteAttributes</code> doesn't return any information. Amazon Cognito only populates <code>WriteAttributes</code> in the API response if you have specified your own custom set of write attributes.</p> <p>User attributes are shared by all app clients in a user pool. A value that a user writes through one app client appears in the tokens that every app client issues for that user. If you use an attribute for authorization decisions, for example as a principal tag in an identity pool, remove that attribute from the <code>WriteAttributes</code> of every app client in your user pool. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/attributes-for-access-control.html\">Using attributes for access control</a>.</p> <p>If your app client allows users to sign in through an IdP, this array must include all attributes that you have mapped to IdP attributes. Amazon Cognito updates mapped attributes when users sign in to your application through an IdP. If your app client does not have write access to a mapped attribute, Amazon Cognito throws an error when it tries to update the attribute. For more information, see <a href=\"https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-specifying-attribute-mapping.html\">Specifying IdP Attribute Mappings for Your user pool</a>.</p>"
         },
         "ExplicitAuthFlows":{
           "shape":"ExplicitAuthFlowsListType",

@@ -315,7 +315,7 @@
         {"shape":"UnauthenticatedException"},
         {"shape":"RegionSetupInProgressException"}
       ],
-      "documentation":"<p>Creates a deployment for your Amazon Lightsail container service.</p> <p>A deployment specifies the containers that will be launched on the container service and their settings, such as the ports to open, the environment variables to apply, and the launch command to run. It also specifies the container that will serve as the public endpoint of the deployment and its settings, such as the HTTP or HTTPS port to use, and the health check configuration.</p> <p>You can deploy containers to your container service using container images from a public registry such as Amazon ECR Public, or from your local machine. For more information, see <a href=\"https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-creating-container-images\">Creating container images for your Amazon Lightsail container services</a> in the <i>Amazon Lightsail Developer Guide</i>.</p>"
+      "documentation":"<p>Creates a deployment for your Amazon Lightsail container service.</p> <p>A deployment specifies the containers that will be launched on the container service and their settings, such as the ports to open, the environment variables to apply, and the launch command to run. It also specifies the container that will serve as the public endpoint of the deployment and its settings, such as the HTTP or HTTPS port to use, and the health check configuration.</p> <p>You can deploy containers to your container service using container images from a public registry such as Amazon ECR Public, or from your local machine. For more information, see <a href=\"https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-creating-container-images\">Creating container images for your Amazon Lightsail container services</a> in the <i>Amazon Lightsail Developer Guide</i>.</p> <important> <p>Amazon Lightsail container services run on the <code>x86_64</code> architecture. The container images you deploy must be built for the <code>linux/amd64</code> platform. This matters most if you build on an <code>arm64</code> machine, such as a Mac with Apple silicon or a Graviton instance. Add the <code>--platform linux/amd64</code> option to your <code>docker build</code> command. Containers built for another platform fail to start, and the deployment fails.</p> </important>"
     },
     "CreateContainerServiceRegistryLogin":{
       "name":"CreateContainerServiceRegistryLogin",
@@ -2713,7 +2713,7 @@
         {"shape":"UnauthenticatedException"},
         {"shape":"RegionSetupInProgressException"}
       ],
-      "documentation":"<p>Registers a container image to your Amazon Lightsail container service.</p> <note> <p>This action is not required if you install and use the Lightsail Control (lightsailctl) plugin to push container images to your Lightsail container service. For more information, see <a href=\"https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-pushing-container-images\">Pushing and managing container images on your Amazon Lightsail container services</a> in the <i>Amazon Lightsail Developer Guide</i>.</p> </note>"
+      "documentation":"<p>Registers a container image to your Amazon Lightsail container service.</p> <note> <p>This action is not required if you install and use the Lightsail Control (lightsailctl) plugin to push container images to your Lightsail container service. For more information, see <a href=\"https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-pushing-container-images\">Pushing and managing container images on your Amazon Lightsail container services</a> in the <i>Amazon Lightsail Developer Guide</i>.</p> </note> <important> <p>Amazon Lightsail container services run on the <code>x86_64</code> architecture. You must build a <code>linux/amd64</code> image. This matters most if you build on an <code>arm64</code> machine, such as a Mac with Apple silicon or a Graviton instance. Add the <code>--platform linux/amd64</code> option to your <code>docker build</code> command. Containers built for another platform fail to start, and the deployment fails.</p> </important>"
     },
     "ReleaseStaticIp":{
       "name":"ReleaseStaticIp",
@@ -4609,7 +4609,7 @@
       "members":{
         "image":{
           "shape":"string",
-          "documentation":"<p>The name of the image used for the container.</p> <p>Container images sourced from your Lightsail container service, that are registered and stored on your service, start with a colon (<code>:</code>). For example, if your container service name is <code>container-service-1</code>, the container image label is <code>mystaticsite</code>, and you want to use the third (<code>3</code>) version of the registered container image, then you should specify <code>:container-service-1.mystaticsite.3</code>. To use the latest version of a container image, specify <code>latest</code> instead of a version number (for example, <code>:container-service-1.mystaticsite.latest</code>). Lightsail will automatically use the highest numbered version of the registered container image.</p> <p>Container images sourced from a public registry like Docker Hub don't start with a colon. For example, <code>nginx:latest</code> or <code>nginx</code>.</p>"
+          "documentation":"<p>The name of the image used for the container.</p> <p>Container images sourced from your Lightsail container service, that are registered and stored on your service, start with a colon (<code>:</code>). For example, if your container service name is <code>container-service-1</code>, the container image label is <code>mystaticsite</code>, and you want to use the third (<code>3</code>) version of the registered container image, then you should specify <code>:container-service-1.mystaticsite.3</code>. To use the latest version of a container image, specify <code>latest</code> instead of a version number (for example, <code>:container-service-1.mystaticsite.latest</code>). Lightsail will automatically use the highest numbered version of the registered container image.</p> <p>Container images sourced from a public registry like Docker Hub don't start with a colon. For example, <code>nginx:latest</code> or <code>nginx</code>.</p> <important> <p>The container image must be built for the <code>linux/amd64</code> platform, because Amazon Lightsail container services run on the <code>x86_64</code> architecture. An image built for another platform fails to start, and the deployment fails.</p> </important>"
         },
         "command":{
           "shape":"StringList",
@@ -6915,6 +6915,10 @@
         "isFromAutoSnapshot":{
           "shape":"boolean",
           "documentation":"<p>A Boolean value indicating whether the snapshot was created from an automatic snapshot.</p>"
+        },
+        "fullSnapshotSizeInBytes":{
+          "shape":"long",
+          "documentation":"<p>The full size of the disk snapshot, in bytes. This is the total amount of data stored for the snapshot, including the data that it references from earlier snapshots of the same disk.</p> <important> <p>This is <b>not</b> the incremental size of the snapshot. This is the full snapshot size and represents the size of all the blocks that were written to the source volume at the time the snapshot was created.</p> </important> <p>This value is not returned while the snapshot is being created.</p>"
         }
       },
       "documentation":"<p>Describes a block storage disk snapshot.</p>"
@@ -9856,6 +9860,10 @@
         "sizeInGb":{
           "shape":"integer",
           "documentation":"<p>The size in GB of the SSD.</p>"
+        },
+        "fullSnapshotSizeInBytes":{
+          "shape":"long",
+          "documentation":"<p>The full size of the instance snapshot, in bytes. This is the sum of the full snapshot sizes of the instance's system disk and any attached disks included in the snapshot. Each full snapshot size includes the data that the snapshot references from earlier snapshots of the same disk.</p> <important> <p>This is <b>not</b> the incremental size of the snapshot. This is the full snapshot size and represents the size of all the blocks that were written to the source volume at the time the snapshot was created.</p> </important> <p>This value is not returned while the snapshot is being created.</p>"
         }
       },
       "documentation":"<p>Describes an instance snapshot.</p>"

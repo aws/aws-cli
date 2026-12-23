@@ -22,6 +22,7 @@ from botocore.endpoint_provider import (
     EndpointProvider,
     EndpointRule,
     ErrorRule,
+    ParameterDefinition,
     RuleCreator,
     RuleSet,
     RuleSetEndpoint,
@@ -317,6 +318,15 @@ def test_parameter_wrong_type_raises(endpoint_provider):
     with pytest.raises(EndpointResolutionError) as exc_info:
         param.validate_input(1)
     assert "Value (Region) is the wrong type" in str(exc_info.value)
+
+
+def test_missing_required_parameter_raises():
+    param = ParameterDefinition("Bucket", "string", required=True)
+    with pytest.raises(EndpointResolutionError) as exc_info:
+        param.process_input(None)
+    assert "Cannot find value for required parameter Bucket" in str(
+        exc_info.value
+    )
 
 
 def test_deprecated_parameter_logs(endpoint_provider, caplog):

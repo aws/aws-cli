@@ -2,6 +2,20 @@
 CHANGELOG
 =========
 
+2.44.8
+======
+
+* api-change:``lightsail``: This release adds the fullSnapshotSizeInBytes field to the GetDiskSnapshot, GetDiskSnapshots, GetInstanceSnapshot, and GetInstanceSnapshots API responses, which reports the full stored size of a snapshot in bytes.
+* api-change:``medialive``: This release adds the AribDynamicAudioTrack setting to AWS Elemental MediaLive audio descriptions, which updates input audio channel selection and AAC settings dynamically based on the audio mode signaled in ARIB STD-B39 VANC.
+* api-change:``resiliencehubv2``: AWS Resilience Hub adds attributed resources to ListDependencies, the busiest resources whose DNS queries are attributed to each dependency, with the number of attributed resources per dependency and per data point.
+* bugfix:autocomplete: Tab completion and auto-prompt no longer suggest resource names that would need quoting, such as names with spaces, quotes or non-ASCII characters. These names can still be typed.
+* api-change:``mediatailor``: Add DASH tag processor function
+* api-change:``cognito-idp``: This release adds APIs that associate managed login branding and terms with multiple user pool clients and a MessageAction parameter on AdminResetUserPassword that lets administrators suppress the password-reset message so users receive a reset code only when they start password recovery themselves.
+* api-change:``connectcampaignsv2``: Amazon Connect Campaigns SDK update for task campaigns
+* api-change:``ec2``: Adds new instance types to the InstanceType enum. T9g are burstable general-purpose instances. I9g and I9ge are storage-optimized and X9g and X9gd are memory-optimized. G7, Trn3, and P7 are accelerated computing instances. All are built on the AWS Nitro System.
+* api-change:``sagemaker``: Amazon SageMaker Batch Transform now supports G7 instances, powered by NVIDIA RTX PRO 4500 Blackwell Server Edition GPUs. They deliver highly cost-effective and powerful performance for generative AI inference.
+
+
 2.44.7
 ======
 

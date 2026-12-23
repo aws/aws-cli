@@ -169,6 +169,11 @@ def _get_windows_reparse_tag(path):
     return os.lstat(path).st_reparse_tag
 
 
+def _makedirs(path):
+    """Create ``path`` and its missing parents, if it does not exist."""
+    os.makedirs(path, exist_ok=True)
+
+
 def _create_windows_directory(path, sddl):
     """Create the directory ``path`` with the descriptor in ``sddl``.
 
@@ -464,7 +469,7 @@ class Windows(System):
         """
         parent = ntpath.dirname(self.CONFIG_DIR)
         try:
-            os.makedirs(parent, exist_ok=True)
+            _makedirs(parent)
             self._validate_config_dir(parent)
             if _create_windows_directory(
                 self.CONFIG_DIR, _WINDOWS_CONFIG_DIR_SDDL

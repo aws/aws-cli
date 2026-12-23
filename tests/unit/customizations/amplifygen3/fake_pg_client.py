@@ -10,8 +10,13 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-"""A stand-in Postgres client the db edges really exec, for argv and stdin
-tests.
+"""Stand-in Postgres clients the db edges really exec, for argv, stdin and
+output tests.
+
+:func:`write_fake_output_client` prints fixed bytes, for tests of how the
+edges read a client's output: only a real process shows what decoding its
+output does to them. The rest of this docstring is about
+:func:`write_fake_pg_client`.
 
 The kernel caps one argv string (Linux ``MAX_ARG_STRLEN``, 128 KiB), so only
 a real ``exec`` shows whether SQL rides argv; a mocked ``subprocess.run``
@@ -80,13 +85,53 @@ def write_fake_pg_client(
     directory, name='psql', drops_stdin=False, forwards_stdin=False
 ):
     """Write the stand-in client into ``directory``; return its path."""
+    return _write_client(
+        directory,
+        name,
+        _CLIENT.format(drops_stdin=drops_stdin, forwards_stdin=forwards_stdin),
+    )
+
+
+_OUTPUT_CLIENT = '''\
+import sys
+OUTPUT = {output!r}
+args = sys.argv[1:]
+if '--field-separator-zero' in args:
+    opts = dict(a.split('=', 1) for a in args if a.startswith(('recordsep=', 'title=')))
+    rs = opts['recordsep'].encode()
+    out = opts['title'].encode() + rs + b'value' + rs + OUTPUT + rs + b'(1 row)\\n'
+elif '--csv' in args:
+    out = b'value\\n"' + OUTPUT + b'"\\n'
+elif '-tAq' in args:
+    out = OUTPUT + b'\\n'
+else:
+    out = OUTPUT
+sys.stdout.buffer.write(out)
+'''
+
+
+def write_fake_output_client(directory, output, name='psql'):
+    """Write a stand-in client that prints the bytes ``output``; return its
+    path.
+
+    As psql it prints one row with one column, ``value``, that holds
+    ``output``, in the format its arguments ask for: the
+    :func:`amplifygen3.dbexec_core.result_set_args` format, ``--csv`` (the
+    value quoted, as psql quotes a value that holds a carriage return or a
+    newline; ``output`` holds no double quote), or ``-tAq``. Asked for none of
+    them, as pg_dump is, it prints ``output`` alone. It ignores every other
+    argument, so it can also play the container runtime that starts the
+    client. POSIX only, as :func:`write_fake_pg_client` is.
+    """
+    return _write_client(directory, name, _OUTPUT_CLIENT.format(output=output))
+
+
+def _write_client(directory, name, source):
+    """Write the Python ``source`` into ``directory`` as the program
+    ``name``; return its path."""
     path = os.path.join(directory, name)
     with open(path + '.py', 'w') as f:
-        f.write(
-            _CLIENT.format(
-                drops_stdin=drops_stdin, forwards_stdin=forwards_stdin
-            )
-        )
+        f.write(source)
     python = shlex.quote(sys.executable)
     script = shlex.quote(path + '.py')
     with open(path, 'w') as f:

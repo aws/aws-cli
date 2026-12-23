@@ -60,12 +60,10 @@ NODE_SERVER_PACKAGES = {
 #   'dependencies_only': (optional) True to read detect_keys from
 #            ``dependencies`` alone, not ``devDependencies``.
 #   'select_adapter': (optional) callable(version_tuple) -> adapter package
-#            name to install via npm. No framework sets one: Next.js runs
-#            its adapter via the package manager's exec command (see
-#            EXEC_COMMANDS) at build time, and the Nuxt, Astro and
-#            SvelteKit adapters are installed by the user, following the
-#            steps ``create`` prints (see CONFIGURED_ADAPTERS). The build
-#            config written to amplify.jsonc is produced separately by
+#            name to install via npm. No framework sets one: ``create`` and
+#            ``deploy`` offer to install the adapters, and print the steps
+#            when they don't (see CONFIGURED_ADAPTERS). The build config
+#            written to amplify.jsonc is produced separately by
 #            get_build_config().
 # Insertion order is the detection priority, so specific frameworks come
 # before the generic ones they are built on: a SvelteKit app also depends on
@@ -153,12 +151,6 @@ FRAMEWORK_MAP = {
     },
 }
 
-# Adapter packages run via the package manager's exec command rather than
-# built with its run command.
-FRAMEWORK_ADAPTER_PACKAGES = {
-    'nextjs': '@aws-amplifygen3/adapter-nextjs',
-}
-
 # The adapter that packages a Node.js server, and the binary it installs.
 NODEJS_ADAPTER_PACKAGE = '@aws-amplifygen3/adapter-nodejs'
 NODEJS_ADAPTER_BIN = 'adapter-nodejs'
@@ -240,8 +232,7 @@ _REMIX_SERVER_LINES = (
 # names in its framework config file. The adapter is what makes the build
 # write '.amplify' (OUTPUT_DIRECTORIES). ``create`` does not install or wire
 # it, since that edits the user's package.json and config file; it prints
-# the steps from adapter_setup_steps() instead. Next.js is absent because
-# its adapter is the build command itself (FRAMEWORK_ADAPTER_PACKAGES).
+# the steps from adapter_setup_steps() instead.
 #
 #   'package':      the adapter package, as published.
 #   'dev':          install it as a devDependency, as its README does.
@@ -275,6 +266,13 @@ _VITE_CONFIG_NAMES = (
     'vite.config.cjs',
 )
 CONFIGURED_ADAPTERS = {
+    # The build command runs it, so there is nothing to set.
+    'nextjs': {
+        'label': 'Next.js',
+        'package': '@aws-amplifygen3/adapter-nextjs',
+        'dev': True,
+        'config_files': (),
+    },
     'nuxtjs': {
         'label': 'Nuxt',
         'package': '@aws-amplifygen3/adapter-nuxt',
@@ -590,8 +588,8 @@ LEGACY_OUTPUT_DIRECTORIES = {
 # The frameworks whose Amplify Gen 3 adapter is needed only for what runs on
 # a server. When the app's own config makes it a static site, the
 # framework's own build writes the whole site to one folder, which is
-# deployed as it is: there is no adapter to install (CONFIGURED_ADAPTERS)
-# or to run (FRAMEWORK_ADAPTER_PACKAGES). static_output_directory() reads
+# deployed as it is: there is no adapter to install or to run
+# (CONFIGURED_ADAPTERS). static_output_directory() reads
 # which apps those are. Each entry is the package.json script that builds
 # the static site and the folder it writes unless the config names another:
 #
@@ -655,8 +653,8 @@ INSTALL_COMMANDS = {
 # with no lockfile enforcement at all, which is worse for being invisible.
 # Neither spelling is safe everywhere, so it is chosen from the lock file.
 #
-# Yarn is the one manager whose commands differ across major versions; both
-# spellings it needs are resolved by _yarn_is_berry.
+# Yarn is the one manager whose commands differ across major versions; the
+# spelling it needs is resolved by _yarn_is_berry.
 _YARN_BERRY_INSTALL = 'yarn install --immutable'
 
 # Run the package.json ``build`` script. These put node_modules/.bin on
@@ -681,7 +679,7 @@ RUN_SCRIPT_COMMANDS = {
 # Run the package.json ``dev`` script to start a local development server.
 # Like BUILD_COMMANDS these put node_modules/.bin on PATH, so no exec prefix is
 # needed. ``yarn dev`` / ``pnpm dev`` run a named script on every Yarn/pnpm major
-# version, so -- unlike install/exec -- no berry-specific spelling is required.
+# version, so -- unlike install -- no berry-specific spelling is required.
 DEV_COMMANDS = {
     'npm': 'npm run dev',
     'yarn': 'yarn dev',
@@ -689,21 +687,6 @@ DEV_COMMANDS = {
     'bun': 'bun run dev',
     None: 'npm run dev',
 }
-
-# Run a package without installing it globally.
-#
-# ``yarn dlx`` is a Yarn 2+ command -- Yarn 1 rejects it with
-# ``error Command "dlx" not found`` and has no equivalent of its own, so it
-# borrows npx, which ships with npm and therefore with Node. The berry
-# spelling is applied by exec_command().
-EXEC_COMMANDS = {
-    'npm': 'npx',
-    'yarn': 'npx',
-    'pnpm': 'pnpm dlx',
-    'bun': 'bunx',
-    None: 'npx',
-}
-_YARN_BERRY_EXEC = 'yarn dlx'
 
 # Run the binary of a package the app has installed, so the build uses the
 # version its lock file pins. npx and bunx take the package name and use
@@ -807,17 +790,6 @@ def install_command(package_manager, project_root='.'):
     return INSTALL_COMMANDS[package_manager]
 
 
-def exec_command(package_manager, project_root='.'):
-    """Return the command that runs a package without installing it.
-
-    Yarn's spelling is version-dependent (``yarn dlx`` exists only on Yarn
-    2+), so it is read from the lock file in *project_root*.
-    """
-    if _is_berry_app(package_manager, project_root):
-        return _YARN_BERRY_EXEC
-    return EXEC_COMMANDS[package_manager]
-
-
 def resolve_install_command(project_root='.'):
     """Return the install command to use for *project_root*.
 
@@ -872,21 +844,21 @@ def _node_server_build_command(entrypoint, package_manager, root='.'):
     )
 
 
-def resolve_build_command(
-    framework, package_manager, project_root='.', version=None
-):
+def resolve_build_command(framework, package_manager, version=None):
     """Return the build command for *framework* under *package_manager*.
 
-    Frameworks in :data:`FRAMEWORK_ADAPTER_PACKAGES` build through their
-    adapter, run via the manager's exec command (resolved against the lock
-    file in *project_root*). Frameworks in :data:`NODE_SERVER_BUILDS`, at
-    *version*, build through :data:`NODEJS_ADAPTER_PACKAGE`, run from the
-    app's own install. Everything else runs the package.json ``build``
-    script.
+    Next.js builds through its adapter (``CONFIGURED_ADAPTERS['nextjs']``),
+    and frameworks in :data:`NODE_SERVER_BUILDS`, at *version*, through
+    :data:`NODEJS_ADAPTER_PACKAGE`, both run from the app's own install.
+    Everything else runs the package.json ``build`` script.
     """
-    adapter = FRAMEWORK_ADAPTER_PACKAGES.get(framework)
-    if adapter:
-        return f'{exec_command(package_manager, project_root)} {adapter}'
+    if framework == 'nextjs':
+        # adapter-nextjs is the binary the adapter package installs.
+        return installed_bin_command(
+            CONFIGURED_ADAPTERS['nextjs']['package'],
+            'adapter-nextjs',
+            package_manager,
+        )
     build = node_server_build(framework, version)
     if build is not None:
         return _node_server_build_command(
@@ -948,8 +920,8 @@ def resolve_output_directory(framework, version=None):
 def get_build_config(framework, version, lockfile_root='.', app_dir=None):
     """Return the build config dict for a detected framework.
 
-    Next.js builds through the OpenNext adapter, run via the detected
-    package manager's exec command (there is a single adapter regardless of
+    Next.js builds through its adapter (``CONFIGURED_ADAPTERS['nextjs']``),
+    run from the app's own install (there is a single adapter regardless of
     the Next.js version). The :data:`NODE_SERVER_BUILDS` frameworks build
     through :data:`NODEJS_ADAPTER_PACKAGE`. All other supported frameworks
     run the package.json ``build`` script.
@@ -994,9 +966,7 @@ def get_build_config(framework, version, lockfile_root='.', app_dir=None):
     package_manager = detect_package_manager(lockfile_root)
     return {
         'install': install_command(package_manager, lockfile_root),
-        'build': resolve_build_command(
-            framework, package_manager, lockfile_root, version
-        ),
+        'build': resolve_build_command(framework, package_manager, version),
         'output_directory': resolve_output_directory(framework, version),
     }
 
@@ -1074,7 +1044,7 @@ def get_default_build_config(lockfile_root='.'):
 def dev_command(package_manager, project_root='.'):
     """Return the command that starts *package_manager*'s dev server.
 
-    Runs the package.json ``dev`` script. Unlike install/exec there is no
+    Runs the package.json ``dev`` script. Unlike install there is no
     version-dependent spelling: ``yarn dev`` / ``pnpm dev`` run a named script on
     every major version, so the lock file in *project_root* is not consulted.
     """
@@ -1181,6 +1151,20 @@ _PORT_REFERENCES = frozenset({'$PORT', '${PORT}'})
 # on localhost by default.
 _HOST_FLAGS = {'next': (('-H', '--hostname'), ('dev', 'start'))}
 _HOST_ENV = {'react-scripts': 'HOST'}
+# How those other servers are given a host: each reads --host (a bare --host is every
+# interface), and Nuxt also reads the first of these variables that is not empty.
+_LISTEN_HOST_FLAG = '--host'
+_NUXT_CLIS = frozenset({'nuxt', 'nuxi'})
+_NUXT_HOST_ENV = ('NUXT_HOST', 'NITRO_HOST', 'HOST')
+# Nuxt reads `--port || NUXT_PORT || NITRO_PORT || PORT`: either of these variables
+# beats the PORT run passes and one the dev script sets.
+_NUXT_PORT_ENV = ('NUXT_PORT', 'NITRO_PORT')
+# The flags that turn on https: Next.js's --experimental-https, Angular's --ssl and
+# Nuxt's --https. Create React App reads HTTPS=true, also from its .env files. A
+# config file that turns on https (Vite's server.https, Nuxt's devServer.https) is
+# not read.
+_HTTPS_FLAGS = frozenset({'--experimental-https', '--ssl', '--https'})
+_HTTPS_ENV = {'react-scripts': 'HTTPS'}
 # The .env files `react-scripts start` loads, in order. It never overwrites a variable
 # the environment or an earlier file has, so the first one that has it wins.
 _CRA_ENV_FILES = (
@@ -1249,6 +1233,20 @@ def _flag_value(args, names):
     return None
 
 
+def _flag_on(args, names):
+    """Whether one of the switches *names* is in *args*, bare or as ``NAME=VALUE``
+    with a VALUE other than false."""
+    # A switch and its value as two arguments (--ssl false, --https false) read as
+    # on: telling that value from the next argument would take each server's own
+    # parser. Read as https, a server that serves http gets no link, rather than an
+    # https server getting an http link.
+    for arg in args:
+        name, sep, value = arg.partition('=')
+        if name in names and (not sep or value.lower() != 'false'):
+            return True
+    return False
+
+
 def host_is_loopback(host):
     """Whether a dev server given *host* is reachable from this machine only: True for
     localhost and a loopback address, False for any other address (0.0.0.0 and :: are
@@ -1281,6 +1279,23 @@ def _dotenv_value(path, name):
             else:
                 value = value.strip()
     return value
+
+
+def _cra_variable(name, settings, environ, project_root):
+    """The value Create React App reads for *name* and what sets it: the dev script,
+    else the environment, else the first of its .env files that has it (its dotenv
+    reads no .env file for a variable the environment has, even an empty one).
+    (None, None) when none sets it."""
+    if name in settings:
+        return settings[name], 'your dev script'
+    if name in environ:
+        return environ[name], f'{name} in your environment'
+    if project_root is not None:
+        for env_file in _CRA_ENV_FILES:
+            value = _dotenv_value(os.path.join(project_root, env_file), name)
+            if value is not None:
+                return value, env_file
+    return None, None
 
 
 def _port_flag(args):
@@ -1505,7 +1520,9 @@ class DevServer:
     alone. ``knows_port`` is whether the server is known to listen on the port it
     is given (``port_args`` plus PORT), or on its pinned port. ``default_port`` is
     the port a server that ignores PORT listens on by default (Vite's 5173,
-    Astro's 4321), or None.
+    Astro's 4321), or None. ``recognized`` is whether the server is one of those
+    named above (Vite and the CLIs built on it, Astro, Angular, Next.js, Create React
+    App, Nuxt), whose port, host and https flags are read as that server reads them.
 
     ``host`` is the host the dev script, the environment *environ* (``os.environ`` by
     default) or a Create React App ``.env`` file sets for a server that listens on every
@@ -1514,6 +1531,23 @@ class DevServer:
     sets one. ``proxy_blocks_host`` is whether a Create React App server is given none
     because its package.json sets a proxy: react-scripts 5 then fails to start with any
     HOST but 0.0.0.0 or :: (its allowedHosts is built from the LAN address only).
+    ``listen_host`` is the host the dev script or the environment gives one of the
+    other servers, which listen on localhost unless given one (``_LISTEN_HOST_FLAG``,
+    ``_NUXT_HOST_ENV``): '' for a bare --host, which is every interface, or None when
+    none is given. A host the server's config file sets is not read.
+
+    ``serves_https`` is whether the dev script or the environment turns on https
+    (``_HTTPS_FLAGS``, ``_HTTPS_ENV``). A config file that turns on https is not
+    read, so False does not mean the server serves http.
+
+    ``env_unread`` is whether a wrapper changes the environment of a server that
+    reads its host or https from variables (Create React App, Nuxt) in a way not
+    read: it loads variables from a file (``_ENV_FILE_WRAPPERS``), or it is env
+    with an option. The host and https read from the environment may then not be
+    the server's. ``port_overridden_by`` names the variable that gives a Nuxt
+    server its port over PORT (``_NUXT_PORT_ENV``, from the dev script or the
+    environment) when the script passes no port flag, or None: the server then
+    does not listen on the port it is given.
     """
 
     def __init__(self, script, project_root=None, environ=None):
@@ -1522,9 +1556,14 @@ class DevServer:
         self.port_unread_in = None
         self.knows_port = False
         self.default_port = None
+        self.recognized = False
         self.host = None
         self.host_set_by = None
         self.proxy_blocks_host = False
+        self.listen_host = None
+        self.serves_https = False
+        self.env_unread = False
+        self.port_overridden_by = None
         self._host_flag = None
         self._host_env = None
         self._kind = None
@@ -1538,12 +1577,13 @@ class DevServer:
             return
         cli, args = os.path.basename(tokens[0]), tokens[1:]
         env_port = settings.get('PORT')
+        environ = os.environ if environ is None else environ
         self._read_host(
             cli,
             args,
             settings,
             env_unread,
-            os.environ if environ is None else environ,
+            environ,
             project_root,
         )
         if cli in _VITE_CLIS or (cli == 'remix' and 'vite:dev' in args):
@@ -1552,10 +1592,26 @@ class DevServer:
             self._kind = 'port-flag'
         elif cli in _PORT_ENV_CLIS:
             self._kind = 'port-env'
+        self.recognized = self._kind is not None
+        if self._kind in ('vite', 'port-flag') or cli in _NUXT_CLIS:
+            self._read_listen_host(cli, args, settings, environ)
+        self._read_https(cli, args, settings, environ, project_root)
+        self.env_unread = env_unread and (
+            cli in _HOST_ENV or cli in _HTTPS_ENV or cli in _NUXT_CLIS
+        )
         self.default_port = _DEFAULT_PORTS.get(
             'vite' if self._kind == 'vite' else cli
         )
         self._port_flag = _port_flag(args)
+        if cli in _NUXT_CLIS and self._port_flag is None:
+            self.port_overridden_by = next(
+                (
+                    name
+                    for name in _NUXT_PORT_ENV
+                    if settings.get(name, environ.get(name))
+                ),
+                None,
+            )
         self._strict = '--strictPort' in args
         if self._port_flag is not None and self._port_flag.isdigit():
             self.pinned_port = int(self._port_flag)
@@ -1612,35 +1668,51 @@ class DevServer:
         elif cli in _HOST_ENV and not env_unread:
             # Create React App reads `HOST || '0.0.0.0'`: an empty HOST is every
             # interface in the dev script, which beats the environment run passes, and
-            # none in the environment or a .env file, which run's HOST beats. Its dotenv
-            # reads no .env file for a variable the environment has, even an empty one.
+            # none in the environment or a .env file, which run's HOST beats.
             name = _HOST_ENV[cli]
+            host, set_by = _cra_variable(name, settings, environ, project_root)
             if name in settings:
-                self.host, self.host_set_by = (
-                    settings[name] or '0.0.0.0',
-                    'your dev script',
-                )
-            elif name in environ:
-                if environ[name]:
-                    self.host, self.host_set_by = (
-                        environ[name],
-                        f'{name} in your environment',
-                    )
-            elif project_root is not None:
-                for env_file in _CRA_ENV_FILES:
-                    value = _dotenv_value(
-                        os.path.join(project_root, env_file), name
-                    )
-                    if value is not None:
-                        if value:
-                            self.host, self.host_set_by = value, env_file
-                        break
+                host = host or '0.0.0.0'
+            if host:
+                self.host, self.host_set_by = host, set_by
             if self.host is None and project_root is not None:
                 self.proxy_blocks_host = bool(
                     _package_json(project_root).get('proxy')
                 )
             if not self.proxy_blocks_host:
                 self._host_env = name
+
+    def _read_listen_host(self, cli, args, settings, environ):
+        host = _flag_value(args, (_LISTEN_HOST_FLAG,))
+        if host is not None and host.startswith('-'):
+            host = ''  # A bare --host before another flag.
+        if not host and cli in _NUXT_CLIS:
+            # Nuxt reads `--host || NUXT_HOST || NITRO_HOST || HOST`. The environment is
+            # read even past a wrapper that changes it, so a host it sets is not missed.
+            host = next(
+                (
+                    value
+                    for value in (
+                        settings.get(name, environ.get(name))
+                        for name in _NUXT_HOST_ENV
+                    )
+                    if value
+                ),
+                host,
+            )
+        self.listen_host = host
+
+    def _read_https(self, cli, args, settings, environ, project_root):
+        if _flag_on(args, _HTTPS_FLAGS):
+            self.serves_https = True
+        elif cli in _HTTPS_ENV:
+            # Create React App serves https when HTTPS is exactly 'true'.
+            self.serves_https = (
+                _cra_variable(
+                    _HTTPS_ENV[cli], settings, environ, project_root
+                )[0]
+                == 'true'
+            )
 
     def host_args(self, host):
         """Arguments that make a server that listens on every interface unless given a
@@ -3034,8 +3106,8 @@ def pnpm_allow_builds_step(framework, lockfile_root='.'):
     first deploy whatever framework it uses.
 
     Named separately from :func:`adapter_setup_steps` because it is not an
-    adapter concern: it applies to Next.js and to a framework with no
-    adapter at all, both of which get no adapter steps.
+    adapter concern: it applies to a framework with no adapter at all,
+    which gets no adapter steps, just the same.
 
     The file named is the one beside the lock file, never one under the
     ``--filter`` app subdirectory. pnpm-workspace.yaml *defines* the
@@ -3118,8 +3190,7 @@ def adapter_install_command(framework, lockfile_root='.'):
 
     Follows the package manager detected in *lockfile_root*, like the
     install and build commands, and the adapter's own ``dev`` flag. None
-    for every framework outside :data:`CONFIGURED_ADAPTERS`, including
-    Next.js, whose adapter is the build command.
+    for every framework outside :data:`CONFIGURED_ADAPTERS`.
     """
     adapter = CONFIGURED_ADAPTERS.get(framework)
     if adapter is None:
@@ -3173,6 +3244,26 @@ def adapter_install_commands(framework, lockfile_root='.', app_dir='.'):
 def install_commands_text(commands):
     """*commands* quoted for the install offer: ``"a"``, or ``"a" and "b"``."""
     return ' and '.join(f'"{command}"' for command in commands)
+
+
+def adapter_install_offer(framework, commands):
+    """What the install offer runs: *commands*, from
+    :func:`adapter_install_commands`, with where each one installs.
+
+    An adapter with the ``dev`` flag is named as going to devDependencies,
+    so its command is not read as an ordinary ``npm install``. What the
+    server needs besides the adapter, the second command, is a regular
+    dependency, named by its ``packages_label``.
+    """
+    adapter = CONFIGURED_ADAPTERS[framework]
+    where = ' to devDependencies' if adapter['dev'] else ''
+    offer = f'Install it{where} with {install_commands_text(commands[:1])}'
+    if commands[1:]:
+        offer += (
+            f", and {adapter['packages_label']} with "
+            f'{install_commands_text(commands[1:])}'
+        )
+    return offer
 
 
 def _adapter_needs(adapter):
@@ -3276,9 +3367,8 @@ def adapter_setup_steps(
 
     For the frameworks in :data:`CONFIGURED_ADAPTERS`, the build writes
     ``.amplify`` (their output directory) only once the adapter is installed
-    and set in the framework config, and ``create`` leaves both to the user.
-    Returns None for every other framework, including Next.js, whose adapter
-    is the build command.
+    and, where the framework has one, set in its config, and ``create``
+    leaves both to the user. Returns None for every other framework.
 
     *app_dir* is the app directory (the ``--filter`` subdirectory, or '.'):
     the package is installed there and the config file lives there, so it is
@@ -3295,10 +3385,13 @@ def adapter_setup_steps(
     install_where = ''
     if os.path.normpath(app_dir) != '.':
         install_where = f' in {app_dir}'
+    # Named as the prompt names it (adapter_install_offer), so the command
+    # is not read as an ordinary ``npm install``.
+    adapter_where = ' to devDependencies' if adapter['dev'] else ''
 
     steps = [
         (
-            f'Install it{install_where}:',
+            f'Install it{adapter_where}{install_where}:',
             [f'       {adapter_install_command(framework, lockfile_root)}'],
         )
     ]
@@ -3332,9 +3425,9 @@ def install_framework_adapter(project_root, framework, version):
     is the caller's responsibility via get_build_config().
 
     No framework sets a ``select_adapter``, so this is a no-op that returns
-    True: Next.js runs its adapter via the package manager's exec command
-    at build time, and the Nuxt, Astro and SvelteKit adapters are installed
-    by the user from the steps ``create`` prints (adapter_setup_steps).
+    True: ``create`` and ``deploy`` offer to install the adapters in
+    :data:`CONFIGURED_ADAPTERS` (install_adapter_package), and print the
+    steps when they don't (adapter_setup_steps).
 
     Returns True on success, False on any failure (non-fatal; warnings are
     printed to sys.stderr).

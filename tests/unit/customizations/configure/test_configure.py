@@ -565,3 +565,35 @@ def test_no_agent_toolkit_hint_when_nothing_is_written(agent_toolkit_hint):
     session = _session_with_region('us-east-1')
     _run_configure(session, {})
     agent_toolkit_hint.assert_not_called()
+
+
+def test_configure_command_is_added_to_the_main_command_table():
+    registered = []
+
+    class FakeCLI:
+        def register(self, event_name, handler):
+            registered.append((event_name, handler))
+
+    configure.register_configure_cmd(FakeCLI())
+    assert registered == [
+        ('building-command-table.main', configure.ConfigureCommand.add_command)
+    ]
+
+
+@pytest.mark.parametrize(
+    'stdin_is_tty, stdout_is_tty, expected',
+    [(True, True, True), (True, False, False), (False, True, False)],
+)
+def test_prompter_is_interactive_only_when_stdin_and_stdout_are_terminals(
+    stdin_is_tty, stdout_is_tty, expected
+):
+    # The tty checks are imported functions with no injection point.
+    with mock.patch.object(
+        configure, 'is_stdin_a_tty', return_value=stdin_is_tty
+    ):
+        with mock.patch.object(
+            configure, 'is_a_tty', return_value=stdout_is_tty
+        ):
+            assert (
+                configure.InteractivePrompter()._is_interactive() is expected
+            )

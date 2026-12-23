@@ -43,12 +43,12 @@ from awscli.customizations.amplifygen3.framework import (
     CONFIGURED_ADAPTERS,
     adapter_config_step,
     adapter_install_commands,
+    adapter_install_offer,
     adapter_is_declared,
     adapter_is_wired,
     adapter_setup_steps,
     complete_build_config,
     install_adapter_package,
-    install_commands_text,
     is_static_site,
     pnpm_allow_builds_step,
     prebuilt_deploy_command,
@@ -89,6 +89,10 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.prompts import confirm_offer
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tags_argument,
+    validate_tags,
+)
 from awscli.customizations.amplifygen3.app.utils import (
     _is_ci_mode,
     app_name_error,
@@ -320,19 +324,27 @@ class CreateCommand(AmplifyBaseCommand):
             name='yes',
             short_name='-y',
             help_text=(
-                'Install the framework adapter without asking. Nuxt, Astro '
-                'and SvelteKit need an adapter package before the build can '
-                'write its output directory, and create offers to install '
+                'Install the framework adapter without asking. Next.js, Nuxt, '
+                'Astro and SvelteKit need an adapter package before the build '
+                'can write its output directory, and create offers to install '
                 'it. Pass this to accept up front, which is the only way to '
                 'accept in a headless (CI=true) session, where there is no '
                 'prompt to answer; without it a headless run prints the '
                 'steps instead. Setting the adapter in the framework config '
-                'is printed either way, to do by hand. No effect for '
-                'Next.js, whose adapter is the build command. Shorthand: -y.'
+                'is printed either way, to do by hand. Shorthand: -y.'
             ),
             action='store_true',
             default=False,
             required=False,
+        )
+        arg_table['tags'] = build_tags_argument(
+            'app',
+            note=(
+                'Amplify also adds the tags to the preview and production '
+                'environments it creates with the app, and the command adds '
+                'them to the IAM role it creates for each environment, which '
+                'needs the iam:TagRole permission.'
+            ),
         )
         return arg_table
 
@@ -359,7 +371,7 @@ class CreateCommand(AmplifyBaseCommand):
 
         Returns the config step alone once the package is installed, both
         steps when it is not, and '' for a framework that needs no adapter
-        package (Next.js runs its adapter as the build command).
+        package.
 
         Every path that does not end in a successful install prints both
         steps, so the user is never left with a half-done setup and no
@@ -387,7 +399,7 @@ class CreateCommand(AmplifyBaseCommand):
         label = CONFIGURED_ADAPTERS[framework]['label']
         if confirm_offer(
             f'This app needs the {label} framework adapter. '
-            f'Install it with {install_commands_text(commands)}?',
+            f'{adapter_install_offer(framework, commands)}?',
             skip=skip_prompt,
         ):
             sys.stdout.write(f'Installing the {label} adapter...\n')
@@ -429,6 +441,7 @@ class CreateCommand(AmplifyBaseCommand):
         permission_mode = normalize_role_permissions_mode(
             parsed_args.role_permissions_mode
         )
+        tags = validate_tags(parsed_args.tags)
 
         # Validate --git-owner and --git-branch here too, alongside the
         # other pure flag checks, so an empty value fails before any IAM
@@ -685,6 +698,7 @@ class CreateCommand(AmplifyBaseCommand):
                 region_name=parsed_globals.region,
                 account_id=account_id,
                 parsed_globals=parsed_globals,
+                tags=tags,
             )
             state.role_names = [r['role_name'] for r in role_arns]
             try:
@@ -698,6 +712,7 @@ class CreateCommand(AmplifyBaseCommand):
                     role_permissions_mode=permission_mode,
                     backend_config=backend_request(backend_config),
                     production_branch=production_branch,
+                    tags=tags,
                 )
                 state.app_created = True
             except GitConnectionError as e:
@@ -779,11 +794,11 @@ class CreateCommand(AmplifyBaseCommand):
         if builds_to_amplify_directory(web_config):
             gitignore_summary = _gitignore_build_output(config_path)
 
-        # Nuxt, Astro and SvelteKit need an adapter package before the build
-        # writes .amplify (their output_directory), and Remix, TanStack
-        # Start, SolidStart and Analog the Node.js adapter. Offer to install
-        # it, and fall back to printing all the steps whenever we don't:
-        # declined, or headless without --yes, or the install itself
+        # Next.js, Nuxt, Astro and SvelteKit need an adapter package before
+        # the build writes .amplify (their output_directory), and Remix,
+        # TanStack Start, SolidStart and Analog the Node.js adapter. Offer to
+        # install it, and fall back to printing all the steps whenever we
+        # don't: declined, or headless without --yes, or the install itself
         # failed. Setting the adapter in the framework config, or creating
         # Remix's server.mjs, is always left to the user -- that edits their
         # project's code, which this command does not do.
@@ -803,14 +818,17 @@ class CreateCommand(AmplifyBaseCommand):
         # pnpm refuses to run a dependency's install script unless the
         # project allows it, and fails the install rather than warning, so a
         # pnpm app cannot deploy until it does. Not an adapter concern --
-        # Next.js and a framework with no adapter need it just the same --
-        # so it is appended outside the adapter branch above.
+        # a framework with no adapter needs it just the same --
+        # so it is added outside the adapter branch above. It comes before
+        # the adapter steps: pnpm 11+ writes the adapter to package.json and
+        # the lock file and then fails its install on a blocked build script,
+        # so the install step only works once this one is done.
         # No app_dir: pnpm reads allowBuilds from the pnpm-workspace.yaml
         # that defines the workspace root, which sits beside the lock file
         # at the upload root, not inside the --filter subdirectory.
         pnpm_step = pnpm_allow_builds_step(framework_name)
         if pnpm_step:
-            adapter_summary += f'\n{pnpm_step}'
+            adapter_summary = f'\n{pnpm_step}{adapter_summary}'
         # React Router's server rendering cannot be deployed yet: say so
         # before the first deploy publishes pages that return 404. A build
         # that writes an adapter's output was set up some other way.

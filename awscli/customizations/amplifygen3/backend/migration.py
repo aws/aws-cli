@@ -38,6 +38,11 @@ it as skipped). That end time comes shortly after the migration committed. A
 migration whose deployment is not among the ``MAX_DEPLOYMENTS_SCANNED`` newest
 has no applied-at. Structured output carries the raw wire value; only the
 human view renders it with ``format_timestamp``.
+
+A row is flagged (``drift``, :func:`migration_core.build_rows`) when a deploy
+would refuse the folder for it: an applied migration with no file, or a pending
+file that sorts before the newest applied one. The service reports no
+checksums, so a file edited since it was applied is not flagged here.
 """
 
 import sys
@@ -66,13 +71,10 @@ from awscli.customizations.amplifygen3.output import (
     NextStep,
     next_steps_text,
     plural,
-)
-from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
     write_table,
 )
 from awscli.customizations.amplifygen3.var.utils import resolve_target_env
-
 
 __all__ = ['BackendMigrationCommand', 'BackendMigrationListCommand']
 
@@ -252,7 +254,57 @@ def _latest_line(latest):
     )
 
 
-def _next_steps(app_name, env_name, backend_status, latest=None):
+def _drift_notes(rows, has_files):
+    """The human lines that say why flagged rows block a deploy, and the fix.
+
+    A deploy refuses migrations that leave out an applied one, and a new
+    migration that sorts before an applied one. A deploy with no migration file
+    (``has_files`` false) applies and checks no migrations, so an applied
+    migration missing locally blocks only the deploy that adds one.
+    """
+    lines = []
+    missing = [r for r in rows if r['drift'] == migration_core.MISSING_LOCALLY]
+    if missing:
+        one = len(missing) == 1
+        files = 'its file' if one else 'their files'
+        head = (
+            f'  {plural(len(missing), "applied migration")} '
+            f'{"is" if one else "are"} missing locally'
+        )
+        if has_files:
+            lines.append(
+                f'{head}: a deploy refuses migrations that leave out an '
+                f'applied one, so restore {files} in '
+                f'{migration_core.MIGRATIONS_DIR}/ first.\n'
+            )
+        else:
+            lines.append(
+                f'{head}, and {migration_core.MIGRATIONS_DIR}/ holds no '
+                'migration file, so a deploy applies no migrations. Restore '
+                f'{files} before adding one: a deploy refuses migrations that '
+                'leave out an applied one.\n'
+            )
+    ahead = [r for r in rows if r['drift'] == migration_core.OUT_OF_ORDER]
+    if ahead:
+        one = len(ahead) == 1
+        newest = migration_core.newest_applied_id(
+            r['id'] for r in rows if r['applied'] == 'yes'
+        )
+        lines.append(
+            f'  {plural(len(ahead), "pending migration")} '
+            f'{"is" if one else "are"} out of order: '
+            f'{"it sorts" if one else "they sort"} before {newest}, the newest '
+            f'applied migration, so a deploy refuses {"it" if one else "them"}. '
+            f'Give {"it" if one else "each"} a timestamp later than '
+            f'{newest[:14]}, renaming only a file no other environment has '
+            'applied.\n'
+        )
+    return ''.join(lines)
+
+
+def _next_steps(
+    app_name, env_name, backend_status, latest=None, blocked=False
+):
     """The human "Next" hint for pending migrations.
 
     A deploy runs migrations only against the app's backend, so for an app
@@ -262,7 +314,9 @@ def _next_steps(app_name, env_name, backend_status, latest=None):
     would most likely fail the same way, so its details come first. A
     failed migration run gets the same order: a file it refused (out of
     order, or changed since it was applied) fails every deploy until the
-    file is fixed.
+    file is fixed. ``blocked`` (a row :func:`_drift_notes` explains) says a
+    deploy would be refused before any has failed, so the fix comes first
+    there too.
     """
     deploy = f'aws amplifygen3 deploy --env {env_name}'
     if backend_status is None:
@@ -306,6 +360,16 @@ def _next_steps(app_name, env_name, backend_status, latest=None):
             "See the failed migration run's error and logs",
             'Fix what it reports, then apply the pending migrations',
         )
+    elif blocked:
+        return '\n' + next_steps_text(
+            [
+                NextStep(
+                    'Fix the migrations flagged above, then apply the pending '
+                    'migrations',
+                    deploy,
+                )
+            ]
+        )
     else:
         return '\n' + next_steps_text(
             [NextStep('Apply the pending migrations', deploy)]
@@ -330,8 +394,11 @@ class BackendMigrationListCommand(AmplifyBaseCommand):
         "migrations the environment's deployments report applied (the "
         'newest deployment with a completed migration run). Each applied '
         'migration shows the end time and id of the deployment that applied '
-        'it. Pending migrations are applied by ``aws amplifygen3 deploy``. For '
-        'the local stack, use ``aws amplifygen3 local migration list``.'
+        'it. Pending migrations are applied by ``aws amplifygen3 deploy``. A '
+        'row is flagged when a deploy would refuse it: an applied migration '
+        'missing locally, or a pending one out of order (sorting before the '
+        'newest applied migration). For the local stack, use '
+        '``aws amplifygen3 local migration list``.'
     )
 
     def _build_arg_table(self):
@@ -402,7 +469,7 @@ class BackendMigrationListCommand(AmplifyBaseCommand):
                 table.append(
                     (
                         r['id'],
-                        'applied' if r['applied'] == 'yes' else 'pending',
+                        migration_core.status_text(r),
                         format_timestamp(r['applied_at'])
                         if r['applied_at']
                         else '',
@@ -428,8 +495,17 @@ class BackendMigrationListCommand(AmplifyBaseCommand):
                 f'  No applied time for {plural(undated, "migration")}: the '
                 f'deployment that applied {"it" if undated == 1 else "them"} {where}.\n'
             )
+        out.write(_drift_notes(rows, has_files=bool(local_ids)))
         if pending:
-            out.write(_next_steps(app_name, env_name, backend_status, latest))
+            out.write(
+                _next_steps(
+                    app_name,
+                    env_name,
+                    backend_status,
+                    latest,
+                    blocked=any(r['drift'] for r in rows),
+                )
+            )
         return 0
 
 

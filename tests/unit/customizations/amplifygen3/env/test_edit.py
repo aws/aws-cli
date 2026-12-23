@@ -52,6 +52,9 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_CONFLICT_RC,
     SERVICE_NOT_FOUND_RC,
 )
+from awscli.customizations.amplifygen3.local._auth_config import (
+    PASSWORD_SIGN_IN_OFF,
+)
 
 # ---------------------------------------------------------------------------
 # Test helpers
@@ -3675,6 +3678,23 @@ class TestBackendSettingsFlags(unittest.TestCase):
             {'MaxBackendCapacityUnits': 16, 'BackupRetentionDays': 3},
         )
         self.assertIn('Auth', kwargs['backend_config'])
+
+    def test_a_password_block_without_enabled_is_sent_with_a_warning(self):
+        with open(self.auth_path, 'w') as f:
+            f.write(
+                '{"appName": "Acme Notes", '
+                '"emailAndPassword": {"minPasswordLength": 10}}'
+            )
+        rc, _, stderr, mock_api_cls, _ = _run(
+            _make_command(),
+            parsed_args=_make_parsed_args(auth_config=self.auth_path),
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn(
+            f'Warning: --auth-config {self.auth_path} {PASSWORD_SIGN_IN_OFF}',
+            stderr,
+        )
+        mock_api_cls.return_value.update_environment.assert_called_once()
 
     def test_invalid_auth_config_fails_before_any_call(self):
         with open(self.auth_path, 'w') as f:

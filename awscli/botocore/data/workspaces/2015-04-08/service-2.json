@@ -1781,6 +1781,7 @@
       "input":{"shape":"RebuildWorkspacesRequest"},
       "output":{"shape":"RebuildWorkspacesResult"},
       "errors":[
+        {"shape":"AccessDeniedException"},
         {"shape":"OperationNotSupportedException"}
       ],
       "documentation":"<p>Rebuilds the specified WorkSpace.</p> <p>You cannot rebuild a WorkSpace unless its state is <code>AVAILABLE</code>, <code>ERROR</code>, <code>UNHEALTHY</code>, <code>STOPPED</code>, or <code>REBOOTING</code>.</p> <p>Rebuilding a WorkSpace is a potentially destructive action that can result in the loss of data. For more information, see <a href=\"https://docs.aws.amazon.com/workspaces/latest/adminguide/reset-workspace.html\">Rebuild a WorkSpace</a>.</p> <p>This operation is asynchronous and returns before the WorkSpaces have been completely rebuilt.</p>"
@@ -7073,6 +7074,16 @@
       "min":1,
       "pattern":"^arn:aws[^:]*:imagebuilder:[^:]+:(?:[0-9]{12}|aws):infrastructure-configuration/[a-z0-9-_]+$"
     },
+    "InstalledApplicationsDifference":{
+      "type":"structure",
+      "members":{
+        "RemovedApplications":{
+          "shape":"WorkSpaceApplicationSummaryList",
+          "documentation":"<p>The applications that were installed when the snapshot was taken and aren't installed on the WorkSpace now. Restoring the snapshot restores the files of these applications, but it doesn't update the WorkSpaces application metadata. Associate and deploy each application again before you use it.</p>"
+        }
+      },
+      "documentation":"<p>Describes the applications that differ between a snapshot and the WorkSpace as it is now.</p>"
+    },
     "InternalServerException":{
       "type":"structure",
       "members":{
@@ -8200,6 +8211,10 @@
         "WorkspaceId":{
           "shape":"WorkspaceId",
           "documentation":"<p>The identifier of the WorkSpace.</p>"
+        },
+        "SelectedSnapshotTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time of the snapshot to rebuild the WorkSpace from. Use a <code>SnapshotTime</code> value from <code>RebuildSnapshots</code> in the <code>DescribeWorkspaceSnapshots</code> response. If you don't specify a time, WorkSpaces rebuilds the WorkSpace from its most recent snapshot.</p>"
         }
       },
       "documentation":"<p>Describes the information used to rebuild a WorkSpace.</p>"
@@ -8467,6 +8482,10 @@
         "WorkspaceId":{
           "shape":"WorkspaceId",
           "documentation":"<p>The identifier of the WorkSpace.</p>"
+        },
+        "SelectedSnapshotTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time of the snapshot to restore the WorkSpace from. Use a <code>SnapshotTime</code> value from <code>RestoreSnapshots</code> in the <code>DescribeWorkspaceSnapshots</code> response. If you don't specify a time, WorkSpaces restores the WorkSpace to its last known healthy state.</p>"
         }
       }
     },
@@ -8648,6 +8667,14 @@
         "SnapshotTime":{
           "shape":"Timestamp",
           "documentation":"<p>The time when the snapshot was created.</p>"
+        },
+        "ExpirationTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time when the snapshot expires. After this time, you can't use the snapshot to restore or rebuild the WorkSpace.</p>"
+        },
+        "SnapshotProperties":{
+          "shape":"SnapshotProperties",
+          "documentation":"<p>The properties of the snapshot, including how it differs from the WorkSpace as it is now.</p>"
         }
       },
       "documentation":"<p>Describes a snapshot.</p>"
@@ -8655,6 +8682,52 @@
     "SnapshotList":{
       "type":"list",
       "member":{"shape":"Snapshot"}
+    },
+    "SnapshotProperties":{
+      "type":"structure",
+      "members":{
+        "PropertyDifferences":{
+          "shape":"SnapshotPropertyDifferenceList",
+          "documentation":"<p>The differences between the snapshot and the WorkSpace as it is now.</p>"
+        }
+      },
+      "documentation":"<p>Describes the properties of a snapshot.</p>"
+    },
+    "SnapshotPropertyDifference":{
+      "type":"structure",
+      "members":{
+        "PropertyName":{
+          "shape":"SnapshotPropertyName",
+          "documentation":"<p>The property that differs. The possible values are:</p> <ul> <li> <p> <code>INSTALLED_APPLICATIONS</code> means that applications installed when the snapshot was taken aren't installed on the WorkSpace now.</p> </li> <li> <p> <code>PROTOCOL_COMPATIBILITY</code> means that the streaming protocol of the WorkSpace changed after the snapshot was taken. You can use the snapshot only to rebuild the WorkSpace.</p> </li> <li> <p> <code>FIRMWARE_COMPATIBILITY</code> means that the firmware of the WorkSpace changed after the snapshot was taken. You can use the snapshot only to rebuild the WorkSpace.</p> </li> </ul>"
+        },
+        "Details":{
+          "shape":"SnapshotPropertyDifferenceDetails",
+          "documentation":"<p>The details of the difference that <code>PropertyName</code> names. This member is absent when the property has no details to report.</p>"
+        }
+      },
+      "documentation":"<p>Describes a difference between a snapshot and the WorkSpace as it is now.</p>"
+    },
+    "SnapshotPropertyDifferenceDetails":{
+      "type":"structure",
+      "members":{
+        "InstalledApplications":{
+          "shape":"InstalledApplicationsDifference",
+          "documentation":"<p>The details of an <code>INSTALLED_APPLICATIONS</code> difference.</p>"
+        }
+      },
+      "documentation":"<p>Describes the details of a snapshot property difference. At most one member is set, and it matches <code>PropertyName</code>. No member exists for <code>PROTOCOL_COMPATIBILITY</code> or <code>FIRMWARE_COMPATIBILITY</code>.</p>"
+    },
+    "SnapshotPropertyDifferenceList":{
+      "type":"list",
+      "member":{"shape":"SnapshotPropertyDifference"}
+    },
+    "SnapshotPropertyName":{
+      "type":"string",
+      "enum":[
+        "INSTALLED_APPLICATIONS",
+        "PROTOCOL_COMPATIBILITY",
+        "FIRMWARE_COMPATIBILITY"
+      ]
     },
     "StandbyWorkspace":{
       "type":"structure",
@@ -9442,6 +9515,30 @@
         "AVAILABLE",
         "UNINSTALL_ONLY"
       ]
+    },
+    "WorkSpaceApplicationSummary":{
+      "type":"structure",
+      "required":["ApplicationId"],
+      "members":{
+        "ApplicationId":{
+          "shape":"WorkSpaceApplicationId",
+          "documentation":"<p>The identifier of the WorkSpaces application. Use it to associate and deploy the application again after a restore.</p>"
+        },
+        "DisplayName":{
+          "shape":"WorkSpaceApplicationSummaryDisplayName",
+          "documentation":"<p>The display name of the application. Use <code>ApplicationId</code> to identify or compare applications. This member is absent when WorkSpaces can't resolve the name.</p>"
+        }
+      },
+      "documentation":"<p>Describes a WorkSpaces application that a snapshot property difference refers to.</p>"
+    },
+    "WorkSpaceApplicationSummaryDisplayName":{
+      "type":"string",
+      "max":100
+    },
+    "WorkSpaceApplicationSummaryList":{
+      "type":"list",
+      "member":{"shape":"WorkSpaceApplicationSummary"},
+      "max":500
     },
     "WorkSpaceAssociatedResourceType":{
       "type":"string",

@@ -8858,10 +8858,32 @@
       "members":{
         "storageSizeGiB":{
           "shape":"TaskVolumeStorageGiB",
-          "documentation":"<p>The size of the data volume.</p>"
+          "documentation":"<p>The size of the data volume, in GiB. If you don't specify a size, Amazon ECS uses 80 GiB.</p>"
+        },
+        "volumeType":{
+          "shape":"String",
+          "documentation":"<p>The EBS volume type of the data volume. This parameter maps 1:1 with the <code>VolumeType</code> parameter of the CreateVolume API. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateVolume.html\">CreateVolume</a> in the <i>Amazon EC2 API Reference</i> and <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-volume-types.html\">Amazon EBS volume types</a> in the <i>Amazon EC2 User Guide</i>.</p> <p>If you don't specify a volume type, Amazon ECS uses <code>gp3</code>.</p>"
+        },
+        "iops":{
+          "shape":"ManagedInstancesStorageConfigurationIopsInteger",
+          "documentation":"<p>The number of I/O operations per second (IOPS) to provision for the data volume. This parameter maps 1:1 with the <code>Iops</code> parameter of the CreateVolume API. The supported range depends on the volume type and size. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateVolume.html\">CreateVolume</a> in the <i>Amazon EC2 API Reference</i>.</p> <p>If you don't specify IOPS, Amazon EC2 uses the default for the volume type.</p>"
+        },
+        "throughputMiBps":{
+          "shape":"ManagedInstancesStorageConfigurationThroughputMiBpsInteger",
+          "documentation":"<p>The throughput to provision for the data volume, in MiB/s. This parameter maps 1:1 with the <code>Throughput</code> parameter of the CreateVolume API. The supported range depends on the volume type. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateVolume.html\">CreateVolume</a> in the <i>Amazon EC2 API Reference</i>.</p> <p>If you don't specify throughput, Amazon EC2 uses the default for the volume type.</p>"
         }
       },
       "documentation":"<p>The storage configuration for Amazon ECS Managed Instances. This defines the data volume configuration for the instances.</p>"
+    },
+    "ManagedInstancesStorageConfigurationIopsInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "ManagedInstancesStorageConfigurationThroughputMiBpsInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
     },
     "ManagedListener":{
       "type":"structure",
@@ -12434,7 +12456,7 @@
     "TaskVolumeStorageGiB":{
       "type":"integer",
       "box":true,
-      "min":1
+      "min":10
     },
     "Tasks":{
       "type":"list",

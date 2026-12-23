@@ -127,7 +127,7 @@ class TestCheckedBackendUrl(unittest.TestCase):
     def test_a_url_with_a_path_is_refused(self):
         with self.assertRaises(ValidationError) as cm:
             _auth_admin.checked_backend_url(
-                'https://bakery.example.com/_amplify/backend'
+                'https://bakery.example.com/rest'
             )
         self.assertIn('has a path', str(cm.exception))
 

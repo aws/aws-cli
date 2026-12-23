@@ -665,6 +665,7 @@
         "me-south-1",
         "mx-central-1",
         "sa-east-1",
+        "sa-west-1",
         "us-east-1",
         "us-east-2",
         "us-west-1",
@@ -1437,7 +1438,7 @@
         },
         "totalFindingsInvestigated":{
           "shape":"Long",
-          "documentation":"<p>The total number of findings attached to an investigation during the requested date range, before deduplicating to origin findings. This is the wide end of the investigation flow; <code>findingsInvestigated</code> is the deduplicated (origin-finding) subset. Optional (additive): older producers deployed before the Clio service change will omit it.</p>"
+          "documentation":"<p>The total number of findings investigated during the requested date range.</p>"
         },
         "findingsInvestigated":{
           "shape":"Long",
@@ -1461,7 +1462,7 @@
         },
         "findingsTriagedInProgress":{
           "shape":"Long",
-          "documentation":"<p>The number of findings whose triage was in progress during the requested date range. These are findings that have been triaged but do not yet have a triage outcome: they have not been sent to investigation, classified as posture, or closed as a triage false positive. Optional (additive): older producers deployed before the Clio service change will omit it.</p>"
+          "documentation":"<p>The number of findings whose triage was in progress during the requested date range.</p>"
         },
         "findingsInvestigatedInProgress":{
           "shape":"Long",
@@ -1473,7 +1474,7 @@
         },
         "postureFindings":{
           "shape":"Long",
-          "documentation":"<p>The number of findings triaged as posture or low-fidelity during the requested date range. These are findings that were triaged out as posture/low-fidelity (triage result &quot;Other&quot;) rather than progressing to an investigation. Optional (additive): older producers deployed before the Clio service change will omit it.</p>"
+          "documentation":"<p>The number of findings triaged as posture or low-fidelity during the requested date range.</p>"
         }
       },
       "documentation":"<p>Finding-lifecycle metrics for a membership over the requested date range.</p>"

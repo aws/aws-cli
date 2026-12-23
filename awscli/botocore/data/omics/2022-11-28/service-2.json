@@ -4266,7 +4266,7 @@
           "documentation":"<p>Specifies whether each workflow run in the batch can read inputs from Amazon Simple Storage Service (Amazon S3) buckets that use Requester Pays. Your account pays the request and data transfer charges for those reads. The default is <code>false</code>.</p>"
         }
       },
-      "documentation":"<p>Shared configuration applied to all runs in a batch. Fields specified in a per-run <code>InlineSetting</code> entry override the corresponding fields in this object for that run. The <code>parameters</code> and <code>runTags</code> fields are merged rather than replaced — run-specific values take precedence when keys overlap.</p>"
+      "documentation":"<p>Shared configuration applied to all runs in a batch. Fields specified in a per-run <code>InlineSetting</code> entry override the corresponding fields in this object for that run. The <code>parameters</code> and <code>runTags</code> fields are merged rather than replaced — run-specific values take precedence when keys overlap. An entry that specifies <code>parametersUri</code> doesn't use the <code>parameters</code> of this object.</p>"
     },
     "DefaultRunSettingPriorityInteger":{
       "type":"integer",
@@ -6147,7 +6147,7 @@
         },
         "resourceDigests":{
           "shape":"RunResourceDigests",
-          "documentation":"<p>The run's resource digests.</p>"
+          "documentation":"<p>The run's resource digests.</p> <p>For a run that you started with <code>parametersUri</code>, <code>GetRun</code> returns either <code>resourceDigests</code> or <code>resourceDigestsUri</code>, never both. If the digest file of the run is 1,000,000 bytes or smaller and Amazon Web Services HealthOmics can read it, <code>GetRun</code> returns all of its digests in <code>resourceDigests</code>. If the file is larger, or Amazon Web Services HealthOmics can't read it, <code>GetRun</code> returns <code>resourceDigestsUri</code> and omits <code>resourceDigests</code>.</p> <p>While Amazon Web Services HealthOmics validates the parameters, or if Amazon Web Services HealthOmics has no digest file for the run, <code>resourceDigests</code> contains only the digests of container images and of the <code>engineConfig</code> file. For more information, see <code>resourceDigestsUri</code>.</p>"
         },
         "startedBy":{
           "shape":"RunStartedBy",
@@ -6248,6 +6248,10 @@
         "parametersUri":{
           "shape":"RunParametersUriOrPresignedUrl",
           "documentation":"<p>For a run that you started with <code>parametersUri</code>, the service returns the location of the run parameters in this field instead of <code>parameters</code>. The value is one of the following values:</p> <ul> <li> <p>A presigned HTTPS URL for the copy of the parameters file that Amazon Web Services HealthOmics stores for the run</p> </li> <li> <p>The S3 URI that you submitted, if Amazon Web Services HealthOmics has not stored a copy of the file yet or the run failed validation</p> </li> </ul> <p>A presigned URL expires after a limited time. Call <code>GetRun</code> again to get a new URL. Treat the URL as a credential and do not share it. If the run failed because the parameters were not valid, check <code>failureReason</code> and <code>statusMessage</code>.</p>"
+        },
+        "resourceDigestsUri":{
+          "shape":"RunResourceDigestsPresignedUrl",
+          "documentation":"<p>For a run that you started with <code>parametersUri</code>, a presigned HTTPS URL for a JSON file that contains the digest of every input URI of the run. The file is one JSON object that maps each input URI to its digest, in the same form as <code>resourceDigests</code>. The digest of an S3 object starts with <code>etag:</code>, the digest of a container image starts with <code>sha256:</code>, and the value for an <code>omics://</code> URI is <code>ACTIVE</code>.</p> <p>When <code>GetRun</code> returns this field, it omits <code>resourceDigests</code>. <code>GetRun</code> omits this field when any of the following is true:</p> <ul> <li> <p>You did not start the run with <code>parametersUri</code>.</p> </li> <li> <p>The digest file is 1,000,000 bytes or smaller and Amazon Web Services HealthOmics can read it. In this case, <code>GetRun</code> returns all of its digests in <code>resourceDigests</code>.</p> </li> <li> <p>Amazon Web Services HealthOmics is still validating the parameters, or validation failed.</p> </li> <li> <p>The run started before this field was available.</p> </li> <li> <p>Amazon Web Services HealthOmics could not record the file or create the URL.</p> </li> </ul> <p>In the last three cases, <code>resourceDigests</code> contains only the digests of container images and of the <code>engineConfig</code> file.</p> <p>The presigned URL expires after a limited time. Call <code>GetRun</code> again to get a new URL. Treat the URL as a credential. You must not share or log it, because anyone who has it can read the file.</p>"
         }
       }
     },
@@ -6354,6 +6358,14 @@
         "uuid":{
           "shape":"TaskUuid",
           "documentation":"<p>The universally unique identifier (UUID) for the workflow task.</p>"
+        },
+        "networkingMode":{
+          "shape":"NetworkingMode",
+          "documentation":"<p>Configuration for task networking behavior.</p>"
+        },
+        "configuration":{
+          "shape":"ConfigurationDetails",
+          "documentation":"<p>Configuration details for the task. Present only for tasks of runs that use VPC networking.</p>"
         }
       }
     },
@@ -7239,7 +7251,7 @@
         },
         "parameters":{
           "shape":"RunParameters",
-          "documentation":"<p>Per-run workflow parameters. Merged with <code>defaultRunSetting.parameters</code>; values in this object take precedence when keys overlap.</p>"
+          "documentation":"<p>Per-run workflow parameters. Merged with <code>defaultRunSetting.parameters</code>; values in this object take precedence when keys overlap. If this entry specifies <code>parametersUri</code>, the run doesn't use <code>defaultRunSetting.parameters</code>.</p>"
         },
         "outputBucketOwnerId":{
           "shape":"AwsAccountId",
@@ -7252,6 +7264,10 @@
         "engineSettings":{
           "shape":"EngineSettings",
           "documentation":"<p>Per-run engine-specific settings. Use this field to specify configuration options that are specific to the workflow engine (for example, Nextflow profiles, Nextflow runtime configuration). Overrides <code>defaultRunSetting.engineSettings</code> for this run.</p>"
+        },
+        "parametersUri":{
+          "shape":"RunParametersUri",
+          "documentation":"<p>The S3 URI of a JSON file in your bucket that contains the parameters for this run. Specify either <code>parameters</code> or <code>parametersUri</code> for this run, not both. If you specify both, only this run fails. When you specify <code>parametersUri</code>, the run uses only this file and doesn't use <code>defaultRunSetting.parameters</code>.</p> <p>Amazon Web Services HealthOmics validates this file in the same way that it validates the <code>parametersUri</code> field of <code>StartRun</code>. If the file isn't valid, Amazon Web Services HealthOmics fails only this run with the failure reason <code>INVALID_RUN_PARAMETERS</code>. To fix the file, check <code>failureReason</code> and <code>statusMessage</code> in the <code>GetRun</code> response, correct the file, and start the run again. For more information about permissions, limits, and other requirements, see <a href=\"https://docs.aws.amazon.com/omics/latest/dev/workflows-run-inputs.html\">Amazon Web Services HealthOmics run inputs</a> and <a href=\"https://docs.aws.amazon.com/omics/latest/dev/fixed-quotas.html\">Amazon Web Services HealthOmics service quotas</a> in the Amazon Web Services HealthOmics User Guide.</p>"
         }
       },
       "documentation":"<p>A per-run configuration that overrides or merges with fields from <code>DefaultRunSetting</code> for a specific run.</p>"
@@ -8620,6 +8636,10 @@
       "type":"long",
       "box":true
     },
+    "ManifestLogStream":{
+      "type":"string",
+      "pattern":"[\\p{L}||\\p{M}||\\p{Z}||\\p{S}||\\p{N}||\\p{P}]+"
+    },
     "Md5":{
       "type":"string",
       "max":255,
@@ -9928,9 +9948,13 @@
         "runLogStream":{
           "shape":"RunLogStream",
           "documentation":"<p>The log stream ARN for the run log.</p>"
+        },
+        "manifestLogStream":{
+          "shape":"ManifestLogStream",
+          "documentation":"<p>The log stream ARN for the run manifest. This value is usually available within seconds after <code>GetRun</code> returns <code>COMPLETED</code>, <code>FAILED</code>, or <code>CANCELLED</code>, and almost always within 2 minutes. If you need the value, call <code>GetRun</code> again with backoff and a time limit, such as 5 minutes. A run might end without a value, for example, when its log level is <code>OFF</code>. Runs that ended before this field was available have no value.</p>"
         }
       },
-      "documentation":"<p>The URI for the run log.</p>"
+      "documentation":"<p>The log stream Amazon Resource Names (ARNs) for the run.</p>"
     },
     "RunLogStream":{
       "type":"string",
@@ -9994,6 +10018,12 @@
       "type":"map",
       "key":{"shape":"RunResourceDigestKey"},
       "value":{"shape":"RunResourceDigest"}
+    },
+    "RunResourceDigestsPresignedUrl":{
+      "type":"string",
+      "max":8192,
+      "min":1,
+      "sensitive":true
     },
     "RunRetentionMode":{
       "type":"string",
@@ -10514,7 +10544,7 @@
       "type":"string",
       "max":2048,
       "min":20,
-      "pattern":".*arn:([^: ]*):([^: ]*):([^: ]*):([0-9]{12}):([^: ]*).*"
+      "pattern":".*arn:([^:\\n]*):([^:\\n]*):([^:\\n]*):([0-9]{12}):([^:\\n]*).*"
     },
     "StartAnnotationImportRequest":{
       "type":"structure",

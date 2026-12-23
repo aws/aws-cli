@@ -29,9 +29,12 @@ def test_trust_policy_uses_web_function_service():
     )
 
 
-def test_execution_role_policy_allows_cloudwatch_logs():
-    result = execution_role_inline_policy()
+def test_execution_role_policy_scoped_to_function_log_group():
+    result = execution_role_inline_policy('aws', '111122223333', 'my-fn')
     parsed = json.loads(result)
+    log_group_arn = (
+        'arn:aws:logs:*:111122223333:log-group:/aws/lambda/web/my-fn'
+    )
     assert parsed['Statement'] == [
         {
             'Effect': 'Allow',
@@ -40,9 +43,19 @@ def test_execution_role_policy_allows_cloudwatch_logs():
                 'logs:CreateLogStream',
                 'logs:PutLogEvents',
             ],
-            'Resource': '*',
+            'Resource': [
+                f'{log_group_arn}:*',
+                f'{log_group_arn}.local:*',
+            ],
         },
     ]
+
+
+def test_execution_role_policy_partition_aware():
+    result = execution_role_inline_policy('aws-cn', '444455556666', 'my-fn')
+    parsed = json.loads(result)
+    for resource in parsed['Statement'][0]['Resource']:
+        assert resource.startswith('arn:aws-cn:logs:*:444455556666:')
 
 
 def test_bucket_policy_partition_aware():

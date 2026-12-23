@@ -1,0 +1,209 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2026-10-07",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"coda-access",
+    "jsonVersion":"1.0",
+    "protocol":"json",
+    "protocols":["json"],
+    "serviceFullName":"AWS IAM CODA Access",
+    "serviceId":"CODA Access",
+    "signatureVersion":"v4",
+    "signingName":"coda-access",
+    "targetPrefix":"CODAAccess_20261007",
+    "uid":"coda-access-2026-10-07"
+  },
+  "operations":{
+    "IssueGrantContext":{
+      "name":"IssueGrantContext",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"IssueGrantContextInput"},
+      "output":{"shape":"IssueGrantContextOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns a grant context for a capability grant. To assume the grant's role, call the STS AssumeRole operation with the grant context's <code>RoleArn</code> as the role to assume and its <code>ProvidedContext</code> as an entry in <code>ProvidedContexts</code>. You must have permission for <code>sts:AssumeRole</code> and <code>sts:SetContext</code> on the role.</p> <p>The access group's resource policy must allow you, and the grant must be associated with the access group. The grant must be <code>ACTIVE</code> and of type <code>DELEGATION_AND_ACCESS</code>, and its delegation must be <code>ACCEPTED</code> and not about to expire. Otherwise, or if the access group or the grant does not exist or is not in your account, the operation fails with <code>AccessDeniedException</code>. The session context mapping of your account must set <code>Operator</code> and <code>OperatorEntity</code>, and both must resolve for the calling principal; otherwise, the operation fails with <code>ValidationException</code>.</p> <p>The grant context is valid only for the calling principal and only for the role in its <code>RoleArn</code>. The session that you obtain lasts up to 1 hour and ends no later than the delegation's <code>ExpiresAt</code>. IAM CODA does not issue credentials, and a grant context does not guarantee that the role's trust policy allows you to assume the role. Each call returns a new grant context, and an unused grant context expires.</p>"
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>You don't have permission to perform this action.</p>",
+      "exception":true
+    },
+    "AccessGroupArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an access group. The account segment of the ARN identifies the owner. Example: <code>arn:aws:coda::111122223333:access-group/exampleaccessgroup1</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::[0-9]{12}:access-group/[a-z0-9]{1,64}"
+    },
+    "CapabilityGrantArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a capability grant. The account segment of the ARN identifies the owner. Example: <code>arn:aws:coda::111122223333:capability-grant/examplecapabilitygrant1</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::[0-9]{12}:capability-grant/[a-z0-9]{1,64}"
+    },
+    "ContextAssertion":{
+      "type":"string",
+      "documentation":"<p>A signed, opaque context assertion. This value is sensitive; do not log it.</p>",
+      "max":8192,
+      "min":1,
+      "sensitive":true
+    },
+    "ContextProviderArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an STS context provider.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:iam::[a-z0-9]*:contextProvider/[\\w+=,.@-]+"
+    },
+    "GrantContext":{
+      "type":"structure",
+      "required":[
+        "RoleArn",
+        "ProvidedContext",
+        "ExpiresAt",
+        "RequestId"
+      ],
+      "members":{
+        "RoleArn":{
+          "shape":"RoleArn",
+          "documentation":"<p>The ARN of the role to assume. The grant context is valid only for this role.</p>"
+        },
+        "ProvidedContext":{
+          "shape":"ProvidedContext",
+          "documentation":"<p>The entry to pass in <code>ProvidedContexts</code> on AssumeRole.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the grant context expires. Present the grant context to AssumeRole before this time.</p>"
+        },
+        "RequestId":{
+          "shape":"IssueGrantContextRequestId",
+          "documentation":"<p>The request ID of the IssueGrantContext call, which is also the <code>x-amzn-RequestId</code> response header and the <code>requestID</code> of the call's CloudTrail event. Use this value to correlate the AssumeRole call with that event.</p>"
+        }
+      },
+      "documentation":"<p>The values that you present to the STS AssumeRole operation to assume a capability grant's role, with the role that they are bound to and their expiration time.</p>"
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>The request failed because of an unexpected server-side error.</p>",
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "IssueGrantContextInput":{
+      "type":"structure",
+      "required":[
+        "AccessGroupArn",
+        "CapabilityGrantArn"
+      ],
+      "members":{
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group to issue the grant context for.</p>"
+        },
+        "CapabilityGrantArn":{
+          "shape":"CapabilityGrantArn",
+          "documentation":"<p>The ARN of the capability grant to issue the grant context for.</p>"
+        }
+      }
+    },
+    "IssueGrantContextOutput":{
+      "type":"structure",
+      "required":["GrantContext"],
+      "members":{
+        "GrantContext":{
+          "shape":"GrantContext",
+          "documentation":"<p>The issued grant context.</p>"
+        }
+      }
+    },
+    "IssueGrantContextRequestId":{
+      "type":"string",
+      "documentation":"<p>The request ID of an IssueGrantContext call.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9-]{1,64}"
+    },
+    "ProvidedContext":{
+      "type":"structure",
+      "required":[
+        "ProviderArn",
+        "ContextAssertion"
+      ],
+      "members":{
+        "ProviderArn":{
+          "shape":"ContextProviderArn",
+          "documentation":"<p>The ARN of the IAM CODA context provider for STS.</p>"
+        },
+        "ContextAssertion":{
+          "shape":"ContextAssertion",
+          "documentation":"<p>The signed, opaque assertion. Pass it through unaltered; any change invalidates it.</p>"
+        }
+      },
+      "documentation":"<p>A context assertion and the context provider that issued it. Pass the two values together as an entry of <code>ProvidedContexts</code> on AssumeRole, under the same member names.</p>"
+    },
+    "RoleArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an IAM role.</p>",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:aws[a-z0-9-]*:iam::[0-9]{12}:role/.+"
+    },
+    "ThrottlingException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>The request was rejected because of throttling.</p>",
+      "exception":true,
+      "retryable":{"throttling":true}
+    },
+    "Timestamp":{
+      "type":"timestamp",
+      "documentation":"<p>A date and time.</p>"
+    },
+    "ValidationException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>The request was rejected because the input is not valid.</p>",
+      "exception":true
+    },
+    "errorMessage":{"type":"string"}
+  },
+  "documentation":"<p>Amazon Web Services IAM CODA Access provides access to the IAM role that a capability grant has in its linked account. An operator is a principal that an access group's resource policy allows to call IssueGrantContext. The operator specifies an access group and a capability grant. If the access group's resource policy allows the operator, the grant is associated with the access group, the grant is <code>ACTIVE</code>, and its delegation is <code>ACCEPTED</code>, IAM CODA returns a grant context, which the operator presents to the STS AssumeRole operation to obtain credentials. No grant context is issued for a <code>DELEGATION_ONLY</code> grant, which has no role. Capability providers call the IssueGrantContext operation of IAM CODA Capability instead. To manage capabilities, delegations, and access groups, use the IAM CODA API.</p>"
+}

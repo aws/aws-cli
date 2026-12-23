@@ -17,12 +17,15 @@ the cloud edges in :mod:`amplifygen3.backend.db._leaf`; only the description
 is leaf-specific.
 """
 
+import os
+
 from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.api import configured_region
 from awscli.customizations.amplifygen3.backend import _db, psql_signin
 from awscli.customizations.amplifygen3.backend.db._leaf import (
     PSQL_NOTE,
     TARGET_NOTE,
+    AmplifyOutput,
     BackendDbLeaf,
 )
 from awscli.customizations.amplifygen3.backend.utils import (
@@ -33,6 +36,11 @@ from awscli.customizations.amplifygen3.exceptions import ConfigError
 
 __all__ = ['BackendDbLintCommand', 'warn_security_findings']
 
+#: Set to 1, true, yes or on to let a deploy pull the backend image for its
+#: lint when this machine has no verified one. Unset, the lint is skipped.
+LINT_PULL_ENV_VAR = 'AWS_AMPLIFY_LINT_PULL'
+_ON_VALUES = frozenset({'1', 'true', 'yes', 'on'})
+
 
 def warn_security_findings(
     api, session, parsed_globals, app_name, environment, deployment_id
@@ -40,12 +48,14 @@ def warn_security_findings(
     """Warn on stderr with the security lint ``db lint`` runs, after a deploy applied migrations.
 
     The deploy has already applied its migrations, so a finding, or a lint
-    that cannot run (no container runtime, no local backend image on this
-    machine yet, no backend branch, a lapsed AWS sign-in), is a warning and
+    that cannot run (no psql and no container runtime, an image that will
+    not pull, no backend branch, a lapsed AWS sign-in), is a warning and
     never fails the deploy.
     It runs the host psql ``$AWS_AMPLIFY_PSQL_BIN`` names, else psql in the
-    image ``local run`` recorded, and never pulls one, so a deploy does not
-    download the image for a warning; ``db lint`` does.
+    local backend image (``$AWS_AMPLIFY_PSQL_IMAGE``'s, else the one this
+    machine verified). With none, ``$AWS_AMPLIFY_LINT_PULL`` set to ``1``
+    pulls and verifies the image as ``db lint`` does; the pull's runtime
+    output is captured, so the deploy's stdout stays its own.
     It logs in through the relay as the ``db`` leaves do
     (:func:`_db.open_login`), with a token minted in the region the deploy
     ran in (``--region``, else the session's), but never offers an AWS
@@ -63,23 +73,7 @@ def warn_security_findings(
         # environment's: the lint reports on the schema the deploy just
         # migrated, and an environment can hold more than one branch.
         arn = deployment_branch_arn(api, app_name, environment, deployment_id)
-        psql = _db.resolve_psql(pull=False)
-        if psql is None:
-            # A deploy never pulls, but a later `db lint` does, and every
-            # deploy after it lints from the pulled image: lead with that,
-            # then the host psql that needs no container at all.
-            raise ConfigError(
-                'The lint runs psql in the local backend image, and this '
-                'machine has no verified one for this app yet.',
-                hint=(
-                    'The first db lint pulls the image once, and every '
-                    'deploy after it lints without a pull. To lint without a '
-                    f'container, use a psql {_db.MINIMUM_PSQL_VERSION}+ on '
-                    f'this machine: set {_db.PSQL_ENV_VAR} to its path, which '
-                    "every deploy reads, or pass --psql <path> to 'aws "
-                    f"amplifygen3 db lint --env {environment}'"
-                ),
-            )
+        psql = _lint_psql(session)
         region = configured_region(session, parsed_globals)
         conn = _db.open_login(
             api,
@@ -107,6 +101,41 @@ def warn_security_findings(
         return
     for warning in warnings:
         safe_stderr_write(f'Warning: {warning}\n')
+
+
+def _pull_is_on():
+    value = os.environ.get(LINT_PULL_ENV_VAR, '')
+    return value.strip().lower() in _ON_VALUES
+
+
+def _lint_psql(session):
+    """The psql the post-deploy lint runs (:func:`warn_security_findings`).
+
+    Raises when there is none: a named psql that will not do, no verified
+    image and the pull not asked for (:data:`LINT_PULL_ENV_VAR`), no
+    container runtime, or an image that will not pull or verify.
+    """
+    psql = _db.resolve_psql(pull=False, has_flag=False)
+    if psql is not None:
+        return psql
+    if not _pull_is_on():
+        raise ConfigError(
+            'The lint runs psql in the local backend image, and this machine '
+            'has no verified one.',
+            hint=(
+                f'Set {LINT_PULL_ENV_VAR}=1 to let a deploy pull it, or set '
+                f'{_db.PSQL_ENV_VAR} to a psql '
+                f'{_db.MINIMUM_PSQL_VERSION}+ on this machine'
+            ),
+        )
+    safe_stderr_write(
+        'Pulling the local backend image to run the security lint...\n'
+    )
+    pull_out = AmplifyOutput(None, lambda _data: None)
+    # Captures the runtime's pull progress, which would otherwise interleave
+    # with the deploy's own output on stdout.
+    pull_out.json_mode = True
+    return _db.resolve_psql(session=session, out=pull_out, has_flag=False)
 
 
 class BackendDbLintCommand(BackendDbLeaf):

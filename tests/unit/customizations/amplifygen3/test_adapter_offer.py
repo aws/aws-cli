@@ -13,11 +13,11 @@
 """The adapter-install offer, as ``create`` and ``deploy`` make it.
 
 Nuxt, Astro and SvelteKit need an adapter package installed and named in
-their framework config before the build writes ``.amplify``. Both commands
-offer to install the package and leave the config edit to the user. What
-matters in both is that every path which does *not* end in a successful
-install still tells the user what to do, and that an app already set up is
-left alone.
+their framework config before the build writes ``.amplify``, and Next.js
+needs its adapter installed, with nothing to name. Both commands offer to
+install the package and leave the config edit to the user. What matters in
+both is that every path which does *not* end in a successful install still
+tells the user what to do, and that an app already set up is left alone.
 """
 
 import io
@@ -30,6 +30,9 @@ from unittest import mock
 
 from awscli.customizations.amplifygen3.app.create import CreateCommand
 from awscli.customizations.amplifygen3.deploy.command import DeployCommand
+from awscli.customizations.amplifygen3.framework import (
+    install_adapter_package,
+)
 
 
 class _AdapterOfferCase(unittest.TestCase):
@@ -156,7 +159,7 @@ class TestCreateAdapterOffer(_AdapterOfferCase):
     def test_a_framework_with_no_adapter_package_says_nothing(self):
         self._write('package.json', json.dumps({'dependencies': {}}))
         with self._never_installs():
-            summary = self.create._setup_adapter('nextjs', self._tmpdir, True)
+            summary = self.create._setup_adapter('vite', self._tmpdir, True)
         self.assertEqual(summary, '')
 
 
@@ -171,7 +174,10 @@ class TestCreateOffersTheAdapterOnlyForAnAdapterBuild(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return patcher.start()
 
-    def _offers_adapter(self, output_directory):
+    def _offers_adapter(self, output_directory, summary=''):
+        """Run create on an Astro app whose build writes *output_directory*,
+        with ``_setup_adapter`` patched to return *summary*; returns that
+        patch, and leaves what create printed in ``self.stdout``."""
         args = mock.MagicMock()
         args.name = 'my-app'
         args.git = None
@@ -207,14 +213,15 @@ class TestCreateOffersTheAdapterOnlyForAnAdapterBuild(unittest.TestCase):
         self._patch('exists', return_value=False)
         # Would add .amplify to a real .gitignore in the working directory.
         self._patch('_gitignore_build_output', return_value='')
-        stdout = mock.patch('sys.stdout', new=io.StringIO())
+        self.stdout = io.StringIO()
+        stdout = mock.patch('sys.stdout', new=self.stdout)
         stdout.start()
         self.addCleanup(stdout.stop)
         command = CreateCommand(mock.MagicMock())
         with mock.patch.object(
             CreateCommand,
             '_setup_adapter',
-            return_value='',
+            return_value=summary,
         ) as setup:
             command._run_main(args, parsed_globals)
         return setup
@@ -232,6 +239,17 @@ class TestCreateOffersTheAdapterOnlyForAnAdapterBuild(unittest.TestCase):
         # kit 3 refuses to run with.
         setup = self._offers_adapter('.amplify')
         setup.assert_called_once_with('astro', '.', False, (5,))
+
+    def test_the_pnpm_step_comes_before_the_adapter_steps(self):
+        # pnpm 11+ writes the adapter to package.json and the lock file and
+        # then fails its install on a blocked build script, so the install
+        # step only works once allowBuilds is set.
+        self._patch('pnpm_allow_builds_step', return_value='<pnpm step>\n')
+        self._offers_adapter('.amplify', summary='\n<adapter steps>\n')
+        printed = self.stdout.getvalue()
+        self.assertLess(
+            printed.index('<pnpm step>'), printed.index('<adapter steps>')
+        )
 
 
 class TestDeployAdapterOffer(_AdapterOfferCase):
@@ -283,11 +301,166 @@ class TestDeployAdapterOffer(_AdapterOfferCase):
 
     def test_a_framework_with_no_adapter_package_is_silent(self):
         self._write('package.json', json.dumps({'dependencies': {}}))
-        self.assertEqual(self._offer('nextjs', True, {'CI': 'true'}), '')
+        self.assertEqual(self._offer('vite', True, {'CI': 'true'}), '')
 
     def test_no_framework_detected_is_silent(self):
         # _select_build_config returns None when nothing needed detection.
         self.assertEqual(self._offer(None, True, {'CI': 'true'}), '')
+
+
+class TestNextjsAdapterOffer(_AdapterOfferCase):
+    """Next.js goes through the same offer, with nothing to wire: its
+    adapter is a devDependency the build command runs, named in no config
+    file. So a successful install leaves nothing to say, and every other
+    path prints the install step alone."""
+
+    _COMMAND = 'npm install -D @aws-amplifygen3/adapter-nextjs'
+    _PROMPT = (
+        'This app needs the Next.js framework adapter. Install it to '
+        f'devDependencies with "{_COMMAND}"?'
+    )
+
+    def _nextjs_app(self, app_dir=None, declared=False):
+        """A Next.js 16.2 app in *app_dir* (the temp dir by default)."""
+        app_dir = app_dir or self._tmpdir
+        os.makedirs(app_dir, exist_ok=True)
+        package = {'dependencies': {'next': '^16.2.0'}}
+        if declared:
+            package['devDependencies'] = {
+                '@aws-amplifygen3/adapter-nextjs': '^1.1.0'
+            }
+        with open(os.path.join(app_dir, 'package.json'), 'w') as f:
+            json.dump(package, f)
+        return app_dir
+
+    def _create(self, skip_prompt, app_dir=None, install=None):
+        """create's summary for the app in *app_dir*, run headless.
+
+        *install* patches install_adapter_package; None asserts the offer
+        never installs.
+        """
+        if install is None:
+            patcher = self._never_installs()
+        else:
+            patcher = mock.patch(
+                'awscli.customizations.amplifygen3.app.create'
+                '.install_adapter_package',
+                return_value=install,
+            )
+        with patcher as installer:
+            with mock.patch('sys.stdout', new=io.StringIO()):
+                with mock.patch.dict(os.environ, {'CI': 'true'}):
+                    summary = self.create._setup_adapter(
+                        'nextjs', app_dir or self._tmpdir, skip_prompt
+                    )
+        return summary, installer
+
+    def _deploy(self, skip_prompt, app_dir=None, install=True):
+        """What deploy wrote to stderr for the app in *app_dir*, headless."""
+        stderr = io.StringIO()
+        with mock.patch(
+            'awscli.customizations.amplifygen3.deploy.command'
+            '.install_adapter_package',
+            return_value=install,
+        ) as installer:
+            with mock.patch('sys.stderr', new=stderr):
+                with mock.patch.dict(os.environ, {'CI': 'true'}):
+                    self.deploy._offer_adapter_install(
+                        'nextjs', app_dir or self._tmpdir, skip_prompt
+                    )
+        return stderr.getvalue(), installer
+
+    def test_create_and_deploy_ask_to_install_to_devdependencies(self):
+        self._nextjs_app()
+        with mock.patch(
+            'awscli.customizations.amplifygen3.app.create.confirm_offer',
+            return_value=False,
+        ) as offer:
+            with self._never_installs():
+                self.create._setup_adapter('nextjs', self._tmpdir, False)
+        self.assertEqual(offer.call_args[0][0], self._PROMPT)
+        with mock.patch(
+            'awscli.customizations.amplifygen3.deploy.command.confirm_offer',
+            return_value=False,
+        ) as offer:
+            with mock.patch('sys.stderr', new=io.StringIO()):
+                self.deploy._offer_adapter_install(
+                    'nextjs', self._tmpdir, False
+                )
+        self.assertEqual(offer.call_args[0][0], self._PROMPT)
+
+    def test_create_installs_it_in_the_app_and_says_nothing_more(self):
+        self._nextjs_app()
+        summary, installer = self._create(True, install=True)
+        installer.assert_called_once_with('nextjs', app_dir=self._tmpdir)
+        self.assertEqual(summary, '')
+
+    def test_deploy_installs_it_in_the_app_and_says_nothing_more(self):
+        self._nextjs_app()
+        written, installer = self._deploy(True)
+        installer.assert_called_once_with('nextjs', app_dir=self._tmpdir)
+        self.assertEqual(written, 'Installing the Next.js adapter...\n')
+
+    def test_headless_without_the_flag_prints_only_the_install_step(self):
+        self._nextjs_app()
+        summary, _ = self._create(False)
+        written, installer = self._deploy(False)
+        installer.assert_not_called()
+        for text in (summary, written):
+            self.assertIn('1. Install it to devDependencies', text)
+            self.assertIn(self._COMMAND, text)
+            # Nothing to set in a config file, so no second step.
+            self.assertNotIn('2. ', text)
+
+    def test_a_declined_offer_prints_the_install_step(self):
+        self._nextjs_app()
+        with mock.patch(
+            'awscli.customizations.amplifygen3.app.create.confirm_offer',
+            return_value=False,
+        ):
+            summary, _ = self._create(False)
+        self.assertIn('1. Install it to devDependencies', summary)
+
+    def test_a_failed_install_prints_the_install_step(self):
+        self._nextjs_app()
+        summary, _ = self._create(True, install=False)
+        written, _ = self._deploy(True, install=False)
+        for text in (summary, written):
+            self.assertIn('1. Install it to devDependencies', text)
+            self.assertIn(self._COMMAND, text)
+
+    def test_an_app_that_has_it_is_left_alone(self):
+        # A repeat create or first deploy of an app already set up.
+        self._nextjs_app(declared=True)
+        summary, _ = self._create(False)
+        written, installer = self._deploy(False)
+        installer.assert_not_called()
+        self.assertEqual(summary, '')
+        self.assertEqual(written, '')
+
+    def test_filter_installs_in_the_app_folder_and_names_it(self):
+        app_dir = self._nextjs_app(os.path.join(self._tmpdir, 'apps', 'www'))
+        _, installer = self._create(True, app_dir=app_dir, install=True)
+        installer.assert_called_once_with('nextjs', app_dir=app_dir)
+        summary, _ = self._create(False, app_dir=app_dir)
+        self.assertIn(
+            f'1. Install it to devDependencies in {app_dir}:', summary
+        )
+
+    def test_the_install_command_runs_in_the_app_folder(self):
+        app_dir = self._nextjs_app(os.path.join(self._tmpdir, 'apps', 'www'))
+        calls = []
+
+        def fake_run(argv, **kwargs):
+            calls.append((argv, kwargs))
+            return mock.Mock(returncode=0, stdout='', stderr='')
+
+        self.assertTrue(
+            install_adapter_package('nextjs', app_dir=app_dir, _run=fake_run)
+        )
+        argv, kwargs = calls[0]
+        self.assertEqual(argv, self._COMMAND.split())
+        self.assertEqual(kwargs['cwd'], app_dir)
 
 
 class TestAdapterFlagsAreDeclared(unittest.TestCase):

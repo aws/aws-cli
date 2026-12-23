@@ -39,9 +39,9 @@ from pathlib import Path
 from awscli.customizations.amplifygen3 import _progress
 from awscli.customizations.amplifygen3.output import NextStep
 from awscli.customizations.amplifygen3.local._auth_config import (
-    app_name_warning,
-    auth_config_schema,
     auth_config_problems,
+    auth_config_schema,
+    auth_config_warnings,
     email_sign_in_settings,
     strip_jsonc_comments_strictly,
 )
@@ -310,10 +310,10 @@ def check_auth_config(out, project_dir=None):
     auth = project_auth_config(project_dir)
     problems = auth_config_problems(auth) if auth is not None else []
     # No backend.auth, or an empty one, boots the local stack on the default auth settings.
-    warning = (
-        app_name_warning(auth, default_applies=True) if not problems else None
+    warnings = (
+        [] if problems else auth_config_warnings(auth, default_applies=True)
     )
-    if warning:
+    for warning in warnings:
         out.warn(f"{PROJECT_AUTH_CONFIG} {warning}")
     if not problems:
         smtp_problem = local_smtp_host_problem(auth)
@@ -699,10 +699,10 @@ def container_config_fingerprint(container_name):
     }
 
 
-def container_checkout(container_name, env_name):
-    """The checkout `container_name` was started from: `env_name` (the host app
-    dir `local run` passes) in its environment, or None when it has none or
-    cannot be read."""
+def container_env(container_name, env_name):
+    """`env_name` in the environment `container_name` was started with, such as
+    the checkout it was started from (the host app dir `local run` passes), or
+    None when it has none or cannot be read."""
     if not runtime_path():
         return None
     result = subprocess.run(

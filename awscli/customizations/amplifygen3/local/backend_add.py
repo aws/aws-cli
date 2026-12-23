@@ -23,7 +23,8 @@ It is a thin wrapper rather than a copy: it hands straight to
 ``--type fullstack``, so the two can never describe the backend block
 differently, and everything ``init`` does for a fullstack app -- preserving an
 existing or commented-out block, scaffolding ``migrations/`` and ``.secrets/``,
-installing the client SDK -- happens here unchanged.
+installing the client SDK and, for a Next.js app, the Next.js adapter --
+happens here unchanged.
 
 The one thing it adds is a precondition: a backend is added TO an app, so the
 app has to exist first. ``init`` is happy to create ``amplify.jsonc`` from
@@ -80,7 +81,9 @@ class LocalBackendAddCommand(LocalBaseCommand):
         "beside it (the migrations/ and .secrets/ directories, an "
         "amplify.local.json app file, and a gitignored local database "
         "password), then install the backend client SDK when the directory "
-        "has a package.json.\n"
+        "has a package.json. For a Next.js app it also adds "
+        "@aws-amplifygen3/adapter-nextjs as a devDependency, as init "
+        "does.\n"
         "\n"
         'This is the same thing '
         '``aws amplifygen3 local init --type fullstack`` does, under the '
@@ -112,8 +115,9 @@ class LocalBackendAddCommand(LocalBaseCommand):
             'default': False,
             'required': False,
             'help_text': (
-                'Do not install the backend client SDK packages into '
-                'package.json.'
+                'Leave package.json alone: do not install the backend '
+                'client SDK packages or, for a Next.js app, the Next.js '
+                'adapter, whose install command it prints instead.'
             ),
         },
     ]

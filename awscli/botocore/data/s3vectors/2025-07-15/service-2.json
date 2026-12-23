@@ -185,6 +185,27 @@
       "documentation":"<p>Returns vector bucket attributes. To specify the bucket, you must use either the vector bucket name or the vector bucket Amazon Resource Name (ARN). </p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3vectors:GetVectorBucket</code> permission to use this operation. </p> </dd> </dl>",
       "readonly":true
     },
+    "GetVectorBucketLogging":{
+      "name":"GetVectorBucketLogging",
+      "http":{
+        "method":"POST",
+        "requestUri":"/GetVectorBucketLogging",
+        "responseCode":200
+      },
+      "input":{"shape":"GetVectorBucketLoggingInput"},
+      "output":{"shape":"GetVectorBucketLoggingOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"RequestTimeoutException"},
+        {"shape":"NotFoundException"}
+      ],
+      "documentation":"<p>Gets the server access logging configuration for a vector bucket. To specify the bucket, use either the vector bucket name or the vector bucket Amazon Resource Name (ARN). For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html\">Server access logging for vector buckets</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3vectors:GetVectorBucketLogging</code> permission to use this operation.</p> </dd> </dl>",
+      "readonly":true
+    },
     "GetVectorBucketPolicy":{
       "name":"GetVectorBucketPolicy",
       "http":{
@@ -333,6 +354,28 @@
         {"shape":"NotFoundException"}
       ],
       "documentation":"<p>Updates the default index mode for a vector bucket. The updated default applies to vector indexes that you create after the request succeeds. The operation doesn't change existing vector indexes. To specify the vector bucket, you must use either the vector bucket name or the vector bucket Amazon Resource Name (ARN).</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3vectors:PutVectorBucketDefaultIndexMode</code> permission to use this operation.</p> </dd> </dl>",
+      "idempotent":true
+    },
+    "PutVectorBucketLogging":{
+      "name":"PutVectorBucketLogging",
+      "http":{
+        "method":"POST",
+        "requestUri":"/PutVectorBucketLogging",
+        "responseCode":200
+      },
+      "input":{"shape":"PutVectorBucketLoggingInput"},
+      "output":{"shape":"PutVectorBucketLoggingOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"RequestTimeoutException"},
+        {"shape":"ConflictException"},
+        {"shape":"NotFoundException"}
+      ],
+      "documentation":"<p>Sets, updates, or removes the server access logging configuration for a vector bucket. When logging is enabled, Amazon S3 delivers a record of the requests made to the vector bucket and its vector indexes to the target general purpose bucket that you specify. To disable logging, call this operation with an empty <code>vectorBucketLoggingStatus</code>. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html\">Server access logging for vector buckets</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <p>To specify the vector bucket, use either the vector bucket name or the vector bucket Amazon Resource Name (ARN).</p> <p>When you enable or update logging, <code>PutVectorBucketLogging</code> checks that the target bucket is in the same Amazon Web Services Region and owned by the same Amazon Web Services account as the vector bucket, doesn't use SSE-KMS or DSSE-KMS default encryption, and doesn't have S3 Object Lock enabled. If a check fails, the request returns a <code>ValidationException</code> that identifies the failed requirement.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3vectors:PutVectorBucketLogging</code> permission to use this operation.</p> <p>To enable or update logging, you also need the <code>s3:ListBucket</code>, <code>s3:GetBucketLocation</code>, <code>s3:GetEncryptionConfiguration</code>, and <code>s3:GetBucketObjectLockConfiguration</code> permissions on the target bucket. S3 Vectors uses your permissions to check the target bucket requirements.</p> <p>To deliver logs, the target bucket must have a bucket policy that grants <code>s3:PutObject</code> to the logging service principal (<code>logging.s3.amazonaws.com</code>). If you enable logging with the Amazon Web Services SDKs, the Amazon Web Services CLI, or the S3 Vectors API, you must add this bucket policy. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html\">Server access logging for vector buckets</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> </dd> </dl>",
       "idempotent":true
     },
     "PutVectorBucketPolicy":{
@@ -832,6 +875,29 @@
         }
       }
     },
+    "GetVectorBucketLoggingInput":{
+      "type":"structure",
+      "members":{
+        "vectorBucketName":{
+          "shape":"VectorBucketName",
+          "documentation":"<p>The name of the vector bucket. Specify either <code>vectorBucketName</code> or <code>vectorBucketArn</code>.</p>"
+        },
+        "vectorBucketArn":{
+          "shape":"VectorBucketArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the vector bucket. Specify either <code>vectorBucketName</code> or <code>vectorBucketArn</code>.</p>"
+        }
+      }
+    },
+    "GetVectorBucketLoggingOutput":{
+      "type":"structure",
+      "required":["vectorBucketLoggingStatus"],
+      "members":{
+        "vectorBucketLoggingStatus":{
+          "shape":"VectorBucketLoggingStatus",
+          "documentation":"<p>The logging status of the vector bucket. If logging is disabled, <code>loggingEnabled</code> is absent.</p>"
+        }
+      }
+    },
     "GetVectorBucketOutput":{
       "type":"structure",
       "required":["vectorBucket"],
@@ -1267,7 +1333,7 @@
         },
         "maxResults":{
           "shape":"ListVectorsMaxResults",
-          "documentation":"<p>The maximum number of vectors to return on a page.</p> <p>If you don't specify <code>maxResults</code>, the <code>ListVectors</code> operation uses a default value of 500.</p> <p>If the processed dataset size exceeds 1 MB before reaching the <code>maxResults</code> value, the operation stops and returns the vectors that are retrieved up to that point, along with a <code>nextToken</code> that you can use in a subsequent request to retrieve the next set of results.</p>"
+          "documentation":"<p>The maximum number of vectors to return on a page.</p> <p>If you don't specify <code>maxResults</code>, the <code>ListVectors</code> operation uses a default value of 500.</p> <p>If the processed dataset size exceeds 60 MB before reaching the <code>maxResults</code> value, the operation stops and returns the vectors that are retrieved up to that point, along with a <code>nextToken</code> that you can use in a subsequent request to retrieve the next set of results.</p>"
         },
         "nextToken":{
           "shape":"ListVectorsNextToken",
@@ -1332,6 +1398,35 @@
       "max":15,
       "min":0
     },
+    "LoggingEnabled":{
+      "type":"structure",
+      "required":[
+        "targetBucket",
+        "targetPrefix",
+        "targetObjectKeyFormat"
+      ],
+      "members":{
+        "targetBucket":{
+          "shape":"LoggingTargetBucket",
+          "documentation":"<p>The name of the general purpose bucket that logs are delivered to. The bucket must be in the same Amazon Web Services Region and owned by the same Amazon Web Services account as the vector bucket. The bucket can't use SSE-KMS or DSSE-KMS default encryption and can't have S3 Object Lock enabled.</p> <p>The bucket also can't have Requester Pays enabled. S3 Vectors doesn't check for Requester Pays when you enable or update logging. If the target bucket has Requester Pays enabled, log records can't be delivered and are lost.</p> <p>You can deliver logs from multiple vector buckets to the same target bucket. In this case, choose a different <code>targetPrefix</code> for each vector bucket so that you can tell their log objects apart.</p>"
+        },
+        "targetPrefix":{
+          "shape":"LoggingTargetPrefix",
+          "documentation":"<p>The prefix for the keys of the log objects that are delivered to the target bucket. Specify an empty string if you don't want to add a prefix. The prefix can be up to 800 bytes in UTF-8 encoding.</p>"
+        },
+        "targetObjectKeyFormat":{
+          "shape":"TargetObjectKeyFormat",
+          "documentation":"<p>The key format of the log objects. Log object keys are always partitioned by date.</p>"
+        }
+      },
+      "documentation":"<p>Describes where logs are stored and the prefix that Amazon S3 assigns to all log object keys for a vector bucket.</p>"
+    },
+    "LoggingTargetBucket":{
+      "type":"string",
+      "max":63,
+      "min":3
+    },
+    "LoggingTargetPrefix":{"type":"string"},
     "MetadataConfiguration":{
       "type":"structure",
       "members":{
@@ -1404,6 +1499,24 @@
       },
       "exception":true
     },
+    "PartitionDateSource":{
+      "type":"string",
+      "enum":[
+        "EventTime",
+        "DeliveryTime"
+      ]
+    },
+    "PartitionedPrefix":{
+      "type":"structure",
+      "required":["partitionDateSource"],
+      "members":{
+        "partitionDateSource":{
+          "shape":"PartitionDateSource",
+          "documentation":"<p>The date to use for the log object key partitions. Valid values are <code>EventTime</code>, the time that the requests in the log were made, and <code>DeliveryTime</code>, the time that the log was delivered.</p>"
+        }
+      },
+      "documentation":"<p>Amazon S3 keys for log objects are partitioned in the following format: <code>[DestinationPrefix][SourceAccountId]/[SourceRegion]/[SourceBucket]/[YYYY]/[MM]/[DD]/[YYYY]-[MM]-[DD]-[hh]-[mm]-[ss]-[UniqueString]</code> </p> <p> <code>DestinationPrefix</code> is the value of <code>targetPrefix</code>, and <code>SourceBucket</code> is the name of the source vector bucket.</p>"
+    },
     "PutInputVector":{
       "type":"structure",
       "required":[
@@ -1445,6 +1558,28 @@
       }
     },
     "PutVectorBucketDefaultIndexModeOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "PutVectorBucketLoggingInput":{
+      "type":"structure",
+      "required":["vectorBucketLoggingStatus"],
+      "members":{
+        "vectorBucketName":{
+          "shape":"VectorBucketName",
+          "documentation":"<p>The name of the vector bucket. Specify either <code>vectorBucketName</code> or <code>vectorBucketArn</code>.</p>"
+        },
+        "vectorBucketArn":{
+          "shape":"VectorBucketArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the vector bucket. Specify either <code>vectorBucketName</code> or <code>vectorBucketArn</code>.</p>"
+        },
+        "vectorBucketLoggingStatus":{
+          "shape":"VectorBucketLoggingStatus",
+          "documentation":"<p>The logging status to apply to the vector bucket. To disable logging, specify an empty <code>vectorBucketLoggingStatus</code>.</p>"
+        }
+      }
+    },
+    "PutVectorBucketLoggingOutput":{
       "type":"structure",
       "members":{}
     },
@@ -1755,6 +1890,17 @@
       "key":{"shape":"TagKey"},
       "value":{"shape":"TagValue"}
     },
+    "TargetObjectKeyFormat":{
+      "type":"structure",
+      "required":["partitionedPrefix"],
+      "members":{
+        "partitionedPrefix":{
+          "shape":"PartitionedPrefix",
+          "documentation":"<p>Partitions log object keys by date.</p>"
+        }
+      },
+      "documentation":"<p>The key format of the log objects. Only <code>partitionedPrefix</code> is supported.</p>"
+    },
     "TextSearchConfiguration":{
       "type":"structure",
       "required":["metadataKey"],
@@ -1967,6 +2113,16 @@
     "VectorBucketArn":{
       "type":"string",
       "pattern":"arn:aws[-a-z0-9]*:s3vectors:[a-z0-9-]+:[0-9]{12}:bucket/[a-z0-9][a-z0-9-.]{1,61}[a-z0-9]"
+    },
+    "VectorBucketLoggingStatus":{
+      "type":"structure",
+      "members":{
+        "loggingEnabled":{
+          "shape":"LoggingEnabled",
+          "documentation":"<p>Where logs for the vector bucket are delivered and how the log objects are named. Must be populated to enable logging.</p>"
+        }
+      },
+      "documentation":"<p>The server access logging status of a vector bucket. To enable logging, specify <code>loggingEnabled</code>. To disable logging, specify an empty <code>vectorBucketLoggingStatus</code>.</p>"
     },
     "VectorBucketName":{
       "type":"string",

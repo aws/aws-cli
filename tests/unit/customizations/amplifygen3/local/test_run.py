@@ -6087,6 +6087,152 @@ class TestPlanFrontend(_ChdirTmp):
         plan = self._plan()
         self.assertEqual((plan.port, plan.args, plan.origins), (0, [], []))
 
+    def _app_row(self, plan):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            run_mod.print_links(None, plan)
+        (row,) = (
+            line
+            for line in buf.getvalue().splitlines()
+            if line.startswith("  App ")
+        )
+        return row.split()[-1]
+
+    def test_the_local_console_gets_the_app_url_the_links_print(self):
+        # One URL for the terminal's App row and the console's link, so they agree.
+        for name in (
+            "HOST",
+            "HTTPS",
+            "NUXT_HOST",
+            "NITRO_HOST",
+            "NUXT_PORT",
+            "NITRO_PORT",
+        ):
+            os.environ.pop(name, None)
+        for dev, url in (
+            ("vite", "http://localhost:5173"),
+            ("vite --port 4000", "http://localhost:4000"),
+            ("next dev", "http://localhost:3000"),
+            ("next dev -H 127.0.0.1", "http://127.0.0.1:3000"),
+            ("next dev -H ::1", "http://[::1]:3000"),
+            ("PORT=4100 next dev", "http://localhost:4100"),
+            # Every interface, or a host run does not read that localhost names
+            # or reaches.
+            ("next dev -H 0.0.0.0", "http://localhost:3000"),
+            ("vite --host", "http://localhost:5173"),
+            ("vite --host 0.0.0.0", "http://localhost:5173"),
+            ("vite --host 127.0.0.1", "http://localhost:5173"),
+            ("vite --host localhost", "http://localhost:5173"),
+            ("vite --host LOCALHOST", "http://localhost:5173"),
+            ("vite --host ::1", "http://localhost:5173"),
+            ("vite --host [::1]", "http://localhost:5173"),
+            ("ng serve --host 127.0.0.1", "http://localhost:3000"),
+            # The servers that read their host or https from variables, with no
+            # wrapper that loads more.
+            ("nuxt dev", "http://localhost:3000"),
+            ("react-scripts start", "http://localhost:3000"),
+        ):
+            with self.subTest(dev=dev):
+                Path("amplify.local.json").unlink(missing_ok=True)
+                self._package(dev)
+                plan = self._plan()
+                self.assertEqual(plan.app_url, url)
+                self.assertEqual(self._app_row(plan), url)
+
+    def test_no_app_url_where_run_cannot_tell_where_the_dev_server_serves_it(
+        self,
+    ):
+        unread_config = (
+            "vite.config.ts",
+            "export default { server: { port: Number(process.env.P) } }",
+        )
+        cases = {
+            "port 0": dict(dev="vite --port 0"),
+            "PORT=0": dict(dev="vite", env={"PORT": "0"}),
+            # The image takes the URL as an exact origin, which has no :80.
+            "http's default port": dict(dev="next dev -p 80"),
+            "a port past 65535": dict(dev="vite --port 99999"),
+            "a config port run cannot read": dict(
+                dev="vite", file=unread_config
+            ),
+            "a port flag run cannot read": dict(dev="vite --port $VITE_PORT"),
+            "a server that may not read PORT": dict(dev="node server.js"),
+            "PORT alone, for a server that may not read it": dict(
+                dev="PORT=4000 node server.js"
+            ),
+            # Run does not know how it reads a host or https.
+            "a server run does not recognize, with a port": dict(
+                dev="webpack serve --port 8080 --host 192.168.1.5"
+            ),
+            "a host name given to Vite": dict(dev="vite --host devbox.local"),
+            "a host that is not loopback": dict(dev="next dev -H 192.168.1.5"),
+            "a host name run cannot resolve": dict(
+                dev="next dev -H devbox.local"
+            ),
+            "a Vite host run does not read": dict(
+                dev="vite --host 192.168.1.5"
+            ),
+            "an Astro host run does not read": dict(
+                dev="astro dev --host 10.0.0.2"
+            ),
+            "a Nuxt HOST": dict(dev="nuxt dev", env={"HOST": "10.0.0.2"}),
+            # A loopback address localhost does not reach.
+            "a Vite host on another loopback address": dict(
+                dev="vite --host 127.0.0.2"
+            ),
+            "an Angular host on another loopback address": dict(
+                dev="ng serve --host 127.0.0.2"
+            ),
+            "an IPv4-mapped loopback host": dict(
+                dev="vite --host ::ffff:127.0.0.1"
+            ),
+            # Nuxt reads these before PORT.
+            "NUXT_PORT in the dev script": dict(dev="NUXT_PORT=4000 nuxt dev"),
+            "NITRO_PORT in the dev script": dict(
+                dev="NITRO_PORT=4000 nuxi dev"
+            ),
+            "NUXT_PORT in the environment": dict(
+                dev="nuxt dev", env={"NUXT_PORT": "4000"}
+            ),
+            "NITRO_PORT in the environment": dict(
+                dev="nuxt dev", env={"NITRO_PORT": "4000"}
+            ),
+            # The variables a wrapper loads from a file are not read.
+            "Nuxt past a wrapper that loads variables": dict(
+                dev="dotenv -e .env.lan -- nuxt dev"
+            ),
+            "Create React App past a wrapper that loads variables": dict(
+                dev="dotenv -e .env.lan -- react-scripts start"
+            ),
+            "Next.js over https": dict(dev="next dev --experimental-https"),
+            "Create React App over https": dict(
+                dev="HTTPS=true react-scripts start"
+            ),
+            "Angular over https": dict(dev="ng serve --ssl"),
+            "Nuxt over https": dict(dev="nuxt dev --https"),
+        }
+        for name, case in cases.items():
+            with (
+                self.subTest(case=name),
+                patch.dict(os.environ, case.get("env", {})),
+            ):
+                Path("amplify.local.json").unlink(missing_ok=True)
+                Path(unread_config[0]).unlink(missing_ok=True)
+                self._package(case["dev"])
+                if "file" in case:
+                    self._write(*case["file"])
+                plan = self._plan()
+                self.assertIsNone(plan.app_url)
+                if plan.port:
+                    # The terminal still prints its App row, as before.
+                    self.assertTrue(self._app_row(plan).startswith("http://"))
+
+    def test_a_nuxt_port_flag_beats_its_port_variables(self):
+        os.environ.pop("HOST", None)
+        os.environ["NUXT_PORT"] = "5000"
+        self._package("nuxt dev --port 4000")
+        self.assertEqual(self._plan().app_url, "http://localhost:4000")
+
     def test_an_invalid_customer_port_fails_before_the_backend_boots(self):
         self._package()
         os.environ[run_mod.FRONTEND_PORT_ENV] = "foo"
@@ -6160,11 +6306,14 @@ class TestTrustedOriginsReachTheBackend(_ChdirTmp):
         "123456789.dkr.ecr.us-east-1.amazonaws.com/amplify-local:latest-arm64"
     )
 
-    def _cold_boot(self, frontend, stamped=None, rebuild=False):
+    def _cold_boot(
+        self, frontend, stamped=None, rebuild=False, container_env=None
+    ):
         """The `docker run` argv of a boot. With `stamped` (the labels of a running
-        container), the container is running and is recreated. The config and env
-        the check of a changed config would boot with land in `self.check_args`
-        (None when no check ran)."""
+        container), the container is running and is recreated; `container_env` is
+        the environment it was started with. The config and env the check of a
+        changed config would boot with land in `self.check_args` (None when no
+        check ran)."""
         captured = {"calls": []}
         self.check_args = None
 
@@ -6181,6 +6330,11 @@ class TestTrustedOriginsReachTheBackend(_ChdirTmp):
             # Docker reports the labels the container was started with until it is removed.
             removed = ["docker", "rm"] in captured["calls"]
             return {} if removed else dict(stamped or {})
+
+        def env_value(_name, env_name):
+            # And its environment, the same way.
+            removed = ["docker", "rm"] in captured["calls"]
+            return None if removed else (container_env or {}).get(env_name)
 
         args = _MigArgs()
         args.rebuild = rebuild
@@ -6200,6 +6354,7 @@ class TestTrustedOriginsReachTheBackend(_ChdirTmp):
             patch.object(
                 _shared, "container_config_fingerprint", side_effect=labels
             ),
+            patch.object(run_mod, "container_env", side_effect=env_value),
             patch.object(run_mod, "_port_free", return_value=True),
             patch.object(run_mod, "ensure_db_password", return_value="pw"),
             patch.object(
@@ -6382,6 +6537,149 @@ class TestTrustedOriginsReachTheBackend(_ChdirTmp):
                 frontend=run_mod.FrontendPlan(3001, [], _ORIGINS_3001),
             )
         self.assertEqual(changed.call_args.kwargs["origins"], _ORIGINS_3001)
+
+    def _app_url_env(self, argv):
+        return [
+            e
+            for e in self._flag_values(argv, "-e")
+            if e.startswith(f"{run_mod.APP_URL_ENV}=")
+        ]
+
+    def _planned(self, dev):
+        """The FrontendPlan `run` makes for a package.json whose dev script is `dev`."""
+        Path("amplify.local.json").unlink(missing_ok=True)
+        Path("package.json").write_text(json.dumps({"scripts": {"dev": dev}}))
+        with (
+            patch.dict(os.environ),
+            patch.object(run_mod, "_port_free", return_value=True),
+        ):
+            os.environ.pop(run_mod.FRONTEND_PORT_ENV, None)
+            return run_mod._plan_frontend(_Args(), _CollectOut(), True)
+
+    def _labels_for(self, origins):
+        """The labels of a stack started from this checkout's files trusting
+        `origins`: what `run` stamps, whatever app URL it passes."""
+        return {
+            f"{_shared.CONFIG_LABEL_PREFIX}.{key}={value}"
+            for key, value in _shared.config_fingerprint(
+                origins=origins
+            ).items()
+        }
+
+    def test_a_vite_plan_gives_the_local_console_its_app_url(self):
+        plan = self._planned("vite")
+        argv = self._cold_boot(plan)
+        self.assertEqual(
+            self._app_url_env(argv),
+            ["AWS_AMPLIFY_APP_URL=http://localhost:5173"],
+        )
+        # A host-side fact: not in the config fingerprint, so a CLI that passes
+        # it, or a new one, does not recreate a running stack.
+        self.assertEqual(
+            set(self._flag_values(argv, "--label")),
+            self._labels_for(plan.origins),
+        )
+
+    def test_no_app_url_where_run_cannot_tell_where_the_dev_server_serves_it(
+        self,
+    ):
+        for dev in (
+            "vite --port 0",
+            "vite --port 99999",
+            "node server.js",
+            "PORT=4000 node server.js",
+            "next dev -H 192.168.1.5",
+            "vite --host 192.168.1.5",
+            "vite --host 127.0.0.2",
+            "next dev --experimental-https",
+            "NUXT_PORT=4000 nuxt dev",
+            "dotenv -e .env.lan -- nuxt dev",
+        ):
+            with self.subTest(dev=dev):
+                argv = self._cold_boot(self._planned(dev))
+                self.assertEqual(self._app_url_env(argv), [])
+
+    def test_no_dev_server_gives_no_app_url(self):
+        # --backend-only, and a project with no package.json (_plan_frontend plans
+        # none): the backend boots with no frontend.
+        self.assertIsNone(run_mod._plan_frontend(_Args(), _CollectOut(), True))
+        self.assertEqual(self._app_url_env(self._cold_boot(None)), [])
+
+    def test_a_running_stack_is_not_recreated_for_a_new_or_changed_app_url(
+        self,
+    ):
+        # The running stack was started from the same files and origins, by a CLI
+        # that passed no app URL or with another host on the same port: its labels
+        # are these either way, since no label carries the URL.
+        plan = self._planned("next dev -H 127.0.0.1")
+        self.assertEqual(plan.app_url, "http://127.0.0.1:3000")
+        self.assertEqual(plan.origins, self._planned("next dev").origins)
+        stamped = _shared.config_fingerprint(origins=plan.origins)
+        calls = []
+        with (
+            patch.object(
+                run_mod,
+                "_read_config",
+                return_value={
+                    "project": {"name": "demo"},
+                    "local": {"endpoint": "http://localhost:3001"},
+                },
+            ),
+            patch.object(run_mod, "check_auth_config"),
+            patch.object(run_mod, "check_client_secrets", return_value=False),
+            patch.object(run_mod, "require_runtime_answers"),
+            patch.object(run_mod, "_container_running", return_value=True),
+            patch.object(
+                _shared, "container_config_fingerprint", return_value=stamped
+            ),
+            patch.object(run_mod, "container_env", return_value=None),
+            patch.object(run_mod, "container_status", return_value="running"),
+            patch.object(
+                run_mod, "_poll_stack", return_value=run_mod._HEALTHY
+            ),
+            patch.object(run_mod, "_sync_migrations", return_value=({}, [])),
+            patch.object(
+                run_mod.subprocess,
+                "run",
+                side_effect=lambda argv, **_: calls.append(argv[:2])
+                or _Proc(returncode=0),
+            ),
+        ):
+            data = run_mod._boot_backend(
+                _MigArgs(), Output(json_mode=True), frontend=plan
+            )
+        self.assertEqual(data["endpoint"], "http://localhost:3001")
+        self.assertNotIn(["docker", "rm"], calls)
+        self.assertNotIn(["docker", "run"], calls)
+
+    def test_a_recreate_with_no_dev_server_keeps_the_running_app_url(self):
+        # As for the origins: the dev server the stack links to may still be
+        # running, so a run with no dev server that recreates the container (an
+        # edited config, or --rebuild) passes the URL it was started with.
+        stamped = {
+            **_shared.config_fingerprint(origins=_ORIGINS_3001),
+            _shared.AMPLIFY_CONFIG_FILENAME: "an-older-digest",
+        }
+        url = "AWS_AMPLIFY_APP_URL=http://localhost:3001"
+        for rebuild in (False, True):
+            with self.subTest(rebuild=rebuild):
+                argv = self._cold_boot(
+                    None,
+                    stamped=stamped,
+                    rebuild=rebuild,
+                    container_env={
+                        run_mod.APP_URL_ENV: "http://localhost:3001"
+                    },
+                )
+                self.assertEqual(self._app_url_env(argv), [url])
+                if rebuild:
+                    self.assertIsNone(self.check_args)
+                else:
+                    self.assertEqual(self._app_url_env(self.check_args), [url])
+        # A stack started without one gets none.
+        argv = self._cold_boot(None, stamped=stamped)
+        for booted in (argv, self.check_args):
+            self.assertEqual(self._app_url_env(booted), [])
 
 
 class TestOriginChangeIsAConfigChange(unittest.TestCase):

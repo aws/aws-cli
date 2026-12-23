@@ -22,7 +22,7 @@ import pytest
 from botocore.exceptions import ClientError, NoCredentialsError
 from botocore.stub import Stubber
 
-from awscli.customizations.lambdaweb import constants, deploy
+from awscli.customizations.lambdaweb import constants, deploy, policies
 from awscli.customizations.lambdaweb.deploy import LambdaWebDeploy
 from awscli.customizations.lambdaweb.exceptions import ActivationTimeoutError
 
@@ -1082,7 +1082,9 @@ def test_create_managed_role_when_no_override(harness, source_dir):
         expected_params={
             'RoleName': f'awscli-lambdaweb-{FUNCTION_NAME}',
             'PolicyName': 'awscli-lambdaweb-logs',
-            'PolicyDocument': mock.ANY,
+            'PolicyDocument': policies.execution_role_inline_policy(
+                'aws', ACCOUNT_ID, FUNCTION_NAME
+            ),
         },
     )
     harness.lambda_web.add_response(

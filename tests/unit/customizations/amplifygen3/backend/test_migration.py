@@ -16,10 +16,8 @@ import io
 import unittest
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.exceptions import ParamValidationError
-
-from awscli.customizations.amplifygen3.backend import migration
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
+from awscli.customizations.amplifygen3.backend import migration
 from awscli.customizations.amplifygen3.backend.migration import (
     BackendMigrationCommand,
     BackendMigrationListCommand,
@@ -28,6 +26,7 @@ from awscli.customizations.amplifygen3.backend.migration import (
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
 )
+from awscli.customizations.exceptions import ParamValidationError
 
 _MOD = 'awscli.customizations.amplifygen3.backend.migration'
 
@@ -763,6 +762,140 @@ class TestBackendMigrationListCommand(unittest.TestCase):
         self.assertIn('has reported a migration run yet', out)
         self.assertIn('0 applied, 2 pending', out)
 
+    def test_an_applied_migration_with_no_file_is_flagged_missing_locally(
+        self,
+    ):
+        # init is applied, but its file is gone: a deploy refuses migrations
+        # that leave out an applied one (MISSING_APPLIED), so the pending
+        # users file must not get the plain deploy hint.
+        self.local_ids.return_value = ['20260102000000_users']
+        _, out, _, _ = self._run()
+        self.assertRegex(
+            out,
+            r'\n  20260101000000_init +applied, missing locally +\(deployment d1',
+        )
+        self.assertRegex(out, r'\n  20260102000000_users +pending\n')
+        self.assertIn(
+            '  1 applied migration is missing locally: a deploy refuses '
+            'migrations that leave out an applied one, so restore its file '
+            'in migrations/ first.\n',
+            out,
+        )
+        self.assertIn(
+            '  Fix the migrations flagged above, then apply the pending '
+            'migrations:\n    aws amplifygen3 deploy --env preview\n',
+            out,
+        )
+        self.assertNotIn('  Apply the pending migrations:\n', out)
+
+    def test_a_pending_file_before_the_newest_applied_is_flagged_out_of_order(
+        self,
+    ):
+        # older sorts before init, which is applied: a deploy refuses it
+        # ("migration '20251231000000_older' is out of order") before any
+        # deploy has failed, so the hint must not be the plain deploy.
+        self.local_ids.return_value = [
+            '20251231000000_older',
+            '20260101000000_init',
+            '20260102000000_users',
+        ]
+        _, out, _, _ = self._run()
+        self.assertRegex(
+            out,
+            r'\n  20251231000000_older +pending, out of order\n',
+        )
+        self.assertRegex(out, r'\n  20260102000000_users +pending\n')
+        self.assertIn(
+            '  1 pending migration is out of order: it sorts before '
+            '20260101000000_init, the newest applied migration, so a deploy '
+            'refuses it. Give it a timestamp later than 20260101000000, '
+            'renaming only a file no other environment has applied.\n',
+            out,
+        )
+        self.assertIn(
+            '  Fix the migrations flagged above, then apply the pending '
+            'migrations:\n    aws amplifygen3 deploy --env preview\n',
+            out,
+        )
+        self.assertNotIn('  Apply the pending migrations:\n', out)
+
+    def test_no_migration_files_says_a_deploy_applies_none(self):
+        # A bundle with no .sql file deploys config only: no migration is
+        # checked, so nothing is refused yet. Only adding a file would be.
+        self.local_ids.return_value = []
+        _, out, _, _ = self._run()
+        self.assertRegex(
+            out,
+            r'\n  20260101000000_init +applied, missing locally +\(deployment d1',
+        )
+        self.assertIn(
+            '  1 applied migration is missing locally, and migrations/ holds '
+            'no migration file, so a deploy applies no migrations. Restore its '
+            'file before adding one: a deploy refuses migrations that leave '
+            'out an applied one.\n',
+            out,
+        )
+        self.assertNotIn('so restore its file in migrations/ first', out)
+        self.assertNotIn('Next:', out)
+
+    def test_pending_order_is_by_id_as_a_deployment_orders_its_stack(self):
+        # '_a-b' sorts after '_a' as an id, the order a deployment applies its
+        # stack in, so it is in order here (the local list, by file name,
+        # calls it out of order).
+        self._use_api(
+            _deployment(
+                'd1',
+                '2026-10-01T00:00:00Z',
+                {
+                    'Status': 'SUCCEEDED',
+                    'AppliedMigrationNames': ['20260101000000_a.sql'],
+                    'SkippedMigrationNames': [],
+                },
+            )
+        )
+        self.local_ids.return_value = [
+            '20260101000000_a',
+            '20260101000000_a-b',
+        ]
+        _, out, _, _ = self._run()
+        self.assertRegex(out, r'\n  20260101000000_a-b +pending\n')
+        self.assertNotIn('out of order', out)
+        self.assertIn('  Apply the pending migrations:\n', out)
+        self.assertLess(
+            out.index('  20260101000000_a '),
+            out.index('  20260101000000_a-b '),
+        )
+
+    def test_structured_rows_carry_each_migrations_drift(self):
+        self.local_ids.return_value = [
+            '20251231000000_older',
+            '20260102000000_users',
+        ]
+        _, _, _, disp = self._run(structured=True)
+        payload = disp.call_args[0][0]
+        rows = {r['id']: r for r in payload['migrations']}
+        self.assertEqual(
+            {mid: r.get('drift') for mid, r in rows.items()},
+            {
+                '20251231000000_older': 'out_of_order',
+                '20260101000000_init': 'missing_locally',
+                '20260102000000_users': None,
+            },
+        )
+        # The fields a reader already parses keep their names and values.
+        self.assertEqual(rows['20260101000000_init']['applied'], 'yes')
+        self.assertEqual(rows['20251231000000_older']['applied'], 'no')
+        self.assertEqual(
+            payload['pending'],
+            ['20251231000000_older', '20260102000000_users'],
+        )
+
+    def test_a_drift_free_list_prints_no_drift_note(self):
+        _, out, _, _ = self._run()
+        self.assertNotIn('missing locally', out)
+        self.assertNotIn('out of order', out)
+        self.assertIn('  Apply the pending migrations:\n', out)
+
     def test_bad_migration_name_fails_before_wire_calls(self):
         self.local_ids.side_effect = ValueError("doesn't follow naming")
         rc, _, err, _ = self._run()
@@ -986,6 +1119,12 @@ class TestMigrationListLatestDeploymentOutcome(unittest.TestCase):
         self.assertIn(deploy_line, out)
         self.assertLess(out.index(get_line), out.index(deploy_line))
         self.assertNotIn('  Apply the pending migrations:\n', out)
+        # The failed run's own steps come first; the row still says why.
+        self.assertRegex(
+            out,
+            r'\n  20251231000000_older +pending, out of order\n',
+        )
+        self.assertNotIn('  Fix the migrations flagged above', out)
 
     def test_the_old_migration_execution_field_is_not_read(self):
         # The service replaced MigrationExecution with Steps.Migration.

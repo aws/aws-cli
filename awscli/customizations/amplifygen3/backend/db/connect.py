@@ -50,7 +50,9 @@ class BackendDbConnectCommand(RelayConnectMixin, BackendDbLeaf):
         'a file) '
         'and ~/.psqlrc act inside it; pass --psql to use a psql here for '
         'them. --print and --service NAME show or save the connection '
-        'instead. To run SQL from a script use ``aws amplifygen3 db query``, '
+        'instead, and --print --format duckdb shows a DuckDB command that '
+        'attaches the branch READ_ONLY on DuckDB\'s side. '
+        'To run SQL from a script use ``aws amplifygen3 db query``, '
         'and for scriptable connection info ``aws amplifygen3 db token``.'
     )
     ARGS = db_commands_core.CONNECT_ARGS
@@ -59,6 +61,14 @@ class BackendDbConnectCommand(RelayConnectMixin, BackendDbLeaf):
         return add_relay_args(super()._build_arg_table())
 
     def _execute(self, parsed_args, parsed_globals):
+        # Only duckdb: connect itself runs psql, so --format psql changes
+        # nothing.
+        if parsed_args.format == 'duckdb' and not parsed_args.print:
+            raise ValidationError(
+                '--format duckdb applies only to --print.',
+                hint='Add --print to show the duckdb command; connect itself '
+                'runs psql.',
+            )
         if parsed_args.print and parsed_args.service is not None:
             raise ValidationError(
                 '--print and --service cannot be used together.',

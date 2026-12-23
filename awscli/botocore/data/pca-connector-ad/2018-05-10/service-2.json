@@ -2,16 +2,15 @@
   "version":"2.0",
   "metadata":{
     "apiVersion":"2018-05-10",
+    "auth":["aws.auth#sigv4"],
     "endpointPrefix":"pca-connector-ad",
-    "jsonVersion":"1.1",
     "protocol":"rest-json",
     "protocols":["rest-json"],
     "serviceFullName":"PcaConnectorAd",
     "serviceId":"Pca Connector Ad",
     "signatureVersion":"v4",
     "signingName":"pca-connector-ad",
-    "uid":"pca-connector-ad-2018-05-10",
-    "auth":["aws.auth#sigv4"]
+    "uid":"pca-connector-ad-2018-05-10"
   },
   "operations":{
     "CreateConnector":{
@@ -221,7 +220,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists information about your connector. You specify the connector on input by its ARN (Amazon Resource Name). </p>"
+      "documentation":"<p>Lists information about your connector. You specify the connector on input by its ARN (Amazon Resource Name). </p>",
+      "readonly":true
     },
     "GetDirectoryRegistration":{
       "name":"GetDirectoryRegistration",
@@ -239,7 +239,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>A structure that contains information about your directory registration.</p>"
+      "documentation":"<p>A structure that contains information about your directory registration.</p>",
+      "readonly":true
     },
     "GetServicePrincipalName":{
       "name":"GetServicePrincipalName",
@@ -257,7 +258,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the service principal name that the connector uses to authenticate with Active Directory.</p>"
+      "documentation":"<p>Lists the service principal name that the connector uses to authenticate with Active Directory.</p>",
+      "readonly":true
     },
     "GetTemplate":{
       "name":"GetTemplate",
@@ -275,7 +277,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves a certificate template that the connector uses to issue certificates from a private CA.</p>"
+      "documentation":"<p>Retrieves a certificate template that the connector uses to issue certificates from a private CA.</p>",
+      "readonly":true
     },
     "GetTemplateGroupAccessControlEntry":{
       "name":"GetTemplateGroupAccessControlEntry",
@@ -293,7 +296,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the group access control entries for a template.</p>"
+      "documentation":"<p>Retrieves the group access control entries for a template.</p>",
+      "readonly":true
     },
     "ListConnectors":{
       "name":"ListConnectors",
@@ -310,7 +314,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the connectors that you created by using the <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector\">https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector</a> action.</p>"
+      "documentation":"<p>Lists the connectors that you created by using the <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector\">https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector</a> action.</p>",
+      "readonly":true
     },
     "ListDirectoryRegistrations":{
       "name":"ListDirectoryRegistrations",
@@ -327,7 +332,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the directory registrations that you created by using the <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration\">https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration</a> action.</p>"
+      "documentation":"<p>Lists the directory registrations that you created by using the <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration\">https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration</a> action.</p>",
+      "readonly":true
     },
     "ListServicePrincipalNames":{
       "name":"ListServicePrincipalNames",
@@ -345,7 +351,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the service principal names that the connector uses to authenticate with Active Directory.</p>"
+      "documentation":"<p>Lists the service principal names that the connector uses to authenticate with Active Directory.</p>",
+      "readonly":true
     },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
@@ -363,7 +370,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the tags, if any, that are associated with your resource. </p>"
+      "documentation":"<p>Lists the tags, if any, that are associated with your resource. </p>",
+      "readonly":true
     },
     "ListTemplateGroupAccessControlEntries":{
       "name":"ListTemplateGroupAccessControlEntries",
@@ -381,7 +389,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists group access control entries you created. </p>"
+      "documentation":"<p>Lists group access control entries you created. </p>",
+      "readonly":true
     },
     "ListTemplates":{
       "name":"ListTemplates",
@@ -399,7 +408,8 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the templates, if any, that are associated with a connector.</p>"
+      "documentation":"<p>Lists the templates, if any, that are associated with a connector.</p>",
+      "readonly":true
     },
     "TagResource":{
       "name":"TagResource",
@@ -477,14 +487,6 @@
     "AccessControlEntry":{
       "type":"structure",
       "members":{
-        "AccessRights":{
-          "shape":"AccessRights",
-          "documentation":"<p>Permissions to allow or deny an Active Directory group to enroll or autoenroll certificates issued against a template.</p>"
-        },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the Access Control Entry was created.</p>"
-        },
         "GroupDisplayName":{
           "shape":"DisplayName",
           "documentation":"<p>Name of the Active Directory group. This name does not need to match the group name in Active Directory.</p>"
@@ -493,9 +495,17 @@
           "shape":"GroupSecurityIdentifier",
           "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>"
         },
+        "AccessRights":{
+          "shape":"AccessRights",
+          "documentation":"<p>Permissions to allow or deny an Active Directory group to enroll or autoenroll certificates issued against a template.</p>"
+        },
         "TemplateArn":{
           "shape":"TemplateArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the Access Control Entry was created.</p>"
         },
         "UpdatedAt":{
           "shape":"Timestamp",
@@ -511,14 +521,6 @@
     "AccessControlEntrySummary":{
       "type":"structure",
       "members":{
-        "AccessRights":{
-          "shape":"AccessRights",
-          "documentation":"<p>Allow or deny an Active Directory group from enrolling and autoenrolling certificates issued against a template.</p>"
-        },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the Access Control Entry was created.</p>"
-        },
         "GroupDisplayName":{
           "shape":"DisplayName",
           "documentation":"<p>Name of the Active Directory group. This name does not need to match the group name in Active Directory.</p>"
@@ -527,9 +529,17 @@
           "shape":"GroupSecurityIdentifier",
           "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>"
         },
+        "AccessRights":{
+          "shape":"AccessRights",
+          "documentation":"<p>Allow or deny an Active Directory group from enrolling and autoenrolling certificates issued against a template.</p>"
+        },
         "TemplateArn":{
           "shape":"TemplateArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>. </p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the Access Control Entry was created.</p>"
         },
         "UpdatedAt":{
           "shape":"Timestamp",
@@ -561,13 +571,13 @@
     "AccessRights":{
       "type":"structure",
       "members":{
-        "AutoEnroll":{
-          "shape":"AccessRight",
-          "documentation":"<p>Allow or deny an Active Directory group from autoenrolling certificates issued against a template. The Active Directory group must be allowed to enroll to allow autoenrollment</p>"
-        },
         "Enroll":{
           "shape":"AccessRight",
           "documentation":"<p>Allow or deny an Active Directory group from enrolling certificates issued against a template.</p>"
+        },
+        "AutoEnroll":{
+          "shape":"AccessRight",
+          "documentation":"<p>Allow or deny an Active Directory group from autoenrolling certificates issued against a template. The Active Directory group must be allowed to enroll to allow autoenrollment</p>"
         }
       },
       "documentation":"<p> Allow or deny permissions for an Active Directory group to enroll or autoenroll certificates for a template.</p>"
@@ -590,13 +600,13 @@
     "ApplicationPolicy":{
       "type":"structure",
       "members":{
-        "PolicyObjectIdentifier":{
-          "shape":"CustomObjectIdentifier",
-          "documentation":"<p>The object identifier (OID) of an application policy.</p>"
-        },
         "PolicyType":{
           "shape":"ApplicationPolicyType",
           "documentation":"<p>The type of application policy</p>"
+        },
+        "PolicyObjectIdentifier":{
+          "shape":"CustomObjectIdentifier",
+          "documentation":"<p>The object identifier (OID) of an application policy.</p>"
         }
       },
       "documentation":"<p>Application policies describe what the certificate can be used for.</p>",
@@ -688,22 +698,22 @@
       "type":"string",
       "max":200,
       "min":5,
-      "pattern":"^arn:[\\w-]+:acm-pca:[\\w-]+:[0-9]+:certificate-authority\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      "pattern":"arn:[\\w-]+:acm-pca:[\\w-]+:[0-9]+:certificate-authority\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
     },
     "CertificateValidity":{
       "type":"structure",
       "required":[
-        "RenewalPeriod",
-        "ValidityPeriod"
+        "ValidityPeriod",
+        "RenewalPeriod"
       ],
       "members":{
-        "RenewalPeriod":{
-          "shape":"ValidityPeriod",
-          "documentation":"<p>Renewal period is the period of time before certificate expiration when a new certificate will be requested.</p>"
-        },
         "ValidityPeriod":{
           "shape":"ValidityPeriod",
           "documentation":"<p>Information describing the end of the validity period of the certificate. This parameter sets the “Not After” date for the certificate. Certificate validity is the period of time during which a certificate is valid. Validity can be expressed as an explicit date and time when the certificate expires, or as a span of time after issuance, stated in days, months, or years. For more information, see Validity in RFC 5280. This value is unaffected when ValidityNotBefore is also specified. For example, if Validity is set to 20 days in the future, the certificate will expire 20 days from issuance time regardless of the ValidityNotBefore value.</p>"
+        },
+        "RenewalPeriod":{
+          "shape":"ValidityPeriod",
+          "documentation":"<p>Renewal period is the period of time before certificate expiration when a new certificate will be requested.</p>"
         }
       },
       "documentation":"<p>Information describing the end of the validity period of the certificate. This parameter sets the “Not After” date for the certificate. Certificate validity is the period of time during which a certificate is valid. Validity can be expressed as an explicit date and time when the certificate expires, or as a span of time after issuance, stated in days, months, or years. For more information, see Validity in RFC 5280. This value is unaffected when ValidityNotBefore is also specified. For example, if Validity is set to 20 days in the future, the certificate will expire 20 days from issuance time regardless of the ValidityNotBefore value.</p>"
@@ -741,7 +751,7 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"^[!-~]+$"
+      "pattern":"[!-~]+"
     },
     "ConflictException":{
       "type":"structure",
@@ -783,13 +793,13 @@
           "shape":"String",
           "documentation":"<p>Certificate enrollment endpoint for Active Directory domain-joined objects reach out to when requesting certificates.</p>"
         },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the connector was created.</p>"
-        },
         "DirectoryId":{
           "shape":"DirectoryId",
           "documentation":"<p>The identifier of the Active Directory.</p>"
+        },
+        "VpcInformation":{
+          "shape":"VpcInformation",
+          "documentation":"<p>Information of the VPC and security group(s) used with the connector.</p>"
         },
         "Status":{
           "shape":"ConnectorStatus",
@@ -799,13 +809,13 @@
           "shape":"ConnectorStatusReason",
           "documentation":"<p>Additional information about the connector status if the status is failed.</p>"
         },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the connector was created.</p>"
+        },
         "UpdatedAt":{
           "shape":"Timestamp",
           "documentation":"<p>The date and time that the connector was updated.</p>"
-        },
-        "VpcInformation":{
-          "shape":"VpcInformation",
-          "documentation":"<p>Information of the VPC and security group(s) used with the connector.</p>"
         }
       },
       "documentation":"<p>Amazon Web Services Private CA Connector for Active Directory is a service that links your Active Directory with Amazon Web Services Private CA. The connector brokers the exchange of certificates from Amazon Web Services Private CA to domain-joined users and machines managed with Active Directory.</p>"
@@ -814,7 +824,7 @@
       "type":"string",
       "max":200,
       "min":5,
-      "pattern":"^arn:[\\w-]+:pca-connector-ad:[\\w-]+:[0-9]+:connector\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      "pattern":"arn:[\\w-]+:pca-connector-ad:[\\w-]+:[0-9]+:connector\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
     },
     "ConnectorList":{
       "type":"list",
@@ -860,13 +870,13 @@
           "shape":"String",
           "documentation":"<p>Certificate enrollment endpoint for Active Directory domain-joined objects to request certificates.</p>"
         },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the connector was created.</p>"
-        },
         "DirectoryId":{
           "shape":"DirectoryId",
           "documentation":"<p>The identifier of the Active Directory.</p>"
+        },
+        "VpcInformation":{
+          "shape":"VpcInformation",
+          "documentation":"<p>Information of the VPC and security group(s) used with the connector.</p>"
         },
         "Status":{
           "shape":"ConnectorStatus",
@@ -876,13 +886,13 @@
           "shape":"ConnectorStatusReason",
           "documentation":"<p>Additional information about the connector status if the status is failed.</p>"
         },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the connector was created.</p>"
+        },
         "UpdatedAt":{
           "shape":"Timestamp",
           "documentation":"<p>The date and time that the connector was updated.</p>"
-        },
-        "VpcInformation":{
-          "shape":"VpcInformation",
-          "documentation":"<p>Information of the VPC and security group(s) used with the connector.</p>"
         }
       },
       "documentation":"<p>Summary description of the Amazon Web Services Private CA AD connectors belonging to an Amazon Web Services account.</p>"
@@ -890,31 +900,31 @@
     "CreateConnectorRequest":{
       "type":"structure",
       "required":[
-        "CertificateAuthorityArn",
         "DirectoryId",
+        "CertificateAuthorityArn",
         "VpcInformation"
       ],
       "members":{
+        "DirectoryId":{
+          "shape":"DirectoryId",
+          "documentation":"<p>The identifier of the Active Directory.</p>"
+        },
         "CertificateAuthorityArn":{
           "shape":"CertificateAuthorityArn",
           "documentation":"<p> The Amazon Resource Name (ARN) of the certificate authority being used.</p>"
+        },
+        "VpcInformation":{
+          "shape":"VpcInformation",
+          "documentation":"<p>Information about your VPC and security groups used with the connector.</p>"
         },
         "ClientToken":{
           "shape":"ClientToken",
           "documentation":"<p>Idempotency token.</p>",
           "idempotencyToken":true
         },
-        "DirectoryId":{
-          "shape":"DirectoryId",
-          "documentation":"<p>The identifier of the Active Directory.</p>"
-        },
         "Tags":{
           "shape":"Tags",
           "documentation":"<p>Metadata assigned to a connector consisting of a key-value pair.</p>"
-        },
-        "VpcInformation":{
-          "shape":"VpcInformation",
-          "documentation":"<p>Information about your VPC and security groups used with the connector.</p>"
         }
       }
     },
@@ -931,14 +941,14 @@
       "type":"structure",
       "required":["DirectoryId"],
       "members":{
+        "DirectoryId":{
+          "shape":"DirectoryId",
+          "documentation":"<p> The identifier of the Active Directory.</p>"
+        },
         "ClientToken":{
           "shape":"ClientToken",
           "documentation":"<p>Idempotency token.</p>",
           "idempotencyToken":true
-        },
-        "DirectoryId":{
-          "shape":"DirectoryId",
-          "documentation":"<p> The identifier of the Active Directory.</p>"
         },
         "Tags":{
           "shape":"Tags",
@@ -958,14 +968,15 @@
     "CreateServicePrincipalNameRequest":{
       "type":"structure",
       "required":[
-        "ConnectorArn",
-        "DirectoryRegistrationArn"
+        "DirectoryRegistrationArn",
+        "ConnectorArn"
       ],
       "members":{
-        "ClientToken":{
-          "shape":"ClientToken",
-          "documentation":"<p>Idempotency token.</p>",
-          "idempotencyToken":true
+        "DirectoryRegistrationArn":{
+          "shape":"DirectoryRegistrationArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>",
+          "location":"uri",
+          "locationName":"DirectoryRegistrationArn"
         },
         "ConnectorArn":{
           "shape":"ConnectorArn",
@@ -973,23 +984,36 @@
           "location":"uri",
           "locationName":"ConnectorArn"
         },
-        "DirectoryRegistrationArn":{
-          "shape":"DirectoryRegistrationArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>",
-          "location":"uri",
-          "locationName":"DirectoryRegistrationArn"
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token.</p>",
+          "idempotencyToken":true
         }
       }
     },
     "CreateTemplateGroupAccessControlEntryRequest":{
       "type":"structure",
       "required":[
-        "AccessRights",
-        "GroupDisplayName",
+        "TemplateArn",
         "GroupSecurityIdentifier",
-        "TemplateArn"
+        "GroupDisplayName",
+        "AccessRights"
       ],
       "members":{
+        "TemplateArn":{
+          "shape":"TemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
+          "location":"uri",
+          "locationName":"TemplateArn"
+        },
+        "GroupSecurityIdentifier":{
+          "shape":"GroupSecurityIdentifier",
+          "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>"
+        },
+        "GroupDisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>Name of the Active Directory group. This name does not need to match the group name in Active Directory.</p>"
+        },
         "AccessRights":{
           "shape":"AccessRights",
           "documentation":"<p> Allow or deny permissions for an Active Directory group to enroll or autoenroll certificates for a template.</p>"
@@ -998,20 +1022,6 @@
           "shape":"ClientToken",
           "documentation":"<p>Idempotency token.</p>",
           "idempotencyToken":true
-        },
-        "GroupDisplayName":{
-          "shape":"DisplayName",
-          "documentation":"<p>Name of the Active Directory group. This name does not need to match the group name in Active Directory.</p>"
-        },
-        "GroupSecurityIdentifier":{
-          "shape":"GroupSecurityIdentifier",
-          "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>"
-        },
-        "TemplateArn":{
-          "shape":"TemplateArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
-          "location":"uri",
-          "locationName":"TemplateArn"
         }
       }
     },
@@ -1019,26 +1029,26 @@
       "type":"structure",
       "required":[
         "ConnectorArn",
-        "Definition",
-        "Name"
+        "Name",
+        "Definition"
       ],
       "members":{
-        "ClientToken":{
-          "shape":"ClientToken",
-          "documentation":"<p>Idempotency token.</p>",
-          "idempotencyToken":true
-        },
         "ConnectorArn":{
           "shape":"ConnectorArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>"
+        },
+        "Name":{
+          "shape":"TemplateName",
+          "documentation":"<p>Name of the template. The template name must be unique.</p>"
         },
         "Definition":{
           "shape":"TemplateDefinition",
           "documentation":"<p>Template configuration to define the information included in certificates. Define certificate validity and renewal periods, certificate request handling and enrollment options, key usage extensions, application policies, and cryptography settings.</p>"
         },
-        "Name":{
-          "shape":"TemplateName",
-          "documentation":"<p>Name of the template. The template name must be unique.</p>"
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token.</p>",
+          "idempotencyToken":true
         },
         "Tags":{
           "shape":"Tags",
@@ -1070,7 +1080,7 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"^([0-2])\\.([0-9]|([0-3][0-9]))(\\.([0-9]+)){0,126}$"
+      "pattern":"([0-2])\\.([0-9]|([0-3][0-9]))(\\.([0-9]+)){0,126}"
     },
     "DeleteConnectorRequest":{
       "type":"structure",
@@ -1099,42 +1109,42 @@
     "DeleteServicePrincipalNameRequest":{
       "type":"structure",
       "required":[
-        "ConnectorArn",
-        "DirectoryRegistrationArn"
+        "DirectoryRegistrationArn",
+        "ConnectorArn"
       ],
       "members":{
-        "ConnectorArn":{
-          "shape":"ConnectorArn",
-          "documentation":"<p> The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>",
-          "location":"uri",
-          "locationName":"ConnectorArn"
-        },
         "DirectoryRegistrationArn":{
           "shape":"DirectoryRegistrationArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>",
           "location":"uri",
           "locationName":"DirectoryRegistrationArn"
+        },
+        "ConnectorArn":{
+          "shape":"ConnectorArn",
+          "documentation":"<p> The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>",
+          "location":"uri",
+          "locationName":"ConnectorArn"
         }
       }
     },
     "DeleteTemplateGroupAccessControlEntryRequest":{
       "type":"structure",
       "required":[
-        "GroupSecurityIdentifier",
-        "TemplateArn"
+        "TemplateArn",
+        "GroupSecurityIdentifier"
       ],
       "members":{
-        "GroupSecurityIdentifier":{
-          "shape":"GroupSecurityIdentifier",
-          "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>",
-          "location":"uri",
-          "locationName":"GroupSecurityIdentifier"
-        },
         "TemplateArn":{
           "shape":"TemplateArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
           "location":"uri",
           "locationName":"TemplateArn"
+        },
+        "GroupSecurityIdentifier":{
+          "shape":"GroupSecurityIdentifier",
+          "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>",
+          "location":"uri",
+          "locationName":"GroupSecurityIdentifier"
         }
       }
     },
@@ -1152,7 +1162,7 @@
     },
     "DirectoryId":{
       "type":"string",
-      "pattern":"^d-[0-9a-f]{10}$"
+      "pattern":"d-[0-9a-f]{10}"
     },
     "DirectoryRegistration":{
       "type":"structure",
@@ -1160,10 +1170,6 @@
         "Arn":{
           "shape":"DirectoryRegistrationArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called CreateDirectoryRegistration. </p>"
-        },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the directory registration was created.</p>"
         },
         "DirectoryId":{
           "shape":"DirectoryId",
@@ -1177,6 +1183,10 @@
           "shape":"DirectoryRegistrationStatusReason",
           "documentation":"<p>Additional information about the directory registration status if the status is failed.</p>"
         },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the directory registration was created.</p>"
+        },
         "UpdatedAt":{
           "shape":"Timestamp",
           "documentation":"<p>The date and time that the directory registration was updated.</p>"
@@ -1188,7 +1198,7 @@
       "type":"string",
       "max":200,
       "min":5,
-      "pattern":"^arn:[\\w-]+:pca-connector-ad:[\\w-]+:[0-9]+:directory-registration\\/d-[0-9a-f]{10}$"
+      "pattern":"arn:[\\w-]+:pca-connector-ad:[\\w-]+:[0-9]+:directory-registration\\/d-[0-9a-f]{10}"
     },
     "DirectoryRegistrationList":{
       "type":"list",
@@ -1221,10 +1231,6 @@
           "shape":"DirectoryRegistrationArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>"
         },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the directory registration was created.</p>"
-        },
         "DirectoryId":{
           "shape":"DirectoryId",
           "documentation":"<p>The identifier of the Active Directory.</p>"
@@ -1237,6 +1243,10 @@
           "shape":"DirectoryRegistrationStatusReason",
           "documentation":"<p>Additional information about the directory registration status if the status is failed.</p>"
         },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the directory registration was created.</p>"
+        },
         "UpdatedAt":{
           "shape":"Timestamp",
           "documentation":"<p>The date and time that the directory registration was updated.</p>"
@@ -1248,30 +1258,30 @@
       "type":"string",
       "max":256,
       "min":0,
-      "pattern":"^[\\x20-\\x7E]+$"
+      "pattern":"[\\x20-\\x7E]+"
     },
     "EnrollmentFlagsV2":{
       "type":"structure",
       "members":{
-        "EnableKeyReuseOnNtTokenKeysetStorageFull":{
-          "shape":"Boolean",
-          "documentation":"<p>Allow renewal using the same key.</p>"
-        },
         "IncludeSymmetricAlgorithms":{
           "shape":"Boolean",
           "documentation":"<p>Include symmetric algorithms allowed by the subject.</p>"
         },
-        "NoSecurityExtension":{
+        "UserInteractionRequired":{
           "shape":"Boolean",
-          "documentation":"<p>This flag instructs the CA to not include the security extension szOID_NTDS_CA_SECURITY_EXT (OID:1.3.6.1.4.1.311.25.2), as specified in [MS-WCCE] sections 2.2.2.7.7.4 and 3.2.2.6.2.1.4.5.9, in the issued certificate. This addresses a Windows Kerberos elevation-of-privilege vulnerability.</p>"
+          "documentation":"<p>Require user interaction when the subject is enrolled and the private key associated with the certificate is used.</p>"
         },
         "RemoveInvalidCertificateFromPersonalStore":{
           "shape":"Boolean",
           "documentation":"<p>Delete expired or revoked certificates instead of archiving them.</p>"
         },
-        "UserInteractionRequired":{
+        "NoSecurityExtension":{
           "shape":"Boolean",
-          "documentation":"<p>Require user interaction when the subject is enrolled and the private key associated with the certificate is used.</p>"
+          "documentation":"<p>This flag instructs the CA to not include the security extension szOID_NTDS_CA_SECURITY_EXT (OID:1.3.6.1.4.1.311.25.2), as specified in [MS-WCCE] sections 2.2.2.7.7.4 and 3.2.2.6.2.1.4.5.9, in the issued certificate. This addresses a Windows Kerberos elevation-of-privilege vulnerability.</p>"
+        },
+        "EnableKeyReuseOnNtTokenKeysetStorageFull":{
+          "shape":"Boolean",
+          "documentation":"<p>Allow renewal using the same key.</p>"
         }
       },
       "documentation":"<p>Template configurations for v2 template schema.</p>"
@@ -1279,25 +1289,25 @@
     "EnrollmentFlagsV3":{
       "type":"structure",
       "members":{
-        "EnableKeyReuseOnNtTokenKeysetStorageFull":{
-          "shape":"Boolean",
-          "documentation":"<p>Allow renewal using the same key.</p>"
-        },
         "IncludeSymmetricAlgorithms":{
           "shape":"Boolean",
           "documentation":"<p>Include symmetric algorithms allowed by the subject.</p>"
         },
-        "NoSecurityExtension":{
+        "UserInteractionRequired":{
           "shape":"Boolean",
-          "documentation":"<p>This flag instructs the CA to not include the security extension szOID_NTDS_CA_SECURITY_EXT (OID:1.3.6.1.4.1.311.25.2), as specified in [MS-WCCE] sections 2.2.2.7.7.4 and 3.2.2.6.2.1.4.5.9, in the issued certificate. This addresses a Windows Kerberos elevation-of-privilege vulnerability.</p>"
+          "documentation":"<p>Require user interaction when the subject is enrolled and the private key associated with the certificate is used.</p>"
         },
         "RemoveInvalidCertificateFromPersonalStore":{
           "shape":"Boolean",
           "documentation":"<p>Delete expired or revoked certificates instead of archiving them.</p>"
         },
-        "UserInteractionRequired":{
+        "NoSecurityExtension":{
           "shape":"Boolean",
-          "documentation":"<p>Require user interaction when the subject is enrolled and the private key associated with the certificate is used.</p>"
+          "documentation":"<p>This flag instructs the CA to not include the security extension szOID_NTDS_CA_SECURITY_EXT (OID:1.3.6.1.4.1.311.25.2), as specified in [MS-WCCE] sections 2.2.2.7.7.4 and 3.2.2.6.2.1.4.5.9, in the issued certificate. This addresses a Windows Kerberos elevation-of-privilege vulnerability.</p>"
+        },
+        "EnableKeyReuseOnNtTokenKeysetStorageFull":{
+          "shape":"Boolean",
+          "documentation":"<p>Allow renewal using the same key.</p>"
         }
       },
       "documentation":"<p>Template configurations for v3 template schema.</p>"
@@ -1305,25 +1315,25 @@
     "EnrollmentFlagsV4":{
       "type":"structure",
       "members":{
-        "EnableKeyReuseOnNtTokenKeysetStorageFull":{
-          "shape":"Boolean",
-          "documentation":"<p>Allow renewal using the same key.</p>"
-        },
         "IncludeSymmetricAlgorithms":{
           "shape":"Boolean",
           "documentation":"<p>Include symmetric algorithms allowed by the subject.</p>"
         },
-        "NoSecurityExtension":{
+        "UserInteractionRequired":{
           "shape":"Boolean",
-          "documentation":"<p>This flag instructs the CA to not include the security extension szOID_NTDS_CA_SECURITY_EXT (OID:1.3.6.1.4.1.311.25.2), as specified in [MS-WCCE] sections 2.2.2.7.7.4 and 3.2.2.6.2.1.4.5.9, in the issued certificate. This addresses a Windows Kerberos elevation-of-privilege vulnerability.</p>"
+          "documentation":"<p>Require user interaction when the subject is enrolled and the private key associated with the certificate is used.</p>"
         },
         "RemoveInvalidCertificateFromPersonalStore":{
           "shape":"Boolean",
           "documentation":"<p>Delete expired or revoked certificates instead of archiving them.</p>"
         },
-        "UserInteractionRequired":{
+        "NoSecurityExtension":{
           "shape":"Boolean",
-          "documentation":"<p>Require user interaction when the subject is enrolled and the private key associated with the certificate is used.</p>"
+          "documentation":"<p>This flag instructs the CA to not include the security extension szOID_NTDS_CA_SECURITY_EXT (OID:1.3.6.1.4.1.311.25.2), as specified in [MS-WCCE] sections 2.2.2.7.7.4 and 3.2.2.6.2.1.4.5.9, in the issued certificate. This addresses a Windows Kerberos elevation-of-privilege vulnerability.</p>"
+        },
+        "EnableKeyReuseOnNtTokenKeysetStorageFull":{
+          "shape":"Boolean",
+          "documentation":"<p>Allow renewal using the same key.</p>"
         }
       },
       "documentation":"<p>Template configurations for v4 template schema.</p>"
@@ -1332,13 +1342,13 @@
       "type":"structure",
       "required":["KeyUsage"],
       "members":{
-        "ApplicationPolicies":{
-          "shape":"ApplicationPolicies",
-          "documentation":"<p>Application policies specify what the certificate is used for and its purpose. </p>"
-        },
         "KeyUsage":{
           "shape":"KeyUsage",
           "documentation":"<p>The key usage extension defines the purpose (e.g., encipherment, signature, certificate signing) of the key contained in the certificate.</p>"
+        },
+        "ApplicationPolicies":{
+          "shape":"ApplicationPolicies",
+          "documentation":"<p>Application policies specify what the certificate is used for and its purpose. </p>"
         }
       },
       "documentation":"<p>Certificate extensions for v2 template schema</p>"
@@ -1347,13 +1357,13 @@
       "type":"structure",
       "required":["KeyUsage"],
       "members":{
-        "ApplicationPolicies":{
-          "shape":"ApplicationPolicies",
-          "documentation":"<p>Application policies specify what the certificate is used for and its purpose.</p>"
-        },
         "KeyUsage":{
           "shape":"KeyUsage",
           "documentation":"<p>The key usage extension defines the purpose (e.g., encipherment, signature, certificate signing) of the key contained in the certificate.</p>"
+        },
+        "ApplicationPolicies":{
+          "shape":"ApplicationPolicies",
+          "documentation":"<p>Application policies specify what the certificate is used for and its purpose.</p>"
         }
       },
       "documentation":"<p>Certificate extensions for v3 template schema</p>"
@@ -1362,13 +1372,13 @@
       "type":"structure",
       "required":["KeyUsage"],
       "members":{
-        "ApplicationPolicies":{
-          "shape":"ApplicationPolicies",
-          "documentation":"<p>Application policies specify what the certificate is used for and its purpose.</p>"
-        },
         "KeyUsage":{
           "shape":"KeyUsage",
           "documentation":"<p>The key usage extension defines the purpose (e.g., encipherment, signature) of the key contained in the certificate.</p>"
+        },
+        "ApplicationPolicies":{
+          "shape":"ApplicationPolicies",
+          "documentation":"<p>Application policies specify what the certificate is used for and its purpose.</p>"
         }
       },
       "documentation":"<p>Certificate extensions for v4 template schema</p>"
@@ -1460,21 +1470,21 @@
     "GetServicePrincipalNameRequest":{
       "type":"structure",
       "required":[
-        "ConnectorArn",
-        "DirectoryRegistrationArn"
+        "DirectoryRegistrationArn",
+        "ConnectorArn"
       ],
       "members":{
-        "ConnectorArn":{
-          "shape":"ConnectorArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>",
-          "location":"uri",
-          "locationName":"ConnectorArn"
-        },
         "DirectoryRegistrationArn":{
           "shape":"DirectoryRegistrationArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>",
           "location":"uri",
           "locationName":"DirectoryRegistrationArn"
+        },
+        "ConnectorArn":{
+          "shape":"ConnectorArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>",
+          "location":"uri",
+          "locationName":"ConnectorArn"
         }
       }
     },
@@ -1490,21 +1500,21 @@
     "GetTemplateGroupAccessControlEntryRequest":{
       "type":"structure",
       "required":[
-        "GroupSecurityIdentifier",
-        "TemplateArn"
+        "TemplateArn",
+        "GroupSecurityIdentifier"
       ],
       "members":{
-        "GroupSecurityIdentifier":{
-          "shape":"GroupSecurityIdentifier",
-          "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>",
-          "location":"uri",
-          "locationName":"GroupSecurityIdentifier"
-        },
         "TemplateArn":{
           "shape":"TemplateArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
           "location":"uri",
           "locationName":"TemplateArn"
+        },
+        "GroupSecurityIdentifier":{
+          "shape":"GroupSecurityIdentifier",
+          "documentation":"<p>Security identifier (SID) of the group object from Active Directory. The SID starts with \"S-\".</p>",
+          "location":"uri",
+          "locationName":"GroupSecurityIdentifier"
         }
       }
     },
@@ -1542,7 +1552,7 @@
       "type":"string",
       "max":256,
       "min":7,
-      "pattern":"^S-[0-9]-([0-9]+-){1,14}[0-9]+$"
+      "pattern":"S-[0-9]-([0-9]+-){1,14}[0-9]+"
     },
     "HashAlgorithm":{
       "type":"string",
@@ -1600,25 +1610,25 @@
     "KeyUsageFlags":{
       "type":"structure",
       "members":{
-        "DataEncipherment":{
-          "shape":"Boolean",
-          "documentation":"<p>DataEncipherment is asserted when the subject public key is used for directly enciphering raw user data without the use of an intermediate symmetric cipher.</p>"
-        },
         "DigitalSignature":{
           "shape":"Boolean",
           "documentation":"<p>The digitalSignature is asserted when the subject public key is used for verifying digital signatures.</p>"
         },
-        "KeyAgreement":{
+        "NonRepudiation":{
           "shape":"Boolean",
-          "documentation":"<p>KeyAgreement is asserted when the subject public key is used for key agreement.</p>"
+          "documentation":"<p>NonRepudiation is asserted when the subject public key is used to verify digital signatures.</p>"
         },
         "KeyEncipherment":{
           "shape":"Boolean",
           "documentation":"<p>KeyEncipherment is asserted when the subject public key is used for enciphering private or secret keys, i.e., for key transport.</p>"
         },
-        "NonRepudiation":{
+        "DataEncipherment":{
           "shape":"Boolean",
-          "documentation":"<p>NonRepudiation is asserted when the subject public key is used to verify digital signatures.</p>"
+          "documentation":"<p>DataEncipherment is asserted when the subject public key is used for directly enciphering raw user data without the use of an intermediate symmetric cipher.</p>"
+        },
+        "KeyAgreement":{
+          "shape":"Boolean",
+          "documentation":"<p>KeyAgreement is asserted when the subject public key is used for key agreement.</p>"
         }
       },
       "documentation":"<p>The key usage flags represent the purpose (e.g., encipherment, signature) of the key contained in the certificate.</p>"
@@ -1626,13 +1636,13 @@
     "KeyUsageProperty":{
       "type":"structure",
       "members":{
-        "PropertyFlags":{
-          "shape":"KeyUsagePropertyFlags",
-          "documentation":"<p>You can specify key usage for encryption, key agreement, and signature. You can use property flags or property type but not both. </p>"
-        },
         "PropertyType":{
           "shape":"KeyUsagePropertyType",
           "documentation":"<p>You can specify all key usages using property type ALL. You can use property type or property flags but not both. </p>"
+        },
+        "PropertyFlags":{
+          "shape":"KeyUsagePropertyFlags",
+          "documentation":"<p>You can specify key usage for encryption, key agreement, and signature. You can use property flags or property type but not both. </p>"
         }
       },
       "documentation":"<p>The key usage property defines the purpose of the private key contained in the certificate. You can specify specific purposes using property flags or all by using property type ALL.</p>",
@@ -1724,12 +1734,6 @@
       "type":"structure",
       "required":["DirectoryRegistrationArn"],
       "members":{
-        "DirectoryRegistrationArn":{
-          "shape":"DirectoryRegistrationArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>",
-          "location":"uri",
-          "locationName":"DirectoryRegistrationArn"
-        },
         "MaxResults":{
           "shape":"MaxResults",
           "documentation":"<p>Use this parameter when paginating results to specify the maximum number of items to return in the response on each page. If additional items exist beyond the number you specify, the <code>NextToken</code> element is sent in the response. Use this <code>NextToken</code> value in a subsequent request to retrieve additional items.</p>",
@@ -1741,19 +1745,25 @@
           "documentation":"<p>Use this parameter when paginating results in a subsequent request after you receive a response with truncated results. Set it to the value of the <code>NextToken</code> parameter from the response you just received.</p>",
           "location":"querystring",
           "locationName":"NextToken"
+        },
+        "DirectoryRegistrationArn":{
+          "shape":"DirectoryRegistrationArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>",
+          "location":"uri",
+          "locationName":"DirectoryRegistrationArn"
         }
       }
     },
     "ListServicePrincipalNamesResponse":{
       "type":"structure",
       "members":{
-        "NextToken":{
-          "shape":"NextToken",
-          "documentation":"<p>Use this parameter when paginating results in a subsequent request after you receive a response with truncated results. Set it to the value of the <code>NextToken</code> parameter from the response you just received.</p>"
-        },
         "ServicePrincipalNames":{
           "shape":"ServicePrincipalNameList",
           "documentation":"<p>The service principal name, if any, that the connector uses to authenticate with Active Directory.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>Use this parameter when paginating results in a subsequent request after you receive a response with truncated results. Set it to the value of the <code>NextToken</code> parameter from the response you just received.</p>"
         }
       }
     },
@@ -1819,12 +1829,6 @@
       "type":"structure",
       "required":["ConnectorArn"],
       "members":{
-        "ConnectorArn":{
-          "shape":"ConnectorArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>",
-          "location":"querystring",
-          "locationName":"ConnectorArn"
-        },
         "MaxResults":{
           "shape":"MaxResults",
           "documentation":"<p>Use this parameter when paginating results to specify the maximum number of items to return in the response on each page. If additional items exist beyond the number you specify, the <code>NextToken</code> element is sent in the response. Use this <code>NextToken</code> value in a subsequent request to retrieve additional items.</p>",
@@ -1836,19 +1840,25 @@
           "documentation":"<p>Use this parameter when paginating results in a subsequent request after you receive a response with truncated results. Set it to the value of the <code>NextToken</code> parameter from the response you just received.</p>",
           "location":"querystring",
           "locationName":"NextToken"
+        },
+        "ConnectorArn":{
+          "shape":"ConnectorArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>",
+          "location":"querystring",
+          "locationName":"ConnectorArn"
         }
       }
     },
     "ListTemplatesResponse":{
       "type":"structure",
       "members":{
-        "NextToken":{
-          "shape":"NextToken",
-          "documentation":"<p>Use this parameter when paginating results in a subsequent request after you receive a response with truncated results. Set it to the value of the <code>NextToken</code> parameter from the response you just received.</p>"
-        },
         "Templates":{
           "shape":"TemplateList",
           "documentation":"<p>Custom configuration templates used when issuing a certificate. </p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>Use this parameter when paginating results in a subsequent request after you receive a response with truncated results. Set it to the value of the <code>NextToken</code> parameter from the response you just received.</p>"
         }
       }
     },
@@ -1862,7 +1872,7 @@
       "type":"string",
       "max":1000,
       "min":1,
-      "pattern":"^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2}==|[A-Za-z0-9_-]{3}=)?$"
+      "pattern":"(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2}==|[A-Za-z0-9_-]{3}=)?"
     },
     "PrivateKeyAlgorithm":{
       "type":"string",
@@ -1876,21 +1886,21 @@
     "PrivateKeyAttributesV2":{
       "type":"structure",
       "required":[
-        "KeySpec",
-        "MinimalKeyLength"
+        "MinimalKeyLength",
+        "KeySpec"
       ],
       "members":{
-        "CryptoProviders":{
-          "shape":"CryptoProvidersList",
-          "documentation":"<p>Defines the cryptographic providers used to generate the private key.</p>"
+        "MinimalKeyLength":{
+          "shape":"PrivateKeyAttributesV2MinimalKeyLengthInteger",
+          "documentation":"<p>Set the minimum key length of the private key.</p>"
         },
         "KeySpec":{
           "shape":"KeySpec",
           "documentation":"<p>Defines the purpose of the private key. Set it to \"KEY_EXCHANGE\" or \"SIGNATURE\" value.</p>"
         },
-        "MinimalKeyLength":{
-          "shape":"PrivateKeyAttributesV2MinimalKeyLengthInteger",
-          "documentation":"<p>Set the minimum key length of the private key.</p>"
+        "CryptoProviders":{
+          "shape":"CryptoProvidersList",
+          "documentation":"<p>Defines the cryptographic providers used to generate the private key.</p>"
         }
       },
       "documentation":"<p>Defines the attributes of the private key.</p>"
@@ -1903,31 +1913,31 @@
     "PrivateKeyAttributesV3":{
       "type":"structure",
       "required":[
-        "Algorithm",
+        "MinimalKeyLength",
         "KeySpec",
         "KeyUsageProperty",
-        "MinimalKeyLength"
+        "Algorithm"
       ],
       "members":{
-        "Algorithm":{
-          "shape":"PrivateKeyAlgorithm",
-          "documentation":"<p>Defines the algorithm used to generate the private key.</p>"
-        },
-        "CryptoProviders":{
-          "shape":"CryptoProvidersList",
-          "documentation":"<p>Defines the cryptographic providers used to generate the private key.</p>"
+        "MinimalKeyLength":{
+          "shape":"PrivateKeyAttributesV3MinimalKeyLengthInteger",
+          "documentation":"<p>Set the minimum key length of the private key.</p>"
         },
         "KeySpec":{
           "shape":"KeySpec",
           "documentation":"<p>Defines the purpose of the private key. Set it to \"KEY_EXCHANGE\" or \"SIGNATURE\" value.</p>"
         },
+        "CryptoProviders":{
+          "shape":"CryptoProvidersList",
+          "documentation":"<p>Defines the cryptographic providers used to generate the private key.</p>"
+        },
         "KeyUsageProperty":{
           "shape":"KeyUsageProperty",
           "documentation":"<p>The key usage property defines the purpose of the private key contained in the certificate. You can specify specific purposes using property flags or all by using property type ALL.</p>"
         },
-        "MinimalKeyLength":{
-          "shape":"PrivateKeyAttributesV3MinimalKeyLengthInteger",
-          "documentation":"<p>Set the minimum key length of the private key.</p>"
+        "Algorithm":{
+          "shape":"PrivateKeyAlgorithm",
+          "documentation":"<p>Defines the algorithm used to generate the private key.</p>"
         }
       },
       "documentation":"<p>Defines the attributes of the private key.</p>"
@@ -1940,29 +1950,29 @@
     "PrivateKeyAttributesV4":{
       "type":"structure",
       "required":[
-        "KeySpec",
-        "MinimalKeyLength"
+        "MinimalKeyLength",
+        "KeySpec"
       ],
       "members":{
-        "Algorithm":{
-          "shape":"PrivateKeyAlgorithm",
-          "documentation":"<p>Defines the algorithm used to generate the private key.</p>"
-        },
-        "CryptoProviders":{
-          "shape":"CryptoProvidersList",
-          "documentation":"<p>Defines the cryptographic providers used to generate the private key.</p>"
+        "MinimalKeyLength":{
+          "shape":"PrivateKeyAttributesV4MinimalKeyLengthInteger",
+          "documentation":"<p>Set the minimum key length of the private key.</p>"
         },
         "KeySpec":{
           "shape":"KeySpec",
           "documentation":"<p>Defines the purpose of the private key. Set it to \"KEY_EXCHANGE\" or \"SIGNATURE\" value.</p>"
         },
+        "CryptoProviders":{
+          "shape":"CryptoProvidersList",
+          "documentation":"<p>Defines the cryptographic providers used to generate the private key.</p>"
+        },
         "KeyUsageProperty":{
           "shape":"KeyUsageProperty",
           "documentation":"<p>The key usage property defines the purpose of the private key contained in the certificate. You can specify specific purposes using property flags or all by using property type ALL.</p>"
         },
-        "MinimalKeyLength":{
-          "shape":"PrivateKeyAttributesV4MinimalKeyLengthInteger",
-          "documentation":"<p>Set the minimum key length of the private key.</p>"
+        "Algorithm":{
+          "shape":"PrivateKeyAlgorithm",
+          "documentation":"<p>Defines the algorithm used to generate the private key.</p>"
         }
       },
       "documentation":"<p>Defines the attributes of the private key.</p>"
@@ -1976,10 +1986,6 @@
       "type":"structure",
       "required":["ClientVersion"],
       "members":{
-        "ClientVersion":{
-          "shape":"ClientCompatibilityV2",
-          "documentation":"<p>Defines the minimum client compatibility.</p>"
-        },
         "ExportableKey":{
           "shape":"Boolean",
           "documentation":"<p>Allows the private key to be exported.</p>"
@@ -1987,6 +1993,10 @@
         "StrongKeyProtectionRequired":{
           "shape":"Boolean",
           "documentation":"<p>Require user input when using the private key for enrollment.</p>"
+        },
+        "ClientVersion":{
+          "shape":"ClientCompatibilityV2",
+          "documentation":"<p>Defines the minimum client compatibility.</p>"
         }
       },
       "documentation":"<p>Private key flags for v2 templates specify the client compatibility, if the private key can be exported, and if user input is required when using a private key.</p>"
@@ -1995,21 +2005,21 @@
       "type":"structure",
       "required":["ClientVersion"],
       "members":{
-        "ClientVersion":{
-          "shape":"ClientCompatibilityV3",
-          "documentation":"<p>Defines the minimum client compatibility.</p>"
-        },
         "ExportableKey":{
           "shape":"Boolean",
           "documentation":"<p>Allows the private key to be exported.</p>"
+        },
+        "StrongKeyProtectionRequired":{
+          "shape":"Boolean",
+          "documentation":"<p>Requirer user input when using the private key for enrollment.</p>"
         },
         "RequireAlternateSignatureAlgorithm":{
           "shape":"Boolean",
           "documentation":"<p>Reguires the PKCS #1 v2.1 signature format for certificates. You should verify that your CA, objects, and applications can accept this signature format.</p>"
         },
-        "StrongKeyProtectionRequired":{
-          "shape":"Boolean",
-          "documentation":"<p>Requirer user input when using the private key for enrollment.</p>"
+        "ClientVersion":{
+          "shape":"ClientCompatibilityV3",
+          "documentation":"<p>Defines the minimum client compatibility.</p>"
         }
       },
       "documentation":"<p>Private key flags for v3 templates specify the client compatibility, if the private key can be exported, if user input is required when using a private key, and if an alternate signature algorithm should be used.</p>"
@@ -2018,13 +2028,13 @@
       "type":"structure",
       "required":["ClientVersion"],
       "members":{
-        "ClientVersion":{
-          "shape":"ClientCompatibilityV4",
-          "documentation":"<p>Defines the minimum client compatibility.</p>"
-        },
         "ExportableKey":{
           "shape":"Boolean",
           "documentation":"<p>Allows the private key to be exported.</p>"
+        },
+        "StrongKeyProtectionRequired":{
+          "shape":"Boolean",
+          "documentation":"<p>Require user input when using the private key for enrollment.</p>"
         },
         "RequireAlternateSignatureAlgorithm":{
           "shape":"Boolean",
@@ -2034,13 +2044,13 @@
           "shape":"Boolean",
           "documentation":"<p>Renew certificate using the same private key.</p>"
         },
-        "StrongKeyProtectionRequired":{
-          "shape":"Boolean",
-          "documentation":"<p>Require user input when using the private key for enrollment.</p>"
-        },
         "UseLegacyProvider":{
           "shape":"Boolean",
           "documentation":"<p>Specifies the cryptographic service provider category used to generate private keys. Set to TRUE to use Legacy Cryptographic Service Providers and FALSE to use Key Storage Providers.</p>"
+        },
+        "ClientVersion":{
+          "shape":"ClientCompatibilityV4",
+          "documentation":"<p>Defines the minimum client compatibility.</p>"
         }
       },
       "documentation":"<p>Private key flags for v4 templates specify the client compatibility, if the private key can be exported, if user input is required when using a private key, if an alternate signature algorithm should be used, and if certificates are renewed using the same private key.</p>"
@@ -2074,7 +2084,7 @@
       "type":"string",
       "max":20,
       "min":11,
-      "pattern":"^(?:sg-[0-9a-f]{8}|sg-[0-9a-f]{17})$"
+      "pattern":"(?:sg-[0-9a-f]{8}|sg-[0-9a-f]{17})"
     },
     "SecurityGroupIdList":{
       "type":"list",
@@ -2085,17 +2095,13 @@
     "ServicePrincipalName":{
       "type":"structure",
       "members":{
-        "ConnectorArn":{
-          "shape":"ConnectorArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector.html</a>.</p>"
-        },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the service principal name was created.</p>"
-        },
         "DirectoryRegistrationArn":{
           "shape":"DirectoryRegistrationArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>"
+        },
+        "ConnectorArn":{
+          "shape":"ConnectorArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector.html</a>.</p>"
         },
         "Status":{
           "shape":"ServicePrincipalNameStatus",
@@ -2104,6 +2110,10 @@
         "StatusReason":{
           "shape":"ServicePrincipalNameStatusReason",
           "documentation":"<p>Additional information for the status of a service principal name if the status is failed.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the service principal name was created.</p>"
         },
         "UpdatedAt":{
           "shape":"Timestamp",
@@ -2133,23 +2143,20 @@
         "DIRECTORY_RESOURCE_NOT_FOUND",
         "SPN_EXISTS_ON_DIFFERENT_AD_OBJECT",
         "SPN_LIMIT_EXCEEDED",
-        "INTERNAL_FAILURE"
+        "INTERNAL_FAILURE",
+        "DIRECTORY_NOT_ACTIVE"
       ]
     },
     "ServicePrincipalNameSummary":{
       "type":"structure",
       "members":{
-        "ConnectorArn":{
-          "shape":"ConnectorArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>"
-        },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the service principal name was created.</p>"
-        },
         "DirectoryRegistrationArn":{
           "shape":"DirectoryRegistrationArn",
           "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateDirectoryRegistration.html\">CreateDirectoryRegistration</a>.</p>"
+        },
+        "ConnectorArn":{
+          "shape":"ConnectorArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>"
         },
         "Status":{
           "shape":"ServicePrincipalNameStatus",
@@ -2158,6 +2165,10 @@
         "StatusReason":{
           "shape":"ServicePrincipalNameStatusReason",
           "documentation":"<p>Additional information for the status of a service principal name if the status is failed.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the service principal name was created.</p>"
         },
         "UpdatedAt":{
           "shape":"Timestamp",
@@ -2170,17 +2181,13 @@
       "type":"structure",
       "required":[
         "Message",
-        "QuotaCode",
         "ResourceId",
         "ResourceType",
-        "ServiceCode"
+        "ServiceCode",
+        "QuotaCode"
       ],
       "members":{
         "Message":{"shape":"String"},
-        "QuotaCode":{
-          "shape":"String",
-          "documentation":"<p>The code associated with the service quota.</p>"
-        },
         "ResourceId":{
           "shape":"String",
           "documentation":"<p>The identifier of the Amazon Web Services resource.</p>"
@@ -2192,6 +2199,10 @@
         "ServiceCode":{
           "shape":"String",
           "documentation":"<p>Identifies the originating service.</p>"
+        },
+        "QuotaCode":{
+          "shape":"String",
+          "documentation":"<p>The code associated with the service quota.</p>"
         }
       },
       "documentation":"<p>Request would cause a service quota to be exceeded.</p>",
@@ -2205,13 +2216,29 @@
     "SubjectNameFlagsV2":{
       "type":"structure",
       "members":{
-        "RequireCommonName":{
+        "SanRequireDomainDns":{
           "shape":"Boolean",
-          "documentation":"<p>Include the common name in the subject name.</p>"
+          "documentation":"<p>Include the domain DNS in the subject alternate name.</p>"
         },
-        "RequireDirectoryPath":{
+        "SanRequireSpn":{
           "shape":"Boolean",
-          "documentation":"<p>Include the directory path in the subject name.</p>"
+          "documentation":"<p>Include the service principal name (SPN) in the subject alternate name.</p>"
+        },
+        "SanRequireDirectoryGuid":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the globally unique identifier (GUID) in the subject alternate name.</p>"
+        },
+        "SanRequireUpn":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the user principal name (UPN) in the subject alternate name.</p>"
+        },
+        "SanRequireEmail":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the subject's email in the subject alternate name.</p>"
+        },
+        "SanRequireDns":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the DNS in the subject alternate name.</p>"
         },
         "RequireDnsAsCn":{
           "shape":"Boolean",
@@ -2221,29 +2248,13 @@
           "shape":"Boolean",
           "documentation":"<p>Include the subject's email in the subject name.</p>"
         },
-        "SanRequireDirectoryGuid":{
+        "RequireCommonName":{
           "shape":"Boolean",
-          "documentation":"<p>Include the globally unique identifier (GUID) in the subject alternate name.</p>"
+          "documentation":"<p>Include the common name in the subject name.</p>"
         },
-        "SanRequireDns":{
+        "RequireDirectoryPath":{
           "shape":"Boolean",
-          "documentation":"<p>Include the DNS in the subject alternate name.</p>"
-        },
-        "SanRequireDomainDns":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the domain DNS in the subject alternate name.</p>"
-        },
-        "SanRequireEmail":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the subject's email in the subject alternate name.</p>"
-        },
-        "SanRequireSpn":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the service principal name (SPN) in the subject alternate name.</p>"
-        },
-        "SanRequireUpn":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the user principal name (UPN) in the subject alternate name.</p>"
+          "documentation":"<p>Include the directory path in the subject name.</p>"
         }
       },
       "documentation":"<p>Information to include in the subject name and alternate subject name of the certificate. The subject name can be common name, directory path, DNS as common name, or left blank. You can optionally include email to the subject name for user templates. If you leave the subject name blank then you must set a subject alternate name. The subject alternate name (SAN) can include globally unique identifier (GUID), DNS, domain DNS, email, service principal name (SPN), and user principal name (UPN). You can leave the SAN blank. If you leave the SAN blank, then you must set a subject name.</p>"
@@ -2251,6 +2262,38 @@
     "SubjectNameFlagsV3":{
       "type":"structure",
       "members":{
+        "SanRequireDomainDns":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the domain DNS in the subject alternate name.</p>"
+        },
+        "SanRequireSpn":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the service principal name (SPN) in the subject alternate name.</p>"
+        },
+        "SanRequireDirectoryGuid":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the globally unique identifier (GUID) in the subject alternate name.</p>"
+        },
+        "SanRequireUpn":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the user principal name (UPN) in the subject alternate name.</p>"
+        },
+        "SanRequireEmail":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the subject's email in the subject alternate name.</p>"
+        },
+        "SanRequireDns":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the DNS in the subject alternate name.</p>"
+        },
+        "RequireDnsAsCn":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the DNS as common name in the subject name.</p>"
+        },
+        "RequireEmail":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the subject's email in the subject name.</p>"
+        },
         "RequireCommonName":{
           "shape":"Boolean",
           "documentation":"<p>Include the common name in the subject name. </p>"
@@ -2258,38 +2301,6 @@
         "RequireDirectoryPath":{
           "shape":"Boolean",
           "documentation":"<p>Include the directory path in the subject name.</p>"
-        },
-        "RequireDnsAsCn":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the DNS as common name in the subject name.</p>"
-        },
-        "RequireEmail":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the subject's email in the subject name.</p>"
-        },
-        "SanRequireDirectoryGuid":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the globally unique identifier (GUID) in the subject alternate name.</p>"
-        },
-        "SanRequireDns":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the DNS in the subject alternate name.</p>"
-        },
-        "SanRequireDomainDns":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the domain DNS in the subject alternate name.</p>"
-        },
-        "SanRequireEmail":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the subject's email in the subject alternate name.</p>"
-        },
-        "SanRequireSpn":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the service principal name (SPN) in the subject alternate name.</p>"
-        },
-        "SanRequireUpn":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the user principal name (UPN) in the subject alternate name.</p>"
         }
       },
       "documentation":"<p>Information to include in the subject name and alternate subject name of the certificate. The subject name can be common name, directory path, DNS as common name, or left blank. You can optionally include email to the subject name for user templates. If you leave the subject name blank then you must set a subject alternate name. The subject alternate name (SAN) can include globally unique identifier (GUID), DNS, domain DNS, email, service principal name (SPN), and user principal name (UPN). You can leave the SAN blank. If you leave the SAN blank, then you must set a subject name.</p>"
@@ -2297,13 +2308,29 @@
     "SubjectNameFlagsV4":{
       "type":"structure",
       "members":{
-        "RequireCommonName":{
+        "SanRequireDomainDns":{
           "shape":"Boolean",
-          "documentation":"<p>Include the common name in the subject name.</p>"
+          "documentation":"<p>Include the domain DNS in the subject alternate name.</p>"
         },
-        "RequireDirectoryPath":{
+        "SanRequireSpn":{
           "shape":"Boolean",
-          "documentation":"<p>Include the directory path in the subject name.</p>"
+          "documentation":"<p>Include the service principal name (SPN) in the subject alternate name.</p>"
+        },
+        "SanRequireDirectoryGuid":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the globally unique identifier (GUID) in the subject alternate name.</p>"
+        },
+        "SanRequireUpn":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the user principal name (UPN) in the subject alternate name.</p>"
+        },
+        "SanRequireEmail":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the subject's email in the subject alternate name.</p>"
+        },
+        "SanRequireDns":{
+          "shape":"Boolean",
+          "documentation":"<p>Include the DNS in the subject alternate name.</p>"
         },
         "RequireDnsAsCn":{
           "shape":"Boolean",
@@ -2313,29 +2340,13 @@
           "shape":"Boolean",
           "documentation":"<p>Include the subject's email in the subject name.</p>"
         },
-        "SanRequireDirectoryGuid":{
+        "RequireCommonName":{
           "shape":"Boolean",
-          "documentation":"<p>Include the globally unique identifier (GUID) in the subject alternate name.</p>"
+          "documentation":"<p>Include the common name in the subject name.</p>"
         },
-        "SanRequireDns":{
+        "RequireDirectoryPath":{
           "shape":"Boolean",
-          "documentation":"<p>Include the DNS in the subject alternate name.</p>"
-        },
-        "SanRequireDomainDns":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the domain DNS in the subject alternate name.</p>"
-        },
-        "SanRequireEmail":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the subject's email in the subject alternate name.</p>"
-        },
-        "SanRequireSpn":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the service principal name (SPN) in the subject alternate name.</p>"
-        },
-        "SanRequireUpn":{
-          "shape":"Boolean",
-          "documentation":"<p>Include the user principal name (UPN) in the subject alternate name.</p>"
+          "documentation":"<p>Include the directory path in the subject name.</p>"
         }
       },
       "documentation":"<p>Information to include in the subject name and alternate subject name of the certificate. The subject name can be common name, directory path, DNS as common name, or left blank. You can optionally include email to the subject name for user templates. If you leave the subject name blank then you must set a subject alternate name. The subject alternate name (SAN) can include globally unique identifier (GUID), DNS, domain DNS, email, service principal name (SPN), and user principal name (UPN). You can leave the SAN blank. If you leave the SAN blank, then you must set a subject name.</p>"
@@ -2379,10 +2390,6 @@
           "shape":"ConnectorArn",
           "documentation":"<p> The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>"
         },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the template was created.</p>"
-        },
         "Definition":{
           "shape":"TemplateDefinition",
           "documentation":"<p>Template configuration to define the information included in certificates. Define certificate validity and renewal periods, certificate request handling and enrollment options, key usage extensions, application policies, and cryptography settings.</p>"
@@ -2399,13 +2406,17 @@
           "shape":"Integer",
           "documentation":"<p>The template schema version. Template schema versions can be v2, v3, or v4. The template configuration options change based on the template schema version.</p>"
         },
+        "Status":{
+          "shape":"TemplateStatus",
+          "documentation":"<p>Status of the template. Status can be creating, active, deleting, or failed.</p>"
+        },
         "Revision":{
           "shape":"TemplateRevision",
           "documentation":"<p>The version of the template. Template updates will increment the minor revision. Re-enrolling all certificate holders will increment the major revision.</p>"
         },
-        "Status":{
-          "shape":"TemplateStatus",
-          "documentation":"<p>Status of the template. Status can be creating, active, deleting, or failed.</p>"
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the template was created.</p>"
         },
         "UpdatedAt":{
           "shape":"Timestamp",
@@ -2418,7 +2429,7 @@
       "type":"string",
       "max":200,
       "min":5,
-      "pattern":"^arn:[\\w-]+:pca-connector-ad:[\\w-]+:[0-9]+:connector\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\/template\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      "pattern":"arn:[\\w-]+:pca-connector-ad:[\\w-]+:[0-9]+:connector\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\/template\\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
     },
     "TemplateDefinition":{
       "type":"structure",
@@ -2447,7 +2458,7 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"^(?!^\\s+$)((?![\\x5c'\\x2b,;<=>#\\x22])([\\x20-\\x7E]))+$"
+      "pattern":"(?!^\\s+$)((?![\\x5c'\\x2b,;<=>#\\x22])([\\x20-\\x7E]))+"
     },
     "TemplateNameList":{
       "type":"list",
@@ -2491,10 +2502,6 @@
           "shape":"ConnectorArn",
           "documentation":"<p> The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateConnector.html\">CreateConnector</a>.</p>"
         },
-        "CreatedAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The date and time that the template was created.</p>"
-        },
         "Definition":{
           "shape":"TemplateDefinition",
           "documentation":"<p>Template configuration to define the information included in certificates. Define certificate validity and renewal periods, certificate request handling and enrollment options, key usage extensions, application policies, and cryptography settings.</p>"
@@ -2511,13 +2518,17 @@
           "shape":"Integer",
           "documentation":"<p>The template schema version. Template schema versions can be v2, v3, or v4. The template configuration options change based on the template schema version.</p>"
         },
+        "Status":{
+          "shape":"TemplateStatus",
+          "documentation":"<p>Status of the template. Status can be creating, active, deleting, or failed.</p>"
+        },
         "Revision":{
           "shape":"TemplateRevision",
           "documentation":"<p>The revision version of the template. Template updates will increment the minor revision. Re-enrolling all certificate holders will increment the major revision.</p>"
         },
-        "Status":{
-          "shape":"TemplateStatus",
-          "documentation":"<p>Status of the template. Status can be creating, active, deleting, or failed.</p>"
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the template was created.</p>"
         },
         "UpdatedAt":{
           "shape":"Timestamp",
@@ -2530,29 +2541,21 @@
       "type":"structure",
       "required":[
         "CertificateValidity",
-        "EnrollmentFlags",
-        "Extensions",
-        "GeneralFlags",
         "PrivateKeyAttributes",
         "PrivateKeyFlags",
-        "SubjectNameFlags"
+        "EnrollmentFlags",
+        "SubjectNameFlags",
+        "GeneralFlags",
+        "Extensions"
       ],
       "members":{
         "CertificateValidity":{
           "shape":"CertificateValidity",
           "documentation":"<p>Certificate validity describes the validity and renewal periods of a certificate.</p>"
         },
-        "EnrollmentFlags":{
-          "shape":"EnrollmentFlagsV2",
-          "documentation":"<p>Enrollment flags describe the enrollment settings for certificates such as using the existing private key and deleting expired or revoked certificates.</p>"
-        },
-        "Extensions":{
-          "shape":"ExtensionsV2",
-          "documentation":"<p>Extensions describe the key usage extensions and application policies for a template.</p>"
-        },
-        "GeneralFlags":{
-          "shape":"GeneralFlagsV2",
-          "documentation":"<p>General flags describe whether the template is used for computers or users and if the template can be used with autoenrollment.</p>"
+        "SupersededTemplates":{
+          "shape":"TemplateNameList",
+          "documentation":"<p>List of templates in Active Directory that are superseded by this template.</p>"
         },
         "PrivateKeyAttributes":{
           "shape":"PrivateKeyAttributesV2",
@@ -2562,13 +2565,21 @@
           "shape":"PrivateKeyFlagsV2",
           "documentation":"<p>Private key flags for v2 templates specify the client compatibility, if the private key can be exported, and if user input is required when using a private key. </p>"
         },
+        "EnrollmentFlags":{
+          "shape":"EnrollmentFlagsV2",
+          "documentation":"<p>Enrollment flags describe the enrollment settings for certificates such as using the existing private key and deleting expired or revoked certificates.</p>"
+        },
         "SubjectNameFlags":{
           "shape":"SubjectNameFlagsV2",
           "documentation":"<p>Subject name flags describe the subject name and subject alternate name that is included in a certificate.</p>"
         },
-        "SupersededTemplates":{
-          "shape":"TemplateNameList",
-          "documentation":"<p>List of templates in Active Directory that are superseded by this template.</p>"
+        "GeneralFlags":{
+          "shape":"GeneralFlagsV2",
+          "documentation":"<p>General flags describe whether the template is used for computers or users and if the template can be used with autoenrollment.</p>"
+        },
+        "Extensions":{
+          "shape":"ExtensionsV2",
+          "documentation":"<p>Extensions describe the key usage extensions and application policies for a template.</p>"
         }
       },
       "documentation":"<p>v2 template schema that uses Legacy Cryptographic Providers.</p>"
@@ -2577,34 +2588,22 @@
       "type":"structure",
       "required":[
         "CertificateValidity",
-        "EnrollmentFlags",
-        "Extensions",
-        "GeneralFlags",
-        "HashAlgorithm",
         "PrivateKeyAttributes",
         "PrivateKeyFlags",
-        "SubjectNameFlags"
+        "EnrollmentFlags",
+        "SubjectNameFlags",
+        "GeneralFlags",
+        "HashAlgorithm",
+        "Extensions"
       ],
       "members":{
         "CertificateValidity":{
           "shape":"CertificateValidity",
           "documentation":"<p>Certificate validity describes the validity and renewal periods of a certificate.</p>"
         },
-        "EnrollmentFlags":{
-          "shape":"EnrollmentFlagsV3",
-          "documentation":"<p>Enrollment flags describe the enrollment settings for certificates such as using the existing private key and deleting expired or revoked certificates.</p>"
-        },
-        "Extensions":{
-          "shape":"ExtensionsV3",
-          "documentation":"<p>Extensions describe the key usage extensions and application policies for a template.</p>"
-        },
-        "GeneralFlags":{
-          "shape":"GeneralFlagsV3",
-          "documentation":"<p>General flags describe whether the template is used for computers or users and if the template can be used with autoenrollment.</p>"
-        },
-        "HashAlgorithm":{
-          "shape":"HashAlgorithm",
-          "documentation":"<p>Specifies the hash algorithm used to hash the private key.</p>"
+        "SupersededTemplates":{
+          "shape":"TemplateNameList",
+          "documentation":"<p>List of templates in Active Directory that are superseded by this template.</p>"
         },
         "PrivateKeyAttributes":{
           "shape":"PrivateKeyAttributesV3",
@@ -2614,13 +2613,25 @@
           "shape":"PrivateKeyFlagsV3",
           "documentation":"<p>Private key flags for v3 templates specify the client compatibility, if the private key can be exported, if user input is required when using a private key, and if an alternate signature algorithm should be used.</p>"
         },
+        "EnrollmentFlags":{
+          "shape":"EnrollmentFlagsV3",
+          "documentation":"<p>Enrollment flags describe the enrollment settings for certificates such as using the existing private key and deleting expired or revoked certificates.</p>"
+        },
         "SubjectNameFlags":{
           "shape":"SubjectNameFlagsV3",
           "documentation":"<p>Subject name flags describe the subject name and subject alternate name that is included in a certificate.</p>"
         },
-        "SupersededTemplates":{
-          "shape":"TemplateNameList",
-          "documentation":"<p>List of templates in Active Directory that are superseded by this template.</p>"
+        "GeneralFlags":{
+          "shape":"GeneralFlagsV3",
+          "documentation":"<p>General flags describe whether the template is used for computers or users and if the template can be used with autoenrollment.</p>"
+        },
+        "HashAlgorithm":{
+          "shape":"HashAlgorithm",
+          "documentation":"<p>Specifies the hash algorithm used to hash the private key.</p>"
+        },
+        "Extensions":{
+          "shape":"ExtensionsV3",
+          "documentation":"<p>Extensions describe the key usage extensions and application policies for a template.</p>"
         }
       },
       "documentation":"<p>v3 template schema that uses Key Storage Providers.</p>"
@@ -2629,33 +2640,21 @@
       "type":"structure",
       "required":[
         "CertificateValidity",
-        "EnrollmentFlags",
-        "Extensions",
-        "GeneralFlags",
         "PrivateKeyAttributes",
         "PrivateKeyFlags",
-        "SubjectNameFlags"
+        "EnrollmentFlags",
+        "SubjectNameFlags",
+        "GeneralFlags",
+        "Extensions"
       ],
       "members":{
         "CertificateValidity":{
           "shape":"CertificateValidity",
           "documentation":"<p>Certificate validity describes the validity and renewal periods of a certificate.</p>"
         },
-        "EnrollmentFlags":{
-          "shape":"EnrollmentFlagsV4",
-          "documentation":"<p>Enrollment flags describe the enrollment settings for certificates using the existing private key and deleting expired or revoked certificates.</p>"
-        },
-        "Extensions":{
-          "shape":"ExtensionsV4",
-          "documentation":"<p>Extensions describe the key usage extensions and application policies for a template.</p>"
-        },
-        "GeneralFlags":{
-          "shape":"GeneralFlagsV4",
-          "documentation":"<p>General flags describe whether the template is used for computers or users and if the template can be used with autoenrollment.</p>"
-        },
-        "HashAlgorithm":{
-          "shape":"HashAlgorithm",
-          "documentation":"<p>Specifies the hash algorithm used to hash the private key. Hash algorithm can only be specified when using Key Storage Providers.</p>"
+        "SupersededTemplates":{
+          "shape":"TemplateNameList",
+          "documentation":"<p>List of templates in Active Directory that are superseded by this template.</p>"
         },
         "PrivateKeyAttributes":{
           "shape":"PrivateKeyAttributesV4",
@@ -2665,13 +2664,25 @@
           "shape":"PrivateKeyFlagsV4",
           "documentation":"<p>Private key flags for v4 templates specify the client compatibility, if the private key can be exported, if user input is required when using a private key, if an alternate signature algorithm should be used, and if certificates are renewed using the same private key.</p>"
         },
+        "EnrollmentFlags":{
+          "shape":"EnrollmentFlagsV4",
+          "documentation":"<p>Enrollment flags describe the enrollment settings for certificates using the existing private key and deleting expired or revoked certificates.</p>"
+        },
         "SubjectNameFlags":{
           "shape":"SubjectNameFlagsV4",
           "documentation":"<p>Subject name flags describe the subject name and subject alternate name that is included in a certificate.</p>"
         },
-        "SupersededTemplates":{
-          "shape":"TemplateNameList",
-          "documentation":"<p>List of templates in Active Directory that are superseded by this template.</p>"
+        "GeneralFlags":{
+          "shape":"GeneralFlagsV4",
+          "documentation":"<p>General flags describe whether the template is used for computers or users and if the template can be used with autoenrollment.</p>"
+        },
+        "HashAlgorithm":{
+          "shape":"HashAlgorithm",
+          "documentation":"<p>Specifies the hash algorithm used to hash the private key. Hash algorithm can only be specified when using Key Storage Providers.</p>"
+        },
+        "Extensions":{
+          "shape":"ExtensionsV4",
+          "documentation":"<p>Extensions describe the key usage extensions and application policies for a template.</p>"
         }
       },
       "documentation":"<p>v4 template schema that can use either Legacy Cryptographic Providers or Key Storage Providers.</p>"
@@ -2681,13 +2692,13 @@
       "required":["Message"],
       "members":{
         "Message":{"shape":"String"},
-        "QuotaCode":{
-          "shape":"String",
-          "documentation":"<p>The code associated with the quota.</p>"
-        },
         "ServiceCode":{
           "shape":"String",
           "documentation":"<p>Identifies the originating service.</p>"
+        },
+        "QuotaCode":{
+          "shape":"String",
+          "documentation":"<p>The code associated with the quota.</p>"
         }
       },
       "documentation":"<p>The limit on the number of requests per second was exceeded. </p>",
@@ -2723,17 +2734,15 @@
     "UpdateTemplateGroupAccessControlEntryRequest":{
       "type":"structure",
       "required":[
-        "GroupSecurityIdentifier",
-        "TemplateArn"
+        "TemplateArn",
+        "GroupSecurityIdentifier"
       ],
       "members":{
-        "AccessRights":{
-          "shape":"AccessRights",
-          "documentation":"<p>Allow or deny permissions for an Active Directory group to enroll or autoenroll certificates for a template.</p>"
-        },
-        "GroupDisplayName":{
-          "shape":"DisplayName",
-          "documentation":"<p>Name of the Active Directory group. This name does not need to match the group name in Active Directory.</p>"
+        "TemplateArn":{
+          "shape":"TemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
+          "location":"uri",
+          "locationName":"TemplateArn"
         },
         "GroupSecurityIdentifier":{
           "shape":"GroupSecurityIdentifier",
@@ -2741,11 +2750,13 @@
           "location":"uri",
           "locationName":"GroupSecurityIdentifier"
         },
-        "TemplateArn":{
-          "shape":"TemplateArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
-          "location":"uri",
-          "locationName":"TemplateArn"
+        "GroupDisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>Name of the Active Directory group. This name does not need to match the group name in Active Directory.</p>"
+        },
+        "AccessRights":{
+          "shape":"AccessRights",
+          "documentation":"<p>Allow or deny permissions for an Active Directory group to enroll or autoenroll certificates for a template.</p>"
         }
       }
     },
@@ -2753,6 +2764,12 @@
       "type":"structure",
       "required":["TemplateArn"],
       "members":{
+        "TemplateArn":{
+          "shape":"TemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
+          "location":"uri",
+          "locationName":"TemplateArn"
+        },
         "Definition":{
           "shape":"TemplateDefinition",
           "documentation":"<p>Template configuration to define the information included in certificates. Define certificate validity and renewal periods, certificate request handling and enrollment options, key usage extensions, application policies, and cryptography settings.</p>"
@@ -2760,12 +2777,6 @@
         "ReenrollAllCertificateHolders":{
           "shape":"Boolean",
           "documentation":"<p>This setting allows the major version of a template to be increased automatically. All members of Active Directory groups that are allowed to enroll with a template will receive a new certificate issued using that template.</p>"
-        },
-        "TemplateArn":{
-          "shape":"TemplateArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) that was returned when you called <a href=\"https://docs.aws.amazon.com/pca-connector-ad/latest/APIReference/API_CreateTemplate.html\">CreateTemplate</a>.</p>",
-          "location":"uri",
-          "locationName":"TemplateArn"
         }
       }
     },
@@ -2790,8 +2801,8 @@
       "type":"string",
       "enum":[
         "FIELD_VALIDATION_FAILED",
-        "INVALID_CA_SUBJECT",
         "INVALID_PERMISSION",
+        "INVALID_CA_SUBJECT",
         "INVALID_STATE",
         "MISMATCHED_CONNECTOR",
         "MISMATCHED_VPC",
@@ -2803,17 +2814,17 @@
     "ValidityPeriod":{
       "type":"structure",
       "required":[
-        "Period",
-        "PeriodType"
+        "PeriodType",
+        "Period"
       ],
       "members":{
-        "Period":{
-          "shape":"ValidityPeriodPeriodLong",
-          "documentation":"<p>The numeric value for the validity period.</p>"
-        },
         "PeriodType":{
           "shape":"ValidityPeriodType",
           "documentation":"<p>The unit of time. You can select hours, days, weeks, months, and years.</p>"
+        },
+        "Period":{
+          "shape":"ValidityPeriodPeriodLong",
+          "documentation":"<p>The numeric value for the validity period.</p>"
         }
       },
       "documentation":"<p>Information describing the end of the validity period of the certificate. This parameter sets the “Not After” date for the certificate. Certificate validity is the period of time during which a certificate is valid. Validity can be expressed as an explicit date and time when the certificate expires, or as a span of time after issuance, stated in hours, days, months, or years. For more information, see Validity in RFC 5280. This value is unaffected when ValidityNotBefore is also specified. For example, if Validity is set to 20 days in the future, the certificate will expire 20 days from issuance time regardless of the ValidityNotBefore value. </p>"

@@ -139,7 +139,7 @@ def _runtime_missing_hint(program, flag, minimum, env_var=None):
     """The resolution for a missing or stopped runtime: start or install it, or
     another runtime this machine has; or name a host client with ``flag``, or
     with ``env_var``, which a deploy's lint reads (``deploy`` has no
-    ``flag``)."""
+    ``flag``: pass None)."""
     rt = _runtime.container_runtime()
     start = _runtime.runtime_unavailable_resolution(
         f'Start {rt.display_name}, which runs {program}. {rt.install_hint}'
@@ -148,7 +148,13 @@ def _runtime_missing_hint(program, flag, minimum, env_var=None):
 
 
 def _host_client_hint(program, flag, minimum, env_var=None):
-    """The sentence that offers a host ``program`` in place of the image."""
+    """The sentence that offers a host ``program`` in place of the image.
+
+    ``flag`` None is a command with no such flag (a deploy's lint): the
+    variable alone.
+    """
+    if flag is None:
+        return f'Or set {env_var} to a {program} {minimum}+ on this machine.'
     named = f'{flag} (or {env_var})' if env_var else flag
     return f'Or pass {named} with a {program} {minimum}+ on this machine.'
 

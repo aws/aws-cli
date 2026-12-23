@@ -7406,6 +7406,16 @@
       "output":{"shape":"ModifyRouteServerResult"},
       "documentation":"<p>Modifies the configuration of an existing route server.</p> <p>Amazon VPC Route Server simplifies routing for traffic between workloads that are deployed within a VPC and its internet gateways. With this feature, VPC Route Server dynamically updates VPC and internet gateway route tables with your preferred IPv4 or IPv6 routes to achieve routing fault tolerance for those workloads. This enables you to automatically reroute traffic within a VPC, which increases the manageability of VPC routing and interoperability with third-party workloads.</p> <p>Route server supports the follow route table types:</p> <ul> <li> <p>VPC route tables not associated with subnets</p> </li> <li> <p>Subnet route tables</p> </li> <li> <p>Internet gateway route tables</p> </li> </ul> <p>Route server does not support route tables associated with virtual private gateways. To propagate routes into a transit gateway route table, use <a href=\"https://docs.aws.amazon.com/vpc/latest/tgw/tgw-connect.html\">Transit Gateway Connect</a>.</p> <p>For more information see <a href=\"https://docs.aws.amazon.com/vpc/latest/userguide/dynamic-routing-route-server.html\">Dynamic routing in your VPC with VPC Route Server</a> in the <i>Amazon VPC User Guide</i>.</p>"
     },
+    "ModifySecurityGroupAttribute":{
+      "name":"ModifySecurityGroupAttribute",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ModifySecurityGroupAttributeRequest"},
+      "output":{"shape":"ModifySecurityGroupAttributeResult"},
+      "documentation":"<p>Modifies an attribute of the specified security group. To modify the maximum number of inbound or outbound rules, specify <code>MaxRules</code>. If you don't specify an attribute, the request fails. Use <code>MaxRules</code> to set a limit for one security group that differs from your quota for inbound or outbound rules per security group. The value applies separately to IPv4 inbound, IPv4 outbound, IPv6 inbound, and IPv6 outbound rules.</p> <p>The update is asynchronous. The operation returns <code>maxRulesUpdate</code> with a status of <code>modify-in-progress</code>. To check the result, use <a>DescribeSecurityGroups</a>. The update fails if the security group has more rules than the new value, or if a network interface that uses the security group would exceed its quota for security group rules per network interface. If another update is in progress, the request fails with an <code>IncorrectState</code> error. To remove <code>MaxRules</code>, use <a>ResetSecurityGroupAttribute</a>.</p> <p>For more information about <code>MaxRules</code> and security group quotas, see <a href=\"https://docs.aws.amazon.com/vpc/latest/userguide/amazon-vpc-limits.html#vpc-limits-security-groups\">Amazon VPC quotas</a> in the <i>Amazon VPC User Guide</i>.</p>"
+    },
     "ModifySecurityGroupRules":{
       "name":"ModifySecurityGroupRules",
       "http":{
@@ -8274,6 +8284,16 @@
       "input":{"shape":"ResetNetworkInterfaceAttributeRequest"},
       "documentation":"<p>Resets a network interface attribute. You can specify only one attribute at a time.</p>"
     },
+    "ResetSecurityGroupAttribute":{
+      "name":"ResetSecurityGroupAttribute",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ResetSecurityGroupAttributeRequest"},
+      "output":{"shape":"ResetSecurityGroupAttributeResult"},
+      "documentation":"<p>Resets an attribute of the specified security group to its default value. To reset <code>MaxRules</code> and use your account-level quota for inbound or outbound rules per security group, specify <code>maxRules</code> for <code>Attribute</code>.</p> <p>The reset is asynchronous. To check the result, use <a>DescribeSecurityGroups</a>. The reset fails if the security group has more rules than that quota, or if a network interface that uses the security group would exceed one of its security group quotas. If another update is in progress, the request fails with an <code>IncorrectState</code> error.</p> <p>For more information about <code>MaxRules</code> and security group quotas, see <a href=\"https://docs.aws.amazon.com/vpc/latest/userguide/amazon-vpc-limits.html#vpc-limits-security-groups\">Amazon VPC quotas</a> in the <i>Amazon VPC User Guide</i>.</p>"
+    },
     "ResetSnapshotAttribute":{
       "name":"ResetSnapshotAttribute",
       "http":{
@@ -8381,7 +8401,7 @@
       },
       "input":{"shape":"RunInstancesRequest"},
       "output":{"shape":"Reservation"},
-      "documentation":"<p>Launches the specified number of instances using an AMI for which you have permissions.</p> <p>You can specify a number of options, or leave the default options. The following rules apply:</p> <ul> <li> <p>If you don't specify a subnet ID, we choose a default subnet from your default VPC for you. If you don't have a default VPC, you must specify a subnet ID in the request.</p> </li> <li> <p>All instances have a network interface with a primary private IPv4 address. If you don't specify this address, we choose one from the IPv4 range of your subnet.</p> </li> <li> <p>Not all instance types support IPv6 addresses. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-types.html\">Instance types</a>.</p> </li> <li> <p>If you don't specify a security group ID, we use the default security group for the VPC. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-network-security.html\">Security groups</a>.</p> </li> <li> <p>If any of the AMIs have a product code attached for which the user has not subscribed, the request fails.</p> </li> </ul> <p>You can create a <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-launch-templates.html\">launch template</a>, which is a resource that contains the parameters to launch an instance. When you launch an instance using <a>RunInstances</a>, you can specify the launch template instead of specifying the launch parameters.</p> <p>To ensure faster instance launches, break up large requests into smaller batches. For example, create five separate launch requests for 100 instances each instead of one launch request for 500 instances.</p> <p> <code>RunInstances</code> is subject to both request rate limiting and resource rate limiting. For more information, see <a href=\"https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-throttling.html\">Request throttling</a>.</p> <p>An instance is ready for you to use when it's in the <code>running</code> state. You can check the state of your instance using <a>DescribeInstances</a>. You can tag instances and EBS volumes during launch, after launch, or both. For more information, see <a>CreateTags</a> and <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_Tags.html\">Tagging your Amazon EC2 resources</a>.</p> <p>Linux instances have access to the public key of the key pair at boot. You can use this key to provide secure access to the instance. Amazon EC2 public images use this feature to provide secure access without passwords. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-key-pairs.html\">Key pairs</a>.</p> <p>For troubleshooting, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_InstanceStraightToTerminated.html\">What to do if an instance immediately terminates</a>, and <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/TroubleshootingInstancesConnecting.html\">Troubleshooting connecting to your instance</a>.</p>"
+      "documentation":"<p>Launches the specified number of instances using an AMI for which you have permissions.</p> <p>You can specify a number of options, or leave the default options. The following rules apply:</p> <ul> <li> <p>If you don't specify a subnet ID, we choose a default subnet from your default VPC for you. If you don't have a default VPC, you must specify a subnet ID in the request.</p> </li> <li> <p>All instances have a network interface with a primary private IPv4 address. If you don't specify this address, we choose one from the IPv4 range of your subnet.</p> </li> <li> <p>Not all instance types support IPv6 addresses. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-types.html\">Instance types</a>.</p> </li> <li> <p>If you don't specify a security group ID, we use the default security group for the VPC. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-network-security.html\">Security groups</a>.</p> </li> <li> <p>If any of the AMIs have a product code attached for which the user has not subscribed, the request fails.</p> </li> <li> <p>You can no longer launch an instance from an Amazon S3-backed AMI. The request fails with the <code>UnsupportedOperation</code> error and the following message: <code>Amazon S3-backed AMI ami-id can no longer be used to launch instances. Use an Amazon EBS-backed AMI instead.</code> Amazon EC2 returns the same error when you specify <code>DryRun</code>. This restriction applies whether you specify the AMI directly on the request or through a launch template.</p> </li> </ul> <p>You can create a <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-launch-templates.html\">launch template</a>, which is a resource that contains the parameters to launch an instance. When you launch an instance using <a>RunInstances</a>, you can specify the launch template instead of specifying the launch parameters.</p> <p>To ensure faster instance launches, break up large requests into smaller batches. For example, create five separate launch requests for 100 instances each instead of one launch request for 500 instances.</p> <p> <code>RunInstances</code> is subject to both request rate limiting and resource rate limiting. For more information, see <a href=\"https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-throttling.html\">Request throttling</a>.</p> <p>An instance is ready for you to use when it's in the <code>running</code> state. You can check the state of your instance using <a>DescribeInstances</a>. You can tag instances and EBS volumes during launch, after launch, or both. For more information, see <a>CreateTags</a> and <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_Tags.html\">Tagging your Amazon EC2 resources</a>.</p> <p>Linux instances have access to the public key of the key pair at boot. You can use this key to provide secure access to the instance. Amazon EC2 public images use this feature to provide secure access without passwords. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-key-pairs.html\">Key pairs</a>.</p> <p>For troubleshooting, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_InstanceStraightToTerminated.html\">What to do if an instance immediately terminates</a>, and <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/TroubleshootingInstancesConnecting.html\">Troubleshooting connecting to your instance</a>.</p>"
     },
     "RunScheduledInstances":{
       "name":"RunScheduledInstances",
@@ -21564,6 +21584,10 @@
           "documentation":"<p>The tags to assign to the security group.</p>",
           "locationName":"TagSpecification"
         },
+        "MaxRules":{
+          "shape":"BoxedInteger",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group. Use this parameter to set a limit that differs from your quota for inbound or outbound rules per security group. The value applies separately to IPv4 inbound, IPv4 outbound, IPv6 inbound, and IPv6 outbound rules. The value must be at least 1 and can't exceed your quota for security group rules per network interface.</p>"
+        },
         "DryRun":{
           "shape":"Boolean",
           "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>UnauthorizedOperation</code>.</p>",
@@ -21588,6 +21612,11 @@
           "shape":"String",
           "documentation":"<p>The security group ARN.</p>",
           "locationName":"securityGroupArn"
+        },
+        "MaxRules":{
+          "shape":"BoxedInteger",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group.</p>",
+          "locationName":"maxRules"
         }
       }
     },
@@ -23629,6 +23658,10 @@
           "shape":"String",
           "documentation":"<p>Unique, case-sensitive identifier that you provide to ensure the idempotency of the request. For more information, see <a href=\"https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html\">Ensure Idempotency</a>.</p>",
           "idempotencyToken":true
+        },
+        "VolumePlacement":{
+          "shape":"VolumePlacement",
+          "documentation":"<p>Reserved for future use.</p>"
         },
         "VolumeInitializationRate":{
           "shape":"Integer",
@@ -35200,7 +35233,7 @@
         },
         "Filters":{
           "shape":"FilterList",
-          "documentation":"<p>One or more filters. The possible values are:</p> <ul> <li> <p> <code>association.state</code> - The state of the association (<code>associating</code> | <code>associated</code> | <code>disassociating</code>).</p> </li> <li> <p> <code>association.transit-gateway-route-table-id</code> - The ID of the route table for the transit gateway.</p> </li> <li> <p> <code>resource-id</code> - The ID of the resource.</p> </li> <li> <p> <code>resource-owner-id</code> - The ID of the Amazon Web Services account that owns the resource.</p> </li> <li> <p> <code>resource-type</code> - The resource type. Valid values are <code>vpc</code> | <code>vpn</code> | <code>direct-connect-gateway</code> | <code>peering</code> | <code>connect</code>.</p> </li> <li> <p> <code>state</code> - The state of the attachment. Valid values are <code>available</code> | <code>deleted</code> | <code>deleting</code> | <code>failed</code> | <code>failing</code> | <code>initiatingRequest</code> | <code>modifying</code> | <code>pendingAcceptance</code> | <code>pending</code> | <code>rollingBack</code> | <code>rejected</code> | <code>rejecting</code>.</p> </li> <li> <p> <code>transit-gateway-attachment-id</code> - The ID of the attachment.</p> </li> <li> <p> <code>transit-gateway-id</code> - The ID of the transit gateway.</p> </li> <li> <p> <code>transit-gateway-owner-id</code> - The ID of the Amazon Web Services account that owns the transit gateway.</p> </li> </ul>",
+          "documentation":"<p>One or more filters. The possible values are:</p> <ul> <li> <p> <code>association.state</code> - The state of the association (<code>associating</code> | <code>associated</code> | <code>disassociating</code>).</p> </li> <li> <p> <code>association.transit-gateway-route-table-id</code> - The ID of the route table for the transit gateway.</p> </li> <li> <p> <code>association.transit-gateway-policy-table-id</code> - The ID of the policy table for the transit gateway.</p> </li> <li> <p> <code>resource-id</code> - The ID of the resource.</p> </li> <li> <p> <code>resource-owner-id</code> - The ID of the Amazon Web Services account that owns the resource.</p> </li> <li> <p> <code>resource-type</code> - The resource type. Valid values are <code>vpc</code> | <code>vpn</code> | <code>direct-connect-gateway</code> | <code>peering</code> | <code>connect</code>.</p> </li> <li> <p> <code>state</code> - The state of the attachment. Valid values are <code>available</code> | <code>deleted</code> | <code>deleting</code> | <code>failed</code> | <code>failing</code> | <code>initiatingRequest</code> | <code>modifying</code> | <code>pendingAcceptance</code> | <code>pending</code> | <code>rollingBack</code> | <code>rejected</code> | <code>rejecting</code>.</p> </li> <li> <p> <code>transit-gateway-attachment-id</code> - The ID of the attachment.</p> </li> <li> <p> <code>transit-gateway-id</code> - The ID of the transit gateway.</p> </li> <li> <p> <code>transit-gateway-owner-id</code> - The ID of the Amazon Web Services account that owns the transit gateway.</p> </li> </ul>",
           "locationName":"Filter"
         },
         "MaxResults":{
@@ -39448,6 +39481,10 @@
         "EbsCardIndex":{
           "shape":"Integer",
           "documentation":"<p>The index of the EBS card. Some instance types support multiple EBS cards. The default EBS card index is 0.</p>"
+        },
+        "VolumePlacement":{
+          "shape":"VolumePlacement",
+          "documentation":"<p>Reserved for future use.</p>"
         }
       },
       "documentation":"<p>Describes a block device for an EBS volume.</p>"
@@ -45640,7 +45677,7 @@
         },
         "ResourceType":{
           "shape":"IpamPolicyResourceType",
-          "documentation":"<p>The resource type for which to get the allocation rules.</p> <p>The Amazon Web Services service or resource type that can use IP addresses through IPAM policies. Supported services and resource types include:</p> <ul> <li> <p>Elastic IP addresses</p> </li> <li> <p>Application Load Balancers</p> </li> <li> <p>Amazon RDS</p> </li> <li> <p>NAT gateways in regional availability mode</p> </li> <li> <p>Lambda Network Connector</p> </li> <li> <p>Automated Internet Firewall</p> </li> </ul>"
+          "documentation":"<p>The resource type for which to get the allocation rules.</p> <p>The Amazon Web Services service or resource type that can use IP addresses through IPAM policies. Supported services and resource types include:</p> <ul> <li> <p>Elastic IP addresses</p> </li> <li> <p>Application Load Balancers</p> </li> <li> <p>Network Load Balancers</p> </li> <li> <p>Amazon RDS</p> </li> <li> <p>NAT gateways in regional availability mode</p> </li> <li> <p>Lambda Network Connector</p> </li> <li> <p>Automated Internet Firewall</p> </li> </ul>"
         },
         "MaxResults":{
           "shape":"IpamMaxResults",
@@ -54446,7 +54483,53 @@
         "r8gb.48xlarge",
         "r8gb.metal-48xl",
         "m9gd.medium",
-        "trn2u.48xlarge"
+        "trn2u.48xlarge",
+        "t9g.nano",
+        "t9g.micro",
+        "t9g.small",
+        "t9g.medium",
+        "g7.metal",
+        "trn3.48xlarge",
+        "i9g.large",
+        "i9g.xlarge",
+        "i9g.2xlarge",
+        "i9g.4xlarge",
+        "i9g.8xlarge",
+        "i9g.12xlarge",
+        "i9g.16xlarge",
+        "i9g.24xlarge",
+        "i9g.48xlarge",
+        "i9g.metal-48xl",
+        "i9ge.large",
+        "i9ge.xlarge",
+        "i9ge.2xlarge",
+        "i9ge.3xlarge",
+        "i9ge.6xlarge",
+        "i9ge.12xlarge",
+        "i9ge.18xlarge",
+        "i9ge.24xlarge",
+        "i9ge.48xlarge",
+        "i9ge.metal-48xl",
+        "x9g.medium",
+        "x9g.large",
+        "x9g.xlarge",
+        "x9g.2xlarge",
+        "x9g.4xlarge",
+        "x9g.12xlarge",
+        "x9g.24xlarge",
+        "x9g.48xlarge",
+        "x9g.metal-48xl",
+        "x9gd.medium",
+        "x9gd.large",
+        "x9gd.xlarge",
+        "x9gd.2xlarge",
+        "x9gd.4xlarge",
+        "x9gd.12xlarge",
+        "x9gd.24xlarge",
+        "x9gd.48xlarge",
+        "x9gd.metal-48xl",
+        "p7-verarubin.88xlarge",
+        "p7-rubin.48xlarge"
       ]
     },
     "InstanceTypeHypervisor":{
@@ -56021,7 +56104,7 @@
         },
         "ResourceType":{
           "shape":"IpamPolicyResourceType",
-          "documentation":"<p>The resource type of the IPAM policy document.</p> <p>The Amazon Web Services service or resource type that can use IP addresses through IPAM policies. Supported services and resource types include:</p> <ul> <li> <p>Elastic IP addresses</p> </li> <li> <p>Application Load Balancers</p> </li> <li> <p>Amazon RDS</p> </li> <li> <p>NAT gateways in regional availability mode</p> </li> <li> <p>Lambda Network Connector</p> </li> <li> <p>Automated Internet Firewall</p> </li> </ul>",
+          "documentation":"<p>The resource type of the IPAM policy document.</p> <p>The Amazon Web Services service or resource type that can use IP addresses through IPAM policies. Supported services and resource types include:</p> <ul> <li> <p>Elastic IP addresses</p> </li> <li> <p>Application Load Balancers</p> </li> <li> <p>Network Load Balancers</p> </li> <li> <p>Amazon RDS</p> </li> <li> <p>NAT gateways in regional availability mode</p> </li> <li> <p>Lambda Network Connector</p> </li> <li> <p>Automated Internet Firewall</p> </li> </ul>",
           "locationName":"resourceType"
         },
         "AllocationRules":{
@@ -56073,7 +56156,8 @@
         "rds",
         "rnat",
         "lambda-network-connector",
-        "igw-firewall"
+        "igw-firewall",
+        "nlb"
       ]
     },
     "IpamPolicySet":{
@@ -61077,6 +61161,35 @@
       "max":100,
       "min":0
     },
+    "MaxRulesUpdate":{
+      "type":"structure",
+      "members":{
+        "Value":{
+          "shape":"Integer",
+          "documentation":"<p>The requested <code>MaxRules</code> value. This value isn't present if the update removes <code>MaxRules</code> from the security group, or if you set <code>MaxRules</code> when you created the security group.</p>",
+          "locationName":"value"
+        },
+        "Status":{
+          "shape":"MaxRulesUpdateStatusCode",
+          "documentation":"<p>The status of the update can be one of the following:</p> <ul> <li> <p> <code>modify-in-progress</code>: The update is in progress.</p> </li> <li> <p> <code>modify-complete</code>: The update succeeded.</p> </li> <li> <p> <code>modify-failed</code>: The update failed. For the reason, see <code>message</code>.</p> </li> </ul>",
+          "locationName":"status"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>The reason that the update failed. This value is present only if the status is <code>modify-failed</code>.</p>",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>Describes the status and requested value of an update to the maximum number of inbound or outbound rules (<code>MaxRules</code>) for a security group.</p>"
+    },
+    "MaxRulesUpdateStatusCode":{
+      "type":"string",
+      "enum":[
+        "modify-in-progress",
+        "modify-complete",
+        "modify-failed"
+      ]
+    },
     "MaximumBandwidthInMbps":{"type":"integer"},
     "MaximumDaysSinceCreatedValue":{
       "type":"integer",
@@ -62852,7 +62965,7 @@
         },
         "ResourceType":{
           "shape":"IpamPolicyResourceType",
-          "documentation":"<p>The resource type for which to modify the allocation rules.</p> <p>The Amazon Web Services service or resource type that can use IP addresses through IPAM policies. Supported services and resource types include:</p> <ul> <li> <p>Elastic IP addresses</p> </li> <li> <p>Application Load Balancers</p> </li> <li> <p>Amazon RDS</p> </li> <li> <p>NAT gateways in regional availability mode</p> </li> <li> <p>Lambda Network Connector</p> </li> <li> <p>Automated Internet Firewall</p> </li> </ul>"
+          "documentation":"<p>The resource type for which to modify the allocation rules.</p> <p>The Amazon Web Services service or resource type that can use IP addresses through IPAM policies. Supported services and resource types include:</p> <ul> <li> <p>Elastic IP addresses</p> </li> <li> <p>Application Load Balancers</p> </li> <li> <p>Network Load Balancers</p> </li> <li> <p>Amazon RDS</p> </li> <li> <p>NAT gateways in regional availability mode</p> </li> <li> <p>Lambda Network Connector</p> </li> <li> <p>Automated Internet Firewall</p> </li> </ul>"
         },
         "AllocationRules":{
           "shape":"IpamPolicyAllocationRuleListRequest",
@@ -63710,6 +63823,39 @@
           "shape":"RouteServer",
           "documentation":"<p>Information about the modified route server.</p>",
           "locationName":"routeServer"
+        }
+      }
+    },
+    "ModifySecurityGroupAttributeRequest":{
+      "type":"structure",
+      "required":["GroupId"],
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>"
+        },
+        "MaxRules":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group. The value must be at least 1 and can't exceed your quota for security group rules per network interface. If the security group has a <code>MaxRules</code> value, the new value must differ from it.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>UnauthorizedOperation</code>.</p>"
+        }
+      }
+    },
+    "ModifySecurityGroupAttributeResult":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>",
+          "locationName":"groupId"
+        },
+        "MaxRulesUpdate":{
+          "shape":"MaxRulesUpdate",
+          "documentation":"<p>The status and requested value of the update.</p>",
+          "locationName":"maxRulesUpdate"
         }
       }
     },
@@ -73037,6 +73183,42 @@
       },
       "documentation":"<p>Contains the parameters for ResetNetworkInterfaceAttribute.</p>"
     },
+    "ResetSecurityGroupAttributeRequest":{
+      "type":"structure",
+      "required":[
+        "GroupId",
+        "Attribute"
+      ],
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>"
+        },
+        "Attribute":{
+          "shape":"SecurityGroupAttributeName",
+          "documentation":"<p>The name of the attribute to reset. Specify <code>maxRules</code>.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>UnauthorizedOperation</code>.</p>"
+        }
+      }
+    },
+    "ResetSecurityGroupAttributeResult":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>",
+          "locationName":"groupId"
+        },
+        "MaxRulesUpdate":{
+          "shape":"MaxRulesUpdate",
+          "documentation":"<p>The status of the update.</p>",
+          "locationName":"maxRulesUpdate"
+        }
+      }
+    },
     "ResetSnapshotAttributeRequest":{
       "type":"structure",
       "required":[
@@ -74886,7 +75068,7 @@
         },
         "ImageId":{
           "shape":"ImageId",
-          "documentation":"<p>The ID of the AMI. An AMI ID is required to launch an instance and must be specified here or in a launch template.</p>"
+          "documentation":"<p>The ID of the AMI. An AMI ID is required to launch an instance and must be specified here or in a launch template.</p> <p>You can no longer use an Amazon S3-backed AMI to launch an instance, whether specified directly here or through a launch template. Use an Amazon EBS-backed AMI instead.</p>"
         },
         "InstanceType":{
           "shape":"InstanceType",
@@ -74964,7 +75146,7 @@
         },
         "TagSpecifications":{
           "shape":"TagSpecificationList",
-          "documentation":"<p>The tags to apply to the resources that are created during instance launch.</p> <p>You can specify tags for the following resources only:</p> <ul> <li> <p>Instances</p> </li> <li> <p>Volumes</p> </li> <li> <p>Spot Instance requests</p> </li> <li> <p>Network interfaces</p> </li> </ul> <p>To tag a resource after it has been created, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateTags.html\">CreateTags</a>.</p>",
+          "documentation":"<p>The tags to apply to the resources that are created during instance launch.</p> <p>You can specify tags for the following resources only:</p> <ul> <li> <p>Instances</p> </li> <li> <p>Volumes</p> </li> <li> <p>Spot Instance requests</p> </li> <li> <p>Network interfaces</p> </li> <li> <p>Secondary interfaces</p> </li> </ul> <p>To tag a resource after it has been created, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateTags.html\">CreateTags</a>.</p>",
           "locationName":"TagSpecification"
         },
         "LaunchTemplate":{
@@ -76935,6 +77117,16 @@
           "documentation":"<p>The ARN of the security group.</p>",
           "locationName":"securityGroupArn"
         },
+        "MaxRules":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group.</p>",
+          "locationName":"maxRules"
+        },
+        "MaxRulesUpdate":{
+          "shape":"MaxRulesUpdate",
+          "documentation":"<p>The status of the most recent update to <code>MaxRules</code> for the security group. This information is present while an update is in progress and for a limited time after it completes or fails. Setting <code>MaxRules</code> when you create a security group also counts as an update. To find the current value, check <code>maxRules</code>.</p>",
+          "locationName":"maxRulesUpdate"
+        },
         "OwnerId":{
           "shape":"String",
           "documentation":"<p>The Amazon Web Services account ID of the owner of the security group.</p>",
@@ -76957,6 +77149,10 @@
         }
       },
       "documentation":"<p>Describes a security group.</p>"
+    },
+    "SecurityGroupAttributeName":{
+      "type":"string",
+      "enum":["maxRules"]
     },
     "SecurityGroupForVpc":{
       "type":"structure",
@@ -76990,6 +77186,11 @@
           "shape":"String",
           "documentation":"<p>The VPC ID in which the security group was created.</p>",
           "locationName":"primaryVpcId"
+        },
+        "MaxRules":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group.</p>",
+          "locationName":"maxRules"
         }
       },
       "documentation":"<p>A security group that can be used by interfaces in the VPC.</p>"
@@ -86527,6 +86728,11 @@
           "documentation":"<p>The Amazon EBS Provisioned Rate for Volume Initialization (volume initialization rate) specified for the volume during creation, in MiB/s. If no volume initialization rate was specified, the value is <code>null</code>.</p>",
           "locationName":"volumeInitializationRate"
         },
+        "VolumePlacement":{
+          "shape":"VolumePlacementResponse",
+          "documentation":"<p>Reserved for future use.</p>",
+          "locationName":"volumePlacement"
+        },
         "VolumeArn":{
           "shape":"String",
           "documentation":"<p>The Amazon Resource Name (ARN) of the volume.</p>",
@@ -86889,6 +87095,36 @@
         "completed",
         "failed"
       ]
+    },
+    "VolumePlacement":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"PlacementGroupId",
+          "documentation":"<p>Reserved for future use.</p>"
+        },
+        "PartitionNumber":{
+          "shape":"Integer",
+          "documentation":"<p>Reserved for future use.</p>"
+        }
+      },
+      "documentation":"<p>Reserved for future use.</p>"
+    },
+    "VolumePlacementResponse":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"PlacementGroupId",
+          "documentation":"<p>Reserved for future use.</p>",
+          "locationName":"groupId"
+        },
+        "PartitionNumber":{
+          "shape":"Integer",
+          "documentation":"<p>Reserved for future use.</p>",
+          "locationName":"partitionNumber"
+        }
+      },
+      "documentation":"<p>Reserved for future use.</p>"
     },
     "VolumeRecycleBinInfo":{
       "type":"structure",
@@ -88926,7 +89162,7 @@
         },
         "DPDTimeoutSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The number of seconds after which a DPD timeout occurs.</p> <p>Constraints: A value greater than or equal to 30.</p> <p>Default: <code>30</code> </p>"
+          "documentation":"<p>The number of seconds after which a DPD timeout occurs.</p> <p>Constraints: A value greater than or equal to 30.</p> <p>Default: <code>40</code> </p>"
         },
         "DPDTimeoutAction":{
           "shape":"String",

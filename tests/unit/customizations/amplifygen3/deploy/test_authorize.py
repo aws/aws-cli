@@ -22,6 +22,7 @@ malformed hash is rejected without any wire call.
 
 import io
 import json
+import pathlib
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -185,15 +186,30 @@ class TestAuthorizeHappyPath(unittest.TestCase):
 
 
 class TestAuthorizeOutcomeMessages(unittest.TestCase):
-    def test_authorized_says_build_starts_and_names_env(self):
+    # The service replays a waiting event on every call and its response says
+    # only whether the authorization was newly recorded, so neither message
+    # may say whether a build started.
+
+    def test_authorized_names_the_commit_and_env_and_says_when_a_build_starts(
+        self,
+    ):
         _, stdout, _, _, _, _ = _run(
             response={'Outcome': 'ACCEPTED'},
             parsed_args=_make_parsed_args(commit=_OTHER_SHA, env='staging'),
         )
-        self.assertIn('Authorized commit', stdout)
-        self.assertIn(_OTHER_SHA[:7], stdout)
-        self.assertIn('staging', stdout)
-        self.assertIn('starts', stdout)
+        self.assertIn(
+            f"Authorized commit {_OTHER_SHA[:7]} for deployment to "
+            "environment 'staging'. If its pull-request event was already "
+            'waiting, the build starts now; otherwise it starts when the '
+            'event arrives.',
+            stdout,
+        )
+
+    def test_authorized_does_not_claim_a_build_started(self):
+        # A first authorization with no event waiting starts nothing yet.
+        _, stdout, _, _, _, _ = _run(response={'Outcome': 'ACCEPTED'})
+        self.assertNotIn('The preview build starts now', stdout)
+        self.assertIn('If its pull-request event was already waiting', stdout)
 
     def test_authorized_warns_authorization_is_per_commit(self):
         # The per-commit scope is the whole security property; the
@@ -202,20 +218,59 @@ class TestAuthorizeOutcomeMessages(unittest.TestCase):
         _, stdout, _, _, _, _ = _run(response={'Outcome': 'ACCEPTED'})
         self.assertIn('this commit only', stdout)
 
-    def test_already_authorized_says_nothing_new_started(self):
+    def test_already_authorized_says_a_waiting_event_was_sent(self):
         _, stdout, _, _, _, _ = _run(
             response={'Outcome': 'ALREADY_ACCEPTED'},
             parsed_args=_make_parsed_args(commit=_OTHER_SHA),
         )
-        self.assertIn('already authorized', stdout)
-        self.assertIn('No new deployment', stdout)
-        self.assertNotIn('starts', stdout)
+        self.assertIn(
+            f'Commit {_OTHER_SHA[:7]} was already authorized for '
+            "environment 'preview'. If its pull-request event was waiting, "
+            'it was sent now and the build starts.',
+            stdout,
+        )
+
+    def test_already_authorized_does_not_claim_nothing_started(self):
+        # The call replays a waiting event, so a build can start.
+        _, stdout, _, _, _, _ = _run(response={'Outcome': 'ALREADY_ACCEPTED'})
+        self.assertNotIn('No new deployment', stdout)
+        self.assertNotIn('nothing new', stdout)
 
     def test_already_authorized_returns_rc_0(self):
         # Idempotent on the wire, so idempotent at the CLI too.
         rc, _, stderr, _, _, _ = _run(response={'Outcome': 'ALREADY_ACCEPTED'})
         self.assertEqual(rc, 0)
         self.assertEqual(stderr, '')
+
+    def test_the_command_help_does_not_say_a_repeat_starts_nothing(self):
+        description = DeploymentAuthorizeCommand.DESCRIPTION
+        self.assertNotIn('starts nothing new', description)
+        self.assertIn('a waiting event is sent once', description)
+
+    def test_the_example_shows_what_the_command_prints(self):
+        # The example's output lines are the CLI's own messages, without the
+        # check mark, so the two cannot drift apart again.
+        import awscli
+
+        example = (
+            pathlib.Path(awscli.__file__).parent
+            / 'examples'
+            / 'amplifygen3'
+            / 'deployment'
+            / 'authorize.rst'
+        ).read_text()
+        self.assertNotIn('No new deployment was started', example)
+        self.assertNotIn('The preview build starts now', example)
+        for outcome in ('ACCEPTED', 'ALREADY_ACCEPTED'):
+            with self.subTest(outcome):
+                _, stdout, _, _, _, _ = _run(
+                    response={'Outcome': outcome},
+                    parsed_args=_make_parsed_args(
+                        commit='a1b2c3d4e5f6' + '0' * 28
+                    ),
+                )
+                first_line = stdout.splitlines()[0].replace('\u2713 ', '', 1)
+                self.assertIn(first_line, example)
 
     def test_unknown_outcome_is_reported_verbatim(self):
         # The service models Outcome as an enum so it can grow; an

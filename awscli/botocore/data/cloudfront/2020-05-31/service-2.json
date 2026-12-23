@@ -5907,7 +5907,7 @@
         },
         "UseClientCertificateOCSPEndpoint":{
           "shape":"boolean",
-          "documentation":"<p>A Boolean that determines whether to use the CA certificate's OCSP endpoint to check certificate revocation status.</p>"
+          "documentation":"<p>A boolean. When true, performs real-time certificate revocation checks by querying the OCSP endpoint specified within the client certificate.</p>"
         },
         "Tags":{"shape":"Tags"}
       }
@@ -6051,7 +6051,7 @@
         },
         "OriginKeepaliveTimeout":{
           "shape":"integer",
-          "documentation":"<p>Specifies how long, in seconds, CloudFront persists its connection to the origin. The minimum timeout is 1 second, the maximum is 120 seconds, and the default (if you don't specify otherwise) is 5 seconds.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginKeepaliveTimeout\">Keep-alive timeout (custom origins only)</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
+          "documentation":"<p>Specifies how long, in seconds, CloudFront persists its connection to the origin. The minimum timeout is 1 second, the maximum is 300 seconds, and the default (if you don't specify otherwise) is 5 seconds.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginKeepaliveTimeout\">Keep-alive timeout (custom origins only)</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
         },
         "IpAddressType":{
           "shape":"IpAddressType",
@@ -6063,7 +6063,7 @@
         },
         "OriginHttpVersion":{
           "shape":"OriginHttpVersion",
-          "documentation":"<p>The HTTP version that CloudFront uses for requests to your custom origin. Valid values are <code>http1.1</code> and <code>http2</code>. If you don't specify a value, CloudFront uses HTTP/1.1.</p> <p>When you specify <code>http2</code>, CloudFront offers HTTP/2 to the origin by using ALPN. If the origin doesn't negotiate HTTP/2, CloudFront uses HTTP/1.1. CloudFront uses HTTP/2 only over Transport Layer Security (TLS) 1.2 or later. Otherwise, it uses HTTP/1.1.</p> <p>If you use a version of an AWS SDK or the AWS CLI that doesn't support this field, an update that sends back a configuration you got from CloudFront removes the value, and CloudFront then uses HTTP/1.1.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginHttpVersion\">Origin HTTP version</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
+          "documentation":"<p>The HTTP version that CloudFront uses for connections to your custom origin. Valid values are <code>http1.1</code> and <code>http2</code>. With <code>http2</code>, CloudFront negotiates HTTP/2 with the origin and falls back to HTTP/1.1 if the origin doesn't support HTTP/2. CloudFront uses HTTP/2 only over TLS 1.2 or later. If you don't specify a value, CloudFront uses HTTP/1.1.</p>"
         }
       },
       "documentation":"<p>A custom origin. A custom origin is any origin that is <i>not</i> an Amazon S3 bucket, with one exception. An Amazon S3 bucket that is <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/dev/WebsiteHosting.html\">configured with static website hosting</a> <i>is</i> a custom origin.</p>"
@@ -7536,6 +7536,14 @@
           "shape":"DomainStatus",
           "documentation":"<p>Whether the domain is active or inactive.</p>"
         },
+        "StatusReasonCode":{
+          "shape":"StatusReasonCode",
+          "documentation":"<p>The reason for the domain's status. CloudFront evaluates the reason when the distribution tenant is created or updated. Valid values are:</p> <ul> <li> <p> <code>https-tenant-certificate</code> – The domain is active, and a valid certificate on the distribution tenant covers it. CloudFront uses that certificate for HTTPS requests for the domain.</p> </li> <li> <p> <code>https-distribution-certificate</code> – The domain is active, and a valid certificate on the multi-tenant distribution covers it. The distribution tenant doesn't have a valid certificate that covers the domain. CloudFront uses the multi-tenant distribution's certificate for HTTPS requests for the domain.</p> </li> <li> <p> <code>http-only-expired-tenant-certificate</code> – The domain is active, but the certificate on the distribution tenant that covers it has expired, and no valid certificate on the multi-tenant distribution covers it. CloudFront serves the domain only over HTTP, and only if the cache behaviors of the multi-tenant distribution allow HTTP.</p> </li> <li> <p> <code>http-only-expired-distribution-certificate</code> – The domain is active, but the certificate on the multi-tenant distribution that covers it has expired, and no certificate on the distribution tenant covers it. CloudFront serves the domain only over HTTP, and only if the cache behaviors of the multi-tenant distribution allow HTTP.</p> </li> <li> <p> <code>http-only-no-covering-certificate</code> – The domain is active, but no certificate on the distribution tenant or the multi-tenant distribution covers it. CloudFront serves the domain only over HTTP, and only if the cache behaviors of the multi-tenant distribution allow HTTP.</p> </li> <li> <p> <code>domain-control-not-established</code> – The domain is inactive because CloudFront couldn't validate that you control it. CloudFront doesn't respond to viewer requests for the domain.</p> </li> <li> <p> <code>not-evaluated</code> – CloudFront hasn't evaluated a reason for the domain's status. For example, the distribution tenant hasn't been updated since CloudFront started to report status reasons.</p> </li> </ul>"
+        },
+        "StatusReason":{
+          "shape":"string",
+          "documentation":"<p>Explains the reason for the domain's status.</p>"
+        },
         "ServeOn":{
           "shape":"ServeOn",
           "documentation":"<p>Specifies which requests for this domain CloudFront routes to the distribution tenant. Valid values are:</p> <ul> <li> <p> <code>any</code> – CloudFront routes requests for this domain to the distribution tenant regardless of the IP address that they arrive on. This is the default if you don't specify a value.</p> </li> <li> <p> <code>anycast-ip-list-only</code> – CloudFront routes requests for this domain to the distribution tenant only when they arrive on the Anycast static IPs of the distribution tenant's connection group. CloudFront treats requests that arrive on other IP addresses as requests for an unknown domain.</p> </li> </ul>"
@@ -8098,7 +8106,7 @@
       "members":{
         "Comment":{
           "shape":"string",
-          "documentation":"<p>A comment to describe the function.</p>"
+          "documentation":"<p>A comment to describe the function. The comment cannot be longer than 128 characters.</p>"
         },
         "Runtime":{
           "shape":"FunctionRuntime",
@@ -9891,7 +9899,7 @@
       "members":{
         "Paths":{
           "shape":"Paths",
-          "documentation":"<p>A complex type that contains information about the objects that you want to invalidate. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html#invalidation-specifying-objects\">Specifying the Objects to Invalidate</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
+          "documentation":"<p>A complex type that contains information about the objects that you want to invalidate using paths and tags. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html#invalidation-specifying-objects\">Specifying the Objects to Invalidate</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
         },
         "CallerReference":{
           "shape":"string",
@@ -12712,10 +12720,10 @@
         },
         "Items":{
           "shape":"PathList",
-          "documentation":"<p>A complex type that contains a list of the paths that you want to invalidate.</p>"
+          "documentation":"<p>A complex type that contains a list of the paths and tags that you want to invalidate.</p>"
         }
       },
-      "documentation":"<p>A complex type that contains information about the objects that you want to invalidate. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html#invalidation-specifying-objects\">Specifying the Objects to Invalidate</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
+      "documentation":"<p>A complex type that contains information about the objects that you want to invalidate using paths and tags. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html#invalidation-specifying-objects\">Specifying the Objects to Invalidate</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
     },
     "PreconditionFailed":{
       "type":"structure",
@@ -13940,6 +13948,18 @@
       },
       "documentation":"<p>A complex data type for the status codes that you specify that, when returned by a primary origin, trigger CloudFront to failover to a second origin.</p>"
     },
+    "StatusReasonCode":{
+      "type":"string",
+      "enum":[
+        "domain-control-not-established",
+        "http-only-no-covering-certificate",
+        "http-only-expired-tenant-certificate",
+        "http-only-expired-distribution-certificate",
+        "https-distribution-certificate",
+        "https-tenant-certificate",
+        "not-evaluated"
+      ]
+    },
     "StreamingDistribution":{
       "type":"structure",
       "required":[
@@ -15104,7 +15124,7 @@
         },
         "UseClientCertificateOCSPEndpoint":{
           "shape":"boolean",
-          "documentation":"<p>A Boolean that determines whether the trust store uses the CA certificate's OCSP endpoint to check certificate revocation status.</p>"
+          "documentation":"<p>A boolean. When true, performs real-time certificate revocation checks by querying the OCSP endpoint specified within the client certificate.</p>"
         }
       },
       "documentation":"<p>A trust store.</p>"
@@ -16409,7 +16429,7 @@
         },
         "SSLSupportMethod":{
           "shape":"SSLSupportMethod",
-          "documentation":"<p>If the distribution uses <code>Aliases</code> (alternate domain names or CNAMEs), specify which viewers the distribution accepts HTTPS connections from.</p> <ul> <li> <p> <code>sni-only</code> – The distribution accepts HTTPS connections from only viewers that support <a href=\"https://en.wikipedia.org/wiki/Server_Name_Indication\">server name indication (SNI)</a>. This is recommended. Most browsers and clients support SNI.</p> </li> <li> <p> <code>vip</code> – The distribution accepts HTTPS connections from all viewers including those that don't support SNI. This is not recommended, and results in additional monthly charges from CloudFront.</p> </li> <li> <p> <code>static-ip</code> - Do not specify this value unless your distribution has been enabled for this feature by the CloudFront team. If you have a use case that requires static IP addresses for a distribution, contact CloudFront through the <a href=\"https://console.aws.amazon.com/support/home\">Amazon Web ServicesSupport Center</a>.</p> </li> </ul> <p>If the distribution uses the CloudFront domain name such as <code>d111111abcdef8.cloudfront.net</code>, don't set a value for this field.</p>"
+          "documentation":"<p>If the distribution uses <code>Aliases</code> (alternate domain names or CNAMEs), specify which viewers the distribution accepts HTTPS connections from.</p> <ul> <li> <p> <code>sni-only</code> – The distribution accepts HTTPS connections from only viewers that support <a href=\"https://en.wikipedia.org/wiki/Server_Name_Indication\">server name indication (SNI)</a>. This is recommended. Most browsers and clients support SNI.</p> </li> <li> <p> <code>vip</code> – The distribution accepts HTTPS connections from all viewers including those that don't support SNI. This is not recommended, and results in additional monthly charges from CloudFront.</p> </li> <li> <p> <code>static-ip</code> - Do not specify this value unless your distribution has been enabled for this feature by the CloudFront team. If you have a use case that requires static IP addresses for a distribution, contact CloudFront through the <a href=\"https://console.aws.amazon.com/support/home\">Amazon Web Services Support Center</a>.</p> </li> </ul> <p>If the distribution uses the CloudFront domain name such as <code>d111111abcdef8.cloudfront.net</code>, don't set a value for this field.</p>"
         },
         "MinimumProtocolVersion":{
           "shape":"MinimumProtocolVersion",
@@ -16536,11 +16556,11 @@
         },
         "OriginKeepaliveTimeout":{
           "shape":"integer",
-          "documentation":"<p>Specifies how long, in seconds, CloudFront persists its connection to the origin. The minimum timeout is 1 second, the maximum is 120 seconds, and the default (if you don't specify otherwise) is 5 seconds.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginKeepaliveTimeout\">Keep-alive timeout (custom origins only)</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
+          "documentation":"<p>Specifies how long, in seconds, CloudFront persists its connection to the origin. The minimum timeout is 1 second, the maximum is 300 seconds, and the default (if you don't specify otherwise) is 5 seconds.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginKeepaliveTimeout\">Keep-alive timeout (custom origins only)</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
         },
         "OriginHttpVersion":{
           "shape":"OriginHttpVersion",
-          "documentation":"<p>The HTTP version that CloudFront uses for requests to the VPC origin for this distribution. Valid values are <code>http1.1</code> and <code>http2</code>. If you don't specify a value, CloudFront uses HTTP/1.1.</p> <p>When you specify <code>http2</code>, CloudFront offers HTTP/2 to the origin by using ALPN. If the origin doesn't negotiate HTTP/2, CloudFront uses HTTP/1.1. CloudFront uses HTTP/2 only over Transport Layer Security (TLS) 1.2 or later. Otherwise, it uses HTTP/1.1.</p> <p>If you use a version of an AWS SDK or the AWS CLI that doesn't support this field, an update that sends back a configuration you got from CloudFront removes the value, and CloudFront then uses HTTP/1.1.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginHttpVersion\">Origin HTTP version</a> in the <i>Amazon CloudFront Developer Guide</i>.</p>"
+          "documentation":"<p>The HTTP version that CloudFront uses for connections to your VPC origin. Valid values are <code>http1.1</code> and <code>http2</code>. With <code>http2</code>, CloudFront negotiates HTTP/2 with the origin and falls back to HTTP/1.1 if the origin doesn't support HTTP/2. CloudFront uses HTTP/2 only over TLS 1.2 or later. If you don't specify a value, CloudFront uses HTTP/1.1.</p>"
         }
       },
       "documentation":"<p>An Amazon CloudFront VPC origin configuration.</p>"

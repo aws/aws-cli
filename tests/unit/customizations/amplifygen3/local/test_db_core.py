@@ -12,20 +12,22 @@
 # language governing permissions and limitations under the License.
 import contextlib
 import os
+import secrets
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from awscli.customizations.amplifygen3 import dbexec_core
-from awscli.customizations.amplifygen3.local import _runtime
-from tests.unit.customizations.amplifygen3.local import runtime_stderr
-from awscli.customizations.amplifygen3.local import _db
+from awscli.customizations.amplifygen3.local import _db, _runtime
 from awscli.testutils import skip_if_windows
 from tests.unit.customizations.amplifygen3 import fake_pg_client
+from tests.unit.customizations.amplifygen3.local import runtime_stderr
 
 
 @contextlib.contextmanager
@@ -167,14 +169,17 @@ _CLIENT_CALLS = {
 
 def _stub_runtime(returncode=0, stdout="", stderr="", not_running=False):
     """Patch the runtime: ``docker`` on PATH, each client call answered with
-    ``returncode``/``stdout``/``stderr``, the container state ``not_running``.
-    Yields the list each client argv is appended to."""
+    ``returncode``/``stdout``/``stderr`` (encoded: the clients run without
+    text mode), the container state ``not_running``. Yields the list each
+    client argv is appended to."""
     argvs = []
 
     def fake_run(argv, **kwargs):
         argvs.append(argv)
         return SimpleNamespace(
-            returncode=returncode, stdout=stdout, stderr=stderr
+            returncode=returncode,
+            stdout=stdout.encode(),
+            stderr=stderr.encode(),
         )
 
     stack = contextlib.ExitStack()
@@ -353,7 +358,7 @@ class TestInterruptReachesTheClient(unittest.TestCase):
             calls.append(argv)
             if len(calls) == 1:
                 raise first
-            return SimpleNamespace(returncode=0, stdout="", stderr="")
+            return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
 
         with (
             patch.object(_db, "_resolve_runtime", return_value="docker"),
@@ -373,8 +378,8 @@ class TestInterruptReachesTheClient(unittest.TestCase):
             killer[:5],
             ["docker", "exec", "--user", "65534:65534", "amplify_demo"],
         )
-        self.assertEqual(killer[5:7], ["sh", "-c"])
-        self.assertIn("kill -INT", killer[7])
+        self.assertEqual(killer[5:8], ["sh", "-c", _db._SIGNAL_SCRIPT])
+        self.assertEqual(killer[-2], "INT")
         self.assertEqual(killer[-1], f"application_name={tag}")
 
     def test_ctrl_c_signals_the_client_and_still_stops_the_cli(self):
@@ -396,6 +401,208 @@ class TestInterruptReachesTheClient(unittest.TestCase):
             _db.run_sql_csv(_CONN, "select 1")
         urls = [a[a.index("amplify_demo") + 2] for a in argvs]
         self.assertNotEqual(urls[0], urls[1])
+
+
+class _Unhandled(Exception):
+    """What a signal raises when nothing under test handles it, so a missing
+    handler fails the test instead of ending the test process."""
+
+
+@skip_if_windows("a SIGTERM or a hang-up reaches a process only on POSIX")
+class TestEndingConnectEndsItsPsql(unittest.TestCase):
+    """docker exec forwards no signal to the exec'd psql, so a `local db
+    connect` ended by SIGTERM or a closed terminal would leave psql in the
+    stack, holding its session and any open transaction, until the stack
+    stops. Either signal ends psql in the stack first."""
+
+    def _ended_by(self, sig, during_cleanup=None):
+        calls = []
+        self.cleanup_kwargs = None
+        self.cleanup_finished = False
+
+        def fake_run(argv, **kwargs):
+            calls.append(argv)
+            if len(calls) == 1:
+                os.kill(os.getpid(), sig)
+                time.sleep(1)  # the handler raises before this returns
+            else:
+                self.cleanup_kwargs = kwargs
+                if during_cleanup:
+                    os.kill(os.getpid(), during_cleanup)
+                    time.sleep(0.2)
+                self.cleanup_finished = True
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        def unhandled(signum, frame):
+            raise _Unhandled(signum)
+
+        previous = signal.signal(sig, unhandled)
+        try:
+            with (
+                patch.object(_db, "_resolve_runtime", return_value="docker"),
+                patch.object(_db, "container_not_running", return_value=False),
+                patch.object(_db.subprocess, "run", side_effect=fake_run),
+            ):
+                with self.assertRaises(KeyboardInterrupt):
+                    _db.psql_interactive(_CONN)
+            self.assertIs(signal.getsignal(sig), unhandled)
+        finally:
+            signal.signal(sig, previous)
+        [client, ender] = calls
+        return client, ender
+
+    def _assert_ends(self, client, ender):
+        url = client[client.index("amplify_demo") + 2]
+        tag = url.split("application_name=", 1)[1]
+        self.assertEqual(
+            ender,
+            [
+                "docker",
+                "exec",
+                "--user",
+                "65534:65534",
+                "amplify_demo",
+                "sh",
+                "-c",
+                _db._SIGNAL_SCRIPT,
+                "sh",
+                "INT TERM",
+                f"application_name={tag}",
+            ],
+        )
+
+    def test_a_sigterm_ends_psql_in_the_stack(self):
+        self._assert_ends(*self._ended_by(signal.SIGTERM))
+
+    def test_a_hangup_ends_psql_in_the_stack(self):
+        self._assert_ends(*self._ended_by(signal.SIGHUP))
+
+    def test_a_second_hangup_does_not_cut_the_cleanup_short(self):
+        # A closing terminal sends a shell's jobs two hang-ups, a fraction of
+        # a millisecond apart: the second must not end the CLI mid-cleanup.
+        self._assert_ends(
+            *self._ended_by(signal.SIGHUP, during_cleanup=signal.SIGHUP)
+        )
+        self.assertTrue(self.cleanup_finished)
+
+    def test_the_cleanup_runs_in_its_own_session(self):
+        self._ended_by(signal.SIGTERM)
+        self.assertIs(self.cleanup_kwargs.get("start_new_session"), True)
+
+    def test_the_terminal_gets_its_settings_back(self):
+        # The runtime's client is killed before it can undo its raw mode.
+        with (
+            patch.object(_db, "_terminal_settings", return_value="saved"),
+            patch.object(_db, "_restore_terminal") as restore,
+        ):
+            self._ended_by(signal.SIGTERM)
+        restore.assert_called_once_with(_db._stdin_fd(), "saved")
+
+    def test_a_normal_exit_signals_nothing_and_puts_the_handlers_back(self):
+        before = {
+            s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)
+        }
+        stack, argvs = _stub_runtime(returncode=0)
+        with stack, patch.object(_db, "_restore_terminal") as restore:
+            self.assertEqual(_db.psql_interactive(_CONN), 0)
+        self.assertEqual(len(argvs), 1)
+        restore.assert_not_called()
+        self.assertEqual({s: signal.getsignal(s) for s in before}, before)
+
+
+@skip_if_windows("terminal settings exist only on POSIX")
+class TestTerminalSettings(unittest.TestCase):
+    @staticmethod
+    def _comparable(settings):
+        # macOS sets PENDIN when a terminal goes back to canonical mode, so
+        # the next read reprints pending input: the kernel's, not a setting.
+        lflag = settings[3] & ~getattr(_db.termios, "PENDIN", 0)
+        return [*settings[:3], lflag, *settings[4:]]
+
+    def test_settings_put_back_undo_raw_mode(self):
+        import pty
+        import tty
+
+        leader, follower = pty.openpty()
+        self.addCleanup(os.close, leader)
+        self.addCleanup(os.close, follower)
+        saved = _db._terminal_settings(follower)
+        self.assertIsNotNone(saved)
+        tty.setraw(follower)
+        self.assertNotEqual(_db.termios.tcgetattr(follower), saved)
+        _db._restore_terminal(follower, saved)
+        self.assertEqual(
+            self._comparable(_db.termios.tcgetattr(follower)),
+            self._comparable(saved),
+        )
+
+    def test_no_settings_off_a_terminal(self):
+        read, write = os.pipe()
+        self.addCleanup(os.close, read)
+        self.addCleanup(os.close, write)
+        self.assertIsNone(_db._terminal_settings(read))
+        self.assertIsNone(_db._terminal_settings(None))
+        _db._restore_terminal(read, None)  # nothing to put back
+
+    def test_a_closed_terminal_takes_none_quietly(self):
+        import pty
+
+        leader, follower = pty.openpty()
+        saved = _db._terminal_settings(follower)
+        os.close(leader)
+        os.close(follower)
+        _db._restore_terminal(follower, saved)  # no exception
+
+
+@unittest.skipUnless(
+    os.path.isdir("/proc/self"),
+    "the script reads /proc, as in the stack's Linux container",
+)
+class TestSignalScript(unittest.TestCase):
+    """The script that signals a client in the stack container, run here on
+    the host's sh against stand-in clients that record what they receive."""
+
+    _CLIENT = (
+        "import signal, sys, time\n"
+        "log = open(sys.argv[1], 'a', buffering=1)\n"
+        "signal.signal(signal.SIGINT, lambda *a: log.write('INT\\n'))\n"
+        "def term(*a):\n"
+        "    log.write('TERM\\n')\n"
+        "    sys.exit(0)\n"
+        "signal.signal(signal.SIGTERM, term)\n"
+        "log.write('ready\\n')\n"
+        "time.sleep(60)\n"
+    )
+
+    def _start(self, log, tag):
+        proc = subprocess.Popen([sys.executable, "-c", self._CLIENT, log, tag])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if os.path.exists(log) and "ready" in Path(log).read_text():
+                return proc
+            time.sleep(0.05)
+        self.fail("the stand-in client never started")
+
+    def test_signals_the_tagged_client_in_order_and_no_other(self):
+        tag = f"application_name=amplifygen3_{secrets.token_hex(6)}"
+        with tempfile.TemporaryDirectory() as d:
+            tagged_log = os.path.join(d, "tagged")
+            other_log = os.path.join(d, "other")
+            tagged = self._start(tagged_log, tag)
+            other = self._start(other_log, "application_name=amplifygen3_x")
+            subprocess.run(
+                ["sh", "-c", _db._SIGNAL_SCRIPT, "sh", "INT TERM", tag],
+                check=True,
+                timeout=30,
+            )
+            self.assertEqual(tagged.wait(timeout=30), 0)
+            self.assertEqual(
+                Path(tagged_log).read_text().split(), ["ready", "INT", "TERM"]
+            )
+            self.assertIsNone(other.poll())
+            self.assertEqual(Path(other_log).read_text().split(), ["ready"])
 
 
 class TestLocalGenTypesQuery(unittest.TestCase):
@@ -533,8 +740,8 @@ class TestSqlExecution(unittest.TestCase):
             patch.object(
                 _db.subprocess,
                 "run",
-                return_value=SimpleNamespace(
-                    returncode=0, stdout="", stderr=""
+                side_effect=lambda *args, **kwargs: SimpleNamespace(
+                    returncode=0, stdout=b"", stderr=b""
                 ),
             ) as run,
         ):
@@ -608,6 +815,75 @@ class TestSqlExecution(unittest.TestCase):
         stack, _ = _stub_runtime(returncode=3)
         with stack:
             self.assertEqual(_db.psql_interactive(_CONN), 3)
+
+
+# A dump and a value that hold a lone carriage return and one before a line
+# feed. pg_dump writes a CR in a function body, a view or a default as is.
+_CR_DUMP = (
+    b"CREATE FUNCTION public.cr_fn() RETURNS text\n"
+    b"    LANGUAGE sql\n    AS $$select 'a\rb'$$;\n"
+    b"COMMENT ON FUNCTION public.cr_fn() IS 'one\r\ntwo';\n"
+)
+_CR_VALUE = b"a\rb\r\nc"
+
+
+@skip_if_windows("The stand-in runtime starts through a #! line.")
+class TestClientOutputKeepsCarriageReturns(unittest.TestCase):
+    """A carriage return psql or pg_dump writes is data, so the local edge
+    returns it as the client in the stack container wrote it. That client is
+    Linux's on every host, Windows included."""
+
+    def _assert_kept(self, output, run, expected, what):
+        """``run()`` returns ``expected`` when the client prints ``output``,
+        under this machine's line separator and under Windows'."""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        runtime = fake_pg_client.write_fake_output_client(
+            d.name, output, name="docker"
+        )
+        with patch.object(_db, "_resolve_runtime", return_value=runtime):
+            for linesep in ("\n", "\r\n"):
+                with (
+                    self.subTest(linesep=linesep),
+                    patch.object(_db.os, "linesep", linesep),
+                ):
+                    self.assertEqual(
+                        run(),
+                        expected,
+                        f"{what}: a carriage return came back as a line feed",
+                    )
+
+    def test_dump_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_DUMP,
+            lambda: _db.run_pg_dump(_CONN, []),
+            _CR_DUMP.decode(),
+            "local db dump",
+        )
+
+    def test_query_result_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_VALUE,
+            lambda: _db.run_sql_results(_CONN, "select 1")[0]["rows"],
+            [[_CR_VALUE.decode()]],
+            "local db query",
+        )
+
+    def test_csv_value_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_VALUE,
+            lambda: dbexec_core.parse_csv(_db.run_sql_csv(_CONN, "select 1")),
+            [{"value": _CR_VALUE.decode()}],
+            "a local --csv run of psql",
+        )
+
+    def test_text_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_VALUE,
+            lambda: _db.run_sql_text(_CONN, "select 1"),
+            _CR_VALUE.decode() + "\n",
+            "a local -tAq run of psql",
+        )
 
 
 if __name__ == '__main__':

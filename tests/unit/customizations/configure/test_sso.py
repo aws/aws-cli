@@ -41,6 +41,7 @@ from awscli.customizations.configure.sso_commands import (
     display_account,
     get_account_sorting_key,
 )
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
@@ -50,6 +51,7 @@ from awscli.customizations.sso.utils import (
     do_sso_login,
     parse_sso_registration_scopes,
 )
+from awscli.customizations.wizard.ui.selectmenu import select_menu
 from awscli.formatter import CLI_OUTPUT_FORMATS
 from awscli.testutils import mock, unittest
 from tests import StubbedSession
@@ -2509,3 +2511,204 @@ class TestConfigureSSOWithVanityUrl:
                 f"sso_registration_scopes = {scopes_prompt.answer}",
             ],
         )
+
+
+def test_account_without_any_identifying_field_sorting_key():
+    assert get_account_sorting_key({}) == (True, None)
+
+
+class _RecordingConfigFileWriter(ConfigFileWriter):
+    def __init__(self):
+        self.updates = []
+
+    def update_config(self, new_values, config_filename):
+        self.updates.append((dict(new_values), config_filename))
+        super().update_config(new_values, config_filename)
+
+
+RESOLVED_START_URL = "https://ssoins-abc.portal.us-east-1.app.aws"
+
+
+@pytest.fixture
+def vanity_url_resolves(mock_resolve_start_url):
+    mock_resolve_start_url.side_effect = None
+    mock_resolve_start_url.return_value = (RESOLVED_START_URL, "us-east-1")
+    return mock_resolve_start_url
+
+
+class TestConfigureSSODefaults:
+    def test_prompt_toolkit_prompter_and_selector_are_the_defaults(
+        self, botocore_session
+    ):
+        cmd = ConfigureSSOCommand(session=botocore_session)
+        cmd._init_prompt_toolkit()
+        assert isinstance(cmd._prompter, PTKPrompt)
+        assert cmd._selector is select_menu
+
+    def test_sso_session_command_uses_the_given_config_writer(
+        self,
+        env,
+        botocore_session,
+        prompter,
+        ptk_stubber,
+        aws_config,
+        configure_sso_session_inputs,
+        args,
+        parsed_globals,
+    ):
+        inputs = configure_sso_session_inputs
+        ptk_stubber.user_inputs = inputs
+        writer = _RecordingConfigFileWriter()
+        cmd = ConfigureSSOSessionCommand(
+            session=botocore_session,
+            prompter=prompter,
+            config_writer=writer,
+        )
+        cmd(args, parsed_globals)
+        assert writer.updates == [
+            (
+                {
+                    '__section__': f'sso-session {inputs.session_prompt.answer}',
+                    'sso_start_url': inputs.start_url_prompt.answer,
+                    'sso_region': inputs.sso_region_prompt.answer,
+                    'sso_registration_scopes': inputs.scopes_prompt.answer,
+                },
+                str(aws_config),
+            )
+        ]
+        assert_aws_config(
+            aws_config,
+            expected_lines=[
+                f"[sso-session {inputs.session_prompt.answer}]",
+                f"sso_start_url = {inputs.start_url_prompt.answer}",
+                f"sso_region = {inputs.sso_region_prompt.answer}",
+                f"sso_registration_scopes = {inputs.scopes_prompt.answer}",
+            ],
+        )
+
+
+class TestConfigureSSOLegacyStartUrls:
+    @pytest.fixture
+    def legacy_inputs(self, configure_sso_legacy_inputs):
+        inputs = configure_sso_legacy_inputs
+        inputs.skip_account_and_role_selection()
+        return inputs
+
+    def test_aws_owned_start_url_prompts_for_region_in_legacy_format(
+        self,
+        sso_cmd,
+        ptk_stubber,
+        aws_config,
+        stub_simple_single_item_sso_responses,
+        mock_resolve_start_url,
+        args,
+        parsed_globals,
+        legacy_inputs,
+        account_id,
+        role_name,
+    ):
+        legacy_inputs.start_url_prompt.answer = (
+            "https://d-abc123.awsapps.com/start"
+        )
+        ptk_stubber.user_inputs = legacy_inputs
+        stub_simple_single_item_sso_responses(account_id, role_name)
+
+        sso_cmd(args, parsed_globals)
+
+        mock_resolve_start_url.assert_not_called()
+        assert (
+            f"sso_region = {legacy_inputs.sso_region_prompt.answer}"
+            in aws_config.read_text().splitlines()
+        )
+
+    def test_vanity_start_url_is_resolved_in_legacy_format(
+        self,
+        sso_cmd,
+        ptk_stubber,
+        aws_config,
+        stub_simple_single_item_sso_responses,
+        mock_do_sso_login,
+        vanity_url_resolves,
+        args,
+        parsed_globals,
+        legacy_inputs,
+        account_id,
+        role_name,
+    ):
+        legacy_inputs.start_url_prompt.answer = "https://aws.mycompany.com"
+        legacy_inputs.sso_region_prompt = None
+        ptk_stubber.user_inputs = legacy_inputs
+        stub_simple_single_item_sso_responses(account_id, role_name)
+
+        sso_cmd(args, parsed_globals)
+
+        _, kwargs = mock_do_sso_login.call_args
+        assert kwargs["start_url"] == "https://aws.mycompany.com"
+        assert kwargs["sso_region"] == "us-east-1"
+        assert kwargs["resolved_start_url"] == RESOLVED_START_URL
+        assert "sso_region = us-east-1" in aws_config.read_text().splitlines()
+
+    def test_verify_ssl_setting_is_used_to_resolve_vanity_url(
+        self,
+        sso_cmd,
+        ptk_stubber,
+        stub_simple_single_item_sso_responses,
+        vanity_url_resolves,
+        args,
+        legacy_inputs,
+        account_id,
+        role_name,
+    ):
+        legacy_inputs.start_url_prompt.answer = "https://aws.mycompany.com"
+        legacy_inputs.sso_region_prompt = None
+        ptk_stubber.user_inputs = legacy_inputs
+        stub_simple_single_item_sso_responses(account_id, role_name)
+
+        sso_cmd(args, argparse.Namespace(verify_ssl=False))
+
+        assert vanity_url_resolves.call_args.kwargs["verify"] is False
+
+
+class TestConfigureSSOSessionStartUrls:
+    @pytest.fixture
+    def inputs(self, configure_sso_session_inputs):
+        return configure_sso_session_inputs
+
+    def test_aws_owned_start_url_prompts_for_region(
+        self,
+        sso_session_cmd,
+        ptk_stubber,
+        aws_config,
+        mock_resolve_start_url,
+        args,
+        parsed_globals,
+        inputs,
+    ):
+        inputs.start_url_prompt.answer = "https://d-abc123.awsapps.com/start"
+        ptk_stubber.user_inputs = inputs
+
+        sso_session_cmd(args, parsed_globals)
+
+        mock_resolve_start_url.assert_not_called()
+        assert (
+            f"sso_region = {inputs.sso_region_prompt.answer}"
+            in aws_config.read_text().splitlines()
+        )
+
+    def test_vanity_start_url_region_is_resolved_with_verify_setting(
+        self,
+        sso_session_cmd,
+        ptk_stubber,
+        aws_config,
+        vanity_url_resolves,
+        args,
+        inputs,
+    ):
+        inputs.start_url_prompt.answer = "https://aws.mycompany.com"
+        inputs.sso_region_prompt = None
+        ptk_stubber.user_inputs = inputs
+
+        sso_session_cmd(args, argparse.Namespace(verify_ssl="/tmp/ca.pem"))
+
+        assert vanity_url_resolves.call_args.kwargs["verify"] == "/tmp/ca.pem"
+        assert "sso_region = us-east-1" in aws_config.read_text().splitlines()

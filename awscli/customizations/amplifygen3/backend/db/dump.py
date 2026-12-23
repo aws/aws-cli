@@ -35,7 +35,12 @@ class BackendDbDumpCommand(BackendDbLeaf):
         "schemas are dumped verbatim; without it, the schemas the backend manages "
         'itself (auth, the one recording applied migrations, and storage '
         'and realtime, which it reserves) are excluded '
-        'so the dump captures your own data. ' + TARGET_NOTE + PG_DUMP_NOTE
+        'so the dump captures your own data. So that your own login can '
+        "restore it, the dump leaves out the backend's event triggers, its "
+        "roles' default privileges and the comments on its extensions, and "
+        'creates the extensions schema only when it is missing. '
+        + TARGET_NOTE
+        + PG_DUMP_NOTE
     )
     ARGS = db_commands_core.DUMP_ARGS
     CLIENT = 'pg_dump'

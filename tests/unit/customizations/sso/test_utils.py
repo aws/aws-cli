@@ -10,7 +10,9 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import datetime
 import itertools
+import json
 import os
 import select
 import socket
@@ -20,17 +22,24 @@ import webbrowser
 
 import pytest
 import urllib3
-from botocore.exceptions import PendingAuthorizationExpiredError
+from botocore.exceptions import (
+    AuthCodeFetcherError,
+    PendingAuthorizationExpiredError,
+)
 from botocore.session import Session
 
 from awscli.compat import BytesIO, StringIO
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.sso.utils import (
     AuthCodeFetcher,
+    BaseAuthorizationhandler,
+    BaseSSOCommand,
+    InvalidSSOConfigError,
     OAuthCallbackHandler,
     OpenBrowserHandler,
     PrintOnlyHandler,
     _DeadlineOAuthCallbackHandler,
+    _sso_json_dumps,
     do_sso_login,
     open_browser_with_original_ld_path,
     parse_sso_registration_scopes,
@@ -730,7 +739,7 @@ class TestDeadlineOAuthCallbackHandler:
 
     def handle(self, request, deadline):
         request.shutdown = mock.Mock()
-        _DeadlineOAuthCallbackHandler(
+        handler = _DeadlineOAuthCallbackHandler(
             self.fetcher,
             request,
             mock.MagicMock(),
@@ -738,6 +747,7 @@ class TestDeadlineOAuthCallbackHandler:
             expected_state='123',
             deadline=deadline,
         )
+        return handler
 
     def test_request_timeout_is_the_fetchers_well_before_the_deadline(self):
         request = MockSocket(b'GET /oauth/callback?state=123&code=456')
@@ -764,6 +774,24 @@ class TestDeadlineOAuthCallbackHandler:
         request = MockSocket(b'GET /oauth/callback?state=999&code=456')
         self.handle(request, deadline=time.time() + 60)
         self.fetcher.set_auth_code_and_state.assert_not_called()
+
+    def test_connection_errors_other_than_a_cut_off_are_raised(self):
+        with pytest.raises(ConnectionResetError):
+            self.handle(_ResettingRequest(b''), deadline=time.time() + 60)
+
+    def test_cut_off_after_the_request_finished_does_nothing(self):
+        request = MockRequest(b'GET /oauth/callback?state=123&code=456')
+        handler = self.handle(request, deadline=time.time() + 60)
+        handler._cut_off_connection()
+        request.shutdown.assert_not_called()
+
+    def test_cut_off_ignores_a_connection_that_is_already_closed(self):
+        request = MockRequest(b'GET /oauth/callback?state=123&code=456')
+        handler = self.handle(request, deadline=time.time() + 60)
+        handler._finished = False
+        request.shutdown.side_effect = OSError('not connected')
+        handler._cut_off_connection()
+        request.shutdown.assert_called_once()
 
 
 def _wait_in_thread(fetcher, **kwargs):
@@ -934,3 +962,187 @@ def test_auth_code_fetcher_overall_timeout():
             assert fetcher.overall_timeout == 5
     finally:
         fetcher.http_server.server_close()
+
+
+def test_sso_json_dumps_formats_datetimes_as_iso_z():
+    when = datetime.datetime(2030, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc)
+    assert json.loads(_sso_json_dumps({'expiresAt': when, 'n': 1})) == {
+        'expiresAt': '2030-01-02T03:04:05Z',
+        'n': 1,
+    }
+
+
+def test_sso_json_dumps_rejects_values_it_cannot_serialize():
+    with pytest.raises(ValueError):
+        _sso_json_dumps({'x': object()})
+
+
+def test_base_authorization_handler_must_be_subclassed():
+    with pytest.raises(NotImplementedError):
+        BaseAuthorizationhandler()(
+            userCode=None,
+            verificationUri='https://sso.fake/auth',
+            verificationUriComplete='https://sso.fake/auth',
+            cross_device_flag=None,
+        )
+
+
+def test_print_only_handler_omits_code_instructions_without_user_code():
+    stream = StringIO()
+    PrintOnlyHandler(stream)(
+        userCode=None,
+        verificationUri='https://sso.fake/auth',
+        verificationUriComplete='https://sso.fake/auth?x=1',
+    )
+    assert stream.getvalue() == (
+        'Browser will not be automatically opened.\n'
+        'Please visit the following URL:\n'
+        '\nhttps://sso.fake/auth\n'
+    )
+
+
+def test_open_browser_handler_defaults_to_the_webbrowser_module():
+    with mock.patch('webbrowser.open_new_tab') as open_new_tab:
+        handler = OpenBrowserHandler(StringIO())
+        handler(
+            userCode='code',
+            verificationUri='https://sso.fake/auth',
+            verificationUriComplete='https://sso.fake/auth?x=1',
+            cross_device_flag=None,
+        )
+    open_new_tab.assert_called_once_with('https://sso.fake/auth?x=1')
+
+
+def test_auth_code_fetcher_redirect_uri_without_port():
+    fetcher = _create_auth_code_fetcher()
+    try:
+        assert (
+            fetcher.redirect_uri_without_port()
+            == 'http://127.0.0.1/oauth/callback'
+        )
+    finally:
+        fetcher.http_server.server_close()
+
+
+def test_auth_code_fetcher_reports_redirect_port_in_use():
+    # Whether a second bind fails differs by OS, so inject the failure
+    with mock.patch(
+        'awscli.customizations.sso.utils._QuietHTTPServer',
+        side_effect=OSError(98, 'Address already in use'),
+    ):
+        with pytest.raises(AuthCodeFetcherError, match='use-device-code'):
+            _create_auth_code_fetcher(redirect_port=12345)
+
+
+class _ResettingFile:
+    def readline(self, *args):
+        raise ConnectionResetError('reset by peer')
+
+    def close(self):
+        pass
+
+
+class _ResettingRequest(MockRequest):
+    def makefile(self, mode='r', *args, **kwargs):
+        if mode.startswith('r'):
+            return _ResettingFile()
+        return BytesIO()
+
+
+class TestBaseSSOCommandConfig:
+    @pytest.fixture(autouse=True)
+    def _home(self, isolated_aws_env):
+        self.home = isolated_aws_env
+
+    def make_command(self, content):
+        (self.home / 'config').write_text(content)
+        return BaseSSOCommand(Session())
+
+    def test_legacy_profile_returns_start_url_and_region(self):
+        command = self.make_command(
+            '[default]\nsso_start_url = https://a.awsapps.com/start\n'
+            'sso_region = us-east-1\nregion = us-west-2\n',
+        )
+        assert command._get_sso_config() == {
+            'sso_start_url': 'https://a.awsapps.com/start',
+            'sso_region': 'us-east-1',
+        }
+
+    def test_legacy_profile_lists_every_missing_value(self):
+        command = self.make_command('[default]\nregion = us-east-1\n')
+        with pytest.raises(InvalidSSOConfigError) as excinfo:
+            command._get_sso_config()
+        assert str(excinfo.value) == (
+            'Missing the following required SSO configuration values: '
+            'sso_start_url, sso_region. To make sure this profile is '
+            'properly configured to use SSO, please run: aws configure sso'
+        )
+
+    def test_legacy_profile_lists_only_the_missing_value(self):
+        command = self.make_command(
+            '[default]\nsso_start_url = https://a.awsapps.com/start\n',
+        )
+        with pytest.raises(
+            InvalidSSOConfigError, match='values: sso_region\\.'
+        ):
+            command._get_sso_config()
+
+    def test_sso_session_of_profile_is_used(self):
+        command = self.make_command(
+            '[default]\nsso_session = s\n\n'
+            '[sso-session s]\nsso_start_url = https://a.awsapps.com/start\n'
+            'sso_region = us-east-1\n'
+            'sso_registration_scopes = a:b, c:d\n',
+        )
+        assert command._get_sso_config() == {
+            'sso_start_url': 'https://a.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'session_name': 's',
+            'registration_scopes': ['a:b', 'c:d'],
+        }
+
+    def test_explicit_sso_session_overrides_the_profile_session(self):
+        command = self.make_command(
+            '[default]\nsso_session = s\n\n'
+            '[sso-session s]\nsso_start_url = https://a.awsapps.com/start\n'
+            'sso_region = us-east-1\n\n'
+            '[sso-session t]\nsso_start_url = https://t.awsapps.com/start\n'
+            'sso_region = eu-west-1\n',
+        )
+        config = command._get_sso_config(sso_session='t')
+        assert config['session_name'] == 't'
+        assert config['sso_start_url'] == 'https://t.awsapps.com/start'
+        assert 'registration_scopes' not in config
+
+    def test_explicit_sso_session_is_used_for_a_legacy_profile(self):
+        command = self.make_command(
+            '[default]\nregion = us-east-1\n\n'
+            '[sso-session t]\nsso_start_url = https://t.awsapps.com/start\n'
+            'sso_region = eu-west-1\n',
+        )
+        assert command._get_sso_config(sso_session='t')['session_name'] == 't'
+
+    def test_unknown_sso_session_is_an_error(self):
+        command = self.make_command('[default]\nsso_session = nope\n')
+        with pytest.raises(InvalidSSOConfigError) as excinfo:
+            command._get_sso_config()
+        assert str(excinfo.value) == (
+            'The specified sso-session does not exist: "nope"'
+        )
+
+    def test_unknown_sso_session_is_an_error_when_none_are_configured(self):
+        command = self.make_command('[default]\nregion = us-east-1\n')
+        with pytest.raises(InvalidSSOConfigError, match='"missing"'):
+            command._get_sso_config(sso_session='missing')
+
+    def test_sso_session_lists_missing_values(self):
+        command = self.make_command(
+            '[default]\nsso_session = s\n\n'
+            '[sso-session s]\nsso_registration_scopes = a:b\n',
+        )
+        with pytest.raises(InvalidSSOConfigError) as excinfo:
+            command._get_sso_config()
+        assert str(excinfo.value) == (
+            'Missing the following required SSO configuration values: '
+            'sso_start_url, sso_region. '
+        )

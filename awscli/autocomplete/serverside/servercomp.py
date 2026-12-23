@@ -11,12 +11,43 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
+import re
 
 from awscli.autocomplete import LazyClientCreator
 from awscli.autocomplete.completer import BaseCompleter, CompletionResult
 from awscli.autocomplete.filters import startswith_filter
 
 LOG = logging.getLogger(__name__)
+
+
+# Resource names may be set by other people, and the shell parses them again
+# after completion. We can't tell which shell is in use, so only offer names
+# that no supported shell needs quoted. A leading "-" would be read as an
+# option, and some shells treat other leading characters specially.
+_SAFE_VALUE = re.compile(r'[A-Za-z0-9_./][A-Za-z0-9_./:=+@-]*')
+# zsh may expand "=word" after "=" or ":".
+_UNSAFE_SEQUENCES = ('==', ':=')
+# Mirrors awscli.paramfile.LOCAL_PREFIX_MAP, which isn't imported to keep
+# completion fast.
+_LOCAL_FILE_PREFIXES = ('file://', 'fileb://')
+
+
+def _is_safe_completion_value(value):
+    if value.startswith(_LOCAL_FILE_PREFIXES):
+        return False
+    if any(sequence in value for sequence in _UNSAFE_SEQUENCES):
+        return False
+    return _SAFE_VALUE.fullmatch(value) is not None
+
+
+def drop_unsafe_completion_results(completion_results):
+    safe_results = []
+    for result in completion_results:
+        if _is_safe_completion_value(result.name):
+            safe_results.append(result)
+        else:
+            LOG.debug('Skipping unsafe completion value: %r', result.name)
+    return safe_results
 
 
 class ServerSideCompleter(BaseCompleter):
@@ -68,10 +99,11 @@ class ServerSideCompleter(BaseCompleter):
         raw_results = self._retrieve_remote_completion_data(
             parsed, completion_data['completions'][0]
         )
-        return self._filter(
+        filtered = self._filter(
             parsed.current_fragment,
             self._convert_to_completion_data(raw_results, parsed),
         )
+        return drop_unsafe_completion_results(filtered)
 
     def _convert_to_completion_data(self, raw_results, parsed):
         index = -len(parsed.current_fragment)
@@ -146,7 +178,7 @@ class BaseCustomServerSideCompleter(ServerSideCompleter):
                         remote_result, -len(parsed.current_fragment)
                     )
                 )
-        return completion_results
+        return drop_unsafe_completion_results(completion_results)
 
     def _is_value_for_param(self, parsed):
         return (

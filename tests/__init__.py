@@ -494,8 +494,23 @@ class PromptToolkitAppRunner:
         # redraw of the application. So here we manually invalidate the app
         # to flush out any pending changes to the UI and then wait for those
         # changes to be rendered.
-        self.app.invalidate()
+        self._invalidate_app()
         self._wait_until_app_is_done_rendering()
+
+    def _invalidate_app(self):
+        # Ask the app's own event loop to invalidate rather than calling
+        # app.invalidate() from this thread: invalidate() checks app.loop and
+        # then uses it, so an app that exits in between makes it raise
+        # "RuntimeError: no running event loop" here. On the app's loop, it
+        # cannot shut down in between.
+        loop = self.app.loop
+        if loop is None or loop.is_closed():
+            return
+        try:
+            loop.call_soon_threadsafe(self.app.invalidate)
+        except RuntimeError:
+            # The loop closed after the check above.
+            pass
 
     def _wait_until_app_is_done_rendering(self):
         self._done_rendering_event.wait(self._EVENT_WAIT_TIMEOUT)

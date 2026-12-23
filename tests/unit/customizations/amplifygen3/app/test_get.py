@@ -59,10 +59,11 @@ def _make_parsed_globals(region='us-east-1', endpoint_url=None, output=None):
     return pg
 
 
-def _make_parsed_args(app=None, config='amplify.jsonc'):
+def _make_parsed_args(app=None, config='amplify.jsonc', include_tags=False):
     args = MagicMock()
     args.app = app
     args.config = config
+    args.include_tags = include_tags
     return args
 
 
@@ -1484,3 +1485,74 @@ class TestAppliedBackendSettings(unittest.TestCase):
         self.assertEqual(rc, 0)
         api.get_deployment.assert_not_called()
         self.assertRegex(out, r'\n  production +- +- +- +-\n')
+
+
+class TestIncludeTags(unittest.TestCase):
+    """``--include-tags`` reads the app's tags with ListTagsForResource, and
+    without it no tags are read."""
+
+    def _api(self, tags=None, tags_error=None):
+        api = MagicMock()
+        api.get_app.return_value = dict(_SAMPLE_APP_DICT)
+        api.list_environments.return_value = _SAMPLE_ENVIRONMENTS
+        api.list_aliases.return_value = []
+        if tags_error is not None:
+            api.list_tags_for_resource.side_effect = tags_error
+        else:
+            api.list_tags_for_resource.return_value = tags or {}
+        return api
+
+    def _run(self, api, include_tags, output=None):
+        return TestGetCommandRunMain._run(
+            self,
+            parsed_args=_make_parsed_args(
+                app='my-app', include_tags=include_tags
+            ),
+            parsed_globals=_make_parsed_globals(output=output),
+            api_mock=api,
+        )
+
+    def test_no_tags_call_without_the_flag(self):
+        api = self._api()
+        rc, stdout, _ = self._run(api, include_tags=False)
+        self.assertEqual(rc, 0)
+        api.list_tags_for_resource.assert_not_called()
+        self.assertNotIn('Tags', stdout)
+
+    def test_json_puts_the_tags_on_the_app(self):
+        api = self._api(tags={'team': 'web'})
+        rc, stdout, _ = self._run(api, include_tags=True, output='json')
+        self.assertEqual(rc, 0)
+        api.list_tags_for_resource.assert_called_once_with(
+            _SAMPLE_APP_DICT['AppArn']
+        )
+        self.assertEqual(json.loads(stdout)['App']['Tags'], {'team': 'web'})
+
+    def test_json_has_no_tags_member_without_the_flag(self):
+        rc, stdout, _ = self._run(self._api(), False, output='json')
+        self.assertEqual(rc, 0)
+        self.assertNotIn('Tags', json.loads(stdout)['App'])
+
+    def test_text_ends_with_the_tags_sorted_by_key(self):
+        api = self._api(tags={'team': 'web', 'cost': '1234'})
+        rc, stdout, _ = self._run(api, include_tags=True)
+        self.assertEqual(rc, 0)
+        self.assertTrue(
+            stdout.endswith('\nTags\n  cost:  1234\n  team:  web\n'),
+            stdout,
+        )
+
+    def test_text_says_none_for_an_untagged_app(self):
+        rc, stdout, _ = self._run(self._api(tags={}), include_tags=True)
+        self.assertEqual(rc, 0)
+        self.assertTrue(stdout.endswith('\nTags\n  None\n'), stdout)
+
+    def test_a_failed_tags_call_fails_the_command(self):
+        api = self._api(tags_error=AmplifyError('User is not authorized.'))
+        rc, stdout, stderr = self._run(api, include_tags=True)
+        self.assertEqual(rc, GENERAL_ERROR_RC)
+        self.assertEqual(stdout, '')
+        self.assertIn(
+            "Could not read the tags of app 'my-app': User is not authorized.",
+            stderr,
+        )

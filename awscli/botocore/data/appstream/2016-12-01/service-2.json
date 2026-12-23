@@ -64,8 +64,7 @@
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"EntitlementNotFoundException"},
-        {"shape":"LimitExceededException"},
-        {"shape":"OperationNotPermittedException"}
+        {"shape":"LimitExceededException"}
       ],
       "documentation":"<p>Associates an application to entitle.</p>"
     },
@@ -146,7 +145,10 @@
         {"shape":"ResourceNotAvailableException"},
         {"shape":"LimitExceededException"},
         {"shape":"InvalidAccountStatusException"},
-        {"shape":"IncompatibleImageException"}
+        {"shape":"IncompatibleImageException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"OperationNotPermittedException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Copies the image within the same region or to a new region within the same AWS account. Note that any tags you added to the image will not be copied.</p>"
     },
@@ -233,7 +235,8 @@
         {"shape":"LimitExceededException"},
         {"shape":"InvalidAccountStatusException"},
         {"shape":"OperationNotPermittedException"},
-        {"shape":"InvalidRoleException"}
+        {"shape":"InvalidRoleException"},
+        {"shape":"InvalidParameterCombinationException"}
       ],
       "documentation":"<p>Creates a Directory Config object in WorkSpaces Applications. This object includes the configuration information required to join fleets and image builders to Microsoft Active Directory domains.</p>"
     },
@@ -268,7 +271,9 @@
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConcurrentModificationException"},
-        {"shape":"ResourceNotAvailableException"}
+        {"shape":"ResourceNotAvailableException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Creates a task to export a WorkSpaces Applications image to an EC2 AMI. This allows you to use your customized WorkSpaces Applications images with other AWS services or for backup purposes.</p>"
     },
@@ -328,6 +333,7 @@
       "output":{"shape":"CreateImageBuilderStreamingURLResult"},
       "errors":[
         {"shape":"OperationNotPermittedException"},
+        {"shape":"ResourceNotAvailableException"},
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Creates a URL to start an image builder streaming session.</p>"
@@ -349,7 +355,9 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"IncompatibleImageException"},
         {"shape":"DryRunOperationException"},
-        {"shape":"InvalidParameterCombinationException"}
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"ResourceNotAvailableException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Creates a custom WorkSpaces Applications image by importing an EC2 AMI. This allows you to use your own customized AMI to create WorkSpaces Applications images that support additional instance types beyond the standard stream.* instances.</p>"
     },
@@ -422,7 +430,10 @@
         {"shape":"ResourceAlreadyExistsException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConcurrentModificationException"},
-        {"shape":"IncompatibleImageException"}
+        {"shape":"IncompatibleImageException"},
+        {"shape":"InvalidParameterCombinationException"},
+        {"shape":"ResourceNotAvailableException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Creates a new image with the latest Windows operating system updates, driver updates, and WorkSpaces Applications agent software.</p> <p>For more information, see the \"Update an Image by Using Managed WorkSpaces Applications Image Updates\" section in <a href=\"https://docs.aws.amazon.com/appstream2/latest/developerguide/administer-images.html\">Administer Your WorkSpaces Applications Images</a>, in the <i>Amazon WorkSpaces Applications Administration Guide</i>.</p>"
     },
@@ -531,7 +542,6 @@
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"EntitlementNotFoundException"},
-        {"shape":"OperationNotPermittedException"},
         {"shape":"ConcurrentModificationException"}
       ],
       "documentation":"<p>Deletes the specified entitlement.</p>"
@@ -972,8 +982,7 @@
       "errors":[
         {"shape":"OperationNotPermittedException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"EntitlementNotFoundException"},
-        {"shape":"OperationNotPermittedException"}
+        {"shape":"EntitlementNotFoundException"}
       ],
       "documentation":"<p>Deletes the specified application from the specified entitlement.</p>"
     },
@@ -1175,7 +1184,10 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConcurrentModificationException"},
         {"shape":"InvalidAccountStatusException"},
-        {"shape":"IncompatibleImageException"}
+        {"shape":"IncompatibleImageException"},
+        {"shape":"OperationNotPermittedException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"RequestLimitExceededException"}
       ],
       "documentation":"<p>Starts the specified image builder.</p>"
     },
@@ -1317,6 +1329,7 @@
         {"shape":"ConcurrentModificationException"},
         {"shape":"OperationNotPermittedException"},
         {"shape":"InvalidRoleException"},
+        {"shape":"InvalidParameterCombinationException"},
         {"shape":"IncompatibleImageException"}
       ],
       "documentation":"<p>Updates the specified Directory Config object in WorkSpaces Applications. This object includes the configuration information required to join fleets and image builders to Microsoft Active Directory domains.</p>"
@@ -1358,7 +1371,7 @@
         {"shape":"IncompatibleImageException"},
         {"shape":"OperationNotPermittedException"}
       ],
-      "documentation":"<p>Updates the specified fleet.</p> <p>If the fleet is in the <code>STOPPED</code> state, you can update any attribute except the fleet name.</p> <p>If the fleet is in the <code>RUNNING</code> state, you can update the following based on the fleet type:</p> <ul> <li> <p>Always-On and On-Demand fleet types</p> <p>You can update the <code>DisplayName</code>, <code>ComputeCapacity</code>, <code>ImageARN</code>, <code>ImageName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, and <code>DisconnectTimeoutInSeconds</code> attributes.</p> </li> <li> <p>Elastic fleet type</p> <p>You can update the <code>DisplayName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, <code>DisconnectTimeoutInSeconds</code>, <code>MaxConcurrentSessions</code>, <code>SessionScriptS3Location</code> and <code>UsbDeviceFilterStrings</code> attributes.</p> </li> </ul> <p>If the fleet is in the <code>STARTING</code> or <code>STOPPED</code> state, you can't update it.</p>"
+      "documentation":"<p>Updates the specified fleet.</p> <p>If the fleet is in the <code>STOPPED</code> state, you can update any attribute except the fleet name.</p> <p>If the fleet is in the <code>RUNNING</code> state, you can update the following based on the fleet type:</p> <ul> <li> <p>Always-On and On-Demand fleet types</p> <p>You can update the <code>DisplayName</code>, <code>ComputeCapacity</code>, <code>ImageARN</code>, <code>ImageName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, and <code>RootVolumeConfig</code>, and <code>DisconnectTimeoutInSeconds</code> attributes.</p> </li> <li> <p>Elastic fleet type</p> <p>You can update the <code>DisplayName</code>, <code>IdleDisconnectTimeoutInSeconds</code>, <code>DisconnectTimeoutInSeconds</code>, <code>MaxConcurrentSessions</code>, <code>SessionScriptS3Location</code> and <code>UsbDeviceFilterStrings</code> attributes.</p> </li> </ul> <p>If the fleet is in the <code>STARTING</code> or <code>STOPPED</code> state, you can't update it.</p>"
     },
     "UpdateImageBuilder":{
       "name":"UpdateImageBuilder",
@@ -1712,6 +1725,10 @@
       },
       "documentation":"<p>Describes an app block.</p> <p>App blocks are a WorkSpaces Applications resource that stores the details about the virtual hard disk in an S3 bucket. It also stores the setup script with details about how to mount the virtual hard disk. The virtual hard disk includes the application binaries and other files necessary to launch your applications. Multiple applications can be assigned to a single app block.</p> <p>This is only supported for Elastic fleets.</p>"
     },
+    "AppBlockArn":{
+      "type":"string",
+      "pattern":"^arn:aws(?:\\-cn|\\-iso\\-b|\\-iso|\\-us\\-gov)?:[A-Za-z0-9][A-Za-z0-9_/.-]{0,62}:[A-Za-z0-9_/.-]{0,63}:[A-Za-z0-9_/.-]{0,63}:app-block/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}"
+    },
     "AppBlockBuilder":{
       "type":"structure",
       "required":[
@@ -1794,7 +1811,7 @@
       ],
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -1936,7 +1953,7 @@
           "documentation":"<p>The ARN of the application.</p>"
         },
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The app block ARN of the application.</p>"
         },
         "IconS3Location":{
@@ -2091,7 +2108,7 @@
       ],
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -2454,14 +2471,17 @@
         },
         "DisableIMDSV1":{
           "shape":"BooleanObject",
-          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p>"
+          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Starting July 8, 2026, app block builders default to IMDSv2 only when this parameter is not explicitly set. To retain IMDSv1 access, explicitly set this parameter to false.</p> </note>"
         }
       }
     },
     "CreateAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "CreateAppBlockBuilderStreamingURLRequest":{
@@ -2589,7 +2609,7 @@
           "documentation":"<p>The instance families the application supports. Valid values are GENERAL_PURPOSE and GRAPHICS_G4.</p>"
         },
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The app block ARN to which the application should be associated</p>"
         },
         "Tags":{
@@ -2601,7 +2621,10 @@
     "CreateApplicationResult":{
       "type":"structure",
       "members":{
-        "Application":{"shape":"Application"}
+        "Application":{
+          "shape":"Application",
+          "documentation":"<p>The application.</p>"
+        }
       }
     },
     "CreateDirectoryConfigRequest":{
@@ -2758,7 +2781,7 @@
         },
         "DisconnectTimeoutInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 36000.</p>"
+          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 432000.</p>"
         },
         "Description":{
           "shape":"Description",
@@ -2812,13 +2835,13 @@
           "shape":"Integer",
           "documentation":"<p>The maximum number of user sessions on an instance. This only applies to multi-session fleets.</p>"
         },
+        "DisableIMDSV1":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Starting July 8, 2026, resources default to IMDSv2 only when this parameter is not explicitly set, if the fleet uses a compatible image or is an elastic fleet. A compatible image uses a base image or managed image update released on or after January 16, 2024. Elastic fleets always use compatible base images. To retain IMDSv1 access, explicitly set this parameter to false.</p> </note>"
+        },
         "RootVolumeConfig":{
           "shape":"VolumeConfig",
           "documentation":"<p>The configuration for the root volume of fleet instances. Use this to customize storage capacity from 200 GB up to 500 GB based on your application requirements.</p>"
-        },
-        "DisableIMDSV1":{
-          "shape":"BooleanObject",
-          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Before disabling IMDSv1, ensure your WorkSpaces Applications images are running the agent version or managed image update released on or after January 16, 2024 to support IMDSv2 enforcement.</p> </note>"
         }
       }
     },
@@ -2894,6 +2917,10 @@
           "shape":"VolumeConfig",
           "documentation":"<p>The configuration for the root volume of the image builder. Use this to customize storage capacity from 200 GB up to 500 GB based on your application installation requirements.</p>"
         },
+        "DisableIMDSV1":{
+          "shape":"BooleanObject",
+          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Starting July 8, 2026, resources created with compatible images default to IMDSv2 only when this parameter is not explicitly set. A compatible image uses a base image or managed image update released on or after January 16, 2024. To retain IMDSv1 access, explicitly set this parameter to false.</p> </note>"
+        },
         "SoftwaresToInstall":{
           "shape":"StringList",
           "documentation":"<p>The list of license included applications to install on the image builder during creation.</p> <p>Possible values include the following:</p> <ul> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_64Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_64Bit</p> </li> </ul>"
@@ -2901,10 +2928,6 @@
         "SoftwaresToUninstall":{
           "shape":"StringList",
           "documentation":"<p>The list of license included applications to uninstall from the image builder during creation.</p> <p>Possible values include the following:</p> <ul> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Professional_Plus_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Professional_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Professional_64Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Office_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2021_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_32Bit</p> </li> <li> <p>Microsoft_Visio_2024_LTSC_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2021_Standard_64Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_32Bit</p> </li> <li> <p>Microsoft_Project_2024_Standard_64Bit</p> </li> </ul>"
-        },
-        "DisableIMDSV1":{
-          "shape":"BooleanObject",
-          "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Before disabling IMDSv1, ensure your WorkSpaces Applications images are running the agent version or managed image update released on or after January 16, 2024 to support IMDSv2 enforcement.</p> </note>"
         },
         "AgentAccessConfig":{
           "shape":"ImageBuilderAgentAccessConfig",
@@ -3001,7 +3024,10 @@
     "CreateImportedImageResult":{
       "type":"structure",
       "members":{
-        "Image":{"shape":"Image"}
+        "Image":{
+          "shape":"Image",
+          "documentation":"<p>Information about the image.</p>"
+        }
       }
     },
     "CreateStackRequest":{
@@ -3056,7 +3082,10 @@
           "shape":"StreamingExperienceSettings",
           "documentation":"<p>The streaming protocol you want your stack to prefer. This can be UDP or TCP. Currently, UDP is only supported in the Windows native client.</p>"
         },
-        "ContentRedirection":{"shape":"ContentRedirection"},
+        "ContentRedirection":{
+          "shape":"ContentRedirection",
+          "documentation":"<p>Configuration for bidirectional URL redirection between the streaming session and the local client. Use HostToClient to redirect URLs from the remote desktop to the local browser.</p>"
+        },
         "WebAuthnRedirection":{
           "shape":"WebAuthnRedirection",
           "documentation":"<p>Configuration for WebAuthn redirection between the streaming session and the user's local device. Use ProcessCompatibilityList to specify which processes can use WebAuthn redirection on Windows fleets.</p>"
@@ -3068,6 +3097,10 @@
         "StorageConnectorAuthentication":{
           "shape":"StorageConnectorAuthentication",
           "documentation":"<p>Specifies whether users' cloud storage authentication persists across streaming sessions. When you specify FORCE_REAUTHENTICATION, WorkSpaces Applications removes the stored authentication for the stack's OneDrive and Google Drive connectors when a user's session ends. The user links their cloud storage again on their next session. The default is REUSE_CREDENTIALS.</p>"
+        },
+        "NetworkOptimizerConfiguration":{
+          "shape":"NetworkOptimizerConfiguration",
+          "documentation":"<p>The network optimization configuration for the stack. If you omit this parameter, the AWS default applies. The AWS default is currently disabled.</p>"
         }
       }
     },
@@ -3208,7 +3241,10 @@
     "CreateUpdatedImageResult":{
       "type":"structure",
       "members":{
-        "image":{"shape":"Image"},
+        "image":{
+          "shape":"Image",
+          "documentation":"<p>Information about the image.</p>"
+        },
         "canUpdateImage":{
           "shape":"Boolean",
           "documentation":"<p>Indicates whether a new image can be created.</p>"
@@ -3476,7 +3512,7 @@
       "type":"structure",
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -4159,7 +4195,7 @@
       ],
       "members":{
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AppBlockBuilderName":{
@@ -4329,7 +4365,7 @@
     "EmbedHostDomains":{
       "type":"list",
       "member":{"shape":"EmbedHostDomain"},
-      "max":20,
+      "max":3000,
       "min":1
     },
     "EnableUserRequest":{
@@ -4642,11 +4678,11 @@
         },
         "MaxUserDurationInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The maximum amount of time that a streaming session can remain active, in seconds. If users are still connected to a streaming instance five minutes before this limit is reached, they are prompted to save any open documents before being disconnected. After this time elapses, the instance is terminated and replaced by a new instance. </p> <p>Specify a value between 600 and 360000.</p>"
+          "documentation":"<p>The maximum amount of time that a streaming session can remain active, in seconds. If users are still connected to a streaming instance five minutes before this limit is reached, they are prompted to save any open documents before being disconnected. After this time elapses, the instance is terminated and replaced by a new instance. </p> <p>Specify a value between 600 and 432000.</p>"
         },
         "DisconnectTimeoutInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If they try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance.</p> <p>Specify a value between 60 and 36000.</p>"
+          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If they try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance.</p> <p>Specify a value between 60 and 432000.</p>"
         },
         "State":{
           "shape":"FleetState",
@@ -4704,13 +4740,13 @@
           "shape":"Integer",
           "documentation":"<p>The maximum number of user sessions on an instance. This only applies to multi-session fleets.</p>"
         },
-        "RootVolumeConfig":{
-          "shape":"VolumeConfig",
-          "documentation":"<p>The current configuration of the root volume for fleet instances, including the storage size in GB.</p>"
-        },
         "DisableIMDSV1":{
           "shape":"BooleanObject",
           "documentation":"<p>Indicates whether Instance Metadata Service Version 1 (IMDSv1) is disabled for the fleet.</p>"
+        },
+        "RootVolumeConfig":{
+          "shape":"VolumeConfig",
+          "documentation":"<p>The current configuration of the root volume for fleet instances, including the storage size in GB.</p>"
         }
       },
       "documentation":"<p>Describes a fleet.</p>"
@@ -4767,6 +4803,8 @@
         "SECURITY_GROUPS_NOT_FOUND",
         "IGW_NOT_ATTACHED",
         "IAM_SERVICE_ROLE_MISSING_DESCRIBE_SECURITY_GROUPS_ACTION",
+        "INSUFFICIENT_CAPACITY_ERROR_FLEET_AZ",
+        "ON_DEMAND_FLEET_SESSION_RESERVATION_ERROR",
         "FLEET_STOPPED",
         "FLEET_INSTANCE_PROVISIONING_FAILURE",
         "DOMAIN_JOIN_ERROR_FILE_NOT_FOUND",
@@ -4896,6 +4934,10 @@
           "shape":"ImagePermissions",
           "documentation":"<p>The permissions to provide to the destination AWS account for the specified image.</p>"
         },
+        "RootVolumeConfig":{
+          "shape":"VolumeConfig",
+          "documentation":"<p>The configuration of the root volume for the image, including the storage size in GB.</p>"
+        },
         "ImageErrors":{
           "shape":"ResourceErrors",
           "documentation":"<p>Describes the errors that are returned when a new image can't be created.</p>"
@@ -4916,10 +4958,6 @@
           "shape":"ImageSharedWithOthers",
           "documentation":"<p>Indicates whether the image is shared with another account ID.</p>"
         },
-        "ManagedSoftwareIncluded":{
-          "shape":"Boolean",
-          "documentation":"<p>Indicates whether the image includes license-included applications.</p>"
-        },
         "ImageType":{
           "shape":"ImageType",
           "documentation":"<p>The type of the image. Images created through AMI import have type \"custom\", while WorkSpaces Applications provided images have type \"native\". Custom images support additional instance types including GeneralPurpose, MemoryOptimized, ComputeOptimized, and Accelerated instance families.</p>"
@@ -4927,6 +4965,10 @@
         "ImageSoftwareMetadata":{
           "shape":"ImageSoftwareMetadata",
           "documentation":"<p>The software metadata associated with the image.</p>"
+        },
+        "ManagedSoftwareIncluded":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether the image includes license-included applications.</p>"
         }
       },
       "documentation":"<p>Describes an image.</p>"
@@ -4991,7 +5033,10 @@
           "shape":"DomainJoinInfo",
           "documentation":"<p>The name of the directory and organizational unit (OU) to use to join the image builder to a Microsoft Active Directory domain. </p>"
         },
-        "NetworkAccessConfiguration":{"shape":"NetworkAccessConfiguration"},
+        "NetworkAccessConfiguration":{
+          "shape":"NetworkAccessConfiguration",
+          "documentation":"<p>The network details for the image builder.</p>"
+        },
         "ImageBuilderErrors":{
           "shape":"ResourceErrors",
           "documentation":"<p>The image builder errors.</p>"
@@ -5008,13 +5053,13 @@
           "shape":"VolumeConfig",
           "documentation":"<p>The current configuration of the root volume for the image builder, including the storage size in GB.</p>"
         },
-        "LatestAppstreamAgentVersion":{
-          "shape":"LatestAppstreamAgentVersion",
-          "documentation":"<p>Indicates whether the image builder is using the latest WorkSpaces Applications agent version or not.</p>"
-        },
         "DisableIMDSV1":{
           "shape":"BooleanObject",
           "documentation":"<p>Indicates whether Instance Metadata Service Version 1 (IMDSv1) is disabled for the image builder.</p>"
+        },
+        "LatestAppstreamAgentVersion":{
+          "shape":"LatestAppstreamAgentVersion",
+          "documentation":"<p>Indicates whether the image builder is using the latest WorkSpaces Applications agent version or not.</p>"
         },
         "AgentAccessConfig":{
           "shape":"ImageBuilderAgentAccessConfig",
@@ -5513,6 +5558,25 @@
       },
       "documentation":"<p>Describes the network details of the fleet or image builder instance.</p>"
     },
+    "NetworkOptimizerConfiguration":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"NetworkOptimizerStatus",
+          "documentation":"<p>Specifies whether network optimization is enabled for the stack. ENABLED corresponds to Always on in the console, and DISABLED corresponds to Always off.</p>"
+        }
+      },
+      "documentation":"<p>Describes the network optimization configuration for a stack. When network optimization is enabled, WorkSpaces Applications automatically routes streaming traffic over the AWS global network if the connection can benefit. Traffic may be routed through other AWS Regions, including commercial and opt-in Regions.</p> <p>If you don't specify a network optimization configuration for a stack, the AWS default applies. The AWS default is currently disabled.</p>"
+    },
+    "NetworkOptimizerStatus":{
+      "type":"string",
+      "documentation":"<p>The status of network optimization for a stack. Valid values are ENABLED (Always on in the console) and DISABLED (Always off in the console). To use the AWS default, don't specify a network optimization configuration.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
     "NvidiaGridDriverVersion":{
       "type":"string",
       "max":32,
@@ -5609,7 +5673,7 @@
       "members":{
         "Message":{"shape":"ErrorMessage"}
       },
-      "documentation":"<p>WorkSpaces Applications can’t process the request right now because the Describe calls from your AWS account are being throttled by Amazon EC2. Try again later.</p>",
+      "documentation":"<p>WorkSpaces Applications can't process the request right now because this operation is being throttled. Try again later.</p>",
       "error":{"httpStatusCode":400},
       "exception":true
     },
@@ -5998,13 +6062,17 @@
         "StorageConnectorAuthentication":{
           "shape":"StorageConnectorAuthentication",
           "documentation":"<p>Indicates whether users' cloud storage authentication persists across streaming sessions. When this attribute is FORCE_REAUTHENTICATION, WorkSpaces Applications removes the stored authentication for the stack's OneDrive and Google Drive connectors when a user's session ends. The user links their cloud storage again on their next session. The default is REUSE_CREDENTIALS.</p>"
+        },
+        "NetworkOptimizerConfiguration":{
+          "shape":"NetworkOptimizerConfiguration",
+          "documentation":"<p>The network optimization configuration of the stack. This value is returned only if network optimization is configured for the stack. If it isn't returned, the AWS default applies.</p>"
         }
       },
       "documentation":"<p>Describes a stack.</p>"
     },
     "StackAttribute":{
       "type":"string",
-      "documentation":"<p>The stack attributes to delete.</p> <ul> <li> <p>STORAGE_CONNECTORS</p> </li> <li> <p>STORAGE_CONNECTOR_HOMEFOLDERS</p> </li> <li> <p>STORAGE_CONNECTOR_GOOGLE_DRIVE</p> </li> <li> <p>STORAGE_CONNECTOR_ONE_DRIVE</p> </li> <li> <p>REDIRECT_URL</p> </li> <li> <p>FEEDBACK_URL</p> </li> <li> <p>THEME_NAME</p> </li> <li> <p>USER_SETTINGS</p> </li> <li> <p>EMBED_HOST_DOMAINS</p> </li> <li> <p>IAM_ROLE_ARN</p> </li> <li> <p>ACCESS_ENDPOINTS</p> </li> <li> <p>STREAMING_EXPERIENCE_SETTINGS</p> </li> <li> <p>AGENT_ACCESS_CONFIG</p> </li> <li> <p>AGENT_ACCESS_CONFIG_KMS_KEY_ARN</p> </li> <li> <p>STORAGE_CONNECTOR_AUTHENTICATION</p> </li> <li> <p>WEB_AUTHN_REDIRECTION</p> </li> </ul>",
+      "documentation":"<p>The stack attributes to delete.</p> <ul> <li> <p>STORAGE_CONNECTORS</p> </li> <li> <p>STORAGE_CONNECTOR_HOMEFOLDERS</p> </li> <li> <p>STORAGE_CONNECTOR_GOOGLE_DRIVE</p> </li> <li> <p>STORAGE_CONNECTOR_ONE_DRIVE</p> </li> <li> <p>REDIRECT_URL</p> </li> <li> <p>FEEDBACK_URL</p> </li> <li> <p>THEME_NAME</p> </li> <li> <p>USER_SETTINGS</p> </li> <li> <p>EMBED_HOST_DOMAINS</p> </li> <li> <p>IAM_ROLE_ARN</p> </li> <li> <p>ACCESS_ENDPOINTS</p> </li> <li> <p>STREAMING_EXPERIENCE_SETTINGS</p> </li> <li> <p>AGENT_ACCESS_CONFIG</p> </li> <li> <p>AGENT_ACCESS_CONFIG_KMS_KEY_ARN</p> </li> <li> <p>STORAGE_CONNECTOR_AUTHENTICATION</p> </li> <li> <p>WEB_AUTHN_REDIRECTION</p> </li> <li> <p>NETWORK_OPTIMIZER_CONFIGURATION</p> </li> </ul>",
       "enum":[
         "STORAGE_CONNECTORS",
         "STORAGE_CONNECTOR_HOMEFOLDERS",
@@ -6021,8 +6089,9 @@
         "CONTENT_REDIRECTION",
         "WEB_AUTHN_REDIRECTION",
         "AGENT_ACCESS_CONFIG",
+        "AGENT_ACCESS_CONFIG_KMS_KEY_ARN",
         "STORAGE_CONNECTOR_AUTHENTICATION",
-        "AGENT_ACCESS_CONFIG_KMS_KEY_ARN"
+        "NETWORK_OPTIMIZER_CONFIGURATION"
       ]
     },
     "StackAttributes":{
@@ -6073,7 +6142,10 @@
     "StartAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "StartFleetRequest":{
@@ -6144,7 +6216,10 @@
     "StopAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "StopFleetRequest":{
@@ -6487,7 +6562,10 @@
     "UpdateAppBlockBuilderResult":{
       "type":"structure",
       "members":{
-        "AppBlockBuilder":{"shape":"AppBlockBuilder"}
+        "AppBlockBuilder":{
+          "shape":"AppBlockBuilder",
+          "documentation":"<p>The app block builder.</p>"
+        }
       }
     },
     "UpdateApplicationRequest":{
@@ -6523,7 +6601,7 @@
           "documentation":"<p>The launch parameters of the application.</p>"
         },
         "AppBlockArn":{
-          "shape":"Arn",
+          "shape":"AppBlockArn",
           "documentation":"<p>The ARN of the app block.</p>"
         },
         "AttributesToDelete":{
@@ -6535,7 +6613,10 @@
     "UpdateApplicationResult":{
       "type":"structure",
       "members":{
-        "Application":{"shape":"Application"}
+        "Application":{
+          "shape":"Application",
+          "documentation":"<p>The application.</p>"
+        }
       }
     },
     "UpdateDirectoryConfigRequest":{
@@ -6640,7 +6721,7 @@
         },
         "DisconnectTimeoutInSeconds":{
           "shape":"Integer",
-          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 36000.</p>"
+          "documentation":"<p>The amount of time that a streaming session remains active after users disconnect. If users try to reconnect to the streaming session after a disconnection or network interruption within this time interval, they are connected to their previous session. Otherwise, they are connected to a new session with a new streaming instance. </p> <p>Specify a value between 60 and 432000.</p>"
         },
         "DeleteVpcConfig":{
           "shape":"Boolean",
@@ -6699,13 +6780,13 @@
           "shape":"Integer",
           "documentation":"<p>The maximum number of user sessions on an instance. This only applies to multi-session fleets.</p>"
         },
-        "RootVolumeConfig":{
-          "shape":"VolumeConfig",
-          "documentation":"<p>The updated configuration for the root volume of fleet instances. Note that volume size cannot be decreased below the image volume size.</p>"
-        },
         "DisableIMDSV1":{
           "shape":"BooleanObject",
           "documentation":"<p>Set to true to disable Instance Metadata Service Version 1 (IMDSv1) and enforce IMDSv2. Set to false to enable both IMDSv1 and IMDSv2.</p> <note> <p>Before disabling IMDSv1, ensure your WorkSpaces Applications images are running the agent version or managed image update released on or after January 16, 2024 to support IMDSv2 enforcement.</p> </note>"
+        },
+        "RootVolumeConfig":{
+          "shape":"VolumeConfig",
+          "documentation":"<p>The updated configuration for the root volume of fleet instances. Note that volume size cannot be decreased below the image volume size.</p>"
         }
       }
     },
@@ -6836,7 +6917,10 @@
           "shape":"StreamingExperienceSettings",
           "documentation":"<p>The streaming protocol you want your stack to prefer. This can be UDP or TCP. Currently, UDP is only supported in the Windows native client.</p>"
         },
-        "ContentRedirection":{"shape":"ContentRedirection"},
+        "ContentRedirection":{
+          "shape":"ContentRedirection",
+          "documentation":"<p>Configuration for bidirectional URL redirection between the streaming session and the local client. Use HostToClient to redirect URLs from the remote desktop to the local browser.</p>"
+        },
         "WebAuthnRedirection":{
           "shape":"WebAuthnRedirection",
           "documentation":"<p>Configuration for WebAuthn redirection between the streaming session and the user's local device. Use ProcessCompatibilityList to specify which processes can use WebAuthn redirection on Windows fleets. To remove WebAuthn redirection, use AttributesToDelete with the WEB_AUTHN_REDIRECTION value.</p>"
@@ -6848,6 +6932,10 @@
         "StorageConnectorAuthentication":{
           "shape":"StorageConnectorAuthentication",
           "documentation":"<p>Specifies whether users' cloud storage authentication persists across streaming sessions. When you specify FORCE_REAUTHENTICATION, WorkSpaces Applications removes the stored authentication for the stack's OneDrive and Google Drive connectors when a user's session ends. The user links their cloud storage again on their next session. To clear this attribute, add STORAGE_CONNECTOR_AUTHENTICATION to AttributesToDelete.</p>"
+        },
+        "NetworkOptimizerConfiguration":{
+          "shape":"NetworkOptimizerConfiguration",
+          "documentation":"<p>The network optimization configuration for the stack. If you omit this parameter, the current configuration is unchanged. To return the stack to the AWS default, use AttributesToDelete with the NETWORK_OPTIMIZER_CONFIGURATION value.</p>"
         }
       }
     },
@@ -6909,7 +6997,7 @@
     },
     "UrlPattern":{
       "type":"string",
-      "documentation":"<p>A glob pattern using wildcards (* for zero or more characters, ? for exactly one character) to match URLs for redirection rules. The pattern must begin with a supported scheme prefix — http://, https://, ftp://, sftp://, or mailto: — and cannot contain whitespace, commas, semicolons, or angle brackets; maximum length 2048 characters. Valid examples: https://*.example.com, , sftp://files.example.com/*, mailto:*@example.com. Invalid examples: *.example.com (no scheme), https://exam ple.com (contains whitespace), empty string.</p>",
+      "documentation":"<p>A glob pattern using wildcards (* for zero or more characters, ? for exactly one character) to match URLs for redirection rules. The pattern must begin with a supported scheme prefix — http://, https://, ftp://, sftp://, or mailto: — and cannot contain whitespace, commas, semicolons, or angle brackets; maximum length 2048 characters. Valid examples: https://*.example.com, sftp://files.example.com/*, mailto:*@example.com. Invalid examples: *.example.com (no scheme), https://exam ple.com (contains whitespace), empty string.</p>",
       "max":2048,
       "min":1,
       "pattern":"^((https?|ftp|sftp)://|mailto:)[^\\s,;<>]+$"

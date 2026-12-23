@@ -164,6 +164,28 @@ class TestConfigFileWriter(unittest.TestCase):
             new_contents = f.read()
         self.assertEqual(new_contents, '[default]\nfoo = value\n')
 
+    def test_update_config_creates_missing_parent_directories(self):
+        filename = os.path.join(self.dirname, 'nested', 'dir', 'config')
+        self.writer.update_config(
+            {'__section__': 'default', 'region': 'us-west-2'}, filename
+        )
+        with open(filename) as f:
+            self.assertEqual(f.read(), '[default]\nregion = us-west-2\n')
+
+    def test_none_value_removes_existing_option(self):
+        self.assert_update_config(
+            '[default]\nfoo = 1\nbar = 2\n',
+            {'__section__': 'default', 'foo': None},
+            '[default]\nbar = 2\n',
+        )
+
+    def test_none_value_for_missing_option_is_not_written(self):
+        self.assert_update_config(
+            '[default]\nfoo = 1\n',
+            {'__section__': 'default', 'bar': None, 'baz': '3'},
+            '[default]\nfoo = 1\nbaz = 3\n',
+        )
+
     @skip_if_windows("Test not valid on windows.")
     def test_permissions_on_new_file(self):
         self.writer.update_config({'foo': 'value'}, self.config_filename)

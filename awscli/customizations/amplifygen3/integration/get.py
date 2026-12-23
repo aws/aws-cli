@@ -12,6 +12,8 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 integration get`` — show a single integration's detail."""
 
+import sys
+
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.exceptions import (
@@ -24,6 +26,13 @@ from awscli.customizations.amplifygen3.integration.utils import (
     print_integration_detail,
 )
 from awscli.customizations.amplifygen3.output import wants_structured_output
+from awscli.customizations.amplifygen3.resource_tags import (
+    TAGS_MEMBER,
+    build_include_tags_argument,
+    read_tags,
+    tag_block,
+    wants_tags,
+)
 
 
 class IntegrationGetCommand(AmplifyBaseCommand):
@@ -45,9 +54,17 @@ class IntegrationGetCommand(AmplifyBaseCommand):
     def _build_arg_table(self):
         # Swap the default ``name`` binding for _ShortAliasArgument
         # so argparse recognizes both ``--name`` and ``-n``.
-        return _build_name_arg_table(
+        arg_table = _build_name_arg_table(
             help_text=self.ARG_TABLE[0]['help_text'],
         )
+        arg_table['include-tags'] = build_include_tags_argument(
+            'integration',
+            note=(
+                'These are the tags on the integration, not on the resource '
+                'it points to, such as an S3 bucket.'
+            ),
+        )
+        return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
         api = AmplifyApiClient(
@@ -65,10 +82,19 @@ class IntegrationGetCommand(AmplifyBaseCommand):
         connections = api.list_integration_connections(
             integration_arn=config['IntegrationArn'],
         )
+        tags = None
+        if wants_tags(parsed_args):
+            tags = read_tags(
+                api,
+                config.get('IntegrationArn'),
+                f"integration '{parsed_args.name}'",
+            )
 
         if wants_structured_output(parsed_globals):
             config.pop("ResponseMetadata", None)
             out = dict(config)
+            if tags is not None:
+                out[TAGS_MEMBER] = tags
             out['Connections'] = connections
             self._display_structured(out, parsed_globals)
         else:
@@ -79,4 +105,6 @@ class IntegrationGetCommand(AmplifyBaseCommand):
                 local_app=_resolve_local_app_name(),
                 plugin=plugin,
             )
+            if tags is not None:
+                sys.stdout.write('\n' + tag_block(tags, 'Tags:'))
         return 0

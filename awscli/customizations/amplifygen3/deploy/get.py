@@ -43,7 +43,8 @@ a gradual rollout is in progress on the target environment.
 
 ``get`` is read-only: it issues only the ``ListAliases``, ``GetAlias`` and
 ``GetDeployment`` reads, plus ``ListDeploymentsForEnvironment`` when nothing
-is routed, and performs no mutation. Pause/resume are deferred to P1; GA has no
+is routed and ``ListTagsForResource`` with ``--include-tags``, and performs
+no mutation. Pause/resume are deferred to P1; GA has no
 ``PAUSED`` state, so a paused status is never rendered.
 """
 
@@ -105,6 +106,13 @@ from awscli.customizations.amplifygen3.output import (
     detail_lines,
     time_rows,
     wants_structured_output,
+)
+from awscli.customizations.amplifygen3.resource_tags import (
+    TAGS_MEMBER,
+    build_include_tags_argument,
+    read_tags,
+    tag_block,
+    wants_tags,
 )
 
 #: How often ``--watch`` re-reads ``GetAlias`` + ``GetDeployment``.
@@ -259,20 +267,28 @@ def _render_failure_hint(deployment, app_name, environment):
     return f'\n{hint}\n'
 
 
-def _render_header(deployment):
+def _render_header(deployment, tags=None):
     """Render the parts of the view that a refresh almost never changes.
 
     The deployment detail and its env vars are fixed properties of one
     deployment: across a whole rollout only ``Status`` can move, and env vars
     not at all. Kept separate from the rollout block so ``--watch`` can reprint
     the part that is actually advancing without dragging this along with it.
+    *tags* is ``None`` unless ``--include-tags`` was passed, and then adds a
+    Tags section after the env vars.
     """
     return _join_sections(
         _render_deployment_detail(deployment),
         _render_migrations(deployment),
         _render_backend_config(deployment),
         _render_env_vars(deployment),
+        _render_tags(tags),
     )
+
+
+def _render_tags(tags):
+    """Render the Tags section, or ``''`` without ``--include-tags``."""
+    return '' if tags is None else tag_block(tags)
 
 
 def _join_sections(*sections):
@@ -301,29 +317,32 @@ def _render_rollout_section(alias, deployment, live=False):
     return section
 
 
-def _render_view(deployment, alias, live=False):
+def _render_view(deployment, alias, live=False, tags=None):
     """Render the whole human view: detail, env vars, and rollout when present.
 
     Assembled here rather than written straight to stdout so ``--watch`` can
     repaint the identical text a snapshot would have printed.
     """
     return _join_sections(
-        _render_header(deployment),
+        _render_header(deployment, tags),
         _render_rollout_section(alias, deployment, live),
     )
 
 
-def _build_payload(deployment, alias, routed=True):
+def _build_payload(deployment, alias, routed=True, tags=None):
     """Build the ``--output json`` payload for a deployment + optional rollout.
 
     Mirrors :func:`_render_view` so both output modes surface the same fields
     from the same pair of reads. ``routed=False`` (nothing routed, so this is
-    the environment's newest deployment) adds ``"Active": false``.
+    the environment's newest deployment) adds ``"Active": false``. *tags*
+    (``--include-tags``) is added as ``Tags`` when given.
     """
     payload = dict(deployment)
     payload.pop('ResponseMetadata', None)
     if not routed:
         payload['Active'] = False
+    if tags is not None:
+        payload[TAGS_MEMBER] = tags
     status = (alias or {}).get('GradualRolloutState')
     if status:
         payload['Rollout'] = _rollout_json(status)
@@ -635,6 +654,7 @@ class DeploymentGetCommand(AmplifyBaseCommand):
             arg_table[name] = _ShortAliasArgument(
                 name=name, short_name=short_name, **spec
             )
+        arg_table['include-tags'] = build_include_tags_argument('deployment')
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
@@ -643,6 +663,9 @@ class DeploymentGetCommand(AmplifyBaseCommand):
             parsed_args.config,
         )
         environment = parsed_args.env
+        # Read by _read, which every pass of a --watch goes through.
+        self._include_tags = wants_tags(parsed_args)
+        self._tags = None
         api = AmplifyApiClient(
             self._session,
             region_name=parsed_globals.region,
@@ -742,7 +765,25 @@ class DeploymentGetCommand(AmplifyBaseCommand):
                 environment,
                 deployment_id,
             )
+        if getattr(self, '_include_tags', False):
+            self._tags = self._deployment_tags(api, deployment)
         return alias, deployment
+
+    def _deployment_tags(self, api, deployment):
+        """The tags on *deployment*, read once per deployment.
+
+        A ``--watch`` re-reads the deployment every few seconds, and its tags
+        do not change on their own, so they are read again only when the
+        watch moves to another deployment (a rollout that completes moves the
+        environment's active one). Inside :meth:`_read`, so a failed read in
+        a watch is retried like a failed ``GetDeployment``.
+        """
+        arn = deployment.get('DeploymentArn')
+        cached = getattr(self, '_tags_read', None)
+        if cached is None or cached[0] != arn:
+            label = f"deployment '{deployment.get('DeploymentId', '')}'"
+            self._tags_read = (arn, read_tags(api, arn, label))
+        return self._tags_read[1]
 
     def _snapshot(
         self, api, app_name, environment, parsed_args, parsed_globals
@@ -754,14 +795,15 @@ class DeploymentGetCommand(AmplifyBaseCommand):
             environment,
             parsed_args.id,
         )
+        tags = getattr(self, '_tags', None)
         if wants_structured_output(parsed_globals):
             self._display_structured(
-                _build_payload(deployment, alias, self._routed),
+                _build_payload(deployment, alias, self._routed, tags),
                 parsed_globals,
             )
         else:
             sys.stdout.write(
-                _render_view(deployment, alias)
+                _render_view(deployment, alias, tags=tags)
                 + _render_failure_hint(deployment, app_name, environment)
             )
         return 0
@@ -797,9 +839,10 @@ class DeploymentGetCommand(AmplifyBaseCommand):
             safe_stderr_write('Watching the deployment...\n')
 
         while True:
+            tags = getattr(self, '_tags', None)
             if not structured:
                 painter.paint(
-                    _render_header(deployment),
+                    _render_header(deployment, tags),
                     _render_rollout_section(alias, deployment, live=True),
                 )
 
@@ -818,7 +861,7 @@ class DeploymentGetCommand(AmplifyBaseCommand):
             if _is_settled(alias, deployment):
                 if structured:
                     self._display_structured(
-                        _build_payload(deployment, alias, self._routed),
+                        _build_payload(deployment, alias, self._routed, tags),
                         parsed_globals,
                     )
                 return self._report_settled(
@@ -832,7 +875,7 @@ class DeploymentGetCommand(AmplifyBaseCommand):
             if time.monotonic() >= deadline:
                 if structured:
                     self._display_structured(
-                        _build_payload(deployment, alias, self._routed),
+                        _build_payload(deployment, alias, self._routed, tags),
                         parsed_globals,
                     )
                 return self._backstop_reached(alias, deployment)

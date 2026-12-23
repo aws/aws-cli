@@ -24,9 +24,9 @@ from awscli.customizations.amplifygen3.framework import (
     CONFIG_PORT_UNREAD,
     DEFAULT_OUTPUT_DIRECTORY,
     DEV_COMMANDS,
-    EXEC_COMMANDS,
     FRAMEWORK_MAP,
     INSTALL_COMMANDS,
+    INSTALLED_BIN_COMMANDS,
     LEGACY_OUTPUT_DIRECTORIES,
     LOCK_FILES,
     OUTPUT_DIRECTORIES,
@@ -40,7 +40,6 @@ from awscli.customizations.amplifygen3.framework import (
     dev_command,
     dev_command_argv,
     dev_script,
-    exec_command,
     get_build_config,
     get_default_build_config,
     get_fallback_build_config,
@@ -520,7 +519,11 @@ class TestCommandTables(unittest.TestCase):
 
     def test_every_manager_has_an_entry_in_every_table(self):
         managers = {pm for _, pm in LOCK_FILES} | {None}
-        for table in (INSTALL_COMMANDS, BUILD_COMMANDS, EXEC_COMMANDS):
+        for table in (
+            INSTALL_COMMANDS,
+            BUILD_COMMANDS,
+            INSTALLED_BIN_COMMANDS,
+        ):
             self.assertEqual(set(table), managers)
 
     def test_undetected_installs_without_ci(self):
@@ -529,34 +532,25 @@ class TestCommandTables(unittest.TestCase):
         self.assertEqual(INSTALL_COMMANDS[None], 'npm install')
         self.assertEqual(INSTALL_COMMANDS['npm'], 'npm ci')
 
-    def test_yarn_exec_defaults_to_npx_not_dlx(self):
-        # The table holds the Yarn 1 spelling; exec_command() upgrades it to
-        # ``yarn dlx`` only when the lock file says Yarn 2+.
-        self.assertEqual(EXEC_COMMANDS['yarn'], 'npx')
-
 
 class TestResolveBuildCommand(unittest.TestCase):
-    """resolve_build_command runs adapter frameworks through the manager's
-    exec command and everything else through its run command.
+    """resolve_build_command runs adapter frameworks from the app's own
+    install and everything else through its run command.
     """
 
-    def test_nextjs_uses_the_managers_exec_command(self):
-        adapter = '@aws-amplifygen3/adapter-nextjs'
-        self.assertEqual(
-            resolve_build_command('nextjs', 'npm'), f'npx {adapter}'
-        )
-        self.assertEqual(
-            resolve_build_command('nextjs', 'pnpm'), f'pnpm dlx {adapter}'
-        )
-        self.assertEqual(
-            resolve_build_command('nextjs', 'bun'), f'bunx {adapter}'
-        )
-
-    def test_nextjs_falls_back_to_npx_when_undetected(self):
-        self.assertEqual(
-            resolve_build_command('nextjs', None),
-            'npx @aws-amplifygen3/adapter-nextjs',
-        )
+    def test_nextjs_runs_the_adapter_from_the_apps_own_install(self):
+        expected = {
+            'npm': 'npx @aws-amplifygen3/adapter-nextjs',
+            'yarn': 'yarn adapter-nextjs',
+            'pnpm': 'pnpm exec adapter-nextjs',
+            'bun': 'bunx @aws-amplifygen3/adapter-nextjs',
+            None: 'npx @aws-amplifygen3/adapter-nextjs',
+        }
+        for package_manager, command in expected.items():
+            with self.subTest(package_manager=package_manager):
+                self.assertEqual(
+                    resolve_build_command('nextjs', package_manager), command
+                )
 
     def test_other_frameworks_use_the_managers_run_command(self):
         self.assertEqual(resolve_build_command('nuxtjs', 'pnpm'), 'pnpm build')
@@ -573,10 +567,10 @@ class TestResolveBuildCommand(unittest.TestCase):
         self.assertEqual(resolve_build_command(None, 'pnpm'), 'pnpm build')
 
 
-class TestYarnExecCommand(unittest.TestCase):
-    """``yarn dlx`` exists only on Yarn 2+. On Yarn 1 it fails with
-    ``error Command "dlx" not found``, and yarn has no equivalent of its
-    own, so npx is used instead.
+class TestNextjsAdapterUnderYarn(unittest.TestCase):
+    """Yarn 1 and Yarn 2+ both run an installed binary as ``yarn <bin>``, so
+    the Next.js adapter's build command is the same on both; only the
+    install command follows the lock file's Yarn version.
     """
 
     def setUp(self):
@@ -589,38 +583,16 @@ class TestYarnExecCommand(unittest.TestCase):
         with open(os.path.join(self._tmpdir, 'yarn.lock'), 'w') as f:
             f.write(body)
 
-    def test_yarn_classic_uses_npx(self):
-        self._write_yarn_lock('# yarn lockfile v1\n')
-        self.assertEqual(exec_command('yarn', self._tmpdir), 'npx')
-
-    def test_yarn_berry_uses_dlx(self):
-        self._write_yarn_lock('__metadata:\n  version: 8\n')
-        self.assertEqual(exec_command('yarn', self._tmpdir), 'yarn dlx')
-
-    def test_other_managers_are_unaffected_by_the_lock_file(self):
-        self._write_yarn_lock('__metadata:\n  version: 8\n')
-        self.assertEqual(exec_command('npm', self._tmpdir), 'npx')
-        self.assertEqual(exec_command('pnpm', self._tmpdir), 'pnpm dlx')
-        self.assertEqual(exec_command('bun', self._tmpdir), 'bunx')
-        self.assertEqual(exec_command(None, self._tmpdir), 'npx')
-
-    def test_nextjs_adapter_on_yarn_classic_avoids_dlx(self):
-        # A Yarn 1 project must not be handed ``yarn dlx``.
+    def test_nextjs_adapter_on_yarn_classic(self):
         self._write_yarn_lock('# yarn lockfile v1\n')
         result = get_build_config('nextjs', None, self._tmpdir)
-        self.assertEqual(
-            result['build'], 'npx @aws-amplifygen3/adapter-nextjs'
-        )
-        self.assertNotIn('dlx', result['build'])
-        # The install command still uses yarn -- only exec differs.
+        self.assertEqual(result['build'], 'yarn adapter-nextjs')
         self.assertEqual(result['install'], 'yarn install --frozen-lockfile')
 
-    def test_nextjs_adapter_on_yarn_berry_uses_dlx(self):
+    def test_nextjs_adapter_on_yarn_berry(self):
         self._write_yarn_lock('__metadata:\n  version: 8\n')
         result = get_build_config('nextjs', None, self._tmpdir)
-        self.assertEqual(
-            result['build'], 'yarn dlx @aws-amplifygen3/adapter-nextjs'
-        )
+        self.assertEqual(result['build'], 'yarn adapter-nextjs')
         self.assertEqual(result['install'], 'yarn install --immutable')
 
 
@@ -1680,9 +1652,7 @@ class TestBuildConfigsFollowDetectedPackageManager(unittest.TestCase):
         self._write_lock('pnpm-lock.yaml')
         result = get_build_config('nextjs', (16,), self._tmpdir)
         self.assertEqual(result['install'], 'pnpm install --frozen-lockfile')
-        self.assertEqual(
-            result['build'], 'pnpm dlx @aws-amplifygen3/adapter-nextjs'
-        )
+        self.assertEqual(result['build'], 'pnpm exec adapter-nextjs')
         self.assertEqual(result['output_directory'], '.amplify')
 
     def test_get_build_config_nextjs_under_bun(self):
@@ -1725,9 +1695,7 @@ class TestBuildConfigsFollowDetectedPackageManager(unittest.TestCase):
         self._write_lock('pnpm-lock.yaml')
         result = get_build_config('nextjs', None, lockfile_root=self._tmpdir)
         self.assertEqual(result['install'], 'pnpm install --frozen-lockfile')
-        self.assertEqual(
-            result['build'], 'pnpm dlx @aws-amplifygen3/adapter-nextjs'
-        )
+        self.assertEqual(result['build'], 'pnpm exec adapter-nextjs')
 
     def test_does_not_invoke_subprocess(self):
         self._write_lock('pnpm-lock.yaml')
@@ -2347,6 +2315,26 @@ class TestDevServer(unittest.TestCase):
                 self.assertTrue(DevServer(script).knows_port)
         self.assertFalse(DevServer('vite --port $VITE_PORT').knows_port)
 
+    def test_only_the_servers_named_are_recognized(self):
+        for script, recognized in (
+            ('vite', True),
+            ('remix vite:dev', True),
+            ('astro dev', True),
+            ('ng serve', True),
+            ('next dev', True),
+            ('react-scripts start', True),
+            ('nuxi dev', True),
+            # A port they set does not tell how they read a host or https.
+            ('node server.js --port 4200', False),
+            ('PORT=4000 node server.js', False),
+            ('webpack serve --port 8080', False),
+            ('remix dev', False),
+            ('vite > dev.log', False),
+            (None, False),
+        ):
+            with self.subTest(script=script):
+                self.assertIs(DevServer(script).recognized, recognized)
+
 
 class TestDevServerHost(unittest.TestCase):
     """DevServer reads how the dev script's server is told its host: only `next dev`
@@ -2550,6 +2538,150 @@ class TestDevServerHost(unittest.TestCase):
                 self.assertEqual(server.host_args('localhost'), [])
                 self.assertEqual(server.host_env('localhost'), {})
                 self.assertIsNone(server.host)
+
+
+class TestDevServerListenHostAndHttps(unittest.TestCase):
+    """DevServer reads the host the servers that listen on localhost by default are
+    given, and whether the dev script or the environment turns on https."""
+
+    def setUp(self):
+        self._tmpdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self._tmpdir, True)
+
+    def _file(self, name, text):
+        with open(os.path.join(self._tmpdir, name), 'w') as f:
+            f.write(text)
+
+    def test_the_host_a_server_is_given(self):
+        for script, environ, host in (
+            ('vite --host 192.168.1.5', {}, '192.168.1.5'),
+            ('vite --host=10.0.0.2', {}, '10.0.0.2'),
+            ('react-router dev --host 10.0.0.2', {}, '10.0.0.2'),
+            ('astro dev --host 10.0.0.2', {}, '10.0.0.2'),
+            ('ng serve --host 0.0.0.0', {}, '0.0.0.0'),
+            ('nuxt dev --host 10.0.0.2', {'HOST': 'localhost'}, '10.0.0.2'),
+            # A bare --host is every interface.
+            ('vite --host', {}, ''),
+            ('vite --host --open', {}, ''),
+            ('astro dev --host', {}, ''),
+            # Nuxt reads `--host || NUXT_HOST || NITRO_HOST || HOST`.
+            ('nuxt dev', {'HOST': '10.0.0.2'}, '10.0.0.2'),
+            ('nuxi dev', {'NITRO_HOST': '10.0.0.3'}, '10.0.0.3'),
+            (
+                'nuxt dev',
+                {'NUXT_HOST': 'localhost', 'HOST': '10.0.0.2'},
+                'localhost',
+            ),
+            ('HOST=10.0.0.2 nuxt dev', {}, '10.0.0.2'),
+            # An empty --host is no host to `||`, so the variables still apply.
+            ('nuxt dev --host', {'HOST': '10.0.0.2'}, '10.0.0.2'),
+            ('nuxt dev --host', {}, ''),
+            ('NUXT_HOST= nuxt dev', {'NUXT_HOST': '10.0.0.2'}, None),
+            ('nuxt dev', {'HOST': ''}, None),
+        ):
+            with self.subTest(script=script, environ=environ):
+                self.assertEqual(
+                    DevServer(script, environ=environ).listen_host, host
+                )
+
+    def test_no_host_for_a_server_whose_host_is_read_or_unread(self):
+        # Next.js and Create React App: their host is `host`. Vite and Astro read
+        # no HOST, and a server of no known kind is not read.
+        for script, environ in (
+            ('vite', {'HOST': '10.0.0.2'}),
+            ('next dev -H 10.0.0.2', {}),
+            ('react-scripts start', {'HOST': '10.0.0.2'}),
+            ('node server.js --host 10.0.0.2', {}),
+        ):
+            with self.subTest(script=script):
+                self.assertIsNone(
+                    DevServer(script, environ=environ).listen_host
+                )
+
+    def test_https_from_a_flag(self):
+        for script, https in (
+            ('next dev --experimental-https', True),
+            ('ng serve --ssl', True),
+            ('ng serve --ssl=true', True),
+            ('ng serve --ssl=false', False),
+            ('nuxt dev --https', True),
+            ('npx -y nuxi dev --https', True),
+            ('vite', False),
+            ('next dev', False),
+        ):
+            with self.subTest(script=script):
+                self.assertIs(
+                    DevServer(script, environ={}).serves_https, https
+                )
+
+    def test_https_from_create_react_apps_https_variable(self):
+        for script, environ, https in (
+            ('HTTPS=true react-scripts start', {}, True),
+            ('react-scripts start', {'HTTPS': 'true'}, True),
+            ('react-scripts start', {'HTTPS': 'false'}, False),
+            ('HTTPS=false react-scripts start', {'HTTPS': 'true'}, False),
+            # Only Create React App reads HTTPS.
+            ('next dev', {'HTTPS': 'true'}, False),
+        ):
+            with self.subTest(script=script, environ=environ):
+                self.assertIs(
+                    DevServer(script, environ=environ).serves_https, https
+                )
+
+    def test_https_from_create_react_apps_env_files(self):
+        self._file('.env.development', 'HTTPS=true\n')
+        self.assertTrue(
+            DevServer('react-scripts start', self._tmpdir, {}).serves_https
+        )
+        # The environment beats the files, as for HOST.
+        self.assertFalse(
+            DevServer(
+                'react-scripts start', self._tmpdir, {'HTTPS': ''}
+            ).serves_https
+        )
+
+    def test_the_variable_that_gives_nuxt_its_port_over_port(self):
+        for script, environ, name in (
+            ('nuxt dev', {'NUXT_PORT': '4000'}, 'NUXT_PORT'),
+            ('nuxi dev', {'NITRO_PORT': '4000'}, 'NITRO_PORT'),
+            ('NUXT_PORT=4000 nuxt dev', {}, 'NUXT_PORT'),
+            ('NITRO_PORT=4000 PORT=3000 nuxt dev', {}, 'NITRO_PORT'),
+            (
+                'nuxt dev',
+                {'NITRO_PORT': '5000', 'NUXT_PORT': '4000'},
+                'NUXT_PORT',
+            ),
+            # A port flag beats them.
+            ('nuxt dev --port 4000', {'NUXT_PORT': '5000'}, None),
+            ('nuxt dev -p $PORT', {'NITRO_PORT': '5000'}, None),
+            # An empty one is no port to `||`.
+            ('NUXT_PORT= nuxt dev', {'NUXT_PORT': '5000'}, None),
+            ('nuxt dev', {}, None),
+            # Only Nuxt reads them.
+            ('next dev', {'NUXT_PORT': '4000'}, None),
+            ('vite', {'NITRO_PORT': '4000'}, None),
+        ):
+            with self.subTest(script=script, environ=environ):
+                self.assertEqual(
+                    DevServer(script, environ=environ).port_overridden_by,
+                    name,
+                )
+
+    def test_env_unread_past_a_wrapper_that_loads_variables(self):
+        for script, unread in (
+            ('dotenv -e .env.lan -- nuxt dev', True),
+            ('dotenvx run -- nuxi dev', True),
+            ('dotenv -e .env.lan -- react-scripts start', True),
+            ('env -u HOST react-scripts start', True),
+            ('nuxt dev', False),
+            ('react-scripts start', False),
+            ('cross-env HOST=localhost react-scripts start', False),
+            # Servers that read neither their host nor https from variables.
+            ('dotenv -e .env.lan -- vite', False),
+            ('dotenv -e .env.lan -- next dev', False),
+        ):
+            with self.subTest(script=script):
+                self.assertIs(DevServer(script, environ={}).env_unread, unread)
 
 
 class TestHostIsLoopback(unittest.TestCase):

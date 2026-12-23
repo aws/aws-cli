@@ -528,6 +528,32 @@ class TestTransferManagerFactory(unittest.TestCase):
         self.assert_is_crt_manager(transfer_manager)
         self.session.get_credentials.assert_not_called()
         self.assertIsNone(mock_crt_client.call_args[1]['credential_provider'])
+        self.assertIsNone(transfer_manager._crt_credentials_wrapper)
+
+    @mock.patch('s3transfer.crt.S3Client')
+    def test_crt_clients_share_credentials_wrapper_with_manager(
+        self, mock_crt_client
+    ):
+        credentials = Credentials('access_key', 'secret_key', 'token')
+        self.session.get_credentials.return_value = credentials
+        self.runtime_config = self.get_runtime_config(
+            preferred_transfer_client='crt'
+        )
+        transfer_manager = self.factory.create_transfer_manager(
+            self.params, self.runtime_config
+        )
+        transfer_manager.get_crt_client('eu-central-1')
+
+        wrapper = transfer_manager._crt_credentials_wrapper
+        self.assertIs(wrapper.credentials, credentials)
+        self.session.get_credentials.assert_called_once_with()
+        # The clients for both regions get credentials from the wrapper the
+        # transfer manager uses to handle credential failures.
+        for call in mock_crt_client.call_args_list:
+            provider = call.kwargs['credential_provider']
+            provider.get_credentials().result()
+        self.assertEqual(mock_crt_client.call_count, 2)
+        self.assertEqual(wrapper.current_sequence(), 2)
 
     @mock.patch('s3transfer.crt.S3Client')
     def test_invalid_client_config_raises_when_creating_crt_manager(

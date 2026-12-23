@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 local migration`` -- author, apply, and inspect SQL migrations.
 
-``create`` scaffolds an empty timestamped migration file, ``apply`` runs pending
+``create`` scaffolds a timestamped migration file, ``apply`` runs pending
 migrations against the LOCAL stack, and ``list`` shows applied vs. pending
 migrations. Replaying migrations from scratch is ``aws amplifygen3 local reset``.
 """

@@ -475,6 +475,9 @@
     },
     "AppRegistryArn":{
       "type":"string",
+      "deprecated":true,
+      "deprecatedMessage":"Use the application ID or application ARN instead.",
+      "deprecatedSince":"2026-12-09",
       "pattern":"arn:aws:servicecatalog:[a-z0-9:\\/-]+"
     },
     "Application":{
@@ -494,7 +497,10 @@
         },
         "AppRegistryArn":{
           "shape":"AppRegistryArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Application Registry.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Service Catalog AppRegistry application. This member is deprecated. Use Id or Arn instead.</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Use Id or Arn instead.",
+          "deprecatedSince":"2026-12-09"
         },
         "Status":{
           "shape":"ApplicationStatus",
@@ -1239,7 +1245,10 @@
         },
         "AppRegistryArn":{
           "shape":"AppRegistryArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the application registry.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Service Catalog AppRegistry application. This member is deprecated. Use ApplicationId or ApplicationArn instead.</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Use ApplicationId or ApplicationArn instead.",
+          "deprecatedSince":"2026-12-09"
         }
       }
     },
@@ -1909,7 +1918,8 @@
     "OperationProperties":{
       "type":"map",
       "key":{"shape":"String"},
-      "value":{"shape":"String"}
+      "value":{"shape":"String"},
+      "sparse":true
     },
     "OperationStatus":{
       "type":"string",
@@ -2316,7 +2326,7 @@
     },
     "TagKey":{
       "type":"string",
-      "pattern":"(?!aws:)[a-zA-Z+-=._:/]+"
+      "pattern":"[a-zA-Z+-=._:/]+"
     },
     "TagKeyList":{
       "type":"list",

@@ -1253,7 +1253,8 @@
     },
     "AuthToken":{
       "type":"string",
-      "max":2048
+      "max":2048,
+      "sensitive":true
     },
     "AuthenticationType":{
       "type":"string",
@@ -3105,7 +3106,7 @@
           "documentation":"<p>The endpoint for connecting to the session.</p>"
         },
         "AuthToken":{
-          "shape":"String",
+          "shape":"SessionEndpointAuthToken",
           "documentation":"<p>Authentication token for the connection</p>"
         },
         "AuthTokenExpirationTime":{
@@ -5125,6 +5126,10 @@
         "EncryptionConfiguration":{"shape":"EncryptionConfiguration"}
       },
       "documentation":"<p>Contains session configuration information.</p>"
+    },
+    "SessionEndpointAuthToken":{
+      "type":"string",
+      "sensitive":true
     },
     "SessionId":{
       "type":"string",

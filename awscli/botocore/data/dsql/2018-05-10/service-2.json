@@ -28,9 +28,10 @@
         {"shape":"ValidationException"},
         {"shape":"AccessDeniedException"},
         {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p>The CreateCluster API allows you to create both single-Region clusters and multi-Region clusters. With the addition of the <i>multiRegionProperties</i> parameter, you can create a cluster with witness Region support and establish peer relationships with clusters in other Regions during creation.</p> <note> <p>Creating multi-Region clusters requires additional IAM permissions beyond those needed for single-Region clusters, as detailed in the <b>Required permissions</b> section below.</p> </note> <p> <b>Required permissions</b> </p> <dl> <dt>dsql:CreateCluster</dt> <dd> <p>Required to create a cluster.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </dd> <dt>dsql:TagResource</dt> <dd> <p>Permission to add tags to a resource.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </dd> <dt>dsql:PutMultiRegionProperties</dt> <dd> <p>Permission to configure multi-Region properties for a cluster.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </dd> <dt>dsql:AddPeerCluster</dt> <dd> <p>When specifying <code>multiRegionProperties.clusters</code>, permission to add peer clusters.</p> <p>Resources:</p> <ul> <li> <p>Local cluster: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </li> <li> <p>Each peer cluster: exact ARN of each specified peer cluster</p> </li> </ul> </dd> <dt>dsql:PutWitnessRegion</dt> <dd> <p>When specifying <code>multiRegionProperties.witnessRegion</code>, permission to set a witness Region. This permission is checked both in the cluster Region and in the witness Region.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> <p>Condition Keys: <code>dsql:WitnessRegion</code> (matching the specified witness region)</p> </dd> </dl> <important> <ul> <li> <p>The witness Region specified in <code>multiRegionProperties.witnessRegion</code> cannot be the same as the cluster's Region.</p> </li> </ul> </important>"
+      "documentation":"<p>The CreateCluster API allows you to create both single-Region clusters and multi-Region clusters. Use the <i>multiRegionProperties</i> parameter to create a multi-Region cluster. A multi-Region cluster has either two peer Regions and a witness Region, or three peer Regions and no witness Region.</p> <note> <p>Creating multi-Region clusters requires additional IAM permissions beyond those needed for single-Region clusters, as detailed in the <b>Required permissions</b> section below.</p> </note> <p> <b>Required permissions</b> </p> <dl> <dt>dsql:CreateCluster</dt> <dd> <p>Required to create a cluster.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </dd> <dt>dsql:TagResource</dt> <dd> <p>Permission to add tags to a resource.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </dd> <dt>dsql:PutMultiRegionProperties</dt> <dd> <p>Permission to configure multi-Region properties for a cluster.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </dd> <dt>dsql:AddPeerCluster</dt> <dd> <p>When specifying <code>multiRegionProperties.clusters</code>, permission to add peer clusters.</p> <p>Resources:</p> <ul> <li> <p>Local cluster: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </li> <li> <p>Each peer cluster: exact ARN of each specified peer cluster</p> </li> </ul> </dd> <dt>dsql:UpdateClusterRecoveryConfiguration</dt> <dd> <p>With this permission, you can set the cluster's recovery period. You need this permission when you specify <code>recoveryPeriodInDays</code>.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> </dd> <dt>dsql:CreateClusterFromSource</dt> <dd> <p>With this permission, you can create a cluster from a source cluster's data. You need this permission when you specify <code>source</code>.</p> <p>Resources: exact ARN of the source cluster</p> </dd> <dt>dsql:PutWitnessRegion</dt> <dd> <p>When specifying <code>multiRegionProperties.witnessRegion</code>, permission to set a witness Region. This permission is checked both in the cluster Region and in the witness Region.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/*</code> </p> <p>Condition Keys: <code>dsql:WitnessRegion</code> (matching the specified witness region)</p> </dd> </dl> <important> <ul> <li> <p>The witness Region specified in <code>multiRegionProperties.witnessRegion</code> cannot be the same as the cluster's Region.</p> </li> </ul> </important>"
     },
     "CreateStream":{
       "name":"CreateStream",
@@ -50,7 +51,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p>Creates a new change data capture (CDC) stream for a cluster. The stream captures database changes and delivers them to the specified target destination.</p> <p> <b>Required permissions</b> </p> <dl> <dt>dsql:CreateStream</dt> <dd> <p>Permission to create a new stream.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/cluster-id</code> </p> </dd> <dt>iam:PassRole</dt> <dd> <p>Permission to pass the IAM role specified in the target definition to the service.</p> <p>Resources: ARN of the IAM role specified in <code>targetDefinition.kinesis.roleArn</code> </p> </dd> <dt>kms:Decrypt</dt> <dd> <p>Required when the cluster uses a customer managed KMS key (CMK). Permission to decrypt data using the cluster's CMK.</p> <p>Resources: ARN of the KMS key used by the cluster</p> </dd> </dl>"
+      "documentation":"<p>Creates a new change data capture (CDC) stream for an Aurora DSQL cluster. The stream captures database changes and delivers them to the specified target destination.</p> <p> <b>Required permissions</b> </p> <dl> <dt>dsql:CreateStream</dt> <dd> <p>Permission to create a new stream.</p> <p>Resources: <code>arn:aws:dsql:region:account-id:cluster/cluster-id</code> </p> </dd> <dt>iam:PassRole</dt> <dd> <p>Permission to pass the IAM role specified in the target definition to the Aurora DSQL service.</p> <p>Resources: ARN of the IAM role specified in <code>targetDefinition.kinesis.roleArn</code> </p> </dd> <dt>kms:Decrypt</dt> <dd> <p>Required when the cluster uses a customer managed KMS key (CMK). Permission to decrypt data using the cluster's CMK.</p> <p>Resources: ARN of the KMS key used by the cluster</p> </dd> </dl>"
     },
     "DeleteCluster":{
       "name":"DeleteCluster",
@@ -319,7 +320,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p>The <i>UpdateCluster</i> API allows you to modify both single-Region and multi-Region cluster configurations. With the <i>multiRegionProperties</i> parameter, you can add or modify witness Region support and manage peer relationships with clusters in other Regions.</p> <note> <p>Note that updating multi-Region clusters requires additional IAM permissions beyond those needed for standard cluster updates, as detailed in the Permissions section.</p> </note> <p> <b>Required permissions</b> </p> <dl> <dt>dsql:UpdateCluster</dt> <dd> <p>Permission to update a DSQL cluster.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </dd> </dl> <dl> <dt>dsql:PutMultiRegionProperties</dt> <dd> <p>Permission to configure multi-Region properties for a cluster.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </dd> </dl> <dl> <dt>dsql:GetCluster</dt> <dd> <p>Permission to retrieve cluster information.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </dd> <dt>dsql:AddPeerCluster</dt> <dd> <p>Permission to add peer clusters.</p> <p>Resources:</p> <ul> <li> <p>Local cluster: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </li> <li> <p>Each peer cluster: exact ARN of each specified peer cluster</p> </li> </ul> </dd> <dt>dsql:RemovePeerCluster</dt> <dd> <p>Permission to remove peer clusters. When you list peer clusters in <code>multiRegionProperties.clusters</code>, you need this permission for each current peer cluster that your list omits.</p> <p>Resources:</p> <ul> <li> <p>Each removed peer cluster: exact ARN of each removed peer cluster, in its own Region</p> </li> </ul> </dd> </dl> <dl> <dt>dsql:PutWitnessRegion</dt> <dd> <p>Permission to set a witness Region.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> <p>Condition Keys: dsql:WitnessRegion (matching the specified witness Region)</p> <p> <b>This permission is checked both in the cluster Region and in the witness Region.</b> </p> </dd> </dl> <important> <ul> <li> <p>The witness Region specified in <code>multiRegionProperties.witnessRegion</code> cannot be the same as the cluster's Region.</p> </li> <li> <p>When you list peer clusters in <code>multiRegionProperties.clusters</code>, you need <code>dsql:AddPeerCluster</code> for every peer cluster in your request. You need <code>dsql:RemovePeerCluster</code> only for the peer clusters that the update removes.</p> </li> </ul> </important>"
+      "documentation":"<p>The <i>UpdateCluster</i> API allows you to modify both single-Region and multi-Region cluster configurations. Use the <i>multiRegionProperties</i> parameter to set the peer clusters of a multi-Region cluster. For a cluster that has a witness Region, you can also set the witness Region.</p> <note> <p> <i>UpdateCluster</i> accepts <i>multiRegionProperties</i> when a multi-Region cluster is in the <code>PENDING_SETUP</code> state. After peering completes, <i>UpdateCluster</i> rejects any request that includes <i>multiRegionProperties</i>. To use a different witness Region or peer clusters, create a new multi-Region cluster.</p> <p>Note that updating multi-Region clusters requires additional IAM permissions beyond those needed for standard cluster updates, as detailed in the Permissions section.</p> </note> <p> <b>Required permissions</b> </p> <dl> <dt>dsql:UpdateCluster</dt> <dd> <p>Permission to update a DSQL cluster.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </dd> </dl> <dl> <dt>dsql:UpdateClusterRecoveryConfiguration</dt> <dd> <p>With this permission, you can set the cluster's recovery period. You need this permission when you specify <code>recoveryPeriodInDays</code>.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </dd> </dl> <dl> <dt>dsql:PutMultiRegionProperties</dt> <dd> <p>Permission to configure multi-Region properties for a cluster.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </dd> </dl> <dl> <dt>dsql:GetCluster</dt> <dd> <p>Permission to retrieve cluster information.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </dd> <dt>dsql:AddPeerCluster</dt> <dd> <p>Permission to add peer clusters.</p> <p>Resources:</p> <ul> <li> <p>Local cluster: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> </li> <li> <p>Each peer cluster: exact ARN of each specified peer cluster</p> </li> </ul> </dd> <dt>dsql:RemovePeerCluster</dt> <dd> <p>Permission to remove peer clusters. When you list peer clusters in <code>multiRegionProperties.clusters</code>, you need this permission for each current peer cluster that your list omits.</p> <p>Resources:</p> <ul> <li> <p>Each removed peer cluster: exact ARN of each removed peer cluster, in its own Region</p> </li> </ul> </dd> </dl> <dl> <dt>dsql:PutWitnessRegion</dt> <dd> <p>Permission to set a witness Region.</p> <p>Resources: <code>arn:aws:dsql:<i>region</i>:<i>account-id</i>:cluster/<i>cluster-id</i> </code> </p> <p>Condition Keys: dsql:WitnessRegion (matching the specified witness Region)</p> <p> <b>This permission is checked both in the cluster Region and in the witness Region.</b> </p> </dd> </dl> <important> <ul> <li> <p>The witness Region specified in <code>multiRegionProperties.witnessRegion</code> cannot be the same as the cluster's Region.</p> </li> <li> <p>When you list peer clusters in <code>multiRegionProperties.clusters</code>, you need <code>dsql:AddPeerCluster</code> for every peer cluster in your request. You need <code>dsql:RemovePeerCluster</code> only for the peer clusters that the update removes.</p> </li> </ul> </important>"
     }
   },
   "shapes":{
@@ -342,6 +343,10 @@
       "max":1011,
       "min":1,
       "pattern":"arn:.+"
+    },
+    "Boolean":{
+      "type":"boolean",
+      "box":true
     },
     "BypassPolicyLockoutSafetyCheck":{
       "type":"boolean",
@@ -368,15 +373,47 @@
       "type":"timestamp",
       "documentation":"<p>The timestamp when the cluster was created.</p>"
     },
+    "ClusterDeletionTime":{
+      "type":"timestamp",
+      "documentation":"<p>The last point in time that Aurora DSQL keeps data for a deleted cluster. It's close to the time when you deleted the cluster.</p>"
+    },
     "ClusterId":{
       "type":"string",
       "documentation":"<p>The ID of the cluster.</p>",
       "pattern":"[a-z0-9]{26}"
     },
+    "ClusterIdentifier":{
+      "type":"string",
+      "documentation":"<p>A cluster's ID or ARN. You can specify either of the following:</p> <ul> <li> <p>The cluster ID, such as <code>abcdefghijklmnopqrst1234uv</code>.</p> </li> <li> <p>The cluster ARN, such as <code>arn:aws:dsql:us-east-1:111122223333:cluster/abcdefghijklmnopqrst1234uv</code>.</p> </li> </ul>",
+      "max":2048,
+      "min":1
+    },
     "ClusterList":{
       "type":"list",
       "member":{"shape":"ClusterSummary"},
       "documentation":"<p>The list of clusters.</p>"
+    },
+    "ClusterSource":{
+      "type":"structure",
+      "members":{
+        "pointInTime":{
+          "shape":"PointInTimeSource",
+          "documentation":"<p>Creates the cluster from a source cluster's data at a point in time.</p>"
+        }
+      },
+      "documentation":"<p>Specifies where a new cluster's data comes from. To create a cluster from a source cluster's data at a point in time, specify <code>pointInTime</code>. If you don't specify a source, the cluster is created empty.</p>",
+      "union":true
+    },
+    "ClusterSourceDetails":{
+      "type":"structure",
+      "members":{
+        "pointInTime":{
+          "shape":"PointInTimeSourceDetails",
+          "documentation":"<p>The source cluster that the cluster was created from.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about the source that you created a cluster from, including the source cluster's ARN.</p>",
+      "union":true
     },
     "ClusterStatus":{
       "type":"string",
@@ -392,6 +429,33 @@
         "FAILED",
         "PENDING_SETUP",
         "PENDING_DELETE"
+      ]
+    },
+    "ClusterStatusReason":{
+      "type":"structure",
+      "required":["error"],
+      "members":{
+        "error":{
+          "shape":"ClusterStatusReasonCode",
+          "documentation":"<p>The reason code. For what each code means, see <a href=\"https://docs.aws.amazon.com/aurora-dsql/latest/userguide/point-in-time-recovery.html#pitr-restore-failures\">Troubleshooting point-in-time restore failures</a> in the <i>Aurora DSQL User Guide</i>.</p>"
+        }
+      },
+      "documentation":"<p>Contains the reason that a cluster is in its current status. <i>GetCluster</i> returns it when the status is <code>FAILED</code>, for example when a cluster that you create from a source can't be restored.</p>"
+    },
+    "ClusterStatusReasonCode":{
+      "type":"string",
+      "documentation":"<p>The reason that a cluster is in its current status. New codes might be added. The following codes are available:</p> <dl> <dt>SOURCE_CMK_INACCESSIBLE</dt> <dd> <p>Aurora DSQL can't access the AWS Key Management Service (AWS KMS) key that encrypts the source cluster.</p> </dd> <dt>CLUSTER_CMK_INACCESSIBLE</dt> <dd> <p>Aurora DSQL can't access the AWS KMS key that you specified for the new cluster.</p> </dd> <dt>REMOTE_CLUSTER_SOURCE_CMK_INACCESSIBLE</dt> <dd> <p>In a multi-Region cluster, Aurora DSQL can't access the AWS KMS key that encrypts a peer cluster's source cluster.</p> </dd> <dt>REMOTE_CLUSTER_CMK_INACCESSIBLE</dt> <dd> <p>In a multi-Region cluster, Aurora DSQL can't access the AWS KMS key that encrypts a peer cluster.</p> </dd> <dt>SOURCE_TIME_OUT_OF_RANGE</dt> <dd> <p>The point in time is outside the source cluster's recovery window.</p> </dd> <dt>REMOTE_CLUSTER_SOURCE_TIME_OUT_OF_RANGE</dt> <dd> <p>In a multi-Region cluster, the point in time is outside the recovery window of a peer cluster's source cluster.</p> </dd> <dt>REMOTE_SOURCE_CLUSTER_ID_MISMATCH</dt> <dd> <p>In a multi-Region cluster, the peer clusters were created from source clusters that aren't peers of each other.</p> </dd> <dt>REMOTE_SOURCE_TIME_MISMATCH</dt> <dd> <p>In a multi-Region cluster, the peer clusters were created from different points in time.</p> </dd> <dt>REMOTE_SOURCE_PRESENCE_MISMATCH</dt> <dd> <p>In a multi-Region cluster, some peer clusters were created from a source and others weren't.</p> </dd> <dt>INTERNAL_ERROR</dt> <dd> <p>An internal error occurred.</p> </dd> </dl>",
+      "enum":[
+        "SOURCE_CMK_INACCESSIBLE",
+        "CLUSTER_CMK_INACCESSIBLE",
+        "REMOTE_CLUSTER_SOURCE_CMK_INACCESSIBLE",
+        "REMOTE_CLUSTER_CMK_INACCESSIBLE",
+        "SOURCE_TIME_OUT_OF_RANGE",
+        "REMOTE_CLUSTER_SOURCE_TIME_OUT_OF_RANGE",
+        "REMOTE_SOURCE_CLUSTER_ID_MISMATCH",
+        "REMOTE_SOURCE_TIME_MISMATCH",
+        "REMOTE_SOURCE_PRESENCE_MISMATCH",
+        "INTERNAL_ERROR"
       ]
     },
     "ClusterSummary":{
@@ -459,19 +523,39 @@
         },
         "multiRegionProperties":{
           "shape":"MultiRegionProperties",
-          "documentation":"<p>The configuration settings when creating a multi-Region cluster, including the witness region and linked cluster properties.</p>"
+          "documentation":"<p>Specifies the multi-Region cluster configuration for the new cluster, such as the <code>multiRegionEnabled</code> setting, a witness Region, or a set of peer clusters. The members you provide depend on the cluster's topology.</p>"
         },
         "policy":{
           "shape":"PolicyDocument",
           "documentation":"<p>An optional resource-based policy document in JSON format that defines access permissions for the cluster.</p>"
         },
+        "recoveryPeriodInDays":{
+          "shape":"RecoveryPeriodInDays",
+          "documentation":"<p>The number of days that you can recover the cluster to an earlier point in time. To opt the cluster out of point-in-time recovery, specify 0.</p> <p>If you don't specify <code>recoveryPeriodInDays</code> and you create a new cluster, it defaults to 0. If you create a cluster from a source and don't specify it, the new cluster copies the source cluster's recovery period, unless the new cluster is ephemeral.</p> <p>You can't recover an ephemeral cluster to an earlier point in time. If you specify <code>ephemeral</code>, the recovery period is 0, even if you create the cluster from a source cluster that has a recovery period. If you specify <code>ephemeral</code> and a <code>recoveryPeriodInDays</code> greater than 0, the request fails.</p>"
+        },
+        "source":{
+          "shape":"ClusterSource",
+          "documentation":"<p>The data to create the cluster from. To create a cluster from a source cluster's data at a point in time, specify <code>pointInTime</code>. If you omit this parameter, the cluster is created empty.</p> <p>Creating a cluster from a source doesn't change the source cluster. The new cluster is <code>CREATING</code> until its data is restored. While it is, <i>GetCluster</i> returns its progress in <code>creationProgressPercent</code>.</p> <p>To create an ephemeral copy of the source cluster, also specify <code>ephemeral</code> and <code>earlyAccess</code>.</p> <p>To create a multi-Region cluster from a multi-Region source, call <i>CreateCluster</i> in each Region with that Region's source cluster and the same point in time, then peer the new clusters. If the Regions don't agree on the source, the clusters fail when they peer, and <i>GetCluster</i> returns the reason in <code>statusReason</code>.</p>"
+        },
         "metricGroups":{
           "shape":"MetricGroupRequestList",
-          "documentation":"<p>The metric groups to enable for advanced monitoring on the cluster. Advanced monitoring collects detailed, query-level database metrics to help you analyze and resolve performance issues. If you omit this parameter, no metric groups are enabled.</p>"
+          "documentation":"<p>The metric groups to enable for advanced monitoring on the cluster. Advanced monitoring collects detailed database metrics and logs to help you analyze and resolve performance issues. If you omit this parameter, no metric groups are enabled.</p>"
         },
         "bypassPolicyLockoutSafetyCheck":{
           "shape":"BypassPolicyLockoutSafetyCheck",
           "documentation":"<p>An optional field that controls whether to bypass the lockout prevention check. When set to true, this parameter allows you to apply a policy that might lock you out of the cluster. Use with caution.</p>"
+        },
+        "ephemeral":{
+          "shape":"EphemeralDuration",
+          "documentation":"<p>The amount of time that the cluster exists before Aurora DSQL deletes it automatically, as an ISO 8601 duration such as <code>PT12H</code> or <code>P3D</code>. The maximum is 7 days (<code>P7D</code>). If you omit this parameter, the cluster isn't ephemeral.</p> <p>If you specify <code>ephemeral</code>, you must also specify at least one feature in <code>earlyAccess</code>. You can't create an ephemeral multi-Region cluster, and you can't change how long an ephemeral cluster exists after you create it.</p> <p>You can't recover an ephemeral cluster to an earlier point in time. Its recovery period is 0, even if you create it from a source cluster that has a recovery period. If you specify <code>ephemeral</code> and a <code>recoveryPeriodInDays</code> greater than 0, the request fails.</p>"
+        },
+        "earlyAccess":{
+          "shape":"EarlyAccessFeatureList",
+          "documentation":"<p>The early-access features to enable for the cluster. Each feature can appear only once. For example:</p> <dl> <dt>version-upgrades</dt> <dd> <p>Makes the cluster eligible for a major version upgrade. To upgrade the cluster, use the Aurora DSQL console.</p> </dd> <dt>preview-versions</dt> <dd> <p>You can create the cluster on a preview major version. You must specify the preview version in <code>versions</code>.</p> </dd> </dl> <p>Both <code>version-upgrades</code> and <code>preview-versions</code> require an ephemeral cluster, so you must also specify <code>ephemeral</code>:</p> <ul> <li> <p>To create an ephemeral cluster on a preview version, specify <code>ephemeral</code>, <code>preview-versions</code> in <code>earlyAccess</code>, and one preview version in <code>versions</code>.</p> </li> <li> <p>To create an ephemeral cluster from a source, specify <code>ephemeral</code> and <code>version-upgrades</code> in <code>earlyAccess</code>, and omit <code>versions</code>. You can't specify <code>preview-versions</code> together with <code>source</code>.</p> </li> </ul> <p>You can't add or remove early-access features after you create the cluster.</p>"
+        },
+        "versions":{
+          "shape":"VersionList",
+          "documentation":"<p>The major version to create the cluster on. Specify one version. If you omit this parameter, Aurora DSQL chooses the version.</p> <p>To create a cluster on a preview version, such as <code>MVR.2026.1</code>, also specify <code>preview-versions</code> in <code>earlyAccess</code> and a duration in <code>ephemeral</code>.</p> <p>You can't specify <code>versions</code> together with <code>source</code>. A cluster that you create from a source uses the source cluster's version.</p>"
         }
       }
     },
@@ -499,7 +583,7 @@
         },
         "creationTime":{
           "shape":"ClusterCreationTime",
-          "documentation":"<p>The time of when created the cluster.</p>"
+          "documentation":"<p>The time when Aurora DSQL created the cluster.</p>"
         },
         "multiRegionProperties":{
           "shape":"MultiRegionProperties",
@@ -517,12 +601,43 @@
           "shape":"Endpoint",
           "documentation":"<p>The connection endpoint for the created cluster.</p>"
         },
+        "recoveryDetails":{
+          "shape":"RecoveryDetails",
+          "documentation":"<p>The point-in-time recovery settings of the created cluster.</p>"
+        },
+        "source":{
+          "shape":"ClusterSourceDetails",
+          "documentation":"<p>The source cluster that you created the cluster from. Absent if you created an empty cluster.</p>"
+        },
         "metricGroups":{
           "shape":"MetricGroupResponseList",
           "documentation":"<p>The metric groups that you enabled for advanced monitoring on the created cluster.</p>"
+        },
+        "versions":{
+          "shape":"VersionEntryResponseList",
+          "documentation":"<p>The major versions of the created cluster, with the action and status of each.</p>"
+        },
+        "ephemeral":{
+          "shape":"EphemeralDetails",
+          "documentation":"<p>When Aurora DSQL deletes the created cluster automatically. Absent if the cluster isn't ephemeral.</p>"
+        },
+        "earlyAccess":{
+          "shape":"EarlyAccessFeatureList",
+          "documentation":"<p>The early-access features that you requested for the created cluster.</p>"
         }
       },
       "documentation":"<p>The output of a created cluster.</p>"
+    },
+    "CreateClusterVersionEntry":{
+      "type":"structure",
+      "required":["version"],
+      "members":{
+        "version":{
+          "shape":"MvrVersion",
+          "documentation":"<p>The major version, such as <code>MVR.2026.1</code>.</p>"
+        }
+      },
+      "documentation":"<p>A major version to create a cluster on.</p>"
     },
     "CreateStreamInput":{
       "type":"structure",
@@ -592,7 +707,7 @@
         },
         "creationTime":{
           "shape":"StreamCreationTime",
-          "documentation":"<p>The time when created the stream.</p>"
+          "documentation":"<p>The time when Aurora DSQL created the stream.</p>"
         },
         "ordering":{
           "shape":"StreamOrdering",
@@ -604,6 +719,13 @@
         }
       },
       "documentation":"<p>The output of a created stream.</p>"
+    },
+    "CreationProgressPercent":{
+      "type":"integer",
+      "documentation":"<p>The percentage of a cluster's data restored so far when you create the cluster from a source.</p>",
+      "box":true,
+      "max":100,
+      "min":0
     },
     "DeleteClusterInput":{
       "type":"structure",
@@ -751,6 +873,18 @@
       "documentation":"<p>Indicates whether deletion protection is enabled for a cluster.</p>",
       "box":true
     },
+    "EarlyAccessFeature":{
+      "type":"string",
+      "documentation":"<p>The name of an early-access feature, such as <code>version-upgrades</code>.</p>",
+      "pattern":"[a-z0-9][a-z0-9-]{0,63}"
+    },
+    "EarlyAccessFeatureList":{
+      "type":"list",
+      "member":{"shape":"EarlyAccessFeature"},
+      "documentation":"<p>A list of early-access features. Each feature can appear only once.</p>",
+      "max":32,
+      "min":0
+    },
     "EncryptionDetails":{
       "type":"structure",
       "required":[
@@ -793,6 +927,24 @@
       "type":"string",
       "pattern":"[a-zA-Z0-9.-]+"
     },
+    "EphemeralDetails":{
+      "type":"structure",
+      "required":["clusterWillBeDeletedAt"],
+      "members":{
+        "clusterWillBeDeletedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time when Aurora DSQL deletes the cluster automatically.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of an ephemeral cluster. An ephemeral cluster is a cluster that Aurora DSQL deletes automatically after a set time.</p>"
+    },
+    "EphemeralDuration":{
+      "type":"string",
+      "documentation":"<p>The amount of time that an ephemeral cluster exists before Aurora DSQL deletes it automatically, as an ISO 8601 duration such as <code>PT12H</code>, <code>P3D</code>, or <code>P1W</code>. The maximum is 7 days.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"P(?:\\d+W|(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?)"
+    },
     "GetClusterInput":{
       "type":"structure",
       "required":["identifier"],
@@ -802,6 +954,12 @@
           "documentation":"<p>The ID of the cluster to retrieve.</p>",
           "location":"uri",
           "locationName":"identifier"
+        },
+        "includeDeleted":{
+          "shape":"IncludeDeleted",
+          "documentation":"<p>Specifies whether to return a deleted cluster that you can still recover. If <code>true</code>, a deleted cluster is returned with the status <code>DELETED</code> until its <code>recoverableUntil</code> time. If you omit this parameter or specify <code>false</code>, a deleted cluster isn't found.</p>",
+          "location":"querystring",
+          "locationName":"include-deleted"
         }
       }
     },
@@ -835,9 +993,13 @@
           "shape":"DeletionProtectionEnabled",
           "documentation":"<p>Whether deletion protection is enabled in this cluster.</p>"
         },
+        "deletionTime":{
+          "shape":"ClusterDeletionTime",
+          "documentation":"<p>The last point in time that Aurora DSQL keeps data for the cluster. It's close to the time when you deleted the cluster. Present only when the status is <code>DELETING</code> or <code>DELETED</code>.</p>"
+        },
         "multiRegionProperties":{
           "shape":"MultiRegionProperties",
-          "documentation":"<p>Returns the current multi-Region cluster configuration, including witness region and linked cluster information.</p>"
+          "documentation":"<p>The current multi-Region cluster configuration, which includes the peer clusters and, for a cluster that has a witness Region, the witness Region.</p>"
         },
         "tags":{"shape":"TagMap"},
         "encryptionDetails":{
@@ -848,9 +1010,37 @@
           "shape":"Endpoint",
           "documentation":"<p>The connection endpoint for the cluster.</p>"
         },
+        "recoveryDetails":{
+          "shape":"RecoveryDetails",
+          "documentation":"<p>The point-in-time recovery settings and recovery window of the cluster.</p>"
+        },
+        "source":{
+          "shape":"ClusterSourceDetails",
+          "documentation":"<p>The source cluster that you created the cluster from. Absent if you created an empty cluster.</p>"
+        },
+        "creationProgressPercent":{
+          "shape":"CreationProgressPercent",
+          "documentation":"<p>The percentage of the cluster's data restored so far when you create the cluster from a source. Present only while a cluster that you create from a source is <code>CREATING</code>.</p>"
+        },
+        "statusReason":{
+          "shape":"ClusterStatusReason",
+          "documentation":"<p>The reason that the cluster is in its current status. Present only when the status is <code>FAILED</code>.</p>"
+        },
         "metricGroups":{
           "shape":"MetricGroupResponseList",
           "documentation":"<p>The metric groups that you enabled for advanced monitoring on the cluster. If you haven't enabled any metric groups, the list is empty.</p>"
+        },
+        "versions":{
+          "shape":"VersionEntryResponseList",
+          "documentation":"<p>The major versions of the cluster. Each entry shows the version, the most recent action for it, and the status of that action.</p>"
+        },
+        "ephemeral":{
+          "shape":"EphemeralDetails",
+          "documentation":"<p>When Aurora DSQL deletes the cluster automatically. Present only on ephemeral clusters.</p>"
+        },
+        "earlyAccess":{
+          "shape":"EarlyAccessFeatureList",
+          "documentation":"<p>The early-access features that are in effect on the cluster.</p>"
         }
       },
       "documentation":"<p>The output of a cluster.</p>"
@@ -986,6 +1176,11 @@
         }
       }
     },
+    "IncludeDeleted":{
+      "type":"boolean",
+      "documentation":"<p>Specifies whether to include deleted clusters that you can still recover.</p>",
+      "box":true
+    },
     "Integer":{
       "type":"integer",
       "box":true
@@ -1054,6 +1249,12 @@
           "documentation":"<p>If your initial ListClusters operation returns a nextToken, you can include the returned nextToken in following ListClusters operations, which returns results in the next page.</p>",
           "location":"querystring",
           "locationName":"next-token"
+        },
+        "includeDeleted":{
+          "shape":"IncludeDeleted",
+          "documentation":"<p>Specifies whether to include deleted clusters that you can still recover. If <code>true</code>, the list includes deleted clusters whose <code>recoverableUntil</code> time hasn't passed. If you omit this parameter or specify <code>false</code>, deleted clusters aren't listed.</p>",
+          "location":"querystring",
+          "locationName":"include-deleted"
         }
       }
     },
@@ -1139,7 +1340,7 @@
     },
     "MetricGroup":{
       "type":"string",
-      "documentation":"<p>The name of an advanced monitoring metric group. Advanced monitoring collects detailed, query-level database metrics to help you analyze and resolve performance issues. You choose which metric groups to collect for each cluster.</p> <p>The following metric groups are available:</p> <dl> <dt>STATEMENT_STATISTICS</dt> <dd> <p>Shows which SQL statements run most often or take the most time. Collects execution count, execution time, and rows for each statement.</p> </dd> </dl>",
+      "documentation":"<p>The name of an advanced monitoring metric group. Advanced monitoring collects detailed database metrics and logs to help you analyze and resolve performance issues. You choose which metric groups to collect for each cluster.</p> <p>The following metric groups are available:</p> <dl> <dt>STATEMENT_STATISTICS</dt> <dd> <p>Shows which SQL statements run most often or take the most time. Collects execution count, execution time, and rows for each statement.</p> </dd> </dl>",
       "enum":["STATEMENT_STATISTICS"]
     },
     "MetricGroupRequest":{
@@ -1183,18 +1384,73 @@
       "members":{
         "witnessRegion":{
           "shape":"Region",
-          "documentation":"<p>The Region that serves as the witness region for a multi-Region cluster. The witness Region helps maintain cluster consistency and quorum.</p>"
+          "documentation":"<p>The Amazon Web Services Region that serves as the witness region for a multi-Region cluster. The witness Region helps maintain cluster consistency and quorum.</p> <p>This property applies only to a multi-Region cluster that has two peer Regions and a witness Region. A multi-Region cluster that has three peer Regions has no witness Region and doesn't include this property.</p>"
         },
         "clusters":{
           "shape":"ClusterArnList",
-          "documentation":"<p>The set of peered clusters that form the multi-Region cluster configuration. Each peered cluster represents a database instance in a different Region.</p>"
+          "documentation":"<p>The Amazon Resource Names (ARNs) of the clusters in the multi-Region cluster, one cluster per Amazon Web Services Region. In a request, specify the ARNs of the peer clusters. <i>GetCluster</i> returns the ARNs of all the clusters in the multi-Region cluster, including the cluster that you requested.</p>"
+        },
+        "multiRegionEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to create the cluster as part of a multi-Region cluster. To create a multi-Region cluster that has three peer Regions and no witness Region, set this property to <code>true</code> and omit <code>witnessRegion</code>. The cluster stays in the <code>PENDING_SETUP</code> state until you peer it with the other clusters by using <i>UpdateCluster</i>. For the steps, see <a href=\"https://docs.aws.amazon.com/aurora-dsql/latest/userguide/multi-region-aws-cli.html#creating-three-region-clusters\">Create a three-Region cluster</a> in the <i>Aurora DSQL User Guide</i>.</p> <p>Specify this property only in requests. <i>GetCluster</i> doesn't return <code>multiRegionEnabled</code>.</p> <p>Aurora DSQL rejects the request in the following cases:</p> <ul> <li> <p>You provide <code>multiRegionProperties</code> without <code>multiRegionEnabled</code>, a <code>witnessRegion</code>, or <code>clusters</code>. To create a single-Region cluster, omit <code>multiRegionProperties</code>.</p> </li> <li> <p>In <i>CreateCluster</i>, you set <code>multiRegionEnabled</code> to <code>false</code> and also provide a <code>witnessRegion</code> or a non-empty <code>clusters</code> list.</p> </li> <li> <p>In <i>UpdateCluster</i>, you set <code>multiRegionEnabled</code> to <code>false</code>.</p> </li> </ul> <p>Removing <code>multiRegionProperties</code> doesn't change a multi-Region cluster into a single-Region cluster.</p>"
         }
       },
-      "documentation":"<p>Defines the structure for multi-Region cluster configurations, containing the witness region and linked cluster settings.</p>"
+      "documentation":"<p>Defines the structure for multi-Region cluster configurations, including the peer clusters and, for a cluster that has a witness Region, the witness Region.</p>"
+    },
+    "MvrVersion":{
+      "type":"string",
+      "documentation":"<p>A major version of Aurora DSQL, in the format <code>MVR.YYYY.N</code>, such as <code>MVR.2026.1</code>.</p>",
+      "max":11,
+      "min":10,
+      "pattern":"MVR\\.[0-9]{4}\\.[1-9][0-9]?"
     },
     "NextToken":{
       "type":"string",
       "documentation":"<p>Token used to retrieve next page.</p>"
+    },
+    "PointInTimeSource":{
+      "type":"structure",
+      "required":[
+        "sourceClusterIdentifier",
+        "target"
+      ],
+      "members":{
+        "sourceClusterIdentifier":{
+          "shape":"ClusterIdentifier",
+          "documentation":"<p>The source cluster's ID or ARN. You can specify the source cluster as either of the following:</p> <ul> <li> <p>The source cluster ID.</p> </li> <li> <p>The source cluster ARN.</p> </li> </ul> <p>The source cluster must be in the same partition, Amazon Web Services Region, and account as the new cluster. You can specify a deleted cluster until its <code>recoverableUntil</code> time.</p>"
+        },
+        "target":{
+          "shape":"PointInTimeTarget",
+          "documentation":"<p>The point in the source cluster's history to create the cluster from.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the source cluster and the point in its history to create a new cluster from. The point in time must be within the source cluster's recovery window. Creating a cluster from a source doesn't change the source cluster.</p>"
+    },
+    "PointInTimeSourceDetails":{
+      "type":"structure",
+      "required":["sourceClusterArn"],
+      "members":{
+        "sourceClusterArn":{
+          "shape":"ClusterArn",
+          "documentation":"<p>The ARN of the source cluster.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about the source cluster that you created a cluster from.</p>"
+    },
+    "PointInTimeTarget":{
+      "type":"structure",
+      "members":{
+        "timestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The point in time, to millisecond precision.</p>"
+        },
+        "timespec":{
+          "shape":"Timespec",
+          "documentation":"<p>The point in time, to nanosecond precision.</p>"
+        }
+      },
+      "documentation":"<p>Specifies a point in a source cluster's history, either as a timestamp to millisecond precision or as a <code>Timespec</code> to nanosecond precision. Specify exactly one.</p>",
+      "union":true
     },
     "PolicyDocument":{
       "type":"string",
@@ -1243,9 +1499,35 @@
         }
       }
     },
+    "RecoveryDetails":{
+      "type":"structure",
+      "required":["recoveryPeriodInDays"],
+      "members":{
+        "earliestRecoverableTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The earliest point in time that you can recover the cluster to. Absent when <code>recoveryPeriodInDays</code> is 0, and absent until the cluster first becomes <code>ACTIVE</code>.</p>"
+        },
+        "recoveryPeriodInDays":{
+          "shape":"RecoveryPeriodInDays",
+          "documentation":"<p>The number of days that you can recover the cluster to an earlier point in time. A value of 0 means that the cluster is opted out of point-in-time recovery.</p>"
+        },
+        "recoverableUntil":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time until which you can restore a deleted cluster: its deletion time plus its recovery period. After this time, Aurora DSQL permanently deletes the cluster. Present only when the status is <code>DELETING</code> or <code>DELETED</code> and the cluster can still be recovered.</p>"
+        }
+      },
+      "documentation":"<p>Contains a cluster's point-in-time recovery settings and recovery window. You can recover a cluster to any point from <code>earliestRecoverableTime</code> to the current time. For a <code>DELETING</code> or <code>DELETED</code> cluster, that range ends at <code>deletionTime</code>. After you delete a cluster, you can recover it until <code>recoverableUntil</code>.</p>"
+    },
+    "RecoveryPeriodInDays":{
+      "type":"integer",
+      "documentation":"<p>How far back, in days, you can recover a cluster to an earlier point in time. A value of 0 opts the cluster out of point-in-time recovery.</p>",
+      "box":true,
+      "max":35,
+      "min":0
+    },
     "Region":{
       "type":"string",
-      "documentation":"<p> Region name.</p>",
+      "documentation":"<p>Amazon Web Services Region name.</p>",
       "max":50,
       "min":0
     },
@@ -1523,6 +1805,33 @@
       "exception":true,
       "retryable":{"throttling":true}
     },
+    "Timespec":{
+      "type":"structure",
+      "required":["seconds"],
+      "members":{
+        "seconds":{
+          "shape":"TimespecSecondsLong",
+          "documentation":"<p>The number of whole seconds since the Unix epoch (1970-01-01T00:00:00Z). The maximum value is 9999-12-31T23:59:59Z.</p>"
+        },
+        "nanoseconds":{
+          "shape":"TimespecNanosecondsInteger",
+          "documentation":"<p>The number of nanoseconds after <code>seconds</code>. The default is 0.</p>"
+        }
+      },
+      "documentation":"<p>Specifies a point in time to nanosecond precision, as a number of whole seconds since the Unix epoch (1970-01-01T00:00:00Z) plus a number of nanoseconds within that second. Use it when you need finer precision than a timestamp.</p>"
+    },
+    "TimespecNanosecondsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":999999999,
+      "min":0
+    },
+    "TimespecSecondsLong":{
+      "type":"long",
+      "box":true,
+      "max":253402300799,
+      "min":0
+    },
     "Timestamp":{"type":"timestamp"},
     "UntagResourceInput":{
       "type":"structure",
@@ -1571,6 +1880,10 @@
         "multiRegionProperties":{
           "shape":"MultiRegionProperties",
           "documentation":"<p>The new multi-Region cluster configuration settings to be applied during an update operation.</p>"
+        },
+        "recoveryPeriodInDays":{
+          "shape":"RecoveryPeriodInDays",
+          "documentation":"<p>The number of days that you can recover the cluster to an earlier point in time. To opt the cluster out of point-in-time recovery, specify 0. If you omit this parameter, the recovery period doesn't change.</p> <p>You can't specify a value greater than 0 for an ephemeral cluster.</p>"
         },
         "metricGroups":{
           "shape":"MetricGroupRequestList",
@@ -1663,7 +1976,70 @@
         "deletionProtectionEnabled",
         "other"
       ]
+    },
+    "VersionAction":{
+      "type":"string",
+      "documentation":"<p>The action for a major version of a cluster. The following actions are available:</p> <dl> <dt>DEFAULT</dt> <dd> <p>The version accepts connections and is the default for new connections.</p> </dd> <dt>ALLOW</dt> <dd> <p>The version accepts connections that request it, but isn't the default.</p> </dd> <dt>DRAIN</dt> <dd> <p>The version stops accepting new connections and ends existing connections.</p> </dd> <dt>CANCEL</dt> <dd> <p>Aurora DSQL removes the version because the upgrade to it was canceled.</p> </dd> <dt>DECOMMISSION</dt> <dd> <p>Aurora DSQL retires the version permanently.</p> </dd> </dl>",
+      "enum":[
+        "DEFAULT",
+        "ALLOW",
+        "DRAIN",
+        "CANCEL",
+        "DECOMMISSION"
+      ]
+    },
+    "VersionEntryResponse":{
+      "type":"structure",
+      "required":[
+        "version",
+        "action",
+        "status"
+      ],
+      "members":{
+        "version":{
+          "shape":"MvrVersion",
+          "documentation":"<p>The major version, such as <code>MVR.2026.1</code>.</p>"
+        },
+        "action":{
+          "shape":"VersionAction",
+          "documentation":"<p>The most recent action for the version. The following actions are available:</p> <dl> <dt>DEFAULT</dt> <dd> <p>The version accepts connections and is the default for new connections.</p> </dd> <dt>ALLOW</dt> <dd> <p>The version accepts connections that request it, but isn't the default.</p> </dd> <dt>DRAIN</dt> <dd> <p>The version stops accepting new connections and ends existing connections.</p> </dd> <dt>CANCEL</dt> <dd> <p>Aurora DSQL removes the version because the upgrade to it was canceled.</p> </dd> <dt>DECOMMISSION</dt> <dd> <p>Aurora DSQL retires the version permanently.</p> </dd> </dl>"
+        },
+        "status":{
+          "shape":"VersionStatus",
+          "documentation":"<p>The status of the action. The following statuses are available:</p> <dl> <dt>IN_PROGRESS</dt> <dd> <p>The action is in progress.</p> </dd> <dt>PENDING_MULTI_REGION_SYNC</dt> <dd> <p>In a multi-Region cluster, the action is waiting for the peer clusters.</p> </dd> <dt>COMPLETE</dt> <dd> <p>The action is complete.</p> </dd> <dt>FAILED</dt> <dd> <p>The action failed.</p> </dd> </dl>"
+        },
+        "statusReason":{
+          "shape":"VersionEntryResponseStatusReasonString",
+          "documentation":"<p>More information about the status, such as why the action failed.</p>"
+        }
+      },
+      "documentation":"<p>A major version of a cluster, with the most recent action for that version and the status of the action.</p>"
+    },
+    "VersionEntryResponseList":{
+      "type":"list",
+      "member":{"shape":"VersionEntryResponse"},
+      "documentation":"<p>A list of the major versions of a cluster.</p>"
+    },
+    "VersionEntryResponseStatusReasonString":{
+      "type":"string",
+      "max":1024,
+      "min":0
+    },
+    "VersionList":{
+      "type":"list",
+      "member":{"shape":"CreateClusterVersionEntry"},
+      "documentation":"<p>A list of major versions to create a cluster on. Specify one version.</p>"
+    },
+    "VersionStatus":{
+      "type":"string",
+      "documentation":"<p>The status of the most recent action for a major version of a cluster. The following statuses are available:</p> <dl> <dt>IN_PROGRESS</dt> <dd> <p>The action is in progress.</p> </dd> <dt>PENDING_MULTI_REGION_SYNC</dt> <dd> <p>In a multi-Region cluster, the action is waiting for the peer clusters.</p> </dd> <dt>COMPLETE</dt> <dd> <p>The action is complete.</p> </dd> <dt>FAILED</dt> <dd> <p>The action failed.</p> </dd> </dl>",
+      "enum":[
+        "IN_PROGRESS",
+        "PENDING_MULTI_REGION_SYNC",
+        "COMPLETE",
+        "FAILED"
+      ]
     }
   },
-  "documentation":"<p>This is an interface reference for Amazon Aurora DSQL. It contains documentation for one of the programming or command line interfaces you can use to manage Amazon Aurora DSQL.</p> <p>Amazon Aurora DSQL is a serverless, distributed SQL database suitable for workloads of any size. is available in both single-Region and multi-Region configurations, so your clusters and databases are always available even if an Availability Zone or an Amazon Web Services Region are unavailable. lets you focus on using your data to acquire new insights for your business and customers.</p>"
+  "documentation":"<p>This is an interface reference for Amazon Aurora DSQL. It contains documentation for one of the programming or command line interfaces you can use to manage Amazon Aurora DSQL.</p> <p>Amazon Aurora DSQL is a serverless, distributed SQL database suitable for workloads of any size. Aurora DSQL is available in both single-Region and multi-Region configurations, so your clusters and databases are always available even if an Availability Zone or an Amazon Web Services Region are unavailable. Aurora DSQL lets you focus on using your data to acquire new insights for your business and customers.</p> <p>To investigate cluster cost and performance, such as database load, top SQL statements, and wait events, use Amazon CloudWatch Database Insights. For more information, see <a href=\"https://docs.aws.amazon.com/aurora-dsql/latest/userguide/dsql-db-insights.html\">Monitoring Aurora DSQL clusters with Aurora DSQL Database Insights</a> in the <i>Aurora DSQL User Guide</i>.</p>"
 }

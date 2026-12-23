@@ -204,6 +204,27 @@
       "documentation":"<p>Deletes a WhatsApp message template.</p>",
       "idempotent":true
     },
+    "DeleteWhatsAppUsername":{
+      "name":"DeleteWhatsAppUsername",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/v1/whatsapp/username",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteWhatsAppUsernameInput"},
+      "output":{"shape":"DeleteWhatsAppUsernameOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParametersException"},
+        {"shape":"ThrottledRequestException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"DependencyException"}
+      ],
+      "documentation":"<p>Deletes the business username of a WhatsApp business phone number. Other businesses can then claim the username.</p> <p>If your Amazon Web Services account hasn't accepted the WhatsApp username agreement, this operation returns <code>AccessDeniedException</code>. Accept the agreement, and then retry the request.</p>",
+      "idempotent":true
+    },
     "DeprecateWhatsAppFlow":{
       "name":"DeprecateWhatsAppFlow",
       "http":{
@@ -544,6 +565,27 @@
       "documentation":"<p>Lists templates available in Meta's template library for WhatsApp messaging.</p>",
       "readonly":true
     },
+    "ListWhatsAppUsernameSuggestions":{
+      "name":"ListWhatsAppUsernameSuggestions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/whatsapp/username/suggestions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListWhatsAppUsernameSuggestionsInput"},
+      "output":{"shape":"ListWhatsAppUsernameSuggestionsOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParametersException"},
+        {"shape":"ThrottledRequestException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"DependencyException"}
+      ],
+      "documentation":"<p>Lists the usernames that Meta has reserved for the business portfolio of a WhatsApp business phone number. A reserved username is more likely to be approved. To adopt one, call <code>UpdateWhatsAppUsername</code>. If a Facebook Page or Instagram account already uses a suggested username, you must link your phone number to that account first.</p> <p>If your Amazon Web Services account hasn't accepted the WhatsApp username agreement, this operation returns <code>AccessDeniedException</code>. Accept the agreement, and then retry the request.</p>",
+      "readonly":true
+    },
     "PostWhatsAppMessageMedia":{
       "name":"PostWhatsAppMessageMedia",
       "http":{
@@ -810,6 +852,26 @@
         {"shape":"DependencyException"}
       ],
       "documentation":"<p>Updates an existing WhatsApp message template.</p>"
+    },
+    "UpdateWhatsAppUsername":{
+      "name":"UpdateWhatsAppUsername",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/whatsapp/username",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateWhatsAppUsernameInput"},
+      "output":{"shape":"UpdateWhatsAppUsernameOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InvalidParametersException"},
+        {"shape":"ThrottledRequestException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"DependencyException"}
+      ],
+      "documentation":"<p>Adopts or changes the business username of a WhatsApp business phone number. A phone number can have only one username, and usernames are unique across WhatsApp.</p> <p>If your Amazon Web Services account hasn't accepted the WhatsApp username agreement, this operation returns <code>AccessDeniedException</code>. Accept the agreement, and then retry the request.</p>"
     }
   },
   "shapes":{
@@ -1182,6 +1244,22 @@
       }
     },
     "DeleteWhatsAppMessageTemplateOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeleteWhatsAppUsernameInput":{
+      "type":"structure",
+      "required":["originationPhoneNumberId"],
+      "members":{
+        "originationPhoneNumberId":{
+          "shape":"WhatsAppPhoneNumberId",
+          "documentation":"<p>The unique identifier of the phone number whose username to delete. The phone number identifiers are formatted as <code>phone-number-id-01234567890123456789012345678901</code>. Use <code>GetLinkedWhatsAppBusinessAccount</code> to find a phone number's ID.</p>",
+          "location":"querystring",
+          "locationName":"originationPhoneNumberId"
+        }
+      }
+    },
+    "DeleteWhatsAppUsernameOutput":{
       "type":"structure",
       "members":{}
     },
@@ -2114,6 +2192,28 @@
         }
       }
     },
+    "ListWhatsAppUsernameSuggestionsInput":{
+      "type":"structure",
+      "required":["originationPhoneNumberId"],
+      "members":{
+        "originationPhoneNumberId":{
+          "shape":"WhatsAppPhoneNumberId",
+          "documentation":"<p>The unique identifier of the phone number to list username suggestions for. The phone number identifiers are formatted as <code>phone-number-id-01234567890123456789012345678901</code>. Use <code>GetLinkedWhatsAppBusinessAccount</code> to find a phone number's ID.</p>",
+          "location":"querystring",
+          "locationName":"originationPhoneNumberId"
+        }
+      }
+    },
+    "ListWhatsAppUsernameSuggestionsOutput":{
+      "type":"structure",
+      "required":["metaUsernameSuggestions"],
+      "members":{
+        "metaUsernameSuggestions":{
+          "shape":"MetaWhatsAppUsernameSuggestionList",
+          "documentation":"<p>The usernames that Meta reserved for the business portfolio. The list is empty when there are none.</p>"
+        }
+      }
+    },
     "Long":{
       "type":"long",
       "box":true
@@ -2644,6 +2744,32 @@
       "type":"string",
       "max":400,
       "min":1
+    },
+    "MetaWhatsAppUsername":{
+      "type":"string",
+      "max":35,
+      "min":3,
+      "pattern":"[a-zA-Z0-9._]+",
+      "sensitive":true
+    },
+    "MetaWhatsAppUsernameStatus":{
+      "type":"string",
+      "max":50,
+      "min":1
+    },
+    "MetaWhatsAppUsernameSuggestionList":{
+      "type":"list",
+      "member":{"shape":"MetaWhatsAppUsernameValue"}
+    },
+    "MetaWhatsAppUsernameTransferAction":{
+      "type":"string",
+      "max":50,
+      "min":1
+    },
+    "MetaWhatsAppUsernameValue":{
+      "type":"string",
+      "max":100,
+      "min":0
     },
     "NextToken":{
       "type":"string",
@@ -3232,6 +3358,36 @@
       "type":"structure",
       "members":{}
     },
+    "UpdateWhatsAppUsernameInput":{
+      "type":"structure",
+      "required":[
+        "originationPhoneNumberId",
+        "username"
+      ],
+      "members":{
+        "originationPhoneNumberId":{
+          "shape":"WhatsAppPhoneNumberId",
+          "documentation":"<p>The unique identifier of the phone number to set the username for. The phone number identifiers are formatted as <code>phone-number-id-01234567890123456789012345678901</code>. Use <code>GetLinkedWhatsAppBusinessAccount</code> to find a phone number's ID.</p>"
+        },
+        "username":{
+          "shape":"MetaWhatsAppUsername",
+          "documentation":"<p>The username to adopt. A username is 3 to 35 characters long and can contain only lowercase letters (a-z), digits (0-9), periods (.), and underscores (_). It must contain at least one letter, can't start or end with a period or contain two consecutive periods, can't start with <code>www</code>, and can't end with a domain suffix such as <code>.com</code>.</p> <p>Usernames are compared without regard to case. Meta can reject a username that meets these rules. If a Facebook Page or Instagram account already uses the username, you must link your phone number to that account first.</p>"
+        },
+        "transferAction":{
+          "shape":"MetaWhatsAppUsernameTransferAction",
+          "documentation":"<p>What to do when another phone number in the same business portfolio already uses the username. Valid values are <code>none</code> and <code>force_transfer</code>. With <code>none</code>, the default, the request fails. With <code>force_transfer</code>, the username moves from the other phone number to this one.</p>"
+        }
+      }
+    },
+    "UpdateWhatsAppUsernameOutput":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"MetaWhatsAppUsernameStatus",
+          "documentation":"<p>The status of the username. Valid values are <code>approved</code>, when WhatsApp users can see the username, and <code>reserved</code>, when the username is held for the phone number but not yet visible.</p>"
+        }
+      }
+    },
     "ValidationErrorList":{
       "type":"list",
       "member":{"shape":"MetaFlowValidationError"}
@@ -3621,6 +3777,14 @@
         "dataLocalizationRegion":{
           "shape":"IsoCountryCode",
           "documentation":"<p>The geographic region where the WhatsApp phone number's data is stored and processed.</p>"
+        },
+        "username":{
+          "shape":"MetaWhatsAppUsernameValue",
+          "documentation":"<p>The business username of the phone number. Omitted when the phone number has no username.</p>"
+        },
+        "usernameStatus":{
+          "shape":"MetaWhatsAppUsernameStatus",
+          "documentation":"<p>The status of the phone number's username: <code>approved</code> or <code>reserved</code>. Omitted when the phone number has no username.</p>"
         }
       },
       "documentation":"<p>The details of your WhatsApp phone number.</p>"

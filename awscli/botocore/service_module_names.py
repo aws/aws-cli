@@ -56,7 +56,6 @@ SERVICE_MODULE_NAMES = {
     'Geo Places': 'LocationServicePlacesV2',
     'Geo Routes': 'LocationServiceRoutesV2',
     'grafana': 'ManagedGrafana',
-    'IAM Toolbox': 'IAMToolboxPreview',
     'identitystore': 'IdentityStore',
     'Inspector Scan': 'inspectorscan',
     'InternetMonitor': 'CloudWatchInternetMonitor',

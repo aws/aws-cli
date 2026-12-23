@@ -18,9 +18,13 @@ request against it. Building those pull requests automatically would run
 untrusted code, so AmplifyGen3 does not: the fork-PR webhook parks as a
 pending event and no deployment is created. This command is the
 maintainer's approval, recording via ``AcceptForkPullRequestDeployment``
-that one specific
-commit may be deployed to one environment; the service then replays the
-pending event, which is what creates the deployment.
+that one specific commit may be deployed to one environment. When the pull
+request's event is already waiting, the service replays it, which is what
+creates the deployment; otherwise the deployment is created when the event
+arrives. Every call replays a waiting event, whether or not the commit was
+already authorized, and the response says only whether the authorization was
+newly recorded (``Outcome``), so this command cannot say whether a build
+started.
 
 Nothing is parked unless the environment has the fork-PR trigger enabled
 (``amplifygen3 env edit --deploy-on-fork-pull-request enable``), which is
@@ -128,7 +132,7 @@ class DeploymentAuthorizeCommand(AmplifyBaseCommand):
         '\n'
         'Authorization covers one commit, so each new push to the pull '
         'request must be authorized again. Authorizing the same commit '
-        'twice is safe and starts nothing new. Fork pull-request '
+        'twice is safe: a waiting event is sent once. Fork pull-request '
         'previews must be turned on for the environment with '
         '``aws amplifygen3 env edit --deploy-on-fork-pull-request '
         'enable``.'
@@ -261,8 +265,9 @@ class DeploymentAuthorizeCommand(AmplifyBaseCommand):
         if outcome == _OUTCOME_AUTHORIZED:
             sys.stdout.write(
                 f"{CHECK_MARK} Authorized commit {short_sha} for "
-                f"deployment to environment '{environment}'. The preview "
-                f'build starts now.\n'
+                f"deployment to environment '{environment}'. If its "
+                'pull-request event was already waiting, the build starts '
+                'now; otherwise it starts when the event arrives.\n'
             )
             sys.stdout.write(
                 '  Note: This covers this commit only. A new push '
@@ -272,8 +277,8 @@ class DeploymentAuthorizeCommand(AmplifyBaseCommand):
         elif outcome == _OUTCOME_ALREADY_AUTHORIZED:
             sys.stdout.write(
                 f'{CHECK_MARK} Commit {short_sha} was already authorized '
-                f"for environment '{environment}'. No new deployment was "
-                f'started.\n'
+                f"for environment '{environment}'. If its pull-request "
+                'event was waiting, it was sent now and the build starts.\n'
             )
             sys.stdout.write(track)
         else:

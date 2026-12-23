@@ -174,7 +174,7 @@
       "errors":[
         {"shape":"ResourceNotFound"}
       ],
-      "documentation":"<p>Replaces specific nodes within a SageMaker HyperPod cluster with new hardware. <code>BatchReplaceClusterNodes</code> terminates the specified instances and provisions new replacement instances with the same configuration but fresh hardware. The Amazon Machine Image (AMI) and instance configuration remain the same.</p> <p>This operation is useful for recovering from hardware failures or persistent issues that cannot be resolved through a reboot.</p> <important> <ul> <li> <p> <b>Data Loss Warning:</b> Replacing nodes destroys all instance volumes, including both root and secondary volumes. All data stored on these volumes will be permanently lost and cannot be recovered.</p> </li> <li> <p>To safeguard your work, back up your data to Amazon S3 or an FSx for Lustre file system before invoking the API on a worker node group. This will help prevent any potential data loss from the instance root volume. For more information about backup, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-hyperpod-operate-cli-command.html#sagemaker-hyperpod-operate-cli-command-update-cluster-software-backup\">Use the backup script provided by SageMaker HyperPod</a>.</p> </li> <li> <p>If you want to invoke this API on an existing cluster, you'll first need to patch the cluster by running the <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateClusterSoftware.html\">UpdateClusterSoftware API</a>. For more information about patching a cluster, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-hyperpod-operate-cli-command.html#sagemaker-hyperpod-operate-cli-command-update-cluster-software\">Update the SageMaker HyperPod platform software of a cluster</a>.</p> </li> <li> <p>You can replace up to 25 nodes in a single request.</p> </li> </ul> </important>"
+      "documentation":"<p>Replaces specific nodes within a SageMaker HyperPod cluster with new instances. <code>BatchReplaceClusterNodes</code> terminates the specified instances and provisions new replacement instances with the same configuration but freshly booted. The Amazon Machine Image (AMI) and instance configuration remain the same.</p> <important> <ul> <li> <p> <b>Data Loss Warning:</b> Replacing nodes destroys all instance volumes, including both root and secondary volumes. All data stored on these volumes will be permanently lost and cannot be recovered.</p> </li> <li> <p>To safeguard your work, back up your data to Amazon S3 or an FSx for Lustre file system before invoking the API on a worker node group. This will help prevent any potential data loss from the instance root volume. For more information about backup, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-hyperpod-operate-cli-command.html#sagemaker-hyperpod-operate-cli-command-update-cluster-software-backup\">Use the backup script provided by SageMaker HyperPod</a>.</p> </li> <li> <p>If you want to invoke this API on an existing cluster, you'll first need to patch the cluster by running the <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateClusterSoftware.html\">UpdateClusterSoftware API</a>. For more information about patching a cluster, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-hyperpod-operate-cli-command.html#sagemaker-hyperpod-operate-cli-command-update-cluster-software\">Update the SageMaker HyperPod platform software of a cluster</a>.</p> </li> <li> <p>You can replace up to 25 nodes in a single request.</p> </li> </ul> </important>"
     },
     "CreateAIBenchmarkJob":{
       "name":"CreateAIBenchmarkJob",
@@ -870,7 +870,7 @@
         {"shape":"ResourceInUse"},
         {"shape":"ResourceLimitExceeded"}
       ],
-      "documentation":"<p>Creates a model monitor configuration.</p> <p>The operation runs synchronously and is idempotent. If you retry the request with the same <code>ClientToken</code>, you get the result of the original request.</p> <note> <p>This operation is in public preview release for Amazon SageMaker AI and is subject to change. This feature is not recommended for production environments.</p> </note>"
+      "documentation":"<p>Creates a model monitor configuration.</p> <p>The operation runs synchronously and is idempotent. If you retry the request with the same <code>ClientToken</code>, you get the result of the original request.</p>"
     },
     "CreateModelPackage":{
       "name":"CreateModelPackage",
@@ -1837,7 +1837,7 @@
         {"shape":"ConflictException"},
         {"shape":"ResourceNotFound"}
       ],
-      "documentation":"<p>Deletes a model monitor configuration. You identify the configuration by its name or Amazon Resource Name (ARN). Deletion is asynchronous: the status of the configuration changes to <code>Deleting</code>, and SageMaker AI removes the configuration when deletion completes. The response is empty.</p> <note> <p>This operation is in public preview release for Amazon SageMaker AI and is subject to change. This feature is not recommended for production environments.</p> </note>",
+      "documentation":"<p>Deletes a model monitor configuration. You identify the configuration by its name or Amazon Resource Name (ARN). Deletion is asynchronous: the status of the configuration changes to <code>Deleting</code>, and SageMaker AI removes the configuration when deletion completes. The response is empty.</p>",
       "idempotent":true
     },
     "DeleteModelPackage":{
@@ -3303,7 +3303,7 @@
       "errors":[
         {"shape":"ResourceNotFound"}
       ],
-      "documentation":"<p>Returns information about a model monitor configuration. You identify the configuration by its name or Amazon Resource Name (ARN).</p> <note> <p>This operation is in public preview release for Amazon SageMaker AI and is subject to change. This feature is not recommended for production environments.</p> </note>",
+      "documentation":"<p>Returns information about a model monitor configuration. You identify the configuration by its name or Amazon Resource Name (ARN).</p>",
       "readonly":true
     },
     "GetModelMonitorExecution":{
@@ -3317,7 +3317,7 @@
       "errors":[
         {"shape":"ResourceNotFound"}
       ],
-      "documentation":"<p>Returns information about one execution of a model monitor configuration. You identify the execution by the name or Amazon Resource Name (ARN) of the configuration and the time that the execution was scheduled to run.</p> <note> <p>This operation is in public preview release for Amazon SageMaker AI and is subject to change. This feature is not recommended for production environments.</p> </note>",
+      "documentation":"<p>Returns information about one execution of a model monitor configuration. You identify the execution by the name or Amazon Resource Name (ARN) of the configuration and the time that the execution was scheduled to run.</p>",
       "readonly":true
     },
     "GetModelPackageGroupPolicy":{
@@ -3988,7 +3988,7 @@
       },
       "input":{"shape":"ListLeaderboardsRequest"},
       "output":{"shape":"ListLeaderboardsResponse"},
-      "documentation":"<p>Lists the leaderboards in the caller's account and Region.</p>"
+      "documentation":"<p>Lists the leaderboards in your account in the current Region.</p>"
     },
     "ListLineageGroups":{
       "name":"ListLineageGroups",
@@ -4091,7 +4091,7 @@
       },
       "input":{"shape":"ListModelMonitorConfigsRequest"},
       "output":{"shape":"ListModelMonitorConfigsResponse"},
-      "documentation":"<p>Lists the model monitor configurations that are attached to a single target, a SageMaker AI endpoint or an Amazon Bedrock model, in your account. SageMaker AI lists the configurations newest first. Results are paginated. To get the next page, use <code>NextToken</code>. A target can have more than one configuration, so the response includes every configuration that is attached to the target that you specify.</p> <note> <p>This operation is in public preview release for Amazon SageMaker AI and is subject to change. This feature is not recommended for production environments.</p> </note>",
+      "documentation":"<p>Lists the model monitor configurations that are attached to a single target, a SageMaker AI endpoint or an Amazon Bedrock model, in your account. SageMaker AI lists the configurations newest first. Results are paginated. To get the next page, use <code>NextToken</code>. A target can have more than one configuration, so the response includes every configuration that is attached to the target that you specify.</p>",
       "readonly":true
     },
     "ListModelMonitorExecutions":{
@@ -4102,7 +4102,7 @@
       },
       "input":{"shape":"ListModelMonitorExecutionsRequest"},
       "output":{"shape":"ListModelMonitorExecutionsResponse"},
-      "documentation":"<p>Lists the executions of a model monitor configuration, newest first. Results are paginated. To get the next page, use <code>NextToken</code>.</p> <note> <p>This operation is in public preview release for Amazon SageMaker AI and is subject to change. This feature is not recommended for production environments.</p> </note>",
+      "documentation":"<p>Lists the executions of a model monitor configuration, newest first. Results are paginated. To get the next page, use <code>NextToken</code>.</p>",
       "readonly":true
     },
     "ListModelPackageGroups":{
@@ -5442,7 +5442,7 @@
         {"shape":"ConflictException"},
         {"shape":"ResourceNotFound"}
       ],
-      "documentation":"<p>Updates a model monitor configuration. Parameters that you don't specify keep their current values. If another request modifies the configuration at the same time, you get a <code>ConflictException</code>.</p> <p>The operation runs synchronously and is idempotent. If you retry the request with the same <code>ClientToken</code>, you get the result of the original request.</p> <note> <p>This operation is in public preview release for Amazon SageMaker AI and is subject to change. This feature is not recommended for production environments.</p> </note>"
+      "documentation":"<p>Updates a model monitor configuration. Parameters that you don't specify keep their current values. If another request modifies the configuration at the same time, you get a <code>ConflictException</code>.</p> <p>The operation runs synchronously and is idempotent. If you retry the request with the same <code>ClientToken</code>, you get the result of the original request.</p>"
     },
     "UpdateModelPackage":{
       "name":"UpdateModelPackage",
@@ -6047,7 +6047,7 @@
       "members":{
         "RecommendationDescription":{
           "shape":"String",
-          "documentation":"<p>A description of the recommendation.</p>"
+          "documentation":"<p>A description of the recommendation. When an <code>AcceleratorLimits</code> cap keeps the deployment from carrying the workload's concurrency, it names the accelerator devices the instance type needs and the cap. Such a deployment carries less than the workload needs. On a job with a numeric performance target, its <code>concurrency</code> target evaluation is <code>NOT_MET</code> and the service doesn't publish it. On a job without one, the service returns and publishes it like the other recommendations. On a job with a numeric performance target that names its instance types, the first recommendation's description also says, for each named instance type with no recommendation, what happened to it. For example, the instance type was benchmarked and its best values were further from the target, no capacity was available, or the model doesn't fit on it.</p>"
         },
         "OptimizationDetails":{
           "shape":"AIRecommendationOptimizationDetailList",
@@ -6067,14 +6067,47 @@
         },
         "ExpectedPerformance":{
           "shape":"ExpectedPerformanceList",
-          "documentation":"<p>The expected performance metrics for this recommendation.</p>"
+          "documentation":"<p>The expected performance metrics for this recommendation, measured on one model copy at the load for each copy in its <code>ClientSideConcurrency</code> entry. Rates are for each copy. The deployment's rates at full capacity are these values times <code>InstanceCount</code> times <code>CopyCountPerInstance</code>, a projection. A deployment of several copies holds the measured latency when it routes requests as <code>DeploymentConfiguration</code> <code>RoutingConfig</code> says.</p>"
         },
         "AdapterDetails":{
           "shape":"AIRecommendationAdapterDetails",
           "documentation":"<p>The LoRA adapter details for this recommendation. This field contains both the model package ARNs and Amazon S3 URIs for each adapter, regardless of which form was originally supplied. This field is absent when the job was created without LoRA adapters.</p>"
+        },
+        "TargetEvaluations":{
+          "shape":"AIRecommendationTargetEvaluationList",
+          "documentation":"<p>How this recommendation did against each numeric target, one entry per constraint, plus, when the <code>AIWorkloadConfig</code> states a <code>concurrency</code>, or a <code>concurrency_min</code> above 1 without a <code>search_recipe</code>, a last <code>concurrency</code> entry for the concurrency the deployment must carry. It meets the targets when the list is non-empty and every <code>Result</code> is <code>MET</code>. Recommendations that meet every target are listed first, so the job met its targets exactly when the first item does. Present only for jobs with numeric performance targets. A job whose recommendations all fall short of the targets still completes, with no <code>FailureReason</code>. When an <code>AcceleratorLimits</code> cap is why a deployment can't carry the workload's concurrency, its <code>RecommendationDescription</code> names the accelerator devices it needs and the cap.</p>"
+        },
+        "EstimatedCost":{
+          "shape":"AIRecommendationEstimatedCost",
+          "documentation":"<p>What the whole deployment costs at the public on-demand price when the job ran. Present only for jobs with numeric performance targets, and only when the Amazon Web Services Price List returned the instance's price: a price from any other source is never reported, so an instance the Price List doesn't price in the job's Region has no <code>EstimatedCost</code>.</p>"
         }
       },
       "documentation":"<p>An optimization recommendation generated by an AI recommendation job.</p>"
+    },
+    "AIRecommendationAcceleratorLimit":{
+      "type":"structure",
+      "required":[
+        "Selector",
+        "MaxAcceleratorDevices"
+      ],
+      "members":{
+        "Selector":{
+          "shape":"AIRecommendationNodeSelector",
+          "documentation":"<p>Which instances the limit applies to.</p>"
+        },
+        "MaxAcceleratorDevices":{
+          "shape":"AIRecommendationGpuCount",
+          "documentation":"<p>The most accelerator devices (GPUs) a recommended deployment on the selected instance type may use in total, across all its instances and model copies. The service chooses how many devices each copy uses within it. At most 8000, the most devices any recommended deployment can use (1000 instances of an 8-device instance type).</p>"
+        }
+      },
+      "documentation":"<p>A limit on the accelerator devices (GPUs) a recommended deployment may use on one instance type.</p>"
+    },
+    "AIRecommendationAcceleratorLimitList":{
+      "type":"list",
+      "member":{"shape":"AIRecommendationAcceleratorLimit"},
+      "documentation":"<p>At most one entry per instance type, so at most 3.</p>",
+      "max":3,
+      "min":1
     },
     "AIRecommendationAdapterDetails":{
       "type":"structure",
@@ -6098,16 +6131,73 @@
       "type":"boolean",
       "box":true
     },
+    "AIRecommendationClusterArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a SageMaker HyperPod cluster.</p>",
+      "max":256,
+      "min":0,
+      "pattern":"arn:aws[a-z\\-]*:sagemaker:[a-z0-9\\-]*:[0-9]{12}:cluster/[a-z0-9]{12}"
+    },
+    "AIRecommendationClusterConfig":{
+      "type":"structure",
+      "required":[
+        "ClusterArn",
+        "Namespace",
+        "ComputeAllowance"
+      ],
+      "members":{
+        "ClusterArn":{
+          "shape":"AIRecommendationClusterArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the HyperPod cluster. The cluster must be in the same Amazon Web Services Region as the job.</p>"
+        },
+        "Namespace":{
+          "shape":"AIRecommendationNamespace",
+          "documentation":"<p>The Kubernetes namespace that candidate deployments are created in. If the cluster uses HyperPod task governance, specify the team's namespace. System namespaces, such as <code>default</code> and any namespace that starts with <code>kube-</code>, aren't allowed.</p>"
+        },
+        "QueueName":{
+          "shape":"AIRecommendationQueueName",
+          "documentation":"<p>The name of the Kueue local queue that candidate deployments are admitted through under HyperPod task governance. If you omit it and the namespace is a team's namespace, SageMaker AI uses that team's local queue. If you omit it and the namespace isn't a team's namespace, the job runs without task governance.</p>"
+        },
+        "PriorityClassName":{
+          "shape":"AIRecommendationPriorityName",
+          "documentation":"<p>The name of the Kueue workload priority class that candidate deployments are admitted at under HyperPod task governance. If the job runs without task governance, SageMaker AI refuses a job that specifies it. The class must exist on the cluster and have a value of 0 or less. Otherwise, SageMaker AI refuses the job. If you omit it, candidates are admitted at priority 0. Kueue can preempt other workloads to admit a candidate, as the team's queue allows.</p>"
+        },
+        "ComputeAllowance":{
+          "shape":"AIRecommendationComputeAllowance",
+          "documentation":"<p>The cluster capacity that the job can use for its benchmarks while it runs. It limits the job within the team's HyperPod compute quota without changing the quota.</p>"
+        }
+      },
+      "documentation":"<p>The SageMaker HyperPod cluster that an AI recommendation job benchmarks candidate deployments on.</p>"
+    },
+    "AIRecommendationComputeAllowance":{
+      "type":"structure",
+      "required":["NodeLimits"],
+      "members":{
+        "NodeLimits":{
+          "shape":"AIRecommendationNodeLimitList",
+          "documentation":"<p>The instance type of the nodes that the job adds to the cluster for its benchmarks, and the maximum number of them it can use at one time. Specify one entry. The limit is a maximum, not a reservation.</p>"
+        }
+      },
+      "documentation":"<p>The cluster capacity that an AI recommendation job can use while it runs.</p>"
+    },
     "AIRecommendationComputeSpec":{
       "type":"structure",
       "members":{
         "InstanceTypes":{
           "shape":"AIRecommendationInstanceTypeList",
-          "documentation":"<p>The list of instance types to consider for recommendations. You can specify up to 3 instance types.</p>"
+          "documentation":"<p>The list of instance types to consider for recommendations. You can specify up to 3 instance types, each at most once.</p>"
         },
         "CapacityReservationConfig":{
           "shape":"AICapacityReservationConfig",
           "documentation":"<p>The capacity reservation configuration.</p>"
+        },
+        "ClusterConfig":{
+          "shape":"AIRecommendationClusterConfig",
+          "documentation":"<p>The SageMaker HyperPod cluster to benchmark candidate deployments on. While the job runs, SageMaker AI creates an instance group in the cluster, adds nodes of the instance type in <code>ComputeAllowance</code> to it, up to <code>MaxNodes</code>, and removes them when the job ends. These nodes are billed as part of your cluster. If <code>OptimizeModel</code> is true, model optimization runs as SageMaker AI optimization jobs in your account, not on the cluster. You can't specify <code>ClusterConfig</code> together with <code>InstanceTypes</code> or <code>CapacityReservationConfig</code>.</p>"
+        },
+        "ResourceLimits":{
+          "shape":"AIRecommendationResourceLimits",
+          "documentation":"<p>Limits on the resources a recommended deployment may use. The service chooses each candidate's layout within them. Available where numeric performance targets are enabled. Absent means no limit. These limits cap the recommended deployment; on a job with <code>ComputeSpec.ClusterConfig</code>, <code>ClusterConfig.ComputeAllowance</code> caps the job's own use of the cluster.</p>"
         }
       },
       "documentation":"<p>The compute resource specification for an AI recommendation job.</p>"
@@ -6118,10 +6208,18 @@
       "members":{
         "Metric":{
           "shape":"AIRecommendationMetric",
-          "documentation":"<p>The performance metric. Valid values are <code>ttft-ms</code> (time to first token in milliseconds), <code>throughput</code>, and <code>cost</code>.</p>"
+          "documentation":"<p>The performance metric. Valid values are <code>ttft-ms</code> (time to first token in milliseconds), <code>throughput</code>, <code>cost</code>, <code>request-latency-ms</code> (end-to-end request latency in milliseconds), <code>requests-per-second</code>, and <code>cost-per-million-tokens</code>. You can use the last three where numeric performance targets are enabled, and you must set a <code>Target</code> on them. There, you can't set a <code>Target</code> on <code>throughput</code> or <code>cost</code>.</p>"
+        },
+        "Stat":{
+          "shape":"AIRecommendationStat",
+          "documentation":"<p>The statistic <code>Target</code> applies to. In a numeric performance target, it may be omitted for <code>ttft-ms</code> and <code>request-latency-ms</code>, where it defaults to <code>p50</code>, and is omitted for every other metric; the valid values are listed on <code>AIRecommendationStat</code>. Elsewhere, including on a job with <code>ComputeSpec.ClusterConfig</code> (a HyperPod cluster) and on a job with <code>AdapterSource</code>, it is required whenever <code>Target</code> is set.</p>"
+        },
+        "Target":{
+          "shape":"AIRecommendationTargetValue",
+          "documentation":"<p>A threshold for <code>Metric</code> at <code>Stat</code>, in the metric's unit. Where numeric performance targets are enabled, on compute that supports them, and there is no <code>AdapterSource</code>, <code>Target</code> must be positive and makes the constraint a numeric performance target: a ceiling or a floor, as each metric's documentation states. A <code>Target</code> on <code>throughput</code> or <code>cost</code> is rejected there; use <code>requests-per-second</code> or <code>cost-per-million-tokens</code>. One numeric target is supported for now. A job with <code>ComputeSpec.ClusterConfig</code> (a HyperPod cluster) doesn't support numeric performance targets yet: there a single constraint on <code>ttft-ms</code>, <code>throughput</code>, or <code>cost</code> keeps its <code>Target</code> unapplied, as before, and any other numeric performance target is rejected. With a <code>concurrency</code> value in the workload config, each configuration is judged at that load, on a deployment sized to carry it: latency per copy at each measured level, rates and cost at the stated load, or at the deployment's full capacity when it carries less. The measured levels are the stated value and the highest levels a copy holds, which are normally above it, so on a deployment with several copies latency can be judged at a higher per-copy load than each copy carries. To have a lower per-copy load measured, also set <code>concurrency_min</code> to it: it is always one of the measured levels. An instance type the service can tell up front can't carry the load within its <code>AcceleratorLimits</code> cap or 1000 instances is left out. A configuration whose measured deployment can't carry the load is never listed as meeting the targets; the closest such configurations are returned as near misses. See <code>AIRecommendation.TargetEvaluations</code>. Without a <code>concurrency</code> value, the service sweeps the concurrency levels and judges each configuration at each level; a <code>concurrency_min</code> above 1 without a <code>search_recipe</code> is then the load each deployment is sized to carry, rates and cost are judged at the deployment's full capacity, and a configuration that can't carry it is a near miss in the same way. Numeric targets can't be combined with <code>AdapterSource</code> (LoRA adapters) yet: such a request with a constraint on another metric is rejected, and a single constraint on <code>ttft-ms</code>, <code>throughput</code>, or <code>cost</code> keeps its <code>Target</code> unapplied, as before. A job with a numeric target can use up to 3 instance types; one whose capacity reservations resolve to more instance types is rejected. Where numeric performance targets aren't enabled, <code>Target</code> is not applied, and only <code>Metric</code> is used, as the direction recommendations are ranked in. A rejection is a 400 at create, except where the service can only decide it when the job starts: when it couldn't confirm at create that numeric performance targets are enabled for the account, when it couldn't read the <code>AIWorkloadConfig</code> at create, when the capacity reservations resolve to more than 3 instance types, and when no instance type is left that can carry the workload's concurrency within its <code>AcceleratorLimits</code> cap or 1000 instances. Then the job fails when it starts, before it uses any capacity; in the last case its <code>FailureReason</code> says why: when 1000 instances fall short, the highest concurrency the candidates can carry, with the advice to lower <code>concurrency</code> and <code>concurrency_min</code> to it; and, for each instance type an <code>AcceleratorLimits</code> cap holds back, the accelerator devices it needs and its <code>MaxAcceleratorDevices</code>.</p>"
         }
       },
-      "documentation":"<p>A performance constraint for an AI recommendation job.</p>"
+      "documentation":"<p>A performance constraint for an AI recommendation job. It sets the metric that the service ranks recommendations by or, for a numeric performance target, the <code>Target</code> that recommendations must meet (at its <code>Stat</code>, for a latency metric). Without a <code>Target</code>, the service ranks recommendations by <code>Metric</code>. With a numeric performance target, the service lists the recommendations that meet it first, cheapest first: by the deployment's price per hour when the AIWorkloadConfig states a <code>concurrency</code>, or a <code>concurrency_min</code> above 1 without a <code>search_recipe</code>, and otherwise by the cost per million output tokens. At an equal price, deployments with fewer accelerator devices per model copy, and then fewer instances, are listed first. When the AIWorkloadConfig states a <code>concurrency</code>, or a <code>concurrency_min</code> above 1 without a <code>search_recipe</code>, each recommended deployment is sized to carry the larger of those stated.</p>"
     },
     "AIRecommendationConstraintList":{
       "type":"list",
@@ -6130,6 +6228,17 @@
     "AIRecommendationCopyCountPerInstance":{
       "type":"integer",
       "box":true
+    },
+    "AIRecommendationCostValue":{
+      "type":"double",
+      "documentation":"<p>A monetary amount in the stated currency.</p>",
+      "box":true,
+      "min":0
+    },
+    "AIRecommendationCurrency":{
+      "type":"string",
+      "documentation":"<p>Currency of a cost figure.</p>",
+      "enum":["USD"]
     },
     "AIRecommendationDeploymentConfiguration":{
       "type":"structure",
@@ -6161,6 +6270,10 @@
         "MinCpuMemoryRequiredInMb":{
           "shape":"AIRecommendationMinCpuMemoryRequiredInMb",
           "documentation":"<p>The minimum host (CPU) memory, in MiB, to reserve for each model copy when deploying the recommendation as an Inference Component. This value maps to the Inference Component's <code>ComputeResourceRequirements$MinMemoryRequiredInMb</code> field.</p>"
+        },
+        "RoutingConfig":{
+          "shape":"AIRecommendationRoutingConfig",
+          "documentation":"<p>How to route requests across the deployment's model copies. On a SageMaker AI endpoint, set it as the production variant's <code>RoutingConfig</code> when you create the endpoint configuration. The service recommends <code>LEAST_OUTSTANDING_REQUESTS</code>. <code>ExpectedPerformance</code> is measured on one model copy, and least-outstanding-requests routing keeps the load on each copy even, so each copy runs at about the load measured. With random routing, SageMaker AI's default, some copies get more requests than others, and a deployment of several copies can have a tail latency many times the measured one. Absent on recommendations from jobs that finished before the service returned it.</p>"
         }
       },
       "documentation":"<p>The deployment configuration for a recommendation.</p>"
@@ -6182,6 +6295,41 @@
     "AIRecommendationDeploymentS3ChannelList":{
       "type":"list",
       "member":{"shape":"AIRecommendationDeploymentS3Channel"}
+    },
+    "AIRecommendationEstimatedCost":{
+      "type":"structure",
+      "required":[
+        "HourlyPrice",
+        "CostPerMillionTokens",
+        "Currency",
+        "PriceSource"
+      ],
+      "members":{
+        "HourlyPrice":{
+          "shape":"AIRecommendationCostValue",
+          "documentation":"<p>The price of the whole deployment per hour: the instance price times <code>InstanceCount</code>.</p>"
+        },
+        "CostPerMillionTokens":{
+          "shape":"AIRecommendationCostValue",
+          "documentation":"<p>The cost of one million output tokens at the deployment's measured output token rate, at the load the recommendation was judged at.</p>"
+        },
+        "Currency":{
+          "shape":"AIRecommendationCurrency",
+          "documentation":"<p> <code>HourlyPrice</code> and <code>CostPerMillionTokens</code> are in this currency.</p>"
+        },
+        "PriceSource":{
+          "shape":"AIRecommendationPriceSource",
+          "documentation":"<p>The Amazon Web Services Price List query that returns the price used.</p>"
+        }
+      },
+      "documentation":"<p>What a recommended deployment costs, and where its price comes from. Prices are the Amazon Web Services Price List's public on-demand prices when the job ran; <code>PriceSource</code> is the Price List query that returns the price. Only a Price List price is reported: when the Price List doesn't return the instance's price, the recommendation has no <code>EstimatedCost</code>. An estimate, not a bill.</p>"
+    },
+    "AIRecommendationGpuCount":{
+      "type":"integer",
+      "documentation":"<p>A number of accelerator devices (GPUs), from 1 to 8000.</p>",
+      "box":true,
+      "max":8000,
+      "min":1
     },
     "AIRecommendationInferenceFramework":{
       "type":"string",
@@ -6339,12 +6487,20 @@
       "type":"list",
       "member":{"shape":"AIRecommendation"}
     },
+    "AIRecommendationMeasuredValue":{
+      "type":"double",
+      "documentation":"<p>A recommendation's value for a metric, in the metric's unit: measured, or computed from measurements.</p>",
+      "box":true
+    },
     "AIRecommendationMetric":{
       "type":"string",
       "enum":[
         "ttft-ms",
         "throughput",
-        "cost"
+        "cost",
+        "request-latency-ms",
+        "requests-per-second",
+        "cost-per-million-tokens"
       ]
     },
     "AIRecommendationMinCpuMemoryRequiredInMb":{
@@ -6369,6 +6525,54 @@
         }
       },
       "documentation":"<p>Details about the model package in a recommendation.</p>"
+    },
+    "AIRecommendationNamespace":{
+      "type":"string",
+      "documentation":"<p>A Kubernetes namespace name. It must be a valid RFC 1123 label.</p>",
+      "max":63,
+      "min":1,
+      "pattern":"[a-z0-9]([-a-z0-9]*[a-z0-9])?"
+    },
+    "AIRecommendationNodeCount":{
+      "type":"integer",
+      "documentation":"<p>A number of HyperPod cluster nodes.</p>",
+      "box":true,
+      "min":1
+    },
+    "AIRecommendationNodeLimit":{
+      "type":"structure",
+      "required":[
+        "Selector",
+        "MaxNodes"
+      ],
+      "members":{
+        "Selector":{
+          "shape":"AIRecommendationNodeSelector",
+          "documentation":"<p>The cluster nodes that the limit applies to.</p>"
+        },
+        "MaxNodes":{
+          "shape":"AIRecommendationNodeCount",
+          "documentation":"<p>The maximum number of nodes that the job can use at one time.</p>"
+        }
+      },
+      "documentation":"<p>A limit on the number of cluster nodes of one instance type that a job can use.</p>"
+    },
+    "AIRecommendationNodeLimitList":{
+      "type":"list",
+      "member":{"shape":"AIRecommendationNodeLimit"},
+      "max":1,
+      "min":1
+    },
+    "AIRecommendationNodeSelector":{
+      "type":"structure",
+      "required":["InstanceType"],
+      "members":{
+        "InstanceType":{
+          "shape":"AIRecommendationInstanceType",
+          "documentation":"<p>The instance type the selection applies to.</p>"
+        }
+      },
+      "documentation":"<p>Selects instances by instance type.</p>"
     },
     "AIRecommendationOptimizationConfigMap":{
       "type":"map",
@@ -6470,10 +6674,194 @@
       "members":{
         "Constraints":{
           "shape":"AIRecommendationConstraintList",
-          "documentation":"<p>An array of performance constraints that define the optimization objectives.</p>"
+          "documentation":"<p>An array with one performance constraint: the metric recommendations are ranked by or, where numeric performance targets are enabled, a <code>Target</code> they must meet. A job with a numeric performance target can use up to 3 instance types, including the instance types from your capacity reservations. With <code>AdapterSource</code>, a <code>Target</code> on <code>ttft-ms</code>, <code>throughput</code>, or <code>cost</code> isn't applied, and a <code>Target</code> on any other metric is rejected.</p>"
         }
       },
       "documentation":"<p>The performance targets for an AI recommendation job.</p>"
+    },
+    "AIRecommendationPriceFilter":{
+      "type":"structure",
+      "required":[
+        "Field",
+        "Value"
+      ],
+      "members":{
+        "Field":{
+          "shape":"AIRecommendationPriceFilterField",
+          "documentation":"<p>The product attribute, for example <code>regionCode</code> or <code>instanceName</code>.</p>"
+        },
+        "Value":{
+          "shape":"AIRecommendationPriceFilterValue",
+          "documentation":"<p>The attribute's value, for example <code>us-west-2</code> or <code>ml.g6e.12xlarge</code>.</p>"
+        }
+      },
+      "documentation":"<p>One Price List filter: products whose attribute <code>Field</code> equals <code>Value</code> (the <code>GetProducts</code> filter type <code>TERM_MATCH</code>).</p>"
+    },
+    "AIRecommendationPriceFilterField":{
+      "type":"string",
+      "documentation":"<p>An Amazon Web Services Price List product attribute name, for example <code>regionCode</code>.</p>",
+      "max":1024,
+      "min":1
+    },
+    "AIRecommendationPriceFilterList":{
+      "type":"list",
+      "member":{"shape":"AIRecommendationPriceFilter"},
+      "documentation":"<p>Each item is one filter of an Amazon Web Services Price List query.</p>",
+      "max":10,
+      "min":1
+    },
+    "AIRecommendationPriceFilterValue":{
+      "type":"string",
+      "documentation":"<p>An Amazon Web Services Price List product attribute value, for example <code>ml.g6e.12xlarge</code>.</p>",
+      "max":1024,
+      "min":1
+    },
+    "AIRecommendationPriceServiceCode":{
+      "type":"string",
+      "documentation":"<p>An Amazon Web Services Price List service code, for example <code>AmazonSageMaker</code>.</p>",
+      "max":1024,
+      "min":1
+    },
+    "AIRecommendationPriceSource":{
+      "type":"structure",
+      "required":[
+        "ServiceCode",
+        "Filters"
+      ],
+      "members":{
+        "ServiceCode":{
+          "shape":"AIRecommendationPriceServiceCode",
+          "documentation":"<p>The Price List service code, for example <code>AmazonSageMaker</code>.</p>"
+        },
+        "Filters":{
+          "shape":"AIRecommendationPriceFilterList",
+          "documentation":"<p>The query's filters. Every filter must match for a product to be returned.</p>"
+        }
+      },
+      "documentation":"<p>Where a price comes from: an Amazon Web Services Price List query, as the <code>ServiceCode</code> and <code>Filters</code> of a Price List <code>GetProducts</code> request. Run that request and it returns one product, whose on-demand price is the instance price used. For a SageMaker AI real-time hosting instance the query is <code>ServiceCode</code> <code>AmazonSageMaker</code> with the filters <code>regionCode</code> (the job's Region), <code>productFamily</code> (<code>ML Instance</code>), component (<code>Hosting</code>) and <code>instanceName</code> (for example <code>ml.g6e.12xlarge</code>). A price from another service or component arrives as other filter values in the same shape.</p>"
+    },
+    "AIRecommendationPriorityName":{
+      "type":"string",
+      "documentation":"<p>The name of a Kueue workload priority class, at most 63 characters.</p>",
+      "max":63,
+      "min":1,
+      "pattern":"[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*"
+    },
+    "AIRecommendationQueueName":{
+      "type":"string",
+      "documentation":"<p>The name of a Kueue local queue, at most 63 characters.</p>",
+      "max":63,
+      "min":1,
+      "pattern":"[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*"
+    },
+    "AIRecommendationResourceLimits":{
+      "type":"structure",
+      "members":{
+        "AcceleratorLimits":{
+          "shape":"AIRecommendationAcceleratorLimitList",
+          "documentation":"<p>The most accelerator devices a recommended deployment may use, per instance type. Each instance type may appear at most once and, when <code>InstanceTypes</code> is set, must be one of them. On a cluster job it must be the instance type <code>ClusterConfig.ComputeAllowance.NodeLimits</code> selects. An instance type with no entry has no limit. Absent means no limit.</p>"
+        }
+      },
+      "documentation":"<p>Limits on the resources a recommended deployment may use. Each is a ceiling, not a reservation.</p>"
+    },
+    "AIRecommendationRoutingConfig":{
+      "type":"structure",
+      "required":["RoutingStrategy"],
+      "members":{
+        "RoutingStrategy":{
+          "shape":"AIRecommendationRoutingStrategy",
+          "documentation":"<p>The routing strategy. The service recommends <code>LEAST_OUTSTANDING_REQUESTS</code>.</p>"
+        }
+      },
+      "documentation":"<p>Request routing for a deployment, as in <code>ProductionVariantRoutingConfig</code>.</p>"
+    },
+    "AIRecommendationRoutingStrategy":{
+      "type":"string",
+      "documentation":"<p>How an endpoint routes requests across its model copies; values from SageMaker AI's <code>RoutingStrategy</code>.</p>",
+      "enum":[
+        "LEAST_OUTSTANDING_REQUESTS",
+        "RANDOM"
+      ]
+    },
+    "AIRecommendationStat":{
+      "type":"string",
+      "documentation":"<p>A statistic over a level's requests. In a numeric performance target, <code>ttft-ms</code> and <code>request-latency-ms</code> take <code>p50</code> or <code>p90</code> (<code>p50</code> when omitted; <code>p99</code> is not supported yet), and the other metrics take no statistic.</p>",
+      "enum":[
+        "average",
+        "p50",
+        "p90",
+        "p95",
+        "p99",
+        "max",
+        "min"
+      ]
+    },
+    "AIRecommendationTargetEvaluation":{
+      "type":"structure",
+      "required":[
+        "Metric",
+        "Target",
+        "Value",
+        "Result"
+      ],
+      "members":{
+        "Metric":{
+          "shape":"AIRecommendationTargetEvaluationMetric",
+          "documentation":"<p>The metric this result is for: a numeric target's, or <code>concurrency</code>.</p>"
+        },
+        "Stat":{
+          "shape":"AIRecommendationStat",
+          "documentation":"<p>Absent for metrics that take no statistic.</p>"
+        },
+        "Target":{
+          "shape":"AIRecommendationTargetValue",
+          "documentation":"<p>The threshold, as requested; for the <code>concurrency</code> entry, the concurrency the workload requires.</p>"
+        },
+        "Value":{
+          "shape":"AIRecommendationMeasuredValue",
+          "documentation":"<p>The measured value, rounded; for the <code>concurrency</code> entry, the concurrency the deployment carries. With a stated concurrency, rates and cost are those at that load, or at the deployment's full capacity when it carries less. <code>Result</code> is judged on the unrounded value.</p>"
+        },
+        "Result":{
+          "shape":"AIRecommendationTargetResult",
+          "documentation":"<p> <code>MET</code> when the measured value is within <code>Target</code>: at or below it for a ceiling, and at or above it for a floor. Otherwise, <code>NOT_MET</code>. The result is judged on the unrounded value, so a <code>Value</code> that equals <code>Target</code> after rounding can be <code>NOT_MET</code>. For the <code>concurrency</code> entry, <code>Target</code> is the larger of the AIWorkloadConfig's <code>concurrency</code> and its <code>concurrency_min</code> floor, of those that apply, <code>Value</code> is the concurrency the deployment carries (<code>InstanceCount</code> times <code>CopyCountPerInstance</code> times the <code>ClientSideConcurrency</code> of each copy), and the result is <code>MET</code> when <code>Value</code> is at least <code>Target</code>. A recommendation meets the targets only when every result is <code>MET</code>.</p>"
+        }
+      },
+      "documentation":"<p>One target's result at a recommendation. Latency targets are judged on one model copy; <code>requests-per-second</code>, <code>cost-per-million-tokens</code> and the <code>concurrency</code> entry on the whole deployment. A deployment of several copies meets a latency target judged on one copy when it routes requests as <code>DeploymentConfiguration.RoutingConfig</code> says.</p>"
+    },
+    "AIRecommendationTargetEvaluationList":{
+      "type":"list",
+      "member":{"shape":"AIRecommendationTargetEvaluation"},
+      "documentation":"<p>One entry per constraint, plus the <code>concurrency</code> entry when the <code>AIWorkloadConfig</code> states a <code>concurrency</code>, or a <code>concurrency_min</code> above 1 without a <code>search_recipe</code>. One numeric target is supported for now, so at most 2.</p>",
+      "max":3,
+      "min":0
+    },
+    "AIRecommendationTargetEvaluationMetric":{
+      "type":"string",
+      "documentation":"<p>The metric a <code>TargetEvaluation</code> reports: a numeric target's metric, or <code>concurrency</code>, which the service adds.</p>",
+      "enum":[
+        "ttft-ms",
+        "throughput",
+        "cost",
+        "request-latency-ms",
+        "requests-per-second",
+        "cost-per-million-tokens",
+        "concurrency"
+      ]
+    },
+    "AIRecommendationTargetResult":{
+      "type":"string",
+      "documentation":"<p>Whether a target is met. An enum rather than a boolean so a later outcome can be added compatibly.</p>",
+      "enum":[
+        "MET",
+        "NOT_MET"
+      ]
+    },
+    "AIRecommendationTargetValue":{
+      "type":"float",
+      "documentation":"<p>A target's threshold, in the metric's unit: the value a performance constraint's metric must meet, or, for the <code>concurrency</code> entry, the concurrency the workload requires.</p>",
+      "box":true,
+      "max":1000000000,
+      "min":0
     },
     "AIResourceIdentifier":{
       "type":"string",
@@ -9711,11 +10099,11 @@
         },
         "NodeIds":{
           "shape":"BatchReplaceClusterNodesRequestNodeIdsList",
-          "documentation":"<p>A list of EC2 instance IDs to replace with new hardware. You can specify between 1 and 25 instance IDs.</p> <important> <p>Replace operations destroy all instance volumes (root and secondary). Ensure you have backed up any important data before proceeding.</p> </important> <note> <ul> <li> <p>Either <code>NodeIds</code> or <code>NodeLogicalIds</code> must be provided (or both), but at least one is required.</p> </li> <li> <p>Each instance ID must follow the pattern <code>i-</code> followed by 17 hexadecimal characters (for example, <code>i-0123456789abcdef0</code>).</p> </li> <li> <p>For SageMaker HyperPod clusters using the Slurm workload manager, you cannot replace instances that are configured as Slurm controller nodes.</p> </li> </ul> </note>"
+          "documentation":"<p>A list of EC2 instance IDs to replace with new instances. You can specify between 1 and 25 instance IDs.</p> <important> <p>Replace operations destroy all instance volumes (root and secondary). Ensure you have backed up any important data before proceeding.</p> </important> <note> <ul> <li> <p>Either <code>NodeIds</code> or <code>NodeLogicalIds</code> must be provided (or both), but at least one is required.</p> </li> <li> <p>Each instance ID must follow the pattern <code>i-</code> followed by 17 hexadecimal characters (for example, <code>i-0123456789abcdef0</code>).</p> </li> <li> <p>For SageMaker HyperPod clusters using the Slurm workload manager, you cannot replace instances that are configured as Slurm controller nodes.</p> </li> </ul> </note>"
         },
         "NodeLogicalIds":{
           "shape":"BatchReplaceClusterNodesRequestNodeLogicalIdsList",
-          "documentation":"<p>A list of logical node IDs to replace with new hardware. You can specify between 1 and 25 logical node IDs.</p> <p>The <code>NodeLogicalId</code> is a unique identifier that persists throughout the node's lifecycle and can be used to track nodes that are still being provisioned and don't yet have an EC2 instance ID assigned.</p> <important> <ul> <li> <p>Replace operations destroy all instance volumes (root and secondary). Ensure you have backed up any important data before proceeding.</p> </li> <li> <p>This parameter is only supported for clusters using <code>Continuous</code> as the <code>NodeProvisioningMode</code>. For clusters using the default provisioning mode, use <code>NodeIds</code> instead.</p> </li> <li> <p>Either <code>NodeIds</code> or <code>NodeLogicalIds</code> must be provided (or both), but at least one is required.</p> </li> </ul> </important>"
+          "documentation":"<p>A list of logical node IDs to replace with new instances. You can specify between 1 and 25 logical node IDs.</p> <p>The <code>NodeLogicalId</code> is a unique identifier that persists throughout the node's lifecycle and can be used to track nodes that are still being provisioned and don't yet have an EC2 instance ID assigned.</p> <important> <ul> <li> <p>Replace operations destroy all instance volumes (root and secondary). Ensure you have backed up any important data before proceeding.</p> </li> <li> <p>This parameter is only supported for clusters using <code>Continuous</code> as the <code>NodeProvisioningMode</code>. For clusters using the default provisioning mode, use <code>NodeIds</code> instead.</p> </li> <li> <p>Either <code>NodeIds</code> or <code>NodeLogicalIds</code> must be provided (or both), but at least one is required.</p> </li> </ul> </important>"
         }
       }
     },
@@ -14458,11 +14846,11 @@
         },
         "PerformanceTarget":{
           "shape":"AIRecommendationPerformanceTarget",
-          "documentation":"<p>The performance targets for the recommendation job. Specify constraints on metrics such as time to first token (<code>ttft-ms</code>), <code>throughput</code>, or <code>cost</code>.</p>"
+          "documentation":"<p>The performance targets for the recommendation job. Specify a constraint on a metric such as time to first token (<code>ttft-ms</code>), <code>throughput</code>, or <code>cost</code>. Where numeric performance targets are enabled, you can also set a <code>Target</code> on the constraint, such as a p90 <code>ttft-ms</code> of at most 300 milliseconds, and the service lists the recommendations that meet it first.</p>"
         },
         "RoleArn":{
           "shape":"RoleArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of an IAM role that enables Amazon SageMaker AI to perform tasks on your behalf.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of an IAM role that enables Amazon SageMaker AI to perform tasks on your behalf. You must use a role in your account.</p>"
         },
         "InferenceSpecification":{
           "shape":"AIRecommendationInferenceSpecification",
@@ -14470,15 +14858,15 @@
         },
         "OptimizeModel":{
           "shape":"AIRecommendationAllowOptimization",
-          "documentation":"<p>Whether to allow model optimization techniques such as quantization, speculative decoding, and kernel tuning. The default is <code>true</code>.</p>"
+          "documentation":"<p>Whether to allow model optimization techniques such as quantization, speculative decoding, and kernel tuning. The default is <code>true</code>. For a numeric performance target on <code>requests-per-second</code>, model optimization can use your dataset to train a speculative-decoding draft model. Before you set <code>OptimizeModel</code> to <code>true</code> with such a target, create the AIWorkloadConfig with a <code>DatasetConfig</code>. Otherwise, the service rejects the request or the job fails. To run without a dataset, set <code>OptimizeModel</code> to <code>false</code>.</p>"
         },
         "ComputeSpec":{
           "shape":"AIRecommendationComputeSpec",
-          "documentation":"<p>The compute resource specification for the recommendation job. You can specify up to 3 instance types to consider, and optionally provide capacity reservation configuration.</p>"
+          "documentation":"<p>The compute resource specification for the recommendation job. You can specify up to 3 instance types to consider, and optionally provide capacity reservation configuration. Use <code>ResourceLimits</code> to cap the accelerator devices that a recommended deployment can use on each instance type. To run the job on a SageMaker HyperPod cluster, use <code>ClusterConfig</code>.</p>"
         },
         "AdapterSource":{
           "shape":"AIAdapterSource",
-          "documentation":"<p>The LoRA adapter source for the recommendation job. Specify either a list of model package ARNs or Amazon S3 URIs for your LoRA adapters. When this parameter is absent, the recommendation job runs without LoRA adapter support.</p>"
+          "documentation":"<p>The LoRA adapter source for the recommendation job. Specify either a list of model package ARNs or Amazon S3 URIs for your LoRA adapters. When this parameter is absent, the recommendation job runs without LoRA adapter support. With LoRA adapters, a <code>Target</code> on <code>ttft-ms</code>, <code>throughput</code>, or <code>cost</code> isn't applied, and a <code>Target</code> on any other metric is rejected.</p>"
         },
         "Tags":{
           "shape":"TagList",
@@ -17904,6 +18292,10 @@
         "ModelPackageConfig":{
           "shape":"ModelPackageConfig",
           "documentation":"<p> The configuration for the model package. </p>"
+        },
+        "DetailedObservabilityConfig":{
+          "shape":"DetailedObservabilityConfig",
+          "documentation":"<p>The configuration for detailed metrics that SageMaker collects from the instances of the training job and publishes to Amazon CloudWatch as OpenTelemetry metrics. SageMaker collects only the metric groups that you specify.</p>"
         }
       }
     },
@@ -18794,6 +19186,25 @@
         }
       },
       "documentation":"<p> Specifies a dataset source for a channel. </p>"
+    },
+    "DcgmMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "BASIC",
+        "ADVANCED"
+      ]
+    },
+    "DcgmMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"DcgmMetricLevel",
+          "documentation":"<p>The level of NVIDIA GPU metrics to collect. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect NVIDIA GPU metrics.</p> </li> <li> <p> <code>BASIC</code>: Collect the basic set of NVIDIA GPU metrics.</p> </li> <li> <p> <code>ADVANCED</code>: Collect the basic set and additional NVIDIA GPU metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for NVIDIA GPU metrics, which SageMaker collects with NVIDIA Data Center GPU Manager (DCGM).</p>"
     },
     "DebugHookConfig":{
       "type":"structure",
@@ -25529,6 +25940,10 @@
         "OutputModelPackageArn":{
           "shape":"ModelPackageArn",
           "documentation":"<p> The Amazon Resource Name (ARN) of the output model package containing model weights or checkpoints. </p>"
+        },
+        "DetailedObservabilityConfig":{
+          "shape":"DetailedObservabilityConfig",
+          "documentation":"<p>The detailed metrics configuration of the training job.</p>"
         }
       }
     },
@@ -26167,6 +26582,28 @@
         "Completed",
         "Failed"
       ]
+    },
+    "DetailedObservabilityConfig":{
+      "type":"structure",
+      "members":{
+        "DcgmMetrics":{
+          "shape":"DcgmMetrics",
+          "documentation":"<p>The configuration for NVIDIA GPU metrics, which SageMaker collects with NVIDIA Data Center GPU Manager (DCGM). The training job must use an instance type with NVIDIA GPUs.</p>"
+        },
+        "HostMetrics":{
+          "shape":"HostMetrics",
+          "documentation":"<p>The configuration for host metrics, such as CPU, memory, and disk I/O. Available on any instance type.</p>"
+        },
+        "NcclMetrics":{
+          "shape":"NcclMetrics",
+          "documentation":"<p>The configuration for NVIDIA Collective Communications Library (NCCL) metrics. The training job must use an instance type with NVIDIA GPUs.</p>"
+        },
+        "NetworkMetrics":{
+          "shape":"NetworkMetrics",
+          "documentation":"<p>The configuration for Elastic Fabric Adapter (EFA) network metrics. The training job must use an instance type that supports EFA.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for detailed metrics that SageMaker collects from the instances of a training job and publishes to Amazon CloudWatch in your account. Use these metrics to find slow or failing GPUs, communication bottlenecks, and network problems in distributed training. Each metric group is optional, and SageMaker collects only the metric groups that you specify. Higher metric levels publish more metrics.</p> <p>These are OpenTelemetry metrics, not classic CloudWatch metrics. They have no namespace or dimensions, and you query them with PromQL.</p> <p>To publish the metrics, the training job's execution role must have the <code>cloudwatch:PutMetricData</code> permission, the same permission that the training job's standard metrics use. If CloudWatch rejects the metrics, for example because the role lacks this permission, SageMaker drops the metrics, and the training job continues.</p> <p>For the Regions where detailed metrics are available, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/training-detailed-observability.html#training-detailed-observability-regions\">Supported Amazon Web Services Regions</a>. Detailed metrics aren't supported for serverless training jobs, Amazon Nova training jobs, or training jobs that use a built-in algorithm or an Amazon Web Services Marketplace algorithm. They also aren't supported for training jobs that another job or platform creates, such as hyperparameter tuning jobs.</p> <p>If a training job uses more than one instance type, at least one of them must meet a metric group's instance type requirement. Only the instances that meet it collect that metric group.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/training-detailed-observability.html\">Amazon SageMaker AI detailed observability for training jobs</a>.</p>"
     },
     "Device":{
       "type":"structure",
@@ -27942,7 +28379,7 @@
     "EvalCriteriaConfigList":{
       "type":"list",
       "member":{"shape":"EvalCriteriaConfig"},
-      "documentation":"<p>A list of Eval Criteria, each with its own sampling settings, which every evaluator under that Eval Criteria shares. During the public preview, the list holds one Eval Criteria.</p>",
+      "documentation":"<p>A list of Eval Criteria, each with its own sampling settings, which every evaluator under that Eval Criteria shares. The list holds one Eval Criteria.</p>",
       "max":1,
       "min":1
     },
@@ -27972,6 +28409,12 @@
     "EvaluatorArn":{
       "type":"string",
       "pattern":".*"
+    },
+    "EventBusName":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"[/\\.\\-_A-Za-z0-9]+"
     },
     "EventDetails":{
       "type":"structure",
@@ -30318,6 +30761,25 @@
       "min":0
     },
     "Horovod":{"type":"boolean"},
+    "HostMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "BASIC",
+        "ADVANCED"
+      ]
+    },
+    "HostMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"HostMetricLevel",
+          "documentation":"<p>The level of host metrics to collect. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect host metrics.</p> </li> <li> <p> <code>BASIC</code>: Collect CPU, memory, and disk I/O metrics.</p> </li> <li> <p> <code>ADVANCED</code>: Collect the basic set and additional host metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for host metrics, such as CPU, memory, and disk I/O.</p>"
+    },
     "HubAccessConfig":{
       "type":"structure",
       "required":["HubContentArn"],
@@ -34710,7 +35172,7 @@
         },
         "DatasetArn":{
           "shape":"LeaderboardDatasetArn",
-          "documentation":"<p>The dataset the candidate was evaluated on: the ARN of a SageMaker hub content DataSet, or the S3 URI of the dataset. Optional.</p>"
+          "documentation":"<p>The dataset that the candidate was evaluated on. Optional. Specify the ARN of a SageMaker hub content <code>DataSet</code>, or the Amazon S3 URI of the dataset.</p>"
         },
         "EvalCriteriaArn":{
           "shape":"LeaderboardEvalCriteriaArn",
@@ -34722,7 +35184,7 @@
         },
         "Dimensions":{
           "shape":"LeaderboardCandidateDimensionList",
-          "documentation":"<p>Additional key-value pairs that define the candidate, such as the retrieval-augmented generation (RAG) Knowledge Base, RAG prompt template, and RAG number of results. Dimensions are part of the candidate's identity: two candidates that differ only in their dimensions are distinct candidates. Each key can appear at most once.</p>"
+          "documentation":"<p>Additional key-value pairs that define the candidate, such as the retrieval-augmented generation (RAG) knowledge base, RAG prompt template, and RAG number of results. Dimensions are part of the candidate's identity: two candidates that differ only in their dimensions are distinct candidates. Each key can appear at most once.</p>"
         }
       },
       "documentation":"<p>The configuration of a candidate that is one of your models. The values of <code>ModelRef</code>, <code>DatasetArn</code>, <code>EvalCriteriaArn</code>, <code>PromptTemplateArn</code>, and <code>Dimensions</code> together identify the candidate. If any of these values differ, the configurations are different candidates.</p> <p> <code>Dimensions</code> supports the following keys. If you specify another key, <code>AddCandidate</code> returns a <code>ValidationException</code> error.</p> <ul> <li> <p> <code>RAG_KNOWLEDGE_BASE_ARN</code> - The ARN of the Amazon Bedrock knowledge base used for retrieval, in the format <code>arn:partition:bedrock:region:account-id:knowledge-base/knowledge-base-id</code>. The partition is <code>aws</code>, <code>aws-cn</code>, or <code>aws-us-gov</code>, the account ID is 12 digits, and the knowledge base ID is 10 letters or digits. You can add a revision suffix, a colon followed by 12 lowercase hexadecimal characters.</p> </li> <li> <p> <code>RAG_NUMBER_OF_RESULTS</code> - The number of passages retrieved from the knowledge base, from 1 to 100, with no leading zeros. Required when you specify <code>RAG_KNOWLEDGE_BASE_ARN</code>. Specify the value even if it's the default.</p> </li> <li> <p> <code>RAG_PROMPT_TEMPLATE_ARN</code> - The versioned ARN of the Amazon Bedrock prompt used as the retrieval-augmented generation (RAG) prompt template, in the format <code>arn:partition:bedrock:region:account-id:prompt/prompt-id:version</code>. The prompt ID is 10 letters or digits, and the version number (1 to 5 digits) is required. This key is optional. If you don't specify it, the default RAG prompt template is used. Requires <code>RAG_KNOWLEDGE_BASE_ARN</code>.</p> </li> <li> <p> <code>RAG_KNOWLEDGE_BASE_LAST_MODIFIED_TIME</code> - When the knowledge base's settings or synced content last changed, as an RFC 3339 timestamp in UTC that ends in <code>Z</code>, such as <code>2026-11-20T18:30:00Z</code>. A fractional second can have 1 to 9 digits, without trailing zeros. Optional. Requires <code>RAG_KNOWLEDGE_BASE_ARN</code>.</p> </li> <li> <p> <code>PROMPT_TEMPLATE_ARN</code> - The ARN of the candidate's prompt template, from 20 to 2048 characters. This is the same as <code>PromptTemplateArn</code>. If you specify both, they must have the same value.</p> </li> </ul> <p>You must specify <code>RAG_KNOWLEDGE_BASE_ARN</code> and <code>RAG_NUMBER_OF_RESULTS</code> together. Each key can appear only once. Dimension values can't contain whitespace, control characters, format characters, or the <code>|</code> character.</p>"
@@ -34959,7 +35421,7 @@
       "members":{
         "Arn":{
           "shape":"LeaderboardArn",
-          "documentation":"<p>The ARN of the leaderboard.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the leaderboard.</p>"
         },
         "Name":{
           "shape":"LeaderboardName",
@@ -34967,14 +35429,14 @@
         },
         "CreationTime":{
           "shape":"Timestamp",
-          "documentation":"<p>When the leaderboard was created.</p>"
+          "documentation":"<p>The time when the leaderboard was created.</p>"
         },
         "LastModifiedTime":{
           "shape":"Timestamp",
-          "documentation":"<p>When the leaderboard was last modified.</p>"
+          "documentation":"<p>The time when the leaderboard was last modified.</p>"
         }
       },
-      "documentation":"<p>A leaderboard in a ListLeaderboards response.</p>"
+      "documentation":"<p>A leaderboard in a <code>ListLeaderboards</code> response.</p>"
     },
     "LeaderboardSummaryList":{
       "type":"list",
@@ -43945,6 +44407,24 @@
       "min":0,
       "pattern":"[a-zA-Z0-9\\-]+"
     },
+    "NcclMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "ENABLED"
+      ]
+    },
+    "NcclMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"NcclMetricLevel",
+          "documentation":"<p>Whether to collect NCCL metrics. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect NCCL metrics.</p> </li> <li> <p> <code>ENABLED</code>: Collect NCCL metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for NVIDIA Collective Communications Library (NCCL) metrics, such as the duration and bus bandwidth of NCCL operations.</p> <p>For NCCL metrics, the training container must have NCCL 2.28 or later and glibc 2.34 or later. The training code must not set <code>NCCL_PROFILER_PLUGIN</code>. SageMaker can't check these requirements before the training job starts. If the container doesn't meet them, the training job runs without NCCL metrics.</p> <p>SageMaker rejects the configuration if the job's <code>Environment</code> sets any of the following variables, because only one NCCL profiler plugin can be active per process:</p> <ul> <li> <p> <code>NCCL_PROFILER_PLUGIN</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_ENABLE</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_PROM_DUMP</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_DUMP_THREAD_INTERVAL_MICROSECONDS</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_DUMP_DIR</code> </p> </li> </ul>"
+    },
     "NeoVpcConfig":{
       "type":"structure",
       "required":[
@@ -44029,6 +44509,24 @@
       "documentation":"<p>Networking options for a job, such as network traffic encryption between containers, whether to allow inbound and outbound network calls to and from containers, and the VPC subnets and security groups to use for VPC-enabled jobs.</p>"
     },
     "NetworkInterfaceId":{"type":"string"},
+    "NetworkMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "ENABLED"
+      ]
+    },
+    "NetworkMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"NetworkMetricLevel",
+          "documentation":"<p>Whether to collect EFA network metrics. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect EFA network metrics.</p> </li> <li> <p> <code>ENABLED</code>: Collect EFA network metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for Elastic Fabric Adapter (EFA) network metrics.</p>"
+    },
     "NextToken":{
       "type":"string",
       "max":8192,
@@ -45240,9 +45738,24 @@
         "RoleGroupAssignments":{
           "shape":"RoleGroupAssignmentsList",
           "documentation":"<p>A map of in-app roles to Amazon Web Services IAM Identity Center group patterns. Groups assigned to specific roles receive those permissions, while groups in <code>AssignedGroupPatterns</code> but not in this map receive default in-app role depending on app type. Group patterns support wildcard matching using <code>*</code>. Currently supported by Fiddler version 1.3 and later with roles: <code>ORG_MEMBER</code> (default) and <code>ORG_ADMIN</code>.</p>"
+        },
+        "EventBridgeConfiguration":{
+          "shape":"PartnerAppEventBridgeConfiguration",
+          "documentation":"<p>The Amazon EventBridge event bus that the SageMaker Partner AI App publishes alert events to. Supported only for Comet apps. If you don't specify this parameter, the app publishes to the default event bus in your account.</p>"
         }
       },
       "documentation":"<p>Configuration settings for the SageMaker Partner AI App.</p>"
+    },
+    "PartnerAppEventBridgeConfiguration":{
+      "type":"structure",
+      "required":["EventBusName"],
+      "members":{
+        "EventBusName":{
+          "shape":"EventBusName",
+          "documentation":"<p>The name of an event bus in the same Amazon Web Services account and Region as the SageMaker Partner AI App. Specify the name, not the ARN. SageMaker doesn't check that the event bus exists, so create the event bus and allow the app's execution role to call <code>events:PutEvents</code> on it before you specify it.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the Amazon EventBridge event bus that a SageMaker Partner AI App publishes alert events to.</p>"
     },
     "PartnerAppMaintenanceConfig":{
       "type":"structure",
@@ -47775,7 +48288,7 @@
         },
         "StatusMessage":{
           "shape":"ProjectStatusMessage",
-          "documentation":"<p>Why creating the project failed. Set only when creation fails.</p>"
+          "documentation":"<p>The reason that the project failed to be created. SageMaker returns this only when project creation fails.</p>"
         }
       },
       "documentation":"<p>The configuration of a <code>STANDARD</code> project.</p>"
@@ -54478,7 +54991,13 @@
         "ml.g6e.12xlarge",
         "ml.g6e.16xlarge",
         "ml.g6e.24xlarge",
-        "ml.g6e.48xlarge"
+        "ml.g6e.48xlarge",
+        "ml.g7.2xlarge",
+        "ml.g7.4xlarge",
+        "ml.g7.8xlarge",
+        "ml.g7.12xlarge",
+        "ml.g7.24xlarge",
+        "ml.g7.48xlarge"
       ]
     },
     "TransformInstanceTypes":{
@@ -54718,7 +55237,7 @@
         },
         "TransformAmiVersion":{
           "shape":"TransformAmiVersion",
-          "documentation":"<p>Specifies an option from a collection of preconfigured Amazon Machine Image (AMI) images. Each image is configured by Amazon Web Services with a set of software and driver versions.</p> <dl> <dt>al2-ami-sagemaker-batch-gpu-470</dt> <dd> <ul> <li> <p>Accelerator: GPU</p> </li> <li> <p>NVIDIA driver version: 470</p> </li> </ul> </dd> <dt>al2-ami-sagemaker-batch-gpu-535</dt> <dd> <ul> <li> <p>Accelerator: GPU</p> </li> <li> <p>NVIDIA driver version: 535</p> </li> </ul> </dd> </dl>"
+          "documentation":"<p>Specifies an option from a collection of preconfigured Amazon Machine Image (AMI) images. Each image is configured by Amazon Web Services with a set of software and driver versions.</p> <dl> <dt>al2-ami-sagemaker-batch-gpu-470</dt> <dd> <ul> <li> <p>Accelerator: GPU</p> </li> <li> <p>NVIDIA driver version: 470</p> </li> </ul> </dd> <dt>al2-ami-sagemaker-batch-gpu-535</dt> <dd> <ul> <li> <p>Accelerator: GPU</p> </li> <li> <p>NVIDIA driver version: 535</p> </li> </ul> </dd> <dt>al2-ami-sagemaker-batch-gpu-580</dt> <dd> <ul> <li> <p>Accelerator: GPU</p> </li> <li> <p>NVIDIA driver version: 580</p> </li> </ul> </dd> </dl>"
         }
       },
       "documentation":"<p>Describes the resources, including ML instance types and ML instance count, to use for transform job.</p>"

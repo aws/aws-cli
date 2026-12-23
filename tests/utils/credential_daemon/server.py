@@ -448,6 +448,8 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
     ``signin='auto'`` completes each browser sign-in after
     ``signin_delay`` seconds. ``signin='manual'`` waits until
     ``complete_signin()`` or the ``mock/complete_signin`` call.
+    ``signin_url_scheme`` is the scheme of aws login's sign-in URLs, to
+    test a URL the CLI must refuse.
     """
 
     def __init__(
@@ -455,6 +457,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
         socket_path=None,
         signin='auto',
         signin_delay=0.0,
+        signin_url_scheme='https',
         auth_timeout=300,
         credential_lifetime=900,
         iam_user_lifetime=3600,
@@ -467,6 +470,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
         self._socket_path = socket_path
         self._signin = signin
         self._signin_delay = signin_delay
+        self._signin_url_scheme = signin_url_scheme
         self.auth_timeout = auth_timeout
         self._credential_lifetime = credential_lifetime
         self._iam_user_lifetime = iam_user_lifetime

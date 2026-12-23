@@ -19,7 +19,7 @@ applied set; only where the applied set comes from differs (the local stack's
 module holds the target-agnostic half -- the file naming convention, reading
 the migration ids, and building the applied/pending rows with each one's
 drift -- so the cloud leaf does not import ``local/``. Like
-:mod:`amplifygen3.seed_core` it raises plain exceptions and never touches an
+:mod:`amplifygen3.backend_core.seed_core` it raises plain exceptions and never touches an
 output sink.
 """
 

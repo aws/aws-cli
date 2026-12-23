@@ -52,7 +52,7 @@ from awscli.customizations.amplifygen3.backend.db._leaf import (
     aws_signin_argument,
 )
 from awscli.customizations.amplifygen3.backend.utils import resolve_target_arn
-from awscli.customizations.amplifygen3.db_commands_core import (
+from awscli.customizations.amplifygen3.backend_core.db_commands_core import (
     PSQL_CONNECTION_FAILED,
     psql_session_exit,
 )

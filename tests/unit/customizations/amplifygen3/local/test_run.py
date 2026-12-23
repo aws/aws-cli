@@ -9148,7 +9148,7 @@ class TestReviewedEdges(unittest.TestCase):
     }
 
     def test_the_cloud_db_wrapper_takes_the_terminal_only_options(self):
-        from awscli.customizations.amplifygen3 import pg_container
+        from awscli.customizations.amplifygen3.backend_core import pg_container
 
         notes = pg_container._NotesToStderr(Output(json_mode=True))
         notes.info(

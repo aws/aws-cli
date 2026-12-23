@@ -17,16 +17,16 @@ Runs ``pg_dump`` in the running local stack's container and writes the dump to
 schemas are honored verbatim; without it, the backend's own internal schemas
 are excluded so an unrestricted dump captures the
 user's own data. Every dump leaves out what only the backend's own roles can
-restore (:func:`amplifygen3.dbexec_core.drop_backend_entries`). The pg_dump
+restore (:func:`amplifygen3.backend_core.dbexec_core.drop_backend_entries`). The pg_dump
 argument construction lives in
-:mod:`amplifygen3.dbexec_core`; the container execution edge in
+:mod:`amplifygen3.backend_core.dbexec_core`; the container execution edge in
 :mod:`amplifygen3.local._db`.
 
 The target-agnostic flow (shared with ``aws amplifygen3 db dump``)
-lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
+lives in :mod:`amplifygen3.backend_core.db_commands_core`; this module is the local edge.
 """
 
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (
     RuntimeHelpMixin,

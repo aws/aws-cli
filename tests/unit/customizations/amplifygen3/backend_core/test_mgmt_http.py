@@ -18,7 +18,10 @@ import urllib.request
 from email.message import Message
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3.mgmt_http import NoAnswer, request_json
+from awscli.customizations.amplifygen3.backend_core.mgmt_http import (
+    NoAnswer,
+    request_json,
+)
 from tests.unit.customizations.amplifygen3.loopback_http import (
     LoopbackServer,
     QuietHandler,

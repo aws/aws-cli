@@ -10,14 +10,14 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-"""Unit tests for :mod:`amplifygen3.migration_core`."""
+"""Unit tests for :mod:`amplifygen3.backend_core.migration_core`."""
 
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
-from awscli.customizations.amplifygen3 import migration_core
+from awscli.customizations.amplifygen3.backend_core import migration_core
 
 
 class TestReadLocalMigrationIds(unittest.TestCase):

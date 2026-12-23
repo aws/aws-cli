@@ -20,7 +20,7 @@ stack and runs SQL / pg_dump in the stack's own container (``docker exec``),
 whose image ships both clients, so no host ``psql`` is required
 (:func:`_client`).
 
-It is deliberately separate from :mod:`amplifygen3.dbexec_core` (the
+It is deliberately separate from :mod:`amplifygen3.backend_core.dbexec_core` (the
 endpoint-agnostic SQL/dump/render half): the connection strategy here is
 local-specific and is NOT used by the ``backend db`` cloud leaves, which connect
 through the branch's Postgres relay (:mod:`amplifygen3.backend._db`) instead.
@@ -55,7 +55,10 @@ try:
 except ImportError:  # Windows
     termios = None
 
-from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    dbexec_core,
+)
 from awscli.customizations.amplifygen3.local._dev_server import (
     forwards_termination,
 )
@@ -522,7 +525,7 @@ def _run_client(
     ``stdin`` (text) is written to the client's standard input; the client
     runs with ``-i`` so it reaches it. Without it the client gets this
     process's standard input only with ``inherit_stdin`` (SQL that reads it,
-    :func:`amplifygen3.dbexec_core.sql_reads_stdin`); otherwise none, so the
+    :func:`amplifygen3.backend_core.dbexec_core.sql_reads_stdin`); otherwise none, so the
     runtime's ``-i`` does not drain an inherited pipe or terminal.
 
     Callers still inspect the returned process's ``returncode`` for a SQL/dump
@@ -574,12 +577,12 @@ def _run_sql(
     """Run ``sql`` with psql and ``format_args``; return psql's stdout.
 
     ``sql`` runs as ``psql -c sql`` runs it, whatever its size
-    (:func:`amplifygen3.dbexec_core.psql_sql_args`), with
-    :data:`amplifygen3.dbexec_core.PSQL_SCRIPT_ARGS`: ``-X`` keeps any psqlrc
+    (:func:`amplifygen3.backend_core.dbexec_core.psql_sql_args`), with
+    :data:`amplifygen3.backend_core.dbexec_core.PSQL_SCRIPT_ARGS`: ``-X`` keeps any psqlrc
     out of the output, and ``-v ON_ERROR_STOP=1`` makes any SQL error a non-zero
     exit, surfaced as a :class:`LocalDbError` carrying psql's stderr.
     ``user_sql`` (``db query``): SQL that reads standard input
-    (:func:`amplifygen3.dbexec_core.sql_reads_stdin`, ``COPY ... FROM
+    (:func:`amplifygen3.backend_core.dbexec_core.sql_reads_stdin`, ``COPY ... FROM
     STDIN``) reads this process's; other SQL, and the CLI's own queries, get
     none.
     """
@@ -602,7 +605,7 @@ def _run_sql(
 
 def run_sql_csv(conn: StackConnection, sql: str) -> str:
     """Run ``sql`` (:func:`_run_sql`) and return psql's ``--csv`` stdout:
-    header row + rows, for :func:`amplifygen3.dbexec_core.parse_csv`."""
+    header row + rows, for :func:`amplifygen3.backend_core.dbexec_core.parse_csv`."""
     return _run_sql(conn, sql, ["--csv"])
 
 
@@ -614,7 +617,7 @@ def run_sql_text(conn: StackConnection, sql: str) -> str:
 
 def run_sql_results(conn: StackConnection, sql: str) -> list:
     """Run ``sql`` (:func:`_run_sql`) and return every result it produced
-    (:func:`amplifygen3.dbexec_core.parse_results`)."""
+    (:func:`amplifygen3.backend_core.dbexec_core.parse_results`)."""
     return dbexec_core.run_results(
         lambda sql, format_args: _run_sql(
             conn, sql, format_args, user_sql=True

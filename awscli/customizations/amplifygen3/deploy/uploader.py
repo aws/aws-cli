@@ -19,9 +19,13 @@ import posixpath
 import re
 import zipfile
 
-from awscli.customizations.amplifygen3.email_templates import TEMPLATES_DIRNAME
+from awscli.customizations.amplifygen3.backend_core.email_templates import (
+    TEMPLATES_DIRNAME,
+)
+from awscli.customizations.amplifygen3.backend_core.migration_core import (
+    MIGRATIONS_DIR,
+)
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
-from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
 
 #: Most symlinks listed under one heading of :func:`format_symlink_notice`.
 #: The rest are summarised as a count so a tree with many links cannot

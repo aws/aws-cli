@@ -15,7 +15,7 @@
 Both leaves are local file operations (no service call, no credentials): ``scaffold``
 writes the built-in body for each auth email flow to
 ``email-templates/<flow>.html`` and ``validate`` checks those files against
-each flow's variable allowlist (:mod:`amplifygen3.email_templates`). The
+each flow's variable allowlist (:mod:`amplifygen3.backend_core.email_templates`). The
 templates are part of the auth configuration.
 """
 

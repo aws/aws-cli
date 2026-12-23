@@ -23,10 +23,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3 import dbexec_core
+from awscli.customizations.amplifygen3.backend_core import dbexec_core
 from awscli.customizations.amplifygen3.local import _db, _runtime
 from awscli.testutils import skip_if_windows
-from tests.unit.customizations.amplifygen3 import fake_pg_client
+from tests.unit.customizations.amplifygen3.backend_core import fake_pg_client
 from tests.unit.customizations.amplifygen3.local import runtime_stderr
 
 
@@ -610,7 +610,9 @@ class TestLocalGenTypesQuery(unittest.TestCase):
     and gen_types_catalog.target_query parses the JSON rows it prints."""
 
     def test_catalog_rows_parse_from_the_tuples_only_output(self):
-        from awscli.customizations.amplifygen3 import gen_types_catalog
+        from awscli.customizations.amplifygen3.backend_core import (
+            gen_types_catalog,
+        )
         from awscli.customizations.amplifygen3.local.db import _leaf
 
         stack, argvs = _stub_runtime(stdout='[{"a": 1}]\n')

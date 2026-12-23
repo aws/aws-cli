@@ -12,14 +12,13 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 db lint`` -- cloud ``db lint``.
 
-Runs the shared ``db lint`` flow (:mod:`amplifygen3.db_commands_core`) over
+Runs the shared ``db lint`` flow (:mod:`amplifygen3.backend_core.db_commands_core`) over
 the cloud edges in :mod:`amplifygen3.backend.db._leaf`; only the description
 is leaf-specific.
 """
 
 import os
 
-from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.api import configured_region
 from awscli.customizations.amplifygen3.backend import _db, psql_signin
 from awscli.customizations.amplifygen3.backend.db._leaf import (
@@ -30,6 +29,10 @@ from awscli.customizations.amplifygen3.backend.db._leaf import (
 )
 from awscli.customizations.amplifygen3.backend.utils import (
     deployment_branch_arn,
+)
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    dbexec_core,
 )
 from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.exceptions import ConfigError

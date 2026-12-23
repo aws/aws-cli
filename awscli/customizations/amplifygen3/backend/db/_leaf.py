@@ -13,7 +13,7 @@
 """Shared base for the ``aws amplifygen3 db`` leaves.
 
 Each cloud leaf runs the same target-agnostic flow as its ``local db``
-counterpart (:mod:`amplifygen3.db_commands_core`, including the argument
+counterpart (:mod:`amplifygen3.backend_core.db_commands_core`, including the argument
 table), with the two edges swapped:
 
 * the target -- a ``connect`` factory yielding a
@@ -33,12 +33,22 @@ table), with the two edges swapped:
 """
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.utils import (
     build_target_arg_table,
     resolve_target_arn,
+)
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    dbexec_core,
+)
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
+    category_for_kind,
+    exit_code_for_kind,
+)
+from awscli.customizations.amplifygen3.backend_core.pg_container import (
+    RuntimeHelpMixin,
 )
 from awscli.customizations.amplifygen3.base import (
     AmplifyBaseCommand,
@@ -47,10 +57,6 @@ from awscli.customizations.amplifygen3.base import (
 from awscli.customizations.amplifygen3.error_category import (
     CLI_ERROR,
     SERVICE_ERROR,
-)
-from awscli.customizations.amplifygen3.error_kinds import (
-    category_for_kind,
-    exit_code_for_kind,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -69,7 +75,6 @@ from awscli.customizations.amplifygen3.output import (
     format_next_steps,
     wants_structured_output,
 )
-from awscli.customizations.amplifygen3.pg_container import RuntimeHelpMixin
 from awscli.customizations.amplifygen3.var.utils import resolve_target_env
 
 __all__ = [
@@ -127,7 +132,7 @@ _CLIENT_ARGS = {
 
 
 #: The error class for a flow error kind's exit code
-#: (:func:`amplifygen3.error_kinds.exit_code_for_kind`): an invocation error
+#: (:func:`amplifygen3.backend_core.error_kinds.exit_code_for_kind`): an invocation error
 #: exits with the parameter-validation code, an unusable environment with the
 #: configuration code.
 _EXIT_CODE_ERROR_CLASSES = {
@@ -146,7 +151,7 @@ _CATEGORY_ERROR_CLASSES = {
 
 def _error_class(kind, category, exit_code=None):
     """The :class:`AmplifyError` class ``AmplifyOutput.error`` raises for
-    ``kind``, from :mod:`amplifygen3.error_kinds`: the class of its exit code
+    ``kind``, from :mod:`amplifygen3.backend_core.error_kinds`: the class of its exit code
     (``ValidationError``, 252; ``ConfigError``, 253), else the class that
     carries ``category``, which exits 255. ``exit_code`` overrides the kind's,
     as for a local leaf, which exits with the same code for the same kind."""
@@ -157,7 +162,7 @@ def _error_class(kind, category, exit_code=None):
 
 
 class AmplifyOutput:
-    """The ``out`` sink :mod:`amplifygen3.db_commands_core` writes to.
+    """The ``out`` sink :mod:`amplifygen3.backend_core.db_commands_core` writes to.
 
     ``error`` raises :class:`AmplifyError` (code = the flow's error kind,
     hint = its resolution) for :class:`AmplifyBaseCommand` to render.
@@ -212,7 +217,7 @@ class BackendDbLeaf(RuntimeHelpMixin, AmplifyBaseCommand):
     """A ``backend db`` leaf: a shared ``db`` flow over the cloud edges.
 
     Subclasses set ``ARGS`` (the flow's argument table from
-    :mod:`amplifygen3.db_commands_core`), ``CLIENT`` (``'psql'``,
+    :mod:`amplifygen3.backend_core.db_commands_core`), ``CLIENT`` (``'psql'``,
     ``'pg_dump'``, or None when no client runs) and implement :meth:`_run`.
     """
 

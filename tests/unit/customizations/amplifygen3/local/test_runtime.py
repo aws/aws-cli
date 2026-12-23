@@ -337,7 +337,7 @@ class TestRuntimeUnavailableNamesAnotherRuntime(unittest.TestCase):
 
     def test_stop_logs_destroy_and_db_name_the_running_finch(self):
         # Those commands' resolution, and the deployed `db` commands' hint.
-        from awscli.customizations.amplifygen3 import pg_container
+        from awscli.customizations.amplifygen3.backend_core import pg_container
 
         with self._machine(on_path={"finch"}, answering={"finch"}):
             hints = {

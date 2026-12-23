@@ -22,8 +22,13 @@ from unittest.mock import MagicMock, patch
 
 import jmespath
 
-from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
-from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    dbexec_core,
+)
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
+    exit_code_for_kind,
+)
 from awscli.customizations.amplifygen3.local import _base, _db, _runtime
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
@@ -51,7 +56,10 @@ from awscli.customizations.amplifygen3.local.db import (
 from awscli.customizations.amplifygen3.local.db import (
     token as token_mod,
 )
-from tests.unit.customizations.amplifygen3 import pg_dump_output, psql_output
+from tests.unit.customizations.amplifygen3.backend_core import (
+    pg_dump_output,
+    psql_output,
+)
 from tests.unit.customizations.amplifygen3.loopback_http import (
     LoopbackServer,
     QuietHandler,
@@ -1294,7 +1302,7 @@ class TestDump(unittest.TestCase):
                 patch.object(_leaf, "resolve_running_db", return_value=_CONN),
                 patch.object(_db, "run_pg_dump", return_value="-- DUMP\n"),
                 patch(
-                    "awscli.customizations.amplifygen3.db_commands_core.open",
+                    "awscli.customizations.amplifygen3.backend_core.db_commands_core.open",
                     side_effect=OSError("disk full"),
                     create=True,
                 ),

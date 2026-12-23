@@ -48,12 +48,12 @@ checksums, so a file edited since it was applied is not flagged here.
 import sys
 from datetime import timezone
 
-from awscli.customizations.amplifygen3 import migration_core
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.app.utils import stored_backend_status
 from awscli.customizations.amplifygen3.backend.utils import (
     _app_env_arg_table,
 )
+from awscli.customizations.amplifygen3.backend_core import migration_core
 from awscli.customizations.amplifygen3.base import (
     AmplifyBaseCommand,
     AmplifyGroupCommand,

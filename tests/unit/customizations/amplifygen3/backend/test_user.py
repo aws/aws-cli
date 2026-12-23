@@ -27,8 +27,6 @@ from urllib.parse import urlsplit
 from botocore.credentials import Credentials
 from botocore.exceptions import EndpointConnectionError, ReadTimeoutError
 
-from awscli.customizations.amplifygen3 import auth_admin_core
-from awscli.customizations.amplifygen3 import user_core as user_mod_core
 from awscli.customizations.amplifygen3.backend import _auth_admin
 from awscli.customizations.amplifygen3.backend import user as user_mod
 from awscli.customizations.amplifygen3.backend.command import BackendCommand
@@ -39,6 +37,10 @@ from awscli.customizations.amplifygen3.backend.user import (
     UserEditCommand,
     UserGetCommand,
     UserListCommand,
+)
+from awscli.customizations.amplifygen3.backend_core import auth_admin_core
+from awscli.customizations.amplifygen3.backend_core import (
+    user_core as user_mod_core,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
@@ -56,7 +58,9 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_NOT_FOUND_RC,
     SERVICE_VALIDATION_RC,
 )
-from tests.unit.customizations.amplifygen3 import fake_auth_admin_http
+from tests.unit.customizations.amplifygen3.backend_core import (
+    fake_auth_admin_http,
+)
 
 _Response = fake_auth_admin_http.FakeResponse
 _RecordingHttp = fake_auth_admin_http.RecordingHttp
@@ -739,7 +743,7 @@ class TestUserDelete(_LeafCase):
         self.admin_client.assert_not_called()
 
 
-_CORE = 'awscli.customizations.amplifygen3.user_core'
+_CORE = 'awscli.customizations.amplifygen3.backend_core.user_core'
 
 
 class TestUserPicker(_LeafCase):

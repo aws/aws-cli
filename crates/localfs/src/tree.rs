@@ -213,6 +213,10 @@ fn set_owner_rwx(path: &Path) -> io::Result<()> {
     #[cfg(not(unix))]
     {
         let mut permissions = std::fs::metadata(path)?.permissions();
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "Windows only: clears the read-only attribute"
+        )]
         permissions.set_readonly(false);
         std::fs::set_permissions(path, permissions)
     }
@@ -223,6 +227,7 @@ fn create_unique_dir(parent: &Path, prefix: &str) -> io::Result<PathBuf> {
     let mut last = io::Error::from(io::ErrorKind::AlreadyExists);
     for attempt in 0..100u32 {
         let path = parent.join(format!("{prefix}{}", crate::write::unique_suffix(attempt)));
+        #[cfg_attr(not(unix), expect(unused_mut, reason = "only Unix sets a mode"))]
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
         {

@@ -46,7 +46,7 @@ impl ExtraFlags {
         }
         #[cfg(not(unix))]
         {
-            let _ = (self, options);
+            let _ = (self.no_follow, self.non_blocking, self.no_ctty, options);
         }
     }
 }

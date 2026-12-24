@@ -120,9 +120,12 @@ fn listed_reparse_tag(path: &Path) -> Option<u32> {
 
 /// Whether `path` is a link as `test` counts them.
 pub(crate) fn is_link(path: &Path, test: crate::fs::LinkTest) -> bool {
-    match (reparse_tag(path), test) {
-        (Some(IO_REPARSE_TAG_SYMLINK), _) => true,
-        (Some(IO_REPARSE_TAG_MOUNT_POINT), crate::fs::LinkTest::Redirect) => true,
-        _ => false,
-    }
+    matches!(
+        (reparse_tag(path), test),
+        (Some(IO_REPARSE_TAG_SYMLINK), _)
+            | (
+                Some(IO_REPARSE_TAG_MOUNT_POINT),
+                crate::fs::LinkTest::Redirect
+            )
+    )
 }

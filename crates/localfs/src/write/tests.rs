@@ -1,10 +1,13 @@
 use super::*;
+use crate::Overrides;
+#[cfg(unix)]
+use crate::PolicyViolation;
 use crate::testing::{Scratch, TestResult};
-use crate::{Overrides, PolicyViolation};
 use std::io::Read;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
+#[cfg(unix)]
 fn links(mode: LinkAtWriteTarget) -> Result<LocalFs, PolicyViolation> {
     LocalFs::default().with_policy(Overrides {
         link_at_write_target: Some(mode),

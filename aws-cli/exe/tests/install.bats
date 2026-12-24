@@ -31,18 +31,29 @@ clear_preexisting_bundle() {
 create_exes() {
   aws_exe_version="$1"
   aws_exe="$EXE_DIST_DIR/aws"
-  aws_completer_exe="$EXE_DIST_DIR/aws_completer"
 
   aws_exe_contents="echo \"$(aws_version_output "$aws_exe_version")\""
   echo "$aws_exe_contents" > "$aws_exe"
   chmod +x "$aws_exe"
 
-  touch "$aws_completer_exe"
-  chmod +x "$aws_completer_exe"
+  mkdir -p "$EXE_DIST_DIR/aws-cli-data"
+  echo '{"distribution_source": "exe"}' > "$EXE_DIST_DIR/aws-cli-data/metadata.json"
 }
 
 aws_version_output() {
   echo "aws-cli/$1 Python/3.9.11 Darwin/17.7.0 botocore/1.12.48"
+}
+
+# The parts of a Python-based installation that an update has to replace.
+create_python_installation() {
+  python_version_dir="$INSTALL_DIR/v2/2.0.0"
+  mkdir -p "$python_version_dir/dist" "$python_version_dir/bin" "$BIN_DIR"
+  for exe in aws aws_completer; do
+    touch "$python_version_dir/dist/$exe"
+    ln -s "../dist/$exe" "$python_version_dir/bin/$exe"
+    ln -s "$INSTALL_DIR/v2/current/bin/$exe" "$BIN_DIR/$exe"
+  done
+  ln -s "$python_version_dir" "$INSTALL_DIR/v2/current"
 }
 
 run_install() {
@@ -57,15 +68,21 @@ assert_expected_installation() {
   # Assert that the installation of the installed version is correct
   [ -d "$expected_install_dir" ]
   assert_expected_symlink "$expected_install_dir/bin/aws" "../dist/aws"
-  assert_expected_symlink "$expected_install_dir/bin/aws_completer" "../dist/aws_completer"
+  [ "$(ls "$expected_install_dir/bin")" = "aws" ]
 
   # Assert that current points to the expected installed version
   readlink "$expected_current_dir"
   assert_expected_symlink "$expected_current_dir" "$expected_install_dir"
 
-  # Assert the bin symlinks are correct
+  # Assert the bin symlink is correct
   assert_expected_symlink "$BIN_DIR/aws" "$expected_current_dir/bin/aws"
-  assert_expected_symlink "$BIN_DIR/aws_completer" "$expected_current_dir/bin/aws_completer"
+  [ ! -L "$BIN_DIR/aws_completer" ]
+
+  # Assert that "aws update" can find the installation
+  [ "$(cat "$expected_install_dir/dist/aws-cli-data/install.json")" = "{
+  \"install_dir\": \"$INSTALL_DIR\",
+  \"bin_dir\": \"$BIN_DIR\"
+}" ]
 
   # Assert the executable works with the expected output
   [ "$("$BIN_DIR/aws" --version)" = "$(aws_version_output "$expected_installed_version")" ]
@@ -97,14 +114,14 @@ assert_expected_symlink() {
 @test "install" {
   run_install --install-dir "$INSTALL_DIR" --bin-dir "$BIN_DIR"
   [ "$status" -eq 0 ]
-  [ "$output" = "You can now run: $BIN_DIR/aws --version" ]
+  [ "${lines[0]}" = "You can now run: $BIN_DIR/aws --version" ]
   assert_expected_installation "$AWS_EXE_VERSION"
 }
 
 @test "using shorthand parameters" {
   run_install -i "$INSTALL_DIR" -b "$BIN_DIR"
   [ "$status" -eq 0 ]
-  [ "$output" = "You can now run: $BIN_DIR/aws --version" ]
+  [ "${lines[0]}" = "You can now run: $BIN_DIR/aws --version" ]
   assert_expected_installation "$AWS_EXE_VERSION"
 }
 
@@ -146,4 +163,31 @@ assert_expected_symlink() {
   [ "$status" -eq 0 ]
   [[ "$output" = *"Found same AWS CLI version"* ]]
   assert_expected_installation "$AWS_EXE_VERSION"
+}
+
+@test "--update removes the aws_completer symlink of a Python-based installation" {
+  create_python_installation
+
+  run_install -i "$INSTALL_DIR" -b "$BIN_DIR" --update
+  [ "$status" -eq 0 ]
+  assert_expected_installation "$AWS_EXE_VERSION"
+}
+
+@test "--update removes the aws_completer symlink when the install dir is spelled differently" {
+  create_python_installation
+
+  run_install -i "$INSTALL_DIR/" -b "$BIN_DIR" --update
+  [ "$status" -eq 0 ]
+  [ ! -L "$BIN_DIR/aws_completer" ]
+}
+
+@test "--update keeps an aws_completer that isn't from the installation" {
+  create_python_installation
+  other_completer="$BATS_TEST_TMPDIR/aws_completer"
+  touch "$other_completer"
+  ln -sf "$other_completer" "$BIN_DIR/aws_completer"
+
+  run_install -i "$INSTALL_DIR" -b "$BIN_DIR" --update
+  [ "$status" -eq 0 ]
+  assert_expected_symlink "$BIN_DIR/aws_completer" "$other_completer"
 }

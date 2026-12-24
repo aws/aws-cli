@@ -71,7 +71,6 @@ set_global_vars() {
   UPGRADE=${PARSED_UPGRADE:-no}
 
   EXE_NAME="aws"
-  COMPLETER_EXE_NAME="aws_completer"
   INSTALLER_DIR="$( cd "$( dirname "$0" )" >/dev/null 2>&1 && pwd )"
   INSTALLER_DIST_DIR="$INSTALLER_DIR/dist"
   INSTALLER_EXE="$INSTALLER_DIST_DIR/$EXE_NAME"
@@ -82,14 +81,12 @@ set_global_vars() {
   INSTALL_DIST_DIR="$INSTALL_DIR/dist"
   INSTALL_BIN_DIR="$INSTALL_DIR/bin"
   INSTALL_AWS_EXE="$INSTALL_BIN_DIR/$EXE_NAME"
-  INSTALL_AWS_COMPLETER_EXE="$INSTALL_BIN_DIR/$COMPLETER_EXE_NAME"
 
   CURRENT_INSTALL_DIR="$ROOT_INSTALL_DIR/v2/current"
   CURRENT_AWS_EXE="$CURRENT_INSTALL_DIR/bin/$EXE_NAME"
-  CURRENT_AWS_COMPLETER_EXE="$CURRENT_INSTALL_DIR/bin/$COMPLETER_EXE_NAME"
 
   BIN_AWS_EXE="$BIN_DIR/$EXE_NAME"
-  BIN_AWS_COMPLETER_EXE="$BIN_DIR/$COMPLETER_EXE_NAME"
+  BIN_AWS_COMPLETER="$BIN_DIR/aws_completer"
 }
 
 create_install_dir() {
@@ -123,7 +120,6 @@ setup_install_dist() {
 setup_install_bin() {
   mkdir -p "$INSTALL_BIN_DIR"
   ln -s "../dist/$EXE_NAME" "$INSTALL_AWS_EXE"
-  ln -s "../dist/$COMPLETER_EXE_NAME" "$INSTALL_AWS_COMPLETER_EXE"
 }
 
 create_current_symlink() {
@@ -133,14 +129,23 @@ create_current_symlink() {
 create_bin_symlinks() {
   mkdir -p "$BIN_DIR"
   ln -sf "$CURRENT_AWS_EXE" "$BIN_AWS_EXE"
-  ln -sf "$CURRENT_AWS_COMPLETER_EXE" "$BIN_AWS_COMPLETER_EXE"
+}
+
+# Python versions of the AWS CLI v2 also linked aws_completer, which this
+# version doesn't include.
+remove_completer_symlink() {
+  if [ -L "$BIN_AWS_COMPLETER" ] &&
+    [ "$(dirname "$(readlink "$BIN_AWS_COMPLETER")")" -ef "$CURRENT_INSTALL_DIR/bin" ]
+  then
+    rm -f "$BIN_AWS_COMPLETER"
+  fi
 }
 
 write_install_json() {
   if [ "${AWS_CLI_SKIP_INSTALL_JSON:-}" = "1" ]; then
     return 0
   fi
-  install_json="$INSTALL_DIST_DIR/awscli/data/install.json"
+  install_json="$INSTALL_DIST_DIR/aws-cli-data/install.json"
   cat > "$install_json" <<EOF
 {
   "install_dir": "$ROOT_INSTALL_DIR",
@@ -161,6 +166,7 @@ main() {
   check_preexisting_install
   create_install_dir
   create_bin_symlinks
+  remove_completer_symlink
   write_install_json
   echo "You can now run: $BIN_AWS_EXE --version"
   # "aws update" sets this so it can print the tip itself rather than have us

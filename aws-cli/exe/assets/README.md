@@ -24,9 +24,9 @@ and `-i` options:
 ```
 $ ./install -i ~/.local/aws-cli -b ~/.local/bin
 ``` 
-This will install the AWS CLI v2 in `~/.local/aws-cli` and create
-symlinks for `aws` and `aws_completer` in `~/.local/bin`. For more
-information about these options, run the `install` script with `-h`:
+This will install the AWS CLI v2 in `~/.local/aws-cli` and create a
+symlink for `aws` in `~/.local/bin`. For more information about these
+options, run the `install` script with `-h`:
 ```
 $ ./install -h
 ```
@@ -43,12 +43,11 @@ $ sudo ./install --update
 
 ### Removing the installation
 
-To remove the AWS CLI v2, delete the its installation and symlinks:
+To remove the AWS CLI v2, delete its installation and symlink:
 ```
 $ sudo rm -rf /usr/local/aws-cli
 $ sudo rm /usr/local/bin/aws
-$ sudo rm /usr/local/bin/aws_completer
 ```
 Note if you installed the AWS CLI v2 using the `-b` or `-i` options, you will
-need to remove the installation and the symlinks in the directories you
+need to remove the installation and the symlink in the directories you
 specified.

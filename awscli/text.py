@@ -84,14 +84,17 @@ def _format_dict(scalar_keys, item, identifier, stream):
 
 def _all_scalar_keys(list_of_dicts):
     keys_seen = set()
+    null_keys = set()
     non_scalar_keys = set()
     for item_dict in list_of_dicts:
         for key, value in item_dict.items():
             if isinstance(value, (dict, list)):
                 non_scalar_keys.add(key)
+            elif value is None:
+                null_keys.add(key)
             else:
                 keys_seen.add(key)
-    return list(sorted(keys_seen - non_scalar_keys))
+    return list(sorted(keys_seen | (null_keys - non_scalar_keys)))
 
 
 def _partition_dict(item_dict, scalar_keys):

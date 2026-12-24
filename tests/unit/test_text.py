@@ -79,6 +79,16 @@ class TestSection(unittest.TestCase):
             'i-2\n' 'i-1\n' 'TAGS\tName\tapi\n',
         )
 
+    def test_list_of_dicts_with_scalar_and_nested_value(self):
+        self.assert_text_renders_to(
+            [
+                {'Id': 'i-1', 'Tags': ['api']},
+                {'Id': 'i-2', 'Tags': 'unavailable'},
+                {'Id': 'i-3', 'Tags': 0},
+            ],
+            "i-1\t['api']\n" 'i-2\tunavailable\n' 'i-3\t0\n',
+        )
+
     def test_single_scalar_number(self):
         self.assert_text_renders_to(10, '10\n')
 

@@ -126,13 +126,14 @@ class TestResolve:
         lp = LocalFS().resolve(
             '~/x', kind=PathKind.INPUT_FILE, base_dir=tmp_path
         )
-        assert lp.path == str(tmp_path / '~' / 'x')
+        # Opened as spelled: the separator in '~/x' is kept as given.
+        assert lp.path == os.path.join(str(tmp_path), '~/x')
 
     def test_expand_user(self):
         lp = LocalFS().resolve(
             '~/x', kind=PathKind.INPUT_FILE, expand_user=True
         )
-        assert lp.path == os.path.join(os.path.expanduser('~'), 'x')
+        assert lp.path == os.path.expanduser('~/x')
 
     def test_must_exist(self, tmp_path):
         with pytest.raises(FileNotFoundError):
@@ -233,8 +234,10 @@ class TestBuildZip:
             with zipfile.ZipFile(z) as zf:
                 assert zf.namelist() == ['app.py']
                 assert zf.read('app.py') == b'print(1)'
-                mode = zf.getinfo('app.py').external_attr >> 16
-                assert mode & 0o111
+                if sys.platform != 'win32':
+                    # Windows has no exec bit to carry over.
+                    mode = zf.getinfo('app.py').external_attr >> 16
+                    assert mode & 0o111
 
     def test_deterministic_layout_is_stable(self, tree):
         fs = LocalFS(FileSystemPolicy(symlinks=SymlinkMode.SKIP))
@@ -377,12 +380,14 @@ class TestWrite:
     def test_error_names_path_as_given(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         os.mkdir('d')
-        with pytest.raises(IsADirectoryError) as e:
+        with pytest.raises(OSError) as builtin:
+            open('d', 'w')
+        # IsADirectoryError on POSIX, PermissionError on Windows: the same
+        # error the builtin open() raises.
+        with pytest.raises(type(builtin.value)) as e:
             with LocalFS().open_write('d'):
                 pass
         assert e.value.filename == 'd'
-        with pytest.raises(OSError) as builtin:
-            open('d', 'w')
         assert str(e.value) == str(builtin.value)
 
     def test_text_default_encoding_matches_open(self, tmp_path):

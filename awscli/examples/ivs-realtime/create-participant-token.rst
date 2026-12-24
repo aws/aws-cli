@@ -1,6 +1,6 @@
 **To create a stage participant token**
 
-The following ``create-participant-token`` example creates a participant toke for the specified stage. ::
+The following ``create-participant-token`` example creates a participant token for the specified stage. ::
 
     aws ivs-realtime create-participant-token \
         --stage-arn arn:aws:ivs:us-west-2:123456789012:stage/abcdABCDefgh \

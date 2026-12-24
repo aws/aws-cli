@@ -23,6 +23,7 @@ from awscli.customizations.agenttoolkit.agents import (
     DetectedAgent,
     McpConfigureAction,
     aws_mcp_proxy_args,
+    default_mcp_server_config,
     get_detected_agents,
     get_detected_real_agents,
     resolve_mcp_server_region,
@@ -500,6 +501,40 @@ def test_agent_configs_sorted_alphabetically():
 
 def _get_agent_config(agent_id):
     return next(c for c in AGENT_CONFIGS if c.id == agent_id)
+
+
+def test_astracode_uses_its_own_skills_and_mcp_config(tmp_path, monkeypatch):
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+    astracode_dir = tmp_path / '.astracode'
+    astracode_dir.mkdir()
+    agent = _get_agent_config('astracode').detect()
+    assert agent.display_name == 'AstraCode'
+    assert os.path.normpath(agent.skills_path) == os.path.normpath(
+        str(astracode_dir / 'skills')
+    )
+    action, path = agent.configure_mcp_server()
+    assert action is McpConfigureAction.CONFIGURED
+    assert os.path.normpath(path) == os.path.normpath(
+        str(astracode_dir / 'mcp.json')
+    )
+    data = json.loads((astracode_dir / 'mcp.json').read_text())
+    assert data == {'mcpServers': {'aws-mcp': default_mcp_server_config()}}
+
+
+def test_astracode_configure_mcp_keeps_project_servers(tmp_path, monkeypatch):
+    # AstraCode keeps per-project servers under ``projects`` in the same file.
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+    astracode_dir = tmp_path / '.astracode'
+    astracode_dir.mkdir()
+    projects = {'/work/app': {'mcpServers': {'db': {'command': 'db-mcp'}}}}
+    mcp_path = astracode_dir / 'mcp.json'
+    mcp_path.write_text(json.dumps({'projects': projects}))
+    _get_agent_config('astracode').detect().configure_mcp_server()
+    data = json.loads(mcp_path.read_text())
+    assert data['projects'] == projects
+    assert 'aws-mcp' in data['mcpServers']
 
 
 def test_devin_config():

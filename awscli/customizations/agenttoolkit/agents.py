@@ -342,6 +342,15 @@ class InstalledSkill:
 
 
 AGENT_CONFIGS = [
+    # https://astracode.io/docs/mcp/configuration/
+    # https://astracode.io/docs/extending/skills/
+    AgentConfig(
+        id='astracode',
+        display_name='AstraCode',
+        detection_path='~/.astracode/',
+        mcp_config_path='mcp.json',
+        mcp_servers_key='mcpServers',
+    ),
     # https://docs.anthropic.com/en/docs/claude-code/mcp
     AgentConfig(
         id='claude-code',

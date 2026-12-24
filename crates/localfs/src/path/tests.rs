@@ -13,7 +13,8 @@ fn normalize_matches_normpath() {
 fn absolute_joins_the_working_folder() -> std::io::Result<()> {
     let cwd = std::env::current_dir()?;
     assert_eq!(absolute(Path::new("x/../y")), cwd.join("y"));
-    assert_eq!(absolute(Path::new("/z")), PathBuf::from("/z"));
+    // On Windows a rooted path without a drive takes the current drive.
+    assert_eq!(absolute(Path::new("/z")), std::path::absolute("/z")?);
     Ok(())
 }
 

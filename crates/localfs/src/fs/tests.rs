@@ -32,9 +32,10 @@ fn resolve_keeps_the_path_as_spelled() -> TestResult {
         Path::new("/abs")
     );
     options.normalize = true;
+    // On Windows a rooted path without a drive takes the current drive.
     assert_eq!(
         fs.resolve(OsStr::new("a/../b"), options)?.path(),
-        Path::new("/base/b")
+        std::path::absolute("/base/b")?
     );
     Ok(())
 }

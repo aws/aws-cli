@@ -44,7 +44,13 @@ fn a_dotdot_after_a_link_resolves_through_the_link() -> TestResult {
     scratch.file("parent.txt", "lexical")?;
     let spelled = scratch.root().join("link/../parent.txt");
     let text = LocalFs::default().read_to_string(&spelled, ReadOptions::default())?;
-    assert_eq!(text, "through the link");
+    // Windows applies `..` to the spelling before it opens the path.
+    let expected = if cfg!(windows) {
+        "lexical"
+    } else {
+        "through the link"
+    };
+    assert_eq!(text, expected);
     Ok(())
 }
 

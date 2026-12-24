@@ -32,7 +32,9 @@ fn a_second_lock_times_out_until_the_first_is_released() -> TestResult {
 fn the_lock_file_is_not_truncated() -> TestResult {
     let scratch = Scratch::new()?;
     let path = scratch.file("held.lock", "pid 1")?;
-    let _held = LocalFs::default().lock(&path, LockOptions::default())?;
+    let held = LocalFs::default().lock(&path, LockOptions::default())?;
+    // Windows locks are mandatory, so read once the lock is released.
+    drop(held);
     assert_eq!(std::fs::read_to_string(&path)?, "pid 1");
     Ok(())
 }

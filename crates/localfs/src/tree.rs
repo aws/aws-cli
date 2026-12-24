@@ -106,7 +106,7 @@ impl LocalFs {
     ) -> io::Result<()> {
         self.check_change(path, "delete")?;
         if self.is_link(path, LinkTest::Symlink) {
-            return std::fs::remove_file(path);
+            return remove_link(path);
         }
         if let Some(report) = report {
             record_links(path, report);
@@ -178,6 +178,19 @@ fn remove_old(old: &Path) -> io::Result<()> {
 /// `remove_dir_all`, which never follows links. With `clear_readonly`, a
 /// permission failure makes the folders writable and retries once, and an
 /// entry that vanished is no failure.
+/// Removes the link at `path`, not its target.
+fn remove_link(path: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileTypeExt;
+        // A Windows folder link is a folder entry and needs `remove_dir`.
+        if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink_dir()) {
+            return std::fs::remove_dir(path);
+        }
+    }
+    std::fs::remove_file(path)
+}
+
 fn remove_all(path: &Path, clear_readonly: bool) -> io::Result<()> {
     match std::fs::remove_dir_all(path) {
         Err(error) if clear_readonly && error.kind() == io::ErrorKind::NotFound => Ok(()),

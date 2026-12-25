@@ -57,9 +57,12 @@ import unittest
 
 import awscli
 import awscli.customizations.amplifygen3 as amplifygen3
-from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.backend._db import CloudDbTarget
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    dbexec_core,
+)
 from awscli.customizations.amplifygen3.local.db._leaf import LocalDbTarget
 
 PACKAGE = pathlib.Path(amplifygen3.__file__).parent

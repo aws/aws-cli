@@ -18,7 +18,7 @@ captured Mailpit mail, then replays every ``migrations/*.sql`` from scratch
 database superuser it also clears the auth users (see ``RESET_SQL``).
 
 Migration replay reuses the local ``apply`` leaf's ``/mgmt/apply`` helpers so the
-two commands can't drift; seeding reuses :mod:`awscli.customizations.amplifygen3.seed_core`.
+two commands can't drift; seeding reuses :mod:`awscli.customizations.amplifygen3.backend_core.seed_core`.
 """
 
 import json
@@ -27,9 +27,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3 import seed_core
+from awscli.customizations.amplifygen3.backend_core import seed_core
 from awscli.customizations.amplifygen3.error_category import CLI_ERROR
-from awscli.customizations.amplifygen3.error_kinds import http_status_category
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
+    http_status_category,
+)
 from awscli.customizations.amplifygen3.local.migration import apply as _apply
 from awscli.customizations.amplifygen3.local._config import (
     LOCAL_STATUS_HINT,

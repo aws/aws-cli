@@ -20,7 +20,9 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
+    exit_code_for_kind,
+)
 from awscli.customizations.amplifygen3.local import _shared
 from awscli.customizations.amplifygen3.local import reset as reset_mod
 from awscli.customizations.amplifygen3.local._output import (

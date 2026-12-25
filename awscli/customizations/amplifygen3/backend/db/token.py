@@ -14,17 +14,17 @@
 
 Mints a token through the cloud edge in :mod:`amplifygen3.backend.db._leaf`
 and prints it with the connection rendering shared with ``local db token``
-(:mod:`amplifygen3.db_commands_core`).
+(:mod:`amplifygen3.backend_core.db_commands_core`).
 """
 
 import shlex
 
-from awscli.customizations.amplifygen3 import db_commands_core
 from awscli.customizations.amplifygen3.backend._db import TLS_ENV
 from awscli.customizations.amplifygen3.backend.db._leaf import (
     TARGET_NOTE,
     BackendDbLeaf,
 )
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 
 __all__ = ['BackendDbTokenCommand']
 

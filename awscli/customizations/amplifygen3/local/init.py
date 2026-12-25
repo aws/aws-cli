@@ -121,7 +121,9 @@ from awscli.customizations.amplifygen3.local._config import (
     load_config,
 )
 from awscli.customizations.amplifygen3.local.run import forget_frontend_port
-from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
+from awscli.customizations.amplifygen3.backend_core.migration_core import (
+    MIGRATIONS_DIR,
+)
 
 
 __all__ = ['LocalInitCommand']

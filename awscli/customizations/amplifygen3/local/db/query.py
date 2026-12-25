@@ -15,21 +15,21 @@
 Runs SQL (one statement or several) with the ``psql`` in the running local stack's container and
 renders its results as a table or, in JSON mode, as rows. Inline SQL
 (positional) wins; otherwise ``--file`` is read. The pure result parsing +
-rendering lives in :mod:`amplifygen3.dbexec_core`; the psql execution edge in
+rendering lives in :mod:`amplifygen3.backend_core.dbexec_core`; the psql execution edge in
 :mod:`amplifygen3.local._db`.
 
 The SQL (inline or ``--file``) is run as a single ``psql -c`` invocation runs
-it, whatever its size (see :func:`amplifygen3.dbexec_core.psql_sql_args`): its
+it, whatever its size (see :func:`amplifygen3.backend_core.dbexec_core.psql_sql_args`): its
 statements share one session and one implicit transaction. psql prints every
-result, which :func:`amplifygen3.dbexec_core.parse_results` reads apart; the
+result, which :func:`amplifygen3.backend_core.dbexec_core.parse_results` reads apart; the
 table shows every result, and JSON mode the one result set's rows, or with
 ``--all-results`` every result.
 
 The target-agnostic flow (shared with ``aws amplifygen3 db query``)
-lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
+lives in :mod:`amplifygen3.backend_core.db_commands_core`; this module is the local edge.
 """
 
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (

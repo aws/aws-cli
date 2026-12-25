@@ -21,7 +21,7 @@ This leaf is only the LOCAL edge of a hybrid command: it resolves the local
 endpoint (amplify.local.json's ``local.endpoint``), sends no auth header (the local dev
 engine does not authenticate ``/mgmt/*``), and maps failures to the local
 ``Output``. The endpoint-agnostic middle -- locating the seed file and POSTing
-it to ``/mgmt/seed`` -- lives in :mod:`awscli.customizations.amplifygen3.seed_core` so a
+it to ``/mgmt/seed`` -- lives in :mod:`awscli.customizations.amplifygen3.backend_core.seed_core` so a
 future cloud ``seed`` leaf can reuse it rather than forking this logic.
 """
 
@@ -30,8 +30,8 @@ import urllib.error
 
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.output import json_only
-from awscli.customizations.amplifygen3 import seed_core
-from awscli.customizations.amplifygen3.mgmt_http import NoAnswer
+from awscli.customizations.amplifygen3.backend_core import seed_core
+from awscli.customizations.amplifygen3.backend_core.mgmt_http import NoAnswer
 from awscli.customizations.amplifygen3.local import _config
 
 

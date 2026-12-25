@@ -23,7 +23,6 @@ from unittest.mock import MagicMock, patch
 
 from docutils.core import publish_doctree
 
-from awscli.customizations.amplifygen3 import db_commands_core
 from awscli.customizations.amplifygen3.app.utils import APP_ARG_HELP_TEXT
 from awscli.customizations.amplifygen3.backend.db.command import (
     BackendDbCommand,
@@ -41,6 +40,7 @@ from awscli.customizations.amplifygen3.backend.seed import (
     BackendSeedCommand,
 )
 from awscli.customizations.amplifygen3.backend.user import UserListCommand
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
 from awscli.customizations.amplifygen3.branch.command import BranchCommand
 from awscli.customizations.amplifygen3.local.command import LocalCommand

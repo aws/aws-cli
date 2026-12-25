@@ -13,7 +13,7 @@
 """``aws amplifygen3 backend gen-types`` -- cloud ``gen-types``.
 
 The cloud counterpart of ``aws amplifygen3 local gen-types``: runs the shared
-introspect/emit flow (:mod:`amplifygen3.gen_types_catalog`) through the
+introspect/emit flow (:mod:`amplifygen3.backend_core.gen_types_catalog`) through the
 branch's Postgres relay, via the ``backend db`` leaf base
 (:mod:`amplifygen3.backend.db._leaf`) -- the same target resolution, psql in
 the local backend image (or the host psql 16+ ``--psql`` names) and Amplify
@@ -25,14 +25,14 @@ no privilege on is left out of the generated types (the queries filter on
 ``has_table_privilege``/``has_column_privilege``, as postgres-meta does).
 """
 
-from awscli.customizations.amplifygen3 import (
-    db_commands_core,
-    gen_types_catalog,
-)
 from awscli.customizations.amplifygen3.backend.db._leaf import (
     PSQL_NOTE,
     TARGET_NOTE,
     BackendDbLeaf,
+)
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    gen_types_catalog,
 )
 
 __all__ = ['BackendGenTypesCommand']

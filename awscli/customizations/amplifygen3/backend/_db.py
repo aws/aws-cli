@@ -29,10 +29,10 @@ The cloud counterpart of :mod:`amplifygen3.local._db`:
   3. run SQL through ``psql`` with ``PGPASSWORD=<token>``,
      ``sslmode=verify-full``, ``-X`` and ``-v ON_ERROR_STOP=1`` (SQL too large for
      argv goes on psql's standard input:
-     :func:`amplifygen3.dbexec_core.psql_sql_args`).
+     :func:`amplifygen3.backend_core.dbexec_core.psql_sql_args`).
 
 As the local edge does, the client runs in a container from the local backend
-image (:mod:`amplifygen3.pg_container`), so the host needs Docker or Finch and
+image (:mod:`amplifygen3.backend_core.pg_container`), so the host needs Docker or Finch and
 no PostgreSQL client. The image's trust store verifies the server certificate
 (``PGSSLROOTCERT=system``), and its clients match the server's major. A host
 client runs instead only when one is named: ``--psql`` or
@@ -54,9 +54,12 @@ import subprocess
 import sys
 import types
 
-from awscli.customizations.amplifygen3 import dbexec_core, pg_container
 from awscli.customizations.amplifygen3.arn_utils import parse_branch_arn
 from awscli.customizations.amplifygen3.backend import psql_signin
+from awscli.customizations.amplifygen3.backend_core import (
+    dbexec_core,
+    pg_container,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     ConfigError,
@@ -352,9 +355,9 @@ def resolve_psql(
 ):
     """The psql to run: the host psql ``--psql`` or $AWS_AMPLIFY_PSQL_BIN
     names (a path), else psql in the local backend image (a
-    :class:`amplifygen3.pg_container.ContainerClient`; None without ``pull``
+    :class:`amplifygen3.backend_core.pg_container.ContainerClient`; None without ``pull``
     when no image is recorded). ``out`` and ``session`` are for the image
-    pull (:func:`amplifygen3.pg_container.container_client`). ``has_flag``
+    pull (:func:`amplifygen3.backend_core.pg_container.container_client`). ``has_flag``
     False is a command with no ``--psql`` (``deploy``): its hints name the
     variable alone."""
     return _resolve_client('psql', explicit, session, out, pull, has_flag)
@@ -367,7 +370,7 @@ def resolve_pg_dump(explicit=None, session=None, out=None, pull=True):
 
 
 # What a client run in a container needs from this process's environment,
-# forwarded by name (:meth:`amplifygen3.pg_container.ContainerClient.argv`).
+# forwarded by name (:meth:`amplifygen3.backend_core.pg_container.ContainerClient.argv`).
 _CLIENT_ENV = ('PGPASSWORD', 'PGSSLMODE', 'PGSSLROOTCERT', 'PGCONNECT_TIMEOUT')
 
 
@@ -430,15 +433,15 @@ def _run_client(
 ):
     """Run a psql/pg_dump subprocess; return stdout or raise AmplifyError.
 
-    ``stdin`` (text, a :func:`amplifygen3.dbexec_core.psql_stdin_script`)
+    ``stdin`` (text, a :func:`amplifygen3.backend_core.dbexec_core.psql_stdin_script`)
     is written to the client's standard input. Without it the client gets
     this process's standard input only with ``inherit_stdin`` (user SQL that
-    reads it, :func:`amplifygen3.dbexec_core.sql_reads_stdin`); otherwise
+    reads it, :func:`amplifygen3.backend_core.dbexec_core.sql_reads_stdin`); otherwise
     none, so a container's ``-i`` does not drain an inherited pipe or
     terminal. ``env`` defaults to :func:`_pg_env`. stdout comes back as the
     client wrote it, with only ``line_end`` (:func:`_line_end`) read as a
-    newline (:func:`amplifygen3.dbexec_core.decode_client_output`). The
-    error is :func:`amplifygen3.dbexec_core.psql_run_error`'s.
+    newline (:func:`amplifygen3.backend_core.dbexec_core.decode_client_output`). The
+    error is :func:`amplifygen3.backend_core.dbexec_core.psql_run_error`'s.
     """
     try:
         result = subprocess.run(
@@ -521,7 +524,7 @@ def refuse_host_file_command(explicit_psql, sql, out):
 def tls_failure_hint(client, name):
     """What to check when ``client``, the resolved ``name`` (``psql`` or
     ``pg_dump``, :func:`resolve_psql`), could not verify the server's
-    certificate (:func:`amplifygen3.dbexec_core.is_tls_verify_failure`): the
+    certificate (:func:`amplifygen3.backend_core.dbexec_core.is_tls_verify_failure`): the
     trust store it checked against. In a container that is the image's; for a
     host client it is the TLS library's default store, which ``SSL_CERT_FILE``
     or ``SSL_CERT_DIR`` replaces when set."""
@@ -558,12 +561,12 @@ def run_sql(psql, conn, sql, psql_args=None, user_sql=False):
     """Run ``sql`` via psql over ``conn``; return stdout.
 
     ``sql`` runs as ``psql -c sql`` runs it, whatever its size
-    (:func:`amplifygen3.dbexec_core.psql_sql_args`), with
-    :data:`amplifygen3.dbexec_core.PSQL_SCRIPT_ARGS`: ``-X`` keeps the user's
+    (:func:`amplifygen3.backend_core.dbexec_core.psql_sql_args`), with
+    :data:`amplifygen3.backend_core.dbexec_core.PSQL_SCRIPT_ARGS`: ``-X`` keeps the user's
     ``~/.psqlrc`` out of the output, and ``-v ON_ERROR_STOP=1`` turns any SQL
     error into a non-zero exit, raised as :class:`AmplifyError` carrying
     psql's stderr. ``user_sql`` (``db query``, ``backend seed``): SQL that
-    reads standard input (:func:`amplifygen3.dbexec_core.sql_reads_stdin`,
+    reads standard input (:func:`amplifygen3.backend_core.dbexec_core.sql_reads_stdin`,
     ``COPY ... FROM STDIN``) reads this process's; other SQL, and the CLI's
     own queries, get none.
     """
@@ -704,13 +707,13 @@ class CloudDbTarget:
     def login(self):
         """The role the relay signs in as, the app's own login, whose default
         privileges a dump keeps
-        (:func:`amplifygen3.dbexec_core.drop_backend_entries`)."""
+        (:func:`amplifygen3.backend_core.dbexec_core.drop_backend_entries`)."""
         return self.conn.get('username')
 
     @property
     def login_refused_hint(self):
         """The hint for the relay refusing the login
-        (:func:`amplifygen3.db_commands_core.target_hint`): who signed in, and
+        (:func:`amplifygen3.backend_core.db_commands_core.target_hint`): who signed in, and
         the grant the relay checks on which branch."""
         return login_refused_hint(
             self.conn.get('branch_arn'), self._caller_of()
@@ -719,7 +722,7 @@ class CloudDbTarget:
     @property
     def tls_failure_hint(self):
         """The hint for psql failing the server's certificate check
-        (:func:`amplifygen3.db_commands_core.target_hint`)."""
+        (:func:`amplifygen3.backend_core.db_commands_core.target_hint`)."""
         return tls_failure_hint(self.psql, 'psql')
 
     def _run_app_sql(self, sql, psql_args, user_sql=False):
@@ -744,7 +747,7 @@ class CloudDbTarget:
 
     def run_sql_results(self, sql):
         """Run ``sql``; return every result it produced
-        (:func:`amplifygen3.dbexec_core.parse_results`)."""
+        (:func:`amplifygen3.backend_core.dbexec_core.parse_results`)."""
         # ``db query``'s SQL: it may read standard input (COPY ... FROM STDIN).
         return dbexec_core.run_results(
             lambda q, args: self._run_app_sql(q, args, user_sql=True),

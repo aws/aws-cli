@@ -45,7 +45,7 @@ import sys
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.backend.db._leaf import AmplifyOutput
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
-from awscli.customizations.amplifygen3.db_commands_core import (
+from awscli.customizations.amplifygen3.backend_core.db_commands_core import (
     refuse_unwritable_output_file,
 )
 from awscli.customizations.amplifygen3.app.utils import (

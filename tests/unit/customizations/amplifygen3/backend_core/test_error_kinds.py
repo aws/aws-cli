@@ -18,18 +18,22 @@ from unittest.mock import patch
 
 import pytest
 
-from awscli.customizations.amplifygen3 import db_commands_core, error_kinds
+from awscli.customizations import amplifygen3
 from awscli.customizations.amplifygen3.backend.db._leaf import AmplifyOutput
-from awscli.customizations.amplifygen3.error_category import (
-    CLI_ERROR,
-    CUSTOMER_ERROR,
-    SERVICE_ERROR,
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    error_kinds,
 )
-from awscli.customizations.amplifygen3.error_kinds import (
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
     category_for_kind,
     exit_code_for_kind,
     http_status_category,
     known_kind,
+)
+from awscli.customizations.amplifygen3.error_category import (
+    CLI_ERROR,
+    CUSTOMER_ERROR,
+    SERVICE_ERROR,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -48,7 +52,7 @@ from awscli.customizations.amplifygen3.local._output import (
     Output,
 )
 
-PACKAGE_DIR = pathlib.Path(error_kinds.__file__).parent
+PACKAGE_DIR = pathlib.Path(amplifygen3.__file__).parent
 
 #: Exceptions that carry a kind for a leaf's ``out.error`` as their first
 #: argument.

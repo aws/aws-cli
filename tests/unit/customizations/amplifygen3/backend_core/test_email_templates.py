@@ -10,14 +10,14 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-"""Unit tests for :mod:`amplifygen3.email_templates`."""
+"""Unit tests for :mod:`amplifygen3.backend_core.email_templates`."""
 
 import os
 import tempfile
 import unittest
 from pathlib import Path, PurePosixPath
 
-from awscli.customizations.amplifygen3.email_templates import (
+from awscli.customizations.amplifygen3.backend_core.email_templates import (
     deploy_problems,
     FLOW_SPECS,
     TEMPLATE_FLOWS,

@@ -26,7 +26,6 @@ from botocore.exceptions import (
     ReadTimeoutError,
 )
 
-from awscli.customizations.amplifygen3 import pg_container
 from awscli.customizations.amplifygen3.api import NO_REGION_MESSAGE
 from awscli.customizations.amplifygen3.backend import _db, psql_signin
 from awscli.customizations.amplifygen3.backend.db import relay
@@ -36,6 +35,7 @@ from awscli.customizations.amplifygen3.backend.db.command import (
 from awscli.customizations.amplifygen3.backend.db.connect import (
     BackendDbConnectCommand,
 )
+from awscli.customizations.amplifygen3.backend_core import pg_container
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     ConfigError,

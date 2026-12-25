@@ -31,12 +31,12 @@ characters) and, in the ``psql`` next-step hint, forwarded via ``PGPASSWORD``
 rather than placed on the argv. It never appears in an error.
 
 The target-agnostic flow (shared with ``aws amplifygen3 db token``)
-lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
+lives in :mod:`amplifygen3.backend_core.db_commands_core`; this module is the local edge.
 """
 
 import shlex
 
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._config import load_config
 from awscli.customizations.amplifygen3.local._runtime import RuntimeHelpMixin

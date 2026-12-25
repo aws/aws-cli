@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 templates scaffold`` -- write starter email templates."""
 
-from awscli.customizations.amplifygen3 import email_templates
+from awscli.customizations.amplifygen3.backend_core import email_templates
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,

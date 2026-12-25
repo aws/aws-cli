@@ -22,8 +22,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from awscli.customizations.amplifygen3 import dbexec_core
-from tests.unit.customizations.amplifygen3 import pg_dump_output, psql_output
+from awscli.customizations import amplifygen3
+from awscli.customizations.amplifygen3.backend_core import dbexec_core
+from tests.unit.customizations.amplifygen3.backend_core import (
+    pg_dump_output,
+    psql_output,
+)
 
 
 def _stdout(fn, *args):
@@ -622,7 +626,7 @@ class TestPsqlScriptArgs(unittest.TestCase):
     def test_every_psql_runner_uses_them(self):
         # Each non-interactive psql argv takes PSQL_SCRIPT_ARGS rather than
         # spelling out its own flags, so none can drop -X.
-        package = Path(dbexec_core.__file__).parent
+        package = Path(amplifygen3.__file__).parent
         core = Path(dbexec_core.__file__).resolve()
         offenders, runners = [], 0
         for path in sorted(package.rglob("*.py")):

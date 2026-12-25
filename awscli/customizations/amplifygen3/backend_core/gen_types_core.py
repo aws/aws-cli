@@ -13,7 +13,7 @@
 """Emit the ``Database`` TypeScript type from an introspection model.
 
 Shared core for the *hybrid* (local and cloud) ``gen-types`` command,
-mirroring :mod:`awscli.customizations.amplifygen3.seed_core`: it is deliberately
+mirroring :mod:`awscli.customizations.amplifygen3.backend_core.seed_core`: it is deliberately
 output-agnostic (raises plain exceptions; never touches an ``Output``) and
 target-agnostic (takes a plain introspection model + options, returns a
 string), so the local leaf (``local/gen_types.py``) and the cloud leaf
@@ -24,12 +24,12 @@ A faithful Python port of supabase/postgres-meta
 ``__InternalAmplify``: the key backend-client-js reads the PostgREST version
 from (its ``BackendClient`` type parameters). postgres-meta builds
 that text unformatted and runs it through Prettier before serving it;
-:mod:`awscli.customizations.amplifygen3.gen_types_format` ports that step, so
+:mod:`awscli.customizations.amplifygen3.backend_core.gen_types_format` ports that step, so
 :func:`emit` returns the laid-out text postgres-meta serves, with no Node
 dependency and no live database.
 
 Only the model->TypeScript half of ``gen-types`` lives here. The catalog SQL and the introspect/emit flow live in
-:mod:`awscli.customizations.amplifygen3.gen_types_catalog`; each leaf supplies
+:mod:`awscli.customizations.amplifygen3.backend_core.gen_types_catalog`; each leaf supplies
 only the database connection (local: a Docker psql container; cloud: the same
 image's psql through the branch's Postgres relay).
 """
@@ -37,7 +37,7 @@ image's psql through the branch's Postgres relay).
 import json
 from typing import Dict, List, Optional
 
-from awscli.customizations.amplifygen3 import gen_types_format
+from awscli.customizations.amplifygen3.backend_core import gen_types_format
 
 
 __all__ = [

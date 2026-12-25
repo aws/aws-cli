@@ -13,7 +13,7 @@
 """What psql prints for the db edges' result-set options, for test doubles.
 
 :func:`unaligned` writes results the way psql does under
-:func:`amplifygen3.dbexec_core.result_set_args` (byte for byte: the
+:func:`amplifygen3.backend_core.dbexec_core.result_set_args` (byte for byte: the
 ``FIXTURE_*`` captures in ``test_dbexec_core.py`` come from real psql 16 and
 18), so a mocked ``run_sql`` can answer ``db query`` as psql would.
 """

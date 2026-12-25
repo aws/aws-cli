@@ -32,7 +32,7 @@ leaves reuse the identical preflight-free logic, rendering and error mapping
 with only the connection edge swapped.
 """
 
-from awscli.customizations.amplifygen3 import dbexec_core
+from awscli.customizations.amplifygen3.backend_core import dbexec_core
 from awscli.customizations.amplifygen3.local import _db
 from awscli.customizations.amplifygen3.local._config import (
     LOCAL_STATUS_HINT,

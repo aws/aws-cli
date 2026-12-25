@@ -42,8 +42,8 @@ import urllib.request
 from botocore.exceptions import BotoCoreError
 
 from awscli.botocore.httpsession import get_cert_path
-from awscli.customizations.amplifygen3 import migration_core
 from awscli.customizations.amplifygen3.app.utils import stored_backend_status
+from awscli.customizations.amplifygen3.backend_core import migration_core
 from awscli.customizations.amplifygen3.constants import BACKEND_URL_ENV
 from awscli.customizations.amplifygen3.deploy._migration_step import (
     migration_step,

@@ -42,6 +42,7 @@ SIZE_SUFFIX = {
     'gib': 1024**3,
     'tib': 1024**4,
 }
+JAVASCRIPT_EXTENSIONS = ('.js', '.mjs')
 _S3_ACCESSPOINT_TO_BUCKET_KEY_REGEX = re.compile(
     r'^(?P<bucket>arn:(aws).*:s3:[a-z\-0-9]*:[0-9]{12}:accesspoint[:/][^/]+)/?'
     r'(?P<key>.*)$'
@@ -344,7 +345,7 @@ def guess_content_type(filename):
     If the type cannot be guessed, a value of None is returned.
     """
     try:
-        return mimetypes.guess_type(filename)[0]
+        content_type = mimetypes.guess_type(filename)[0]
     # This catches a bug in the mimetype library where some MIME types
     # specifically on windows machines cause a UnicodeDecodeError
     # because the MIME type in the Windows registry has an encoding
@@ -359,6 +360,15 @@ def guess_content_type(filename):
             filename,
             exc_info=True,
         )
+        return None
+    # The mimetypes library prefers types configured on the system, such as
+    # in the Windows registry, where JavaScript may be set to text/plain.
+    # Browsers refuse to run JavaScript modules served with that type.
+    if content_type == 'text/plain' and os.fspath(filename).lower().endswith(
+        JAVASCRIPT_EXTENSIONS
+    ):
+        return 'text/javascript'
+    return content_type
 
 
 def relative_path(filename, start=os.path.curdir):

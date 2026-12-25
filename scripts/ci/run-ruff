@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+_dname = os.path.dirname
+REPO_ROOT = _dname(_dname(_dname(os.path.abspath(__file__))))
+HUNK_RE = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@')
+
+
+class UsageError(Exception):
+    pass
+
+
+def git(root, *args, check=True):
+    proc = subprocess.run(['git', *args], cwd=root, capture_output=True)
+    if check and proc.returncode:
+        raise UsageError(
+            f'git {" ".join(args)} failed: '
+            f'{proc.stderr.decode("utf-8", "replace").strip()}'
+        )
+    return proc.stdout.decode('utf-8', 'replace')
+
+
+def find_ruff():
+    explicit = os.environ.get('RUFF')
+    if explicit:
+        return explicit
+    beside = os.path.join(_dname(sys.executable), 'ruff')
+    if os.path.exists(beside):
+        return beside
+    return shutil.which('ruff')
+
+
+def changed_python_files(root, base):
+    """[(path, base_path or None)] for added, modified and renamed files."""
+    out = git(root, 'diff', '--name-status', '-z', '-M', base, '--')
+    fields = out.split('\0')
+    files = []
+    i = 0
+    while i < len(fields) and fields[i]:
+        status = fields[i][0]
+        if status in 'RC':
+            old, new = fields[i + 1], fields[i + 2]
+            i += 3
+        else:
+            old = new = fields[i + 1]
+            i += 2
+        if status == 'D':
+            continue
+        files.append((new, None if status in 'AC' else old))
+    untracked = git(root, 'ls-files', '--others', '--exclude-standard', '-z')
+    files += [(p, None) for p in untracked.split('\0') if p]
+    return [(p, b) for p, b in files if p.endswith('.py')]
+
+
+def added_lines(root, base, path, base_path):
+    """Line numbers of ``path`` the change adds; None means every line."""
+    if base_path is None:
+        return None
+    out = git(root, 'diff', '-U0', '-M', base, '--', base_path, path)
+    lines = set()
+    for raw in out.split('\n'):
+        m = HUNK_RE.match(raw)
+        if m:
+            start, count = int(m.group(3)), int(m.group(4) or 1)
+            lines.update(range(start, start + count))
+    return lines
+
+
+def run_ruff(ruff, root, args, text):
+    proc = subprocess.run(
+        [ruff, *args],
+        cwd=root,
+        input=text.encode('utf-8'),
+        capture_output=True,
+    )
+    if proc.returncode not in (0, 1):
+        raise UsageError(
+            f'ruff {args[0]} failed: '
+            f'{proc.stderr.decode("utf-8", "replace").strip()[:500]}'
+        )
+    return proc.stdout.decode('utf-8', 'replace')
+
+
+def diagnostics(ruff, root, path, text):
+    out = run_ruff(
+        ruff,
+        root,
+        [
+            'check',
+            '--no-fix',
+            '--output-format',
+            'json',
+            '--force-exclude',
+            '--stdin-filename',
+            path,
+            '-',
+        ],
+        text,
+    )
+    found = []
+    for item in json.loads(out or '[]'):
+        loc = item.get('location') or {}
+        found.append(
+            (
+                int(loc.get('row') or 1),
+                int(loc.get('column') or 1),
+                item.get('code') or 'E999',
+                item.get('message', ''),
+            )
+        )
+    return found
+
+
+def format_hunks(ruff, root, path, text):
+    """For each change ruff format would make, the set of lines of ``path``
+    it rewrites. A pure insertion counts as the line after it (or the last
+    line at the end of the file)."""
+    out = run_ruff(
+        ruff,
+        root,
+        ['format', '--diff', '--force-exclude', '--stdin-filename', path, '-'],
+        text,
+    )
+    hunks = []
+    current = None
+    old = 0
+    inserted = removed = False
+    for raw in out.split('\n'):
+        m = HUNK_RE.match(raw)
+        if m:
+            if current:
+                hunks.append(current)
+            old = int(m.group(1))
+            current = set()
+            inserted = removed = False
+            continue
+        if current is None or raw.startswith(('---', '+++', '\\')):
+            continue
+        if raw.startswith('-'):
+            current.add(old)
+            removed = True
+            old += 1
+        elif raw.startswith('+'):
+            inserted = True
+        else:
+            if inserted and not removed:
+                current.add(old)
+            inserted = removed = False
+            old += 1
+    if current is not None:
+        if inserted and not removed:
+            current.add(max(old - 1, 1))
+        hunks.append(current)
+    return [h for h in hunks if h]
+
+
+def check_file(ruff, root, base, path, base_path):
+    with open(os.path.join(root, path), encoding='utf-8') as f:
+        text = f.read()
+    added = added_lines(root, base, path, base_path)
+
+    def is_added(line):
+        return added is None or line in added
+
+    base_keys = set()
+    if base_path is not None:
+        base_text = git(root, 'show', f'{base}:{base_path}', check=False)
+        base_keys = {
+            (code, message)
+            for _, _, code, message in diagnostics(ruff, root, path, base_text)
+        }
+    problems = []
+    for row, col, code, message in diagnostics(ruff, root, path, text):
+        # Also report a problem the change causes on an unchanged line,
+        # such as an import whose last use it removed.
+        if is_added(row) or (code, message) not in base_keys:
+            problems.append((path, row, col, f'{code} {message}'))
+    for lines in format_hunks(ruff, root, path, text):
+        touched = sorted(n for n in lines if is_added(n))
+        if touched:
+            first, last = min(lines), max(lines)
+            span = (
+                f'line {first}' if first == last else f'lines {first}-{last}'
+            )
+            problems.append(
+                (path, touched[0], 1, f'ruff format would reformat {span}')
+            )
+    return problems
+
+
+def default_base():
+    base_ref = os.getenv('GITHUB_BASE_REF')
+    return f'origin/{base_ref}' if base_ref else 'origin/v2'
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description='Run the configured ruff lint and format on the lines '
+        'a change adds.'
+    )
+    parser.add_argument(
+        '--base',
+        default=None,
+        help='base ref (default origin/$GITHUB_BASE_REF or origin/v2)',
+    )
+    parser.add_argument('--repo', default=REPO_ROOT, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    base_ref = args.base or default_base()
+    ruff = find_ruff()
+    if not ruff:
+        print('run-ruff: ruff not found; pip install ruff', file=sys.stderr)
+        return 2
+    try:
+        base = git(args.repo, 'merge-base', base_ref, 'HEAD').strip()
+        problems = []
+        for path, base_path in changed_python_files(args.repo, base):
+            problems += check_file(ruff, args.repo, base, path, base_path)
+    except UsageError as e:
+        print(f'run-ruff: {e}', file=sys.stderr)
+        return 2
+    for path, row, col, message in sorted(problems):
+        print(f'{path}:{row}:{col}: {message}')
+    if problems:
+        print(
+            f'run-ruff: {len(problems)} problem(s) on changed lines; run '
+            '`ruff check --fix` and `ruff format` on the files',
+            file=sys.stderr,
+        )
+        return 1
+    print(f'run-ruff: clean (vs {base_ref})')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

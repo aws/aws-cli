@@ -163,6 +163,16 @@ exclude = [
 ]
 
 
+# Also skipped by the pre-commit hooks: vendored and generated code.
+extend-exclude = [
+    "awscli/botocore/vendored",
+    "awscli/botocore/compat.py",
+    "awscli/s3transfer/compat.py",
+    "tests/functional/botocore/endpoint-rules",
+    "tests/unit/botocore/auth/aws4_testsuite",
+    "tests/unit/botocore/data/endpoints",
+    "tests/unit/botocore/response_parsing/xml",
+]
 force-exclude = true
 
 # Format same as Black.
@@ -173,15 +183,58 @@ indent-width = 4
 # Enable Pyflakes (`F`) and a subset of the pycodestyle (`E`)  codes by default.
 # Unlike Flake8, Ruff doesn't enable pycodestyle warnings (`W`) or
 # McCabe complexity (`C901`) by default.
-select = ["E4", "E7", "E9", "F", "I", "UP"]
-ignore = ["F401"]
+select = [
+    "E4", "E7", "E9", "F", "I", "UP",
+    "B007",     # unused loop variable
+    "B012",     # return/break/continue in finally swallows the exception
+    "PLR1722",  # exit()/quit() instead of sys.exit()
+    "TID251",   # banned APIs (tests/blackbox/ruff.toml)
+    "TID253",   # imports that must stay lazy (startup time)
+]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
-unfixable = []
+# Report unused imports but don't delete them: some are imported for side
+# effects or for tests to patch.
+unfixable = ["F401"]
 
 # Allow unused variables when underscore-prefixed.
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+[tool.ruff.lint.per-file-ignores]
+# Re-exports.
+"**/__init__.py" = ["F401"]
+"awscli/compat.py" = ["F401"]
+# The UI modules that may import prompt_toolkit at module level. They are
+# only reached through lazy imports; tests/functional/dependencies/
+# test_lazy_imports.py is the run-time backstop.
+"awscli/autoprompt/{core,factory,filters,history,logger,prompttoolkit,widgets}.py" = ["TID253"]
+"awscli/customizations/configure/sso.py" = ["TID253"]
+"awscli/customizations/ecs/prompt_toolkit_display.py" = ["TID253"]
+"awscli/customizations/logs/ui.py" = ["TID253"]
+"awscli/customizations/wizard/{app,factory}.py" = ["TID253"]
+"awscli/customizations/wizard/ui/*.py" = ["TID253"]
+"tests/**" = ["TID253"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+# prompt_toolkit is slow to import, so it and the modules that load it are
+# imported inside functions everywhere else.
+banned-module-level-imports = [
+    "prompt_toolkit",
+    "awscli.autoprompt.core",
+    "awscli.autoprompt.factory",
+    "awscli.autoprompt.filters",
+    "awscli.autoprompt.history",
+    "awscli.autoprompt.logger",
+    "awscli.autoprompt.prompttoolkit",
+    "awscli.autoprompt.widgets",
+    "awscli.customizations.configure.sso",
+    "awscli.customizations.ecs.prompt_toolkit_display",
+    "awscli.customizations.logs.ui",
+    "awscli.customizations.wizard.app",
+    "awscli.customizations.wizard.factory",
+    "awscli.customizations.wizard.ui",
+]
 
 [tool.ruff.format]
 # Like Black, use double quotes for strings, spaces for indents

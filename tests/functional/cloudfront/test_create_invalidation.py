@@ -10,6 +10,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import uuid
+
 from awscli.testutils import BaseAWSCommandParamsTest, mock
 
 
@@ -46,3 +48,15 @@ class TestCreateInvalidation(BaseAWSCommandParamsTest):
 
     def test_neither_invalidation_batch_or_paths(self):
         self.run_cmd(self.prefix, expected_rc=252)
+
+    def test_paths_generates_unique_uuid4_caller_references(self):
+        cmdline = self.prefix + '--paths index.html'
+        self.run_cmd(cmdline)
+        first_ref = self.last_kwargs['InvalidationBatch']['CallerReference']
+        self.run_cmd(cmdline)
+        second_ref = self.last_kwargs['InvalidationBatch']['CallerReference']
+        self.assertNotEqual(first_ref, second_ref)
+        for ref in (first_ref, second_ref):
+            self.assertTrue(ref.startswith('cli-'))
+            parsed = uuid.UUID(ref[len('cli-') :])
+            self.assertEqual(parsed.version, 4)

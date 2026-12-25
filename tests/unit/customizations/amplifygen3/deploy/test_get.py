@@ -991,6 +991,98 @@ class TestRolloutBlock(unittest.TestCase):
         # Never the misleading future form for a past timestamp.
         self.assertNotIn('advance:    in ', out)
 
+    def _render(self, alias, now):
+        return _render_rollout(alias['GradualRolloutState'], alias, now=now)
+
+    def test_a_rollout_in_progress_shows_the_stage_split(self):
+        # The alias routing reads stable 100 / canary 0 throughout a
+        # rollout, so the stage weight stays the source of the split.
+        now = datetime(2026, 11, 6, 23, 35, 52, tzinfo=timezone.utc)
+        out = self._render(_rollout_alias(_CANARY_ID, _STABLE_ID), now)
+        self.assertIn('canary: 10%  |  stable: 90%', out)
+        self.assertIn('Status:          advancing', out)
+        self.assertIn('Elapsed:         1m0s', out)
+        self.assertIn('Next advance:    in 4m0s', out)
+        self.assertIn('As of:', out)
+        self.assertNotIn('Ended', out)
+
+    def test_an_aborted_rollout_shows_traffic_back_on_stable(self):
+        with utc_local_tz():
+            out = self._render(_ABORTED, _ENDED_LATER)
+        # The stage it was stopped at, as the service keeps it.
+        self.assertIn('Stage:           1 of 2', out)
+        self.assertIn('canary: 0%  |  stable: 100%', out)
+        self.assertIn('Status:          CANCELLED', out)
+        # StartedAt to EndedAt, not to now.
+        self.assertIn('Elapsed:         0m8s', out)
+        self.assertIn('Ended:           2026-11-06 23:35 UTC', out)
+        self.assertNotIn('Next advance', out)
+        self.assertNotIn('As of:', out)
+
+    def test_a_promote_after_an_abort_shows_the_promoted_routing(self):
+        # The service leaves the CANCELLED record as it was and routes the
+        # alias to the promoted canary.
+        promoted = dict(
+            _ABORTED,
+            RoutingConfig=[{'DeploymentId': _CANARY_ID, 'Weight': 100}],
+        )
+        out = self._render(promoted, _ENDED_LATER)
+        self.assertIn('canary: 100%  |  stable: 0%', out)
+        self.assertIn('Status:          CANCELLED', out)
+        self.assertIn('Elapsed:         0m8s', out)
+
+    def test_a_completed_rollout_shows_all_traffic_on_the_canary(self):
+        out = self._render(_CANARY_DONE, _ENDED_LATER)
+        self.assertIn('Stage:           2 of 2', out)
+        self.assertIn('canary: 100%  |  stable: 0%', out)
+        self.assertIn('Status:          COMPLETED', out)
+        self.assertIn('Elapsed:         5m0s', out)
+        self.assertNotIn('Next advance', out)
+        self.assertNotIn('As of:', out)
+
+    def test_a_rollback_after_completion_shows_traffic_on_stable(self):
+        rolled_back = dict(
+            _CANARY_DONE,
+            RoutingConfig=[{'DeploymentId': _STABLE_ID, 'Weight': 100}],
+        )
+        out = self._render(rolled_back, _ENDED_LATER)
+        self.assertIn('canary: 0%  |  stable: 100%', out)
+
+    def test_an_ended_rollout_routed_elsewhere_shows_no_split(self):
+        # Another deployment promoted since: neither the canary nor the
+        # stable serves, and the deployment block above names the one
+        # that does.
+        promoted = dict(
+            _ABORTED,
+            RoutingConfig=[{'DeploymentId': _QUEUED_ID, 'Weight': 100}],
+        )
+        out = self._render(promoted, _ENDED_LATER)
+        self.assertNotIn('Traffic split', out)
+        self.assertIn(f'Canary:          {_CANARY_ID}', out)
+        self.assertIn(f'Stable:          {_STABLE_ID}', out)
+        self.assertIn('Status:          CANCELLED', out)
+
+    def test_an_ended_rollout_without_routing_shows_no_split(self):
+        unrouted = dict(_ABORTED)
+        del unrouted['RoutingConfig']
+        self.assertNotIn('Traffic split', self._render(unrouted, _ENDED_LATER))
+
+    def test_an_ended_rollout_reads_the_same_later(self):
+        self.assertEqual(
+            self._render(_ABORTED, _ENDED_LATER),
+            self._render(_ABORTED, _ENDED_LATER + timedelta(days=3)),
+        )
+
+    def test_an_ended_rollout_without_ended_at_shows_no_elapsed(self):
+        # Without EndedAt there is no fixed duration, and one measured to
+        # now would keep growing.
+        alias = _rollout_alias(_CANARY_ID, _STABLE_ID, status='CANCELLED')
+        out = self._render(alias, _ENDED_LATER)
+        self.assertIn('canary: 0%  |  stable: 100%', out)
+        self.assertNotIn('Elapsed', out)
+        self.assertNotIn('Ended', out)
+        self.assertNotIn('As of:', out)
+
     def test_never_renders_paused_status(self):
         _, stdout, _, _, _ = _run(
             deployment=_DEPLOYMENT,
@@ -1545,6 +1637,15 @@ _QUEUED_DONE = _rollout_alias(
 )
 # One second after the canary's rollout ended, inside the handover.
 _HANDOVER_NOW = datetime(2026, 11, 6, 23, 39, 53, tzinfo=timezone.utc)
+# Aborted 8 s in, at the first stage.
+_ABORTED = _rollout_alias(
+    _CANARY_ID,
+    _STABLE_ID,
+    status='CANCELLED',
+    ended='2026-11-06T23:35:00Z',
+)
+# Read well after both rollouts ended, past their last stage.
+_ENDED_LATER = datetime(2026, 11, 6, 23, 55, 0, tzinfo=timezone.utc)
 
 
 def _at(now):

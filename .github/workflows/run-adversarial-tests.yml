@@ -1,0 +1,162 @@
+name: Run adversarial tests
+
+# Adversarial blackbox suites (tests/adversarial). NON-gating: every job
+# uses continue-on-error, and known CLI bugs stay as failing tests listed
+# in tests/adversarial/known-failures.txt. Pull requests run the smoke tier
+# and the targeted tier for what the PR changed, gated on NEW failures only
+# (--adv-gate=new-only), and report the ledger in the job summary. The
+# nightly schedule runs every case, sharded. See
+# tests/README-adversarial-framework.md.
+
+on:
+  pull_request:
+    branches-ignore: [ master ]
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: 'smoke, targeted or nightly'
+        default: 'smoke'
+        type: choice
+        options: [ smoke, targeted, nightly ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Hermetic by construction (the harness builds each CLI env from
+  # scratch); this only keeps the runner process itself off IMDS.
+  AWS_EC2_METADATA_DISABLED: 'true'
+
+jobs:
+  pr:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+        # --adv-since needs the merge base with the PR's base branch.
+        fetch-depth: 0
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements-dev-lock.txt
+          requirements/download-deps/bootstrap-lock.txt
+          requirements-test-blackbox-lock.txt
+    - name: Install dependencies
+      run: |
+        python scripts/ci/install
+        python -m pip install --no-build-isolation --no-deps -e .
+        python -m pip install -r requirements-test-blackbox-lock.txt
+    - name: Run smoke tier
+      id: smoke
+      continue-on-error: true
+      env:
+        TIER: ${{ inputs.tier || 'smoke' }}
+      run: |
+        set -o pipefail
+        python scripts/ci/run-adversarial-tests --tier "$TIER" \
+          --gate new-only 2>&1 | tee adversarial-smoke.log
+    - name: Run targeted tier for the PR's changes
+      id: targeted
+      if: github.event_name == 'pull_request'
+      continue-on-error: true
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        set -o pipefail
+        python scripts/ci/run-adversarial-tests --tier targeted \
+          --gate new-only --since "origin/$BASE_REF" 2>&1 \
+          | tee adversarial-targeted.log
+    - name: Report ledger summary
+      if: always()
+      env:
+        SMOKE: ${{ steps.smoke.outcome }}
+        TARGETED: ${{ steps.targeted.outcome }}
+      run: |
+        {
+          echo "## Adversarial tests (Python ${{ matrix.python-version }})"
+          echo
+          echo "Non-gating. Only failures missing from"
+          echo "tests/adversarial/known-failures.txt (NEW) or stale ledger"
+          echo "entries make a step fail."
+          echo
+          for name in smoke targeted; do
+            log="adversarial-$name.log"
+            [ -f "$log" ] || continue
+            if [ "$name" = smoke ]; then outcome=$SMOKE; else outcome=$TARGETED; fi
+            echo "### $name: $outcome"
+            echo '```'
+            sed -n '/= adversarial ledger =/,$p' "$log" | head -n 80
+            tail -n 1 "$log"
+            echo '```'
+          done
+        } >> "$GITHUB_STEP_SUMMARY"
+    - name: Fail the job on NEW failures
+      if: steps.smoke.outcome == 'failure' || steps.targeted.outcome == 'failure'
+      run: exit 1
+
+  nightly:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        persist-credentials: false
+    - name: Set up Python 3.14
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: "3.14"
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements-dev-lock.txt
+          requirements/download-deps/bootstrap-lock.txt
+          requirements-test-blackbox-lock.txt
+    - name: Install dependencies
+      run: |
+        python scripts/ci/install
+        python -m pip install --no-build-isolation --no-deps -e .
+        python -m pip install -r requirements-test-blackbox-lock.txt
+    - name: Run nightly tier (shard ${{ matrix.shard }}/8)
+      env:
+        SHARD: ${{ matrix.shard }}
+      run: |
+        # Rotate the seed daily; it is printed so a failure can be replayed
+        # with --adv-seed.
+        SEED=$(date -u +%Y%m%d)
+        echo "adversarial seed: $SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+        set -o pipefail
+        python scripts/ci/run-adversarial-tests --tier nightly \
+          --seed "$SEED" --shard "$SHARD/8" \
+          --junit-xml-path "adversarial-nightly-$SHARD.xml" 2>&1 \
+          | tee adversarial-nightly.log
+    - name: Report ledger summary
+      if: always()
+      run: |
+        {
+          echo "## Adversarial nightly shard ${{ matrix.shard }}/8"
+          echo '```'
+          sed -n '/= adversarial ledger =/,$p' adversarial-nightly.log | head -n 80
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"

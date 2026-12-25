@@ -22,10 +22,10 @@ Covers:
 * every Key emitted including integration-contributed keys,
 * output bytes contain no integration marker,
 * on-disk masking — no secret value substring appears in the file,
-* a round-trip download → upload pre-flight: the on-disk file
+* a round-trip download → upload contract: the on-disk file
   contains an empty-string sentinel for each secret entry, which
-  the empty-value check in :class:`VarUploadCommand`'s pre-flight
-  catches, so the round-trip fails with an attributable error.
+  :class:`VarUploadCommand` reads as "keep this secret's stored
+  value".
 
 The tests drive the command through its ``__call__`` entrypoint so
 the argparse defaults (``file=.env``, ``env=preview``) are exercised
@@ -459,11 +459,10 @@ class TestRoundTripSecretSentinel(_TempfileMixin, unittest.TestCase):
 
     A downloaded file that contains a SENSITIVE entry carries an
     empty-string value for that key on disk. ``VarUploadCommand``
-    rejects any parsed entry whose value
-    is the empty string before any wire call, with an attributable
-    error naming the offending key. This test verifies the
-    sentinel-shaped contract: the file contains an empty-string
-    value that the upload pre-flight will detect.
+    leaves a Key with an empty value out of the upload when it is
+    already a Secret, keeping its stored value, and rejects any other
+    empty value. This test verifies the sentinel-shaped contract: the
+    file contains an empty-string value that the upload will detect.
 
     This test intentionally does NOT invoke the upload command.
     Instead, it parses the file with the same parser the upload
@@ -483,8 +482,8 @@ class TestRoundTripSecretSentinel(_TempfileMixin, unittest.TestCase):
         self.assertEqual(rc, 0)
         # Parse the on-disk file with the production parser and
         # confirm each SENSITIVE entry projects to an empty-string
-        # value -- the exact sentinel the upload pre-flight
-        # check (``v == ''``) will catch in VarUploadCommand.
+        # value -- the exact sentinel (``v == ''``) VarUploadCommand
+        # reads as "keep this secret unchanged".
         parsed = parse_dotenv(target)
         self.assertEqual(parsed['API_KEY'], '')
         self.assertEqual(parsed['DB_PASSWORD'], '')

@@ -18,15 +18,15 @@ Covers:
   calls no backend write.
 * Empty file raises :class:`AmplifyError`, prints nothing, and calls
   no backend write.
-* Empty-value pre-flight: a file containing
-  ``KEY1=val1\\nSECRET_KEY=\\n`` raises :class:`AmplifyError` with
-  the specific message naming ``SECRET_KEY``, does NOT call
-  ``bulk_upload_variables``, and does NOT print any keys.
+* Empty values: a file containing ``KEY1=val1\\nSECRET_KEY=\\n``
+  raises :class:`AmplifyError` naming ``SECRET_KEY`` when it is not
+  already a Secret, does NOT call ``bulk_upload_variables``, and does
+  NOT print any keys. An empty value for an existing Secret keeps it.
 * Successful upload with ``--secrets API_KEY,DB_URL`` skips the
   prompt and forwards exactly those keys with ``Type='SENSITIVE'``.
 * Successful upload without ``--secrets`` calls
-  :func:`select_secret_keys` with
-  ``preselected = existing_secret_keys ∩ parsed_keys``.
+  :func:`select_secret_keys` with the Keys that are not already
+  Secrets, and an existing Secret stays a Secret whatever is chosen.
 * Key listing on stdout precedes the ``bulk_upload_variables``
   call.
 * ``--secrets`` referencing an unknown key raises
@@ -289,35 +289,30 @@ class TestEmptyFile(_TempDotenvMixin, unittest.TestCase):
 
 
 class TestEmptyValuePreflight(_TempDotenvMixin, unittest.TestCase):
-    """An empty value in the parsed file raises
+    """An empty value for a Key that is not already a Secret raises
     ``AmplifyError`` BEFORE printing keys and BEFORE any backend
     write."""
 
     def test_empty_value_names_offending_key(self):
         # The Smithy ``EnvVarValue`` shape is ``@length(min: 1)``,
-        # so ``SECRET_KEY=`` is invalid wire input. The local
-        # pre-flight catches it pre-wire so the user sees an
-        # attributable error pointing at the specific key, with
-        # actionable guidance to use ``amplifygen3 var set --secret``.
+        # so ``SECRET_KEY=`` is invalid wire input unless it means
+        # "keep this Secret". The environment is read to tell, and
+        # the user sees an attributable error pointing at the
+        # specific key and the environment where it is no Secret.
         path = self._write('KEY1=val1\nSECRET_KEY=\n')
         rc, harness, stdout, stderr = _run_command([path])
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
-        # No keys printed -- the pre-flight short-circuits before
-        # the print loop. Stdout is silent.
+        # No keys printed -- the check short-circuits before the
+        # print loop. Stdout is silent.
         self.assertEqual(''.join(stdout), '')
         # The error message names the offending key by name so
         # the user knows which entry to fix.
         message = ''.join(stderr)
         self.assertIn("'SECRET_KEY'", message)
         self.assertIn('empty value', message)
+        self.assertIn('is not a secret in preview', message)
         # Backend write was never attempted.
         harness.backend.bulk_upload_variables.assert_not_called()
-        # ``list_variables`` was also not consulted -- the empty-
-        # value pre-flight runs BEFORE backend construction.
-        harness.backend.list_variables.assert_not_called()
-        # And the integration-collision check was not consulted
-        # either -- the empty-value pre-flight runs first.
-        harness.backend.list_integration_variables.assert_not_called()
 
     def test_empty_value_first_in_file_still_blocks(self):
         # The pre-flight inspects every parsed entry; the
@@ -393,15 +388,15 @@ class TestInteractivePromptPreselection(
     _TempDotenvMixin,
     unittest.TestCase,
 ):
-    """Without ``--secrets`` the prompt is invoked
-    with ``preselected = existing_secret_keys ∩ parsed_keys``."""
+    """Without ``--secrets`` the prompt offers the Keys that are not
+    already Secrets; an existing Secret is not offered, and stays one."""
 
-    def test_preselected_is_intersection_with_parsed_keys(self):
-        # The env contains three Secret entries; the file
-        # contains only two of them plus a brand-new key. The
-        # prompt's ``preselected`` should be the intersection,
-        # NOT the full env-secret set (keys absent from the file
-        # are not part of this upload).
+    def test_existing_secret_is_not_offered_and_stays_secret(self):
+        # The env contains two Secret entries; the file contains
+        # one of them plus a brand-new key. The existing Secret is
+        # not offered (it stays a Secret whatever is chosen), and
+        # an env Secret absent from the file is not part of this
+        # upload at all.
         path = self._write('API_KEY=v1\nNEW_KEY=v2\n')
         existing = [
             _normalized('API_KEY', None, _SENSITIVE),
@@ -411,21 +406,25 @@ class TestInteractivePromptPreselection(
         harness = _UploadHarness(existing_variables=existing)
         with patch(
             'awscli.customizations.amplifygen3.var.upload.select_secret_keys',
-            return_value={'API_KEY'},
+            return_value=set(),
         ) as mock_select:
-            rc, harness, _, _ = _run_command([path], harness=harness)
+            rc, harness, _, stderr = _run_command([path], harness=harness)
         self.assertEqual(rc, 0)
-        # ``select_secret_keys`` was called exactly once.
+        # ``select_secret_keys`` was called exactly once, with only
+        # the Key that still needs a choice and nothing pre-checked.
         mock_select.assert_called_once()
         called_args, called_kwargs = mock_select.call_args
-        # First positional arg is the parsed key list, in file
-        # order.
-        self.assertEqual(called_args[0], ['API_KEY', 'NEW_KEY'])
-        # ``preselected`` is the intersection: ``API_KEY`` is in
-        # both; ``STRIPE_KEY`` is an existing Secret but absent
-        # from the file (correctly dropped); ``NEW_KEY`` is in
-        # the file but not yet a Secret (correctly omitted).
-        self.assertEqual(called_kwargs['preselected'], {'API_KEY'})
+        self.assertEqual(called_args[0], ['NEW_KEY'])
+        self.assertEqual(called_kwargs['preselected'], set())
+        self.assertIn(
+            'Already secrets, so they stay secrets: API_KEY',
+            ''.join(stderr),
+        )
+        _, variables = harness.backend.bulk_upload_variables.call_args.args
+        self.assertEqual(
+            [(v['Key'], v['Type']) for v in variables],
+            [('API_KEY', _SENSITIVE), ('NEW_KEY', _PLAINTEXT)],
+        )
 
     def test_preselected_empty_when_no_existing_secrets(self):
         # An env with no existing Secrets -> ``preselected`` is
@@ -1525,6 +1524,315 @@ class TestStructuredOutput(_TempDotenvMixin, unittest.TestCase):
                 self.assertIn(expected, stdout)
                 self.assertNotIn('s3cr3t-value', stdout)
                 self.assertNotIn('Found 2 variables', stdout)
+
+
+def _run_text(args, harness, answer=None, output=None):
+    """Run ``var upload`` with real stdout / stderr text.
+
+    With ``answer``, the secret selection runs for real through the
+    numeric prompt (stdin is not a TTY) and reads ``answer``; the
+    rows it printed are in stderr. Returns ``(rc, harness, stdout,
+    stderr)``.
+    """
+    session = _make_session()
+    session.get_config_variable.return_value = None
+    cmd = VarUploadCommand(session)
+    with (
+        harness,
+        patch('sys.stdout', new_callable=io.StringIO) as out,
+        patch('sys.stderr', new_callable=io.StringIO) as err,
+        patch('sys.stdin') as stdin,
+        patch('builtins.input', return_value=answer) as reply,
+        patch.dict(os.environ, {'CI': 'false'}),
+    ):
+        stdin.isatty.return_value = False
+        rc = cmd(args, _make_parsed_globals(output=output))
+    if answer is None:
+        reply.assert_not_called()
+    return rc, harness, out.getvalue(), err.getvalue()
+
+
+def _secret(key):
+    return _normalized(key, None, _SENSITIVE)
+
+
+def _plain(key):
+    return _normalized(key, 'old', _PLAINTEXT)
+
+
+def _by_env(**variables_by_env):
+    """A harness whose environments each hold their own variables."""
+    return _SideEffectHarness(
+        list_variables=lambda env: list(variables_by_env.get(env, [])),
+    )
+
+
+def _sent(harness):
+    return [
+        (env, [(v['Key'], v['Type'], v['Value']) for v in variables])
+        for env, variables in (
+            c.args
+            for c in harness.backend.bulk_upload_variables.call_args_list
+        )
+    ]
+
+
+class TestExistingSecretsStaySecret(_TempDotenvMixin, unittest.TestCase):
+    """A Key that is already a Secret in an environment stays a Secret
+    there: the file's value replaces the stored one, and an empty value
+    keeps it. Decided per environment, as on ``var set``."""
+
+    _MULTI = ['-e', 'preview', '-e', 'production']
+
+    def test_a_secret_left_out_of_secrets_stays_secret(self):
+        # The CI shape: --secrets is required there, and a script no
+        # longer has to list every existing Secret to keep it one.
+        path = self._write('API_KEY=s3cr3t-value\nNODE_ENV=production\n')
+        rc, harness, stdout, stderr = _run_text(
+            [path, '--secrets', ''],
+            _by_env(preview=[_secret('API_KEY')]),
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            _sent(harness),
+            [
+                (
+                    'preview',
+                    [
+                        ('API_KEY', _SENSITIVE, 's3cr3t-value'),
+                        ('NODE_ENV', _PLAINTEXT, 'production'),
+                    ],
+                )
+            ],
+        )
+        self.assertIn('Already secrets, so they stay secrets: API_KEY', stderr)
+        self.assertTrue(
+            stdout.endswith(
+                '\u2713 Uploaded 2 variables '
+                '(1 marked as secret, 1 secret updated)\n'
+            ),
+            stdout,
+        )
+        self.assertNotIn('s3cr3t-value', stdout + stderr)
+
+    def test_the_summary_counts_new_and_updated_secrets(self):
+        path = self._write('A=1\nB=2\nC=3\n')
+        _, _, stdout, _ = _run_text(
+            [path, '--secrets', 'C'],
+            _by_env(preview=[_secret('A'), _secret('B')]),
+        )
+        self.assertIn('(3 marked as secret, 2 secrets updated)', stdout)
+
+    def test_the_summary_is_unchanged_when_no_secret_existed(self):
+        path = self._write('A=1\nB=2\n')
+        _, _, stdout, stderr = _run_text(
+            [path, '--secrets', 'B'], _by_env(preview=[_plain('A')])
+        )
+        self.assertIn(
+            '\u2713 Uploaded 2 variables (1 marked as secret)\n', stdout
+        )
+        self.assertEqual(stderr, '')
+
+    def test_the_prompt_offers_only_keys_that_need_a_choice(self):
+        path = self._write('API_KEY=new\nNODE_ENV=production\nSITE=x\n')
+        rc, harness, _, stderr = _run_text(
+            [path],
+            _by_env(preview=[_secret('API_KEY')]),
+            answer='2',
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn('  1) [ ] NODE_ENV\n  2) [ ] SITE\n', stderr)
+        self.assertNotIn(') [x] API_KEY', stderr)
+        self.assertEqual(
+            [(k, t) for _, sent in _sent(harness) for k, t, _ in sent],
+            [
+                ('API_KEY', _SENSITIVE),
+                ('NODE_ENV', _PLAINTEXT),
+                ('SITE', _SENSITIVE),
+            ],
+        )
+
+    def test_no_prompt_when_every_key_is_already_a_secret(self):
+        path = self._write('A=1\nB=2\n')
+        with patch(
+            'awscli.customizations.amplifygen3.var.upload.select_secret_keys',
+        ) as select:
+            rc, harness, stdout, _ = _run_text(
+                [path], _by_env(preview=[_secret('A'), _secret('B')])
+            )
+        self.assertEqual(rc, 0)
+        select.assert_not_called()
+        self.assertIn('(2 marked as secret, 2 secrets updated)', stdout)
+
+    def test_an_empty_secret_keeps_its_value_and_is_not_sent(self):
+        # The download -> upload round trip: ``var download`` writes
+        # every Secret as ``KEY=``.
+        path = self._write('API_KEY=\nNODE_ENV=production\n')
+        rc, harness, stdout, stderr = _run_text(
+            [path, '--secrets', ''],
+            _by_env(preview=[_secret('API_KEY')]),
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            _sent(harness),
+            [('preview', [('NODE_ENV', _PLAINTEXT, 'production')])],
+        )
+        self.assertIn(
+            'Keeping these secrets unchanged -- their value is empty in '
+            f'{path}:\n  API_KEY\n',
+            stderr,
+        )
+        self.assertIn(f'Found 1 variables in {path}:\n  NODE_ENV\n', stdout)
+        self.assertIn('(0 marked as secret)', stdout)
+
+    def test_a_file_of_empty_secrets_writes_nothing(self):
+        path = self._write('A=\nB=\n')
+        rc, harness, stdout, _ = _run_text(
+            [path], _by_env(preview=[_secret('A'), _secret('B')])
+        )
+        self.assertEqual(rc, 0)
+        harness.backend.bulk_upload_variables.assert_not_called()
+        self.assertTrue(stdout.endswith('No variables to upload.\n'), stdout)
+
+    def test_an_empty_value_for_a_plain_variable_is_still_refused(self):
+        path = self._write('NODE_ENV=\n')
+        rc, harness, stdout, stderr = _run_text(
+            [path, '--secrets', ''], _by_env(preview=[_plain('NODE_ENV')])
+        )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertEqual(stdout, '')
+        self.assertEqual(
+            stderr,
+            f"Variable 'NODE_ENV' has an empty value in {path}, and it is "
+            'not a secret in preview. Supply a value: an empty value is '
+            'accepted only for a variable that is already a secret, and '
+            'keeps its stored value.\n',
+        )
+        harness.backend.bulk_upload_variables.assert_not_called()
+
+    def test_an_empty_value_fails_where_the_key_is_no_secret(self):
+        # A Secret in preview only: production would get an empty
+        # value, so nothing is written anywhere.
+        path = self._write('API_KEY=\nA=1\n')
+        rc, harness, stdout, stderr = _run_text(
+            [path, '--secrets', ''] + self._MULTI,
+            _by_env(preview=[_secret('API_KEY')]),
+        )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn('is not a secret in production.', stderr)
+        self.assertEqual(stdout, '')
+        harness.backend.bulk_upload_variables.assert_not_called()
+
+    def test_an_empty_secret_where_an_integration_owns_it_elsewhere(self):
+        # Production never receives API_KEY, so only preview's type
+        # counts.
+        path = self._write('API_KEY=\nA=1\n')
+        harness = _SideEffectHarness(
+            list_variables=lambda env: (
+                [_secret('API_KEY')] if env == 'preview' else []
+            ),
+            list_integration_variables=lambda env: (
+                {'API_KEY': _integration_entry()}
+                if env == 'production'
+                else {}
+            ),
+        )
+        rc, harness, _, stderr = _run_text(
+            [path, '--secrets', ''] + self._MULTI, harness
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            _sent(harness),
+            [
+                ('preview', [('A', _PLAINTEXT, '1')]),
+                ('production', [('A', _PLAINTEXT, '1')]),
+            ],
+        )
+
+    def test_a_secret_in_one_env_stays_secret_only_there(self):
+        path = self._write('API_KEY=new\n')
+        rc, harness, stdout, stderr = _run_text(
+            [path, '--secrets', ''] + self._MULTI,
+            _by_env(
+                preview=[_secret('API_KEY')], production=[_plain('API_KEY')]
+            ),
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            _sent(harness),
+            [
+                ('preview', [('API_KEY', _SENSITIVE, 'new')]),
+                ('production', [('API_KEY', _PLAINTEXT, 'new')]),
+            ],
+        )
+        self.assertIn(
+            'API_KEY stays a secret in preview, where it already is one. '
+            'To make it a plain variable there, unset it and set it '
+            'again.\n',
+            stderr,
+        )
+        self.assertNotIn('Already secrets', stderr)
+        self.assertTrue(
+            stdout.endswith('\u2713 preview\n\u2713 production\n'), stdout
+        )
+
+    def test_choosing_a_partial_secret_makes_it_secret_everywhere(self):
+        path = self._write('API_KEY=new\n')
+        rc, harness, _, stderr = _run_text(
+            [path, '--secrets', 'API_KEY'] + self._MULTI,
+            _by_env(preview=[_secret('API_KEY')]),
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            [(env, sent[0][1]) for env, sent in _sent(harness)],
+            [('preview', _SENSITIVE), ('production', _SENSITIVE)],
+        )
+        self.assertNotIn('stays a secret', stderr)
+
+    def test_a_partial_secret_is_offered_pre_checked(self):
+        path = self._write('API_KEY=new\nB=2\n')
+        rc, _, _, stderr = _run_text(
+            [path] + self._MULTI,
+            _by_env(preview=[_secret('API_KEY')]),
+            answer='',
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn('  1) [x] API_KEY\n  2) [ ] B\n', stderr)
+
+    def test_the_document_lists_unchanged_secrets(self):
+        path = self._write('API_KEY=\nA=1\n')
+        rc, _, stdout, _ = _run_text(
+            [path, '--secrets', ''],
+            _by_env(preview=[_secret('API_KEY')]),
+            output='json',
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            json.loads(stdout),
+            {
+                'AppName': _APP,
+                'EnvironmentName': 'preview',
+                'File': path,
+                'Uploaded': [{'Key': 'A', 'Type': _PLAINTEXT}],
+                'Skipped': [],
+                'Unchanged': [{'Key': 'API_KEY'}],
+            },
+        )
+
+    def test_the_several_environment_document_lists_unchanged_secrets(self):
+        path = self._write('API_KEY=\nA=1\n')
+        rc, _, stdout, _ = _run_text(
+            [path, '--secrets', ''] + self._MULTI,
+            _by_env(
+                preview=[_secret('API_KEY')], production=[_secret('API_KEY')]
+            ),
+            output='json',
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            [e['Unchanged'] for e in json.loads(stdout)['Environments']],
+            [[{'Key': 'API_KEY'}], [{'Key': 'API_KEY'}]],
+        )
 
 
 if __name__ == '__main__':

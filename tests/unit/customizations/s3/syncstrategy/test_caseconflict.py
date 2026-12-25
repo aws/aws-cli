@@ -160,6 +160,7 @@ class TestCaseConflictSync:
         captured = capsys.readouterr()
         assert should_sync is False
         assert 'warning: Skipping' in captured.err
+        assert lower_file_stat.compare_key.lower() in case_conflict_sync.skipped
 
     def test_skip_with_case_conflicts_in_s3(
         self, lower_file_stat, upper_file_stat, upper_key, capsys
@@ -174,3 +175,4 @@ class TestCaseConflictSync:
         captured = capsys.readouterr()
         assert should_sync is False
         assert 'warning: Skipping' in captured.err
+        assert lower_file_stat.compare_key.lower() in case_conflict_sync.skipped

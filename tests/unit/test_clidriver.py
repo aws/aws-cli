@@ -40,6 +40,7 @@ from awscli.argparser import HELP_BLURB
 from awscli.clidriver import (
     CLICommand,
     CLIDriver,
+    CLIOperationCaller,
     CustomArgument,
     ServiceCommand,
     ServiceOperation,
@@ -1071,6 +1072,15 @@ class TestServiceCommand(unittest.TestCase):
 
     def test_can_access_arg_table(self):
         self.assertEqual(self.cmd.arg_table, {})
+
+    def test_operations_share_one_operation_caller(self):
+        callers = [
+            op._operation_caller for op in self.cmd.subcommand_table.values()
+        ]
+        self.assertGreater(len(callers), 1)
+        self.assertIsInstance(callers[0], CLIOperationCaller)
+        for caller in callers:
+            self.assertIs(caller, callers[0])
 
     def test_name(self):
         self.assertEqual(self.cmd.name, self.name)

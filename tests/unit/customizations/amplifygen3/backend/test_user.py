@@ -411,6 +411,39 @@ class TestAuthAdminClient(unittest.TestCase):
         self.assertIsNone(cm.exception.retryable)
 
 
+class TestTheGetCommandOfTheBranch(unittest.TestCase):
+    """The command a re-sent create-user names to check for the user."""
+
+    def test_by_branch_arn(self):
+        self.assertEqual(
+            user_mod.BRANCH._get_command(
+                argparse.Namespace(
+                    branch_arn=_BRANCH_ARN, app='bakery', env='production'
+                )
+            ),
+            f'aws amplifygen3 backend user get --branch-arn {_BRANCH_ARN}',
+        )
+
+    def test_by_app_and_env(self):
+        self.assertEqual(
+            user_mod.BRANCH._get_command(
+                argparse.Namespace(
+                    branch_arn=None, app='my bakery', env='production'
+                )
+            ),
+            "aws amplifygen3 backend user get --app 'my bakery' "
+            '--env production',
+        )
+
+    def test_by_env_alone(self):
+        self.assertEqual(
+            user_mod.BRANCH._get_command(
+                argparse.Namespace(branch_arn=None, app=None, env='production')
+            ),
+            'aws amplifygen3 backend user get --env production',
+        )
+
+
 def _globals(output=None):
     return argparse.Namespace(
         region=None,

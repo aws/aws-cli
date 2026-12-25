@@ -27,7 +27,7 @@ from awscli.autoprompt.prompttoolkit import (
     PromptToolkitPrompter,
 )
 from awscli.clidriver import create_clidriver
-from awscli.testutils import FileCreator, cd, mock
+from awscli.testutils import FileCreator, cd, if_windows, mock
 from tests import PromptToolkitAppRunner
 
 
@@ -182,6 +182,21 @@ class TestPromptToolkitPrompterBuffer:
                 "iam create-role --description 'With spaces' "
             )
         assert ctx.return_value == original_args
+
+    @if_windows('Backslash is only a path separator on Windows')
+    def test_keeps_backslashes_in_typed_windows_path(
+        self, app_runner, prompter
+    ):
+        with app_runner.run_app_in_thread(
+            target=prompter.prompt_for_args, args=([],)
+        ) as ctx:
+            app_runner.feed_input('s3 cp C:\\dir\\a.txt s3://bucket ')
+        assert ctx.return_value == [
+            's3',
+            'cp',
+            'C:\\dir\\a.txt',
+            's3://bucket',
+        ]
 
 
 class TestPromptToolkitDocBuffer(BasicPromptToolkitTest):

@@ -13,6 +13,7 @@
 import io
 import locale
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -22,6 +23,7 @@ import pytest
 from awscli.compat import (
     compat_open,
     compat_shell_quote,
+    compat_shell_split,
     ensure_text_type,
     get_popen_kwargs_for_pager_cmd,
     getpreferredencoding,
@@ -126,6 +128,56 @@ def test_compat_shell_quote_windows_for_cmd_exe(input_string, expected_output):
         compat_shell_quote(input_string, "win32", shell=True)
         == expected_output
     )
+
+
+@pytest.mark.parametrize(
+    "input_string, expected_output",
+    (
+        ('', []),
+        ('s3 ls', ['s3', 'ls']),
+        (r'cp C:\dir\a.txt s3://b', ['cp', r'C:\dir\a.txt', 's3://b']),
+        (r'sync C:\dir\ s3://b', ['sync', 'C:\\dir\\', 's3://b']),
+        (r'cp \\server\share\a.txt .', ['cp', r'\\server\share\a.txt', '.']),
+        (r'--body file://dir\a.txt', ['--body', r'file://dir\a.txt']),
+        (r'cp "C:\my dir\a.txt" .', ['cp', r'C:\my dir\a.txt', '.']),
+        (r"cp 'C:\my dir\a.txt' .", ['cp', r'C:\my dir\a.txt', '.']),
+        (r'--item "{\"a\": \"b\"}"', ['--item', '{"a": "b"}']),
+        (r'--item {\"a\":\"b\"}', ['--item', '{"a":"b"}']),
+        (r"""--item '{"a": "b\\c"}'""", ['--item', r'{"a": "b\\c"}']),
+    ),
+)
+def test_compat_shell_split_windows(input_string, expected_output):
+    assert compat_shell_split(input_string, "win32") == expected_output
+
+
+@pytest.mark.parametrize(
+    "arg",
+    (
+        '',
+        'foo bar',
+        'C:\\dir\\a.txt',
+        'C:\\my dir\\',
+        "it's",
+        '{"a": "b\\\\c"}',
+    ),
+)
+@pytest.mark.parametrize("platform", ("win32", "linux"))
+def test_compat_shell_split_restores_quoted_arg(arg, platform):
+    assert compat_shell_split(shlex.quote(arg), platform) == [arg]
+
+
+def test_compat_shell_split_unix():
+    assert compat_shell_split(r'cp my\ file.txt .', "linux") == [
+        'cp',
+        'my file.txt',
+        '.',
+    ]
+
+
+@pytest.mark.parametrize("platform", ("win32", "linux"))
+def test_compat_shell_split_raises_on_unclosed_quote(platform):
+    with pytest.raises(ValueError):
+        compat_shell_split('cp "my file.txt', platform)
 
 
 @if_windows("Requires cmd.exe")

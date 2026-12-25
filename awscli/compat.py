@@ -36,6 +36,12 @@ from botocore.compat import OrderedDict, six
 PY3 = sys.version_info[0] == 3
 advance_iterator = next
 shlex_quote = shlex.quote
+
+# Matches the backslashes that are outside of quotes. Quoted strings and
+# escaped double quotes are matched by the "keep" group so they are skipped.
+_WINDOWS_UNQUOTED_BACKSLASH_REGEX = re.compile(
+    r"""(?P<keep>'[^']*'|"(?:\\.|[^"\\])*"|\\")|\\""", re.DOTALL
+)
 StringIO = io.StringIO
 BytesIO = io.BytesIO
 binary_type = bytes
@@ -294,6 +300,23 @@ def compat_shell_quote(s, platform=None, shell=False):
         return _windows_argv_quote(s)
     else:
         return shlex.quote(s)
+
+
+def compat_shell_split(s, platform=None):
+    """Split the string *s* into arguments using shell-like syntax
+
+    `shlex.split` treats a backslash outside of quotes as an escape
+    character, which removes the separators from Windows paths. On Windows,
+    this method keeps those backslashes unless they escape a double quote.
+    """
+    if platform is None:
+        platform = sys.platform
+
+    if platform == "win32":
+        s = _WINDOWS_UNQUOTED_BACKSLASH_REGEX.sub(
+            lambda match: match.group('keep') or '\\\\', s
+        )
+    return shlex.split(s)
 
 
 def _windows_argv_quote(s):

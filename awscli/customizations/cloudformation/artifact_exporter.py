@@ -163,6 +163,10 @@ def zip_and_upload(local_path, uploader):
         return uploader.upload_with_dedup(zipfile)
 
 
+def _owner_only_opener(path, flags):
+    return os.open(path, flags, 0o600)
+
+
 @contextmanager
 def zip_folder(folder_path):
     """
@@ -186,7 +190,7 @@ def zip_folder(folder_path):
 def make_zip(filename, source_root):
     zipfile_name = f"{filename}.zip"
     source_root = os.path.abspath(source_root)
-    with open(zipfile_name, 'wb') as f:
+    with open(zipfile_name, 'wb', opener=_owner_only_opener) as f:
         zip_file = zipfile.ZipFile(f, 'w', zipfile.ZIP_DEFLATED)
         with contextlib.closing(zip_file) as zf:
             for root, dirs, files in os.walk(source_root, followlinks=True):
@@ -204,7 +208,7 @@ def mktempfile():
     filename = os.path.join(directory, uuid.uuid4().hex)
 
     try:
-        with open(filename, "w+") as handle:
+        with open(filename, "w+", opener=_owner_only_opener) as handle:
             yield handle
     finally:
         if os.path.exists(filename):

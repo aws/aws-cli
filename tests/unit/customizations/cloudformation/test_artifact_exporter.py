@@ -42,11 +42,12 @@ from awscli.customizations.cloudformation.artifact_exporter import (
     is_s3_url,
     make_abs_path,
     make_zip,
+    mktempfile,
     parse_s3_url,
     upload_local_artifacts,
     zip_folder,
 )
-from awscli.testutils import FileCreator, mock
+from awscli.testutils import FileCreator, mock, skip_if_windows
 from tests.unit.customizations.cloudformation import BaseYAMLTest
 
 VALID_CASES = [
@@ -1639,6 +1640,15 @@ class TestArtifactExporter(BaseYAMLTest):
             if zipfile_name:
                 os.remove(zipfile_name)
             test_file_creator.remove_all()
+
+    @skip_if_windows('Permission bits are not supported on Windows')
+    def test_temp_files_are_owner_only(self):
+        files = FileCreator()
+        self.addCleanup(files.remove_all)
+        with mktempfile() as handle:
+            self.assertEqual(os.stat(handle.name).st_mode & 0o777, 0o600)
+        with zip_folder(files.rootdir) as zipfile_name:
+            self.assertEqual(os.stat(zipfile_name).st_mode & 0o777, 0o600)
 
     @mock.patch("shutil.copy")
     @mock.patch("tempfile.mkdtemp")

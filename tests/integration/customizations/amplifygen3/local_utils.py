@@ -53,7 +53,6 @@ from awscli.customizations.amplifygen3.local._runtime import (
     DEFAULT_RUNTIME,
     RUNTIME_ENV_VAR,
     RUNTIMES,
-    ports_outlive_containers,
 )
 from awscli.customizations.amplifygen3.local._shared import (
     stack_container_name,
@@ -218,15 +217,12 @@ def container_state(name):
     return result.stdout.strip() if result.rc == 0 else None
 
 
-def stop_removes_the_container():
-    """Whether `local stop` removes the stopped stack container, keeping its logs:
-    Finch in its VM keeps a stopped container's ports until it is removed
-    (stop.py `_remove_stopped_stack`)."""
-    return ports_outlive_containers()
-
-
 def volume_exists(name):
     return runtime('volume', 'inspect', name).rc == 0
+
+
+def network_exists(name):
+    return runtime('network', 'inspect', name).rc == 0
 
 
 def prerequisite_missing():

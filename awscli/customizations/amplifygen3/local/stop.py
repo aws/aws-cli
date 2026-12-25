@@ -29,6 +29,7 @@ from awscli.customizations.amplifygen3.local._shared import (
     port_free,
     recorded_ports,
     remove_config_check,
+    remove_stack_network,
     restore_stack_network,
     removed_on_stop,
     save_stopped_logs,
@@ -36,7 +37,6 @@ from awscli.customizations.amplifygen3.local._shared import (
     stop_mailpit,
 )
 from awscli.customizations.amplifygen3.local._runtime import (
-    ports_outlive_containers,
     require_runtime_answers,
     require_runtime_installed,
     RuntimeHelpMixin,
@@ -61,15 +61,19 @@ def _get_project_name():
 
 
 def _remove_stopped_stack(out, project, config, removed=False):
-    """Remove the stopped stack and Mailpit containers, keeping the stack's output
-    for `local logs` and `local status` (`save_stopped_logs`), then wait for the
-    recorded ports to be free. `removed`: an earlier `stop` already removed the stack container.
+    """Remove the stopped stack and Mailpit containers and then their network,
+    keeping the stack's output for `local logs` and `local status`
+    (`save_stopped_logs`), then wait for the recorded ports to be free. `removed`:
+    an earlier `stop` already removed the stack container.
 
-    Where the runtime is in a VM that keeps a stopped container's host ports
+    A stopped stack then holds no network, so stopped projects do not use up the
+    runtime's address pools (Docker's defaults hold about 30 networks). Where the
+    runtime is in a VM that keeps a stopped container's host ports
     (`ports_outlive_containers`: Finch on macOS, over a minute; a removed one's are
-    free at once), this frees them on `stop`, as Docker does. The data is in the
-    named volume, `run` starts a new container either way, and Mailpit keeps its
-    mail only while it runs. When the output cannot be saved, the container stays.
+    free at once), it also frees them. The data is in the named volume, `run`
+    starts a new container and creates the network either way, and Mailpit keeps
+    its mail only while it runs. When the output cannot be saved, the containers
+    and the network stay.
     """
     container_name = stack_container_name(project)
     if not removed:
@@ -94,6 +98,7 @@ def _remove_stopped_stack(out, project, config, removed=False):
         [runtime_cli(), "rm", "-f", mailpit_container_name(project)],
         capture_output=True,
     )
+    remove_stack_network(project)
     await_port_release(out, recorded_ports(config), port_free)
 
 
@@ -173,8 +178,7 @@ def cmd_stop(args, out):
         if removed_on_stop(container_name) is None:
             out.warn("The local backend is not running")
             return
-    if ports_outlive_containers():
-        _remove_stopped_stack(out, project, load_config(), removed=removed)
+    _remove_stopped_stack(out, project, load_config(), removed=removed)
 
     out.success(
         "Local backend stopped. Data persists.",

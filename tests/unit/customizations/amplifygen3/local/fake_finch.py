@@ -32,6 +32,8 @@ host-port reservations the way Finch does, as measured on Finch 1.19.0
 - ``logs`` prints a container's ``output``, stopped or not.
 - ``port`` prints the host port a container publishes a container port on, and
   ``image inspect`` finds every image present.
+- ``max_networks``: how many networks the address pools hold; a ``network create``
+  past it fails as Docker's does when its default pools are used up.
 
 Commands go to argv[0] ``docker`` (the tests' runtime); the wording is Finch's.
 """
@@ -58,6 +60,8 @@ class FakeFinch:
         self.fail_next_start = None
         # Containers `rm` cannot remove, whatever the network.
         self.stuck = set()
+        # How many networks the address pools hold (None: no limit).
+        self.max_networks = None
         # The error every `logs` fails with, when set.
         self.logs_error = None
         self.calls = []
@@ -136,8 +140,23 @@ class FakeFinch:
         if args[:2] == ["network", "inspect"]:
             return done(0 if args[2] in self.networks else 1)
         if args[:2] == ["network", "create"]:
+            if (
+                self.max_networks is not None
+                and args[2] not in self.networks
+                and len(self.networks) >= self.max_networks
+            ):
+                return done(
+                    1,
+                    stderr="Error response from daemon: all predefined address "
+                    "pools have been fully subnetted",
+                )
             self.networks.add(args[2])
             return ok
+        if args[:2] == ["network", "ls"]:
+            wanted = args[args.index("--filter") + 1].removeprefix("name=")
+            return done(
+                stdout="\n".join(n for n in self.networks if wanted in n)
+            )
         if args[:2] == ["network", "rm"]:
             self.networks.discard(args[2])
             return ok
@@ -145,6 +164,15 @@ class FakeFinch:
             wanted = args[args.index("--filter") + 1].removeprefix("name=")
             return done(
                 stdout="\n".join(n for n in self.containers if wanted in n)
+            )
+        if args[:2] == ["ps", "--filter"]:
+            wanted = args[2].removeprefix("name=")
+            return done(
+                stdout="\n".join(
+                    n
+                    for n, c in self.containers.items()
+                    if wanted in n and c["state"] == "running"
+                )
             )
         if args[:2] == ["inspect", "-f"]:
             c = self.containers.get(args[3])

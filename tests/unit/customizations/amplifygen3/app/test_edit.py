@@ -4670,7 +4670,7 @@ class TestFirewallWebAcl(_EditFsTestCase):
     before the web ACL call.
     """
 
-    _ACL = 'arn:aws:wafv2:us-east-1:123456789012:regional/webacl/My/abc'
+    _ACL = 'arn:aws:wafv2:us-east-1:123456789012:global/webacl/My/abc'
     _APP = {
         'AppName': 'my-app',
         'AppArn': 'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app',
@@ -4885,6 +4885,78 @@ class TestFirewallWebAcl(_EditFsTestCase):
         self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
         api.associate_web_acl.assert_not_called()
         self.assertIn('does not exist', stderr.getvalue())
+
+    # The service's own shape check (global scope only), made before any
+    # call.
+    _NOT_GLOBAL_WEB_ACL_ARNS = (
+        'not-an-arn',
+        'My-web-acl',
+        'arn:aws:wafv2:us-east-1:123456789012:regional/webacl/My/abc',
+        'arn:aws:wafv2:us-east-1:123456789012:global/webacl/My',
+        'arn:aws:wafv2:us-east-1:123456789012:global/webacl/My/abc/extra',
+        'arn:aws:wafv2:us-east-1:123456789012:global/webacl//abc',
+        'arn:aws:wafv2:us-east-1:123456789012:global/ipset/My/abc',
+        'arn:aws:waf:us-east-1:123456789012:global/webacl/My/abc',
+        'arn:other:wafv2:us-east-1:123456789012:global/webacl/My/abc',
+        'arn:aws:wafv2::123456789012:global/webacl/My/abc',
+        'arn:aws:wafv2:us-east-1::global/webacl/My/abc',
+        'aws:wafv2:us-east-1:123456789012:global/webacl/My/abc',
+        # The parser's own cases: five segments, and six that do not
+        # start with 'arn'.
+        'arn:aws:wafv2:us-east-1:123456789012',
+        'xxx:aws:wafv2:us-east-1:123456789012:global/webacl/n/i',
+        # A region, account, name or id of only spaces is blank.
+        'arn:aws:wafv2: :123456789012:global/webacl/My/abc',
+        'arn:aws:wafv2:us-east-1: :global/webacl/My/abc',
+        'arn:aws:wafv2:us-east-1:123456789012:global/webacl/ /abc',
+        'arn:aws:wafv2:us-east-1:123456789012:global/webacl/My/ ',
+    )
+
+    def test_not_a_global_web_acl_arn_fails_before_any_call(self):
+        for arn in self._NOT_GLOBAL_WEB_ACL_ARNS:
+            with self.subTest(arn=arn):
+                rc, api, stdout, stderr = self._run(
+                    _make_parsed_args(
+                        build_command='npm run build', firewall_web_acl=arn
+                    )
+                )
+                self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+                self.assertEqual(api.method_calls, [])
+                self.assertEqual(stdout, '')
+
+    def test_not_a_global_web_acl_arn_names_the_flag_and_the_shape(self):
+        rc, _, _, stderr = self._run(
+            _make_parsed_args(firewall_web_acl='not-an-arn')
+        )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn(
+            "--firewall-web-acl: 'not-an-arn' is not the ARN of a global "
+            '(CloudFront-scope) web ACL.',
+            stderr,
+        )
+        self.assertIn(
+            'arn:aws:wafv2:us-east-1:<account-id>:global/webacl/<name>/<id>',
+            stderr,
+        )
+        self.assertNotIn('WebACLArn', stderr)
+
+    def test_any_global_web_acl_arn_the_service_accepts_is_sent(self):
+        for arn in (
+            'arn:aws:wafv2:us-east-1:123456789012:global/webacl/My/abc',
+            'arn:aws-cn:wafv2:us-east-1:123456789012:global/webacl/My/abc',
+            # The parser splits on the first five colons only, so a
+            # colon after them stays in the resource part.
+            'arn:aws:wafv2:us-east-1:123456789012:global/webacl/My:x/abc',
+        ):
+            with self.subTest(arn=arn):
+                rc, api, _, _ = self._run(
+                    _make_parsed_args(firewall_web_acl=arn)
+                )
+                self.assertEqual(rc, 0)
+                api.associate_web_acl.assert_called_once_with(
+                    self._APP['AppArn'],
+                    arn,
+                )
 
 
 # ----------------------------------------------------------------------

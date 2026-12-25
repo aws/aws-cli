@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import getpass
 import logging
 import os
 import random
@@ -40,9 +41,16 @@ class InteractiveMFAPrompter:
             return current_value
         return response
 
+    # Values read without echo, so they don't show on screen or in
+    # terminal scrollback.
+    _MASKED_VALUES = ('aws_secret_access_key', 'mfa_token')
+
     def get_credential_value(self, current_value, config_name, prompt_text=''):
-        """Prompt for credential values with masking for sensitive data."""
-        response = compat_input(f"{prompt_text}: ")
+        """Prompt for a credential value, without echo for secrets."""
+        if config_name in self._MASKED_VALUES:
+            response = getpass.getpass(f"{prompt_text}: ")
+        else:
+            response = compat_input(f"{prompt_text}: ")
         if not response:
             return None
         return response

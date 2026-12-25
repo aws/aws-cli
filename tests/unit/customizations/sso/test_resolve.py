@@ -21,6 +21,7 @@ from awscli.customizations.sso.resolve import (
     _follow_redirect,
     _normalize_url,
     is_aws_owned_domain,
+    is_dualstack_start_url,
     resolve_start_url,
 )
 from awscli.testutils import mock
@@ -467,3 +468,27 @@ class TestFollowRedirect:
             mock_ctx.load_verify_locations.assert_called_once_with(
                 cafile='/bundled/cacert.pem'
             )
+
+
+@pytest.mark.parametrize(
+    'url, expected',
+    [
+        ('https://ssoins-abc123.portal.us-east-1.app.aws', True),
+        ('https://SSOINS-ABC.PORTAL.US-WEST-2.APP.AWS./', True),
+        (
+            'https://ssoins-abc.portal.cn-north-1.app.amazonwebservices.com.cn',
+            True,
+        ),
+        (
+            'https://ssoins-abc.portal.eusc-de-east-1.api.amazonwebservices.eu',
+            True,
+        ),
+        ('https://d-abc123.awsapps.com/start', False),
+        ('https://ssoins-abc.us-east-1.portal.amazonaws.com', False),
+        ('https://ssoins-abc.app.aws.example.com', False),
+        ('https://evil-app.aws', False),
+        (None, False),
+    ],
+)
+def test_is_dualstack_start_url(url, expected):
+    assert is_dualstack_start_url(url) is expected

@@ -23,6 +23,7 @@ from functools import partial
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from botocore.compat import parse_qs, urlparse
+from botocore.config import Config
 from botocore.credentials import JSONFileCache
 from botocore.exceptions import (
     AuthCodeFetcherError,
@@ -41,6 +42,7 @@ from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
 )
+from awscli.customizations.sso.resolve import is_dualstack_start_url
 from awscli.customizations.utils import uni_print
 
 LOG = logging.getLogger(__name__)
@@ -102,6 +104,32 @@ def _sso_json_dumps(obj):
     return json.dumps(obj, default=_serialize_utc_timestamp)
 
 
+def merge_sso_dualstack_config(session, start_url, config=None):
+    """Enable dual-stack endpoints unless explicitly configured otherwise."""
+    if (
+        is_dualstack_start_url(start_url)
+        and (config is None or config.use_dualstack_endpoint is None)
+        and session.get_config_variable('use_dualstack_endpoint') is None
+    ):
+        dualstack_config = Config(use_dualstack_endpoint=True)
+        return (
+            dualstack_config.merge(config)
+            if config is not None
+            else dualstack_config
+        )
+    return config
+
+
+def _sso_client_creator(session, start_url):
+    """Wrap session.create_client to propagate dual-stack SSO config."""
+
+    def create_client(service_name, config=None, **kwargs):
+        config = merge_sso_dualstack_config(session, start_url, config)
+        return session.create_client(service_name, config=config, **kwargs)
+
+    return create_client
+
+
 def do_sso_login(
     session,
     sso_region,
@@ -123,12 +151,15 @@ def do_sso_login(
             open_browser=open_browser_with_original_ld_path
         )
 
+    effective_start_url = resolved_start_url or start_url
+    client_creator = _sso_client_creator(session, effective_start_url)
+
     # For the auth flow, we need a non-legacy sso-session and check that the
     # user hasn't opted into falling back to the device code flow
     if session_name and not use_device_code:
         token_fetcher = SSOTokenFetcherAuth(
             sso_region=sso_region,
-            client_creator=session.create_client,
+            client_creator=client_creator,
             parsed_globals=parsed_globals,
             auth_code_fetcher=AuthCodeFetcher(redirect_port=redirect_port),
             cache=token_cache,
@@ -137,7 +168,7 @@ def do_sso_login(
     else:
         token_fetcher = SSOTokenFetcher(
             sso_region=sso_region,
-            client_creator=session.create_client,
+            client_creator=client_creator,
             parsed_globals=parsed_globals,
             cache=token_cache,
             on_pending_authorization=on_pending_authorization,

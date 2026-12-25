@@ -141,3 +141,37 @@ class TestConfigureSSOCommand(BaseSSOTest):
             config=mock.ANY,
             verify=False,
         )
+
+    def test_configure_sso_dualstack_start_url_uses_dualstack_endpoints(self):
+        self.add_oidc_device_responses(
+            self.access_token, include_register_response=True
+        )
+        captured = []
+        reg_args = {
+            'session_name': None,
+            'sso_region': 'us-west-2',
+            'start_url': 'https://ssoins-1234.portal.us-west-2.app.aws',
+        }
+        self.account_and_role_prompt.stop()
+        try:
+            with (
+                patch.object(
+                    ConfigureSSOCommand,
+                    '_prompt_for_sso_registration_args',
+                    return_value=reg_args,
+                ),
+                patch.object(
+                    ConfigureSSOCommand,
+                    '_prompt_for_sso_account_and_role',
+                    side_effect=lambda sso, _tok: (
+                        captured.append(sso) or ('123456789012', 'role')
+                    ),
+                ),
+            ):
+                self.run_cmd('configure sso')
+        finally:
+            self.account_and_role_prompt.start()
+
+        self.assertIn('oidc.us-west-2.api.aws', self.last_request_dict['url'])
+        self.assertEqual(len(captured), 1)
+        self.assertIs(captured[0].meta.config.use_dualstack_endpoint, True)

@@ -23,13 +23,16 @@ from awscli.customizations.exceptions import ConfigurationError
 
 LOG = logging.getLogger(__name__)
 
-_AWS_OWNED_SUFFIXES = (
+_DUALSTACK_OWNED_SUFFIXES = (
     '.app.aws',
+    '.app.amazonwebservices.com.cn',
+    '.api.amazonwebservices.eu',
+)
+
+_AWS_OWNED_SUFFIXES = _DUALSTACK_OWNED_SUFFIXES + (
     '.portal.amazonaws.com',
     '.portal.amazonaws.com.cn',
-    '.app.amazonwebservices.com.cn',
     '.portal.amazonaws.eu',
-    '.api.amazonwebservices.eu',
     '.awsapps.com',
     '.awsapps.cn',
 )
@@ -89,16 +92,30 @@ def _normalize_url(url):
     return urllib.parse.urlunparse((parsed.scheme, netloc, path, '', '', ''))
 
 
-def is_aws_owned_domain(hostname):
+def _matches_domain_suffixes(hostname, suffixes):
+    """Return True if hostname matches any domain or subdomain suffix."""
     hostname = hostname.lower().rstrip('.')
-    if hostname in _AWS_OWNED_EXACT:
+    return any(
+        hostname == suffix.lstrip('.') or hostname.endswith(suffix)
+        for suffix in suffixes
+    )
+
+
+def is_aws_owned_domain(hostname):
+    normalized = hostname.lower().rstrip('.')
+    if normalized in _AWS_OWNED_EXACT:
         return True
-    for suffix in _AWS_OWNED_SUFFIXES:
-        if hostname == suffix.lstrip('.'):
-            return True
-        if hostname.endswith(suffix):
-            return True
-    return False
+    return _matches_domain_suffixes(normalized, _AWS_OWNED_SUFFIXES)
+
+
+def is_dualstack_start_url(url):
+    """Return True when the start URL targets a dual-stack domain."""
+    if not url:
+        return False
+    hostname = urllib.parse.urlparse(url).hostname
+    if not hostname:
+        return False
+    return _matches_domain_suffixes(hostname, _DUALSTACK_OWNED_SUFFIXES)
 
 
 def _extract_region_from_hostname(hostname):

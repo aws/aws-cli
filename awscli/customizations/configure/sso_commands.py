@@ -52,6 +52,7 @@ from awscli.customizations.sso.utils import (
     BaseSSOCommand,
     PrintOnlyHandler,
     do_sso_login,
+    merge_sso_dualstack_config,
     validate_redirect_port,
 )
 from awscli.customizations.utils import uni_print
@@ -344,9 +345,17 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
             **sso_registration_args,
         )
 
-        client_config = Config(
-            signature_version=UNSIGNED,
-            region_name=sso_registration_args['sso_region'],
+        effective_start_url = (
+            sso_registration_args.get('resolved_start_url')
+            or sso_registration_args['start_url']
+        )
+        client_config = merge_sso_dualstack_config(
+            self._session,
+            effective_start_url,
+            Config(
+                signature_version=UNSIGNED,
+                region_name=sso_registration_args['sso_region'],
+            ),
         )
         sso = self._session.create_client('sso', config=client_config)
 

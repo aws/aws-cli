@@ -80,6 +80,7 @@ def _parsed_args(
     file=None,
     psql=None,
     branch_arn=None,
+    branch_name=None,
     deployment_id=None,
     aws_signin=False,
 ):
@@ -90,6 +91,7 @@ def _parsed_args(
     args.file = file
     args.psql = psql
     args.branch_arn = branch_arn
+    args.branch_name = branch_name
     args.deployment_id = deployment_id
     args.aws_signin = aws_signin
     return args
@@ -451,6 +453,7 @@ class TestBackendSeedCommand(unittest.TestCase):
             'my-app',
             'preview',
             pick=True,
+            by_name=True,
         )
         # The relay connection of the resolved branch, signed in once.
         self.api.get_branch.assert_called_once_with(
@@ -496,6 +499,7 @@ class TestBackendSeedCommand(unittest.TestCase):
             'my-app',
             'production',
             pick=True,
+            by_name=True,
         )
 
     def test_seeds_through_the_relay_where_the_branch_has_one(self):

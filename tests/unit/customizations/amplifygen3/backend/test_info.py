@@ -77,7 +77,7 @@ def _deployment(url=None, branch=_BRANCH_ARN):
 
 
 def _args(**overrides):
-    base = dict(app=None, env='preview', branch_arn=None)
+    base = dict(app=None, env='preview', branch_arn=None, branch_name=None)
     base.update(overrides)
     return argparse.Namespace(**base)
 
@@ -899,6 +899,38 @@ class TestWhichKey(unittest.TestCase):
         self.assertIn('Key ID:           k-1', out)
 
 
+class TestBranchName(unittest.TestCase):
+    """``--branch-name`` is the user naming the branch, as ``--branch-arn``
+    is: nothing is inferred from what is live."""
+
+    def test_a_branch_name_is_an_explicit_choice(self):
+        api = _api(branches=(_OLD_BRANCH_ARN, _BRANCH_ARN))
+        rc, out, _, _ = _run(
+            api,
+            args=_args(branch_name='source-upload'),
+            target=(_OLD_BRANCH_ARN, "branch 'source-upload'", None),
+        )
+        self.assertEqual(rc, 0)
+        # Neither the environment's branches nor its live deployments were
+        # read to pick one.
+        api.list_branches.assert_not_called()
+        api.get_deployment.assert_not_called()
+        self.assertIn('Key ID:           k-1', out)
+
+    def test_without_a_name_several_branches_are_still_inferred(self):
+        api = _api(branches=(_OLD_BRANCH_ARN, _BRANCH_ARN))
+        api.get_deployment.return_value = {
+            'Branch': {'BranchArn': _BRANCH_ARN}
+        }
+        rc, _, _, _ = _run(
+            api,
+            args=_args(branch_name=None),
+            deployed=({'k-1'}, (), ()),
+        )
+        self.assertEqual(rc, 0)
+        api.list_branches.assert_called_once()
+
+
 class TestWhichBranch(unittest.TestCase):
     """An environment can hold several branches. The one its app uses is the
     one its live deployment ran against."""
@@ -944,7 +976,8 @@ class TestWhichBranch(unittest.TestCase):
         api = _api(branches=(_OLD_BRANCH_ARN, _BRANCH_ARN))
         rc, out, err, _ = _run(api, live=(), ci=True)
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
-        self.assertIn("has 2 branches. Pass --branch-arn with one of:", err)
+        self.assertIn("has 2 branches. Pass --branch-name with one of:", err)
+        self.assertIn("or --branch-arn with one of:", err)
         self.assertIn(_OLD_BRANCH_ARN, err)
         self.assertIn(_BRANCH_ARN, err)
         self.assertEqual(out, '')

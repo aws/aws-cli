@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import enum
 
+from awscli.customizations.multiregion.allowlist import argument_table_events
+
 
 class CommandTableOp(enum.Enum):
     """Valid operation types for MAIN_COMMAND_TABLE_OPS entries."""
@@ -914,6 +916,16 @@ PLUGIN_REGISTRY = {
         ('awscli.customizations.cloudfront', 'register'),
     ],
 }
+
+# --multi-regions is only added to the allowlisted commands, so its module
+# is only imported when one of them is built.
+for _event in argument_table_events():
+    PLUGIN_REGISTRY.setdefault(_event, []).append(
+        (
+            'awscli.customizations.multiregion.register',
+            'register_multi_region',
+        )
+    )
 
 # Declarative model of changes made to the command table by plugins
 # that register against building-command-table.main.

@@ -54,7 +54,9 @@ class TestGenerateCliSkeleton(unittest.TestCase):
         argument = self.argument
         if input_shape is not None:
             argument = self.create_argument(input_shape)
-        parsed_args = mock.Mock(generate_cli_skeleton=arg_value)
+        parsed_args = mock.Mock(
+            generate_cli_skeleton=arg_value, multi_regions=None
+        )
         with capture_output() as output:
             rc = argument.generate_skeleton(
                 service_operation=self.service_operation,
@@ -105,7 +107,7 @@ class TestGenerateCliSkeleton(unittest.TestCase):
         self.assertFalse(argument_table['required-arg'].required)
 
     def test_generate_json_skeleton(self):
-        parsed_args = mock.Mock()
+        parsed_args = mock.Mock(multi_regions=None)
         parsed_args.generate_cli_skeleton = 'input'
         with mock.patch('sys.stdout', StringIO()) as mock_stdout:
             rc = self.argument.generate_skeleton(
@@ -120,7 +122,7 @@ class TestGenerateCliSkeleton(unittest.TestCase):
             self.assertEqual(rc, 0)
 
     def test_no_generate_json_skeleton(self):
-        parsed_args = mock.Mock()
+        parsed_args = mock.Mock(multi_regions=None)
         parsed_args.generate_cli_skeleton = None
         with mock.patch('sys.stdout', StringIO()) as mock_stdout:
             rc = self.argument.generate_skeleton(
@@ -135,7 +137,7 @@ class TestGenerateCliSkeleton(unittest.TestCase):
             self.assertEqual(rc, None)
 
     def test_generate_json_skeleton_no_input_shape(self):
-        parsed_args = mock.Mock()
+        parsed_args = mock.Mock(multi_regions=None)
         parsed_args.generate_cli_skeleton = 'input'
         # Set the input shape to ``None``.
         self.argument = GenerateCliSkeletonArgument(
@@ -155,7 +157,7 @@ class TestGenerateCliSkeleton(unittest.TestCase):
             self.assertEqual(rc, 0)
 
     def test_generate_json_skeleton_with_timestamp(self):
-        parsed_args = mock.Mock()
+        parsed_args = mock.Mock(multi_regions=None)
         parsed_args.generate_cli_skeleton = 'input'
         input_shape = {
             'A': {

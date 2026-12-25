@@ -24,6 +24,7 @@ BASIC_COMMANDS = [
 ]
 
 _CHECK_SCRIPT = """\
+import faulthandler
 import os
 import sys
 
@@ -47,6 +48,7 @@ http_response = AWSResponse(None, 200, {{}}, None)
 with patch('os.environ', env), \\
      patch('awscli.botocore.endpoint.Endpoint.make_request',
            return_value=(http_response, {{}})):
+    faulthandler.dump_traceback_later(90, exit=True)
     driver = create_clidriver()
     try:
         driver.main({args})
@@ -74,12 +76,20 @@ def test_prompt_toolkit_not_imported(cmd):
     # loaded for the commands under test.
     # We apply a timeout to prevent the subprocess for silently stalling our
     # scripts.
-    result = subprocess.run(
-        [sys.executable, '-c', script],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    try:
+        result = subprocess.run(
+            [sys.executable, '-c', script],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired as e:
+        stdout = e.stdout.decode(errors='replace') if isinstance(e.stdout, bytes) else e.stdout
+        stderr = e.stderr.decode(errors='replace') if isinstance(e.stderr, bytes) else e.stderr
+        pytest.fail(
+            f"Timed out running 'aws {cmd}':\n"
+            f"stdout: {stdout}\nstderr: {stderr}"
+        )
     assert result.returncode == 0, (
         f"prompt_toolkit was unexpectedly imported for 'aws {cmd}':\n"
         f"stdout: {result.stdout}\nstderr: {result.stderr}"

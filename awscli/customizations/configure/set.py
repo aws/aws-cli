@@ -21,6 +21,7 @@ from awscli.customizations.utils import validate_mutually_exclusive
 from . import (
     PREDEFINED_SECTION_NAMES,
     SUBSECTION_TYPE_ALLOWLIST,
+    _get_default_profile_section,
     get_section_header,
     profile_to_section,
 )
@@ -198,8 +199,12 @@ class ConfigureSetCommand(BasicCommand):
             section = profile
             config_filename = self._get_config_file('credentials_file')
             check_permissions = True
-        elif profile in PREDEFINED_SECTION_NAMES or profile == 'default':
+        elif profile in PREDEFINED_SECTION_NAMES:
             section = profile
+        elif profile == 'default':
+            # For default profile, check what section already exists
+            # to avoid creating duplicate sections
+            section = _get_default_profile_section(config_filename)
         else:
             section = profile_to_section(profile)
         updated_config = {'__section__': section, varname: value}

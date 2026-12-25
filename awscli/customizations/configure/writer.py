@@ -178,6 +178,9 @@ class ConfigFileWriter:
         # of, we're setting a nested value.
         last_matching_line = section_start_line_num
         j = last_matching_line + 1
+        # botocore's reader lowercases option names, so match them
+        # case-insensitively and keep the spelling the file uses.
+        new_keys = {k.lower(): k for k in new_values}
         while j < len(contents):
             line = contents[j]
             if self.SECTION_REGEX.search(line) is not None:
@@ -193,24 +196,28 @@ class ConfigFileWriter:
             if match is not None:
                 last_matching_line = j
                 key_name = match.group(1).strip()
-                if key_name in new_values:
+                # Indented lines keep exact-case matching.
+                new_key = key_name
+                if not match.group(1)[0].isspace():
+                    new_key = new_keys.get(key_name.lower(), key_name)
+                if new_key in new_values:
                     # We've found the line that defines the option name.
                     # if the value is not a dict, then we can write the line
                     # out now.
-                    if not isinstance(new_values[key_name], dict):
-                        option_value = new_values[key_name]
+                    if not isinstance(new_values[new_key], dict):
+                        option_value = new_values[new_key]
                         if option_value is None:
                             # Remove the line by replacing with empty string
                             contents[j] = ''
                         else:
                             new_line = f'{key_name} = {option_value}\n'
                             contents[j] = new_line
-                        del new_values[key_name]
+                        del new_values[new_key]
                     else:
                         j = self._update_subattributes(
                             j,
                             contents,
-                            new_values[key_name],
+                            new_values[new_key],
                             len(match.group(1)) - len(match.group(1).lstrip()),
                         )
                         return

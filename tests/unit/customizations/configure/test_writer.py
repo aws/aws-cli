@@ -318,6 +318,70 @@ class TestConfigFileWriter(unittest.TestCase):
             'foo = bar\n',
         )
 
+    def test_update_value_with_different_case_keeps_file_spelling(self):
+        original = '[default]\nRegion = us-west-2\nbar = 1'
+        updated = '[default]\nRegion = eu-west-1\nbar = 1'
+        self.assert_update_config(original, {'region': 'eu-west-1'}, updated)
+
+    def test_update_lowercase_value_with_mixed_case_key(self):
+        original = '[profile foo]\noutput = json\n'
+        updated = '[profile foo]\noutput = text\n'
+        self.assert_update_config(
+            original,
+            {'__section__': 'profile foo', 'Output': 'text'},
+            updated,
+        )
+
+    def test_remove_value_with_different_case(self):
+        original = '[default]\nRegion = us-west-2\nbar = 1\n'
+        updated = '[default]\nbar = 1\n'
+        self.assert_update_config(original, {'region': None}, updated)
+
+    def test_both_spellings_present_updates_first(self):
+        # The same as an exact duplicate: only the first line changes.
+        original = '[default]\nRegion = us-west-2\nregion = us-east-1\n'
+        updated = '[default]\nRegion = eu-west-1\nregion = us-east-1\n'
+        self.assert_update_config(original, {'region': 'eu-west-1'}, updated)
+
+    def test_nested_line_does_not_match_top_level_name_case_insensitively(
+        self,
+    ):
+        original = (
+            '[default]\n'
+            's3 =\n'
+            ' Use_Dualstack_Endpoint = true\n'
+            'use_dualstack_endpoint = false\n'
+        )
+        self.assert_update_config(
+            original,
+            {'use_dualstack_endpoint': 'true'},
+            '[default]\n'
+            's3 =\n'
+            ' Use_Dualstack_Endpoint = true\n'
+            'use_dualstack_endpoint = true\n',
+        )
+
+    def test_update_nested_attribute_with_different_case_parent(self):
+        original = '[default]\nS3 =\n    signature_version = originalval\n'
+        self.assert_update_config(
+            original,
+            {'s3': {'signature_version': 'newval'}},
+            '[default]\nS3 =\n    signature_version = newval\n',
+        )
+
+    def test_nested_attribute_names_stay_case_sensitive(self):
+        # botocore keeps nested names as written, so a differently cased
+        # nested name is a different key.
+        original = '[default]\ns3 =\n    Signature_Version = originalval\n'
+        self.assert_update_config(
+            original,
+            {'s3': {'signature_version': 'newval'}},
+            '[default]\n'
+            's3 =\n'
+            '    Signature_Version = originalval\n'
+            '    signature_version = newval\n',
+        )
+
     def test_can_handle_empty_section(self):
         original = '[default]\n'
         self.assert_update_config(

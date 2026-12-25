@@ -64,4 +64,4 @@ Output::
         }
     }
 
-For more information, see `Updating a managed node group - <https://docs.aws.amazon.com/eks/latest/userguide/update-managed-node-group.html>``__ in the *Amazon EKS User Guide*.
+For more information, see `Updating a managed node group <https://docs.aws.amazon.com/eks/latest/userguide/update-managed-node-group.html>`__ in the *Amazon EKS User Guide*.

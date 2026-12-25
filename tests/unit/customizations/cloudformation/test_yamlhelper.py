@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import ruamel.yaml
 from botocore.compat import OrderedDict
 
 from awscli.customizations.cloudformation.deployer import Deployer
@@ -219,3 +220,36 @@ class TestYaml(BaseYAMLTest):
             self.assertEqual(
                 yaml_dump(bool_as_string), "'%s'\n" % bool_as_string
             )
+
+    def test_yaml_duplicate_keys_raises_error(self):
+        # https://github.com/aws/aws-cli/issues/8816
+        misindented_template = """
+AWSTemplateFormatVersion: 2010-09-09
+Transform: [AWS::Serverless-2016-10-31]
+Resources:
+  LambdaOne:
+    Type: AWS::Serverless::Function
+    Properties:
+      MemorySize: 1024
+
+    LambdaTwo:
+    Type: AWS::Serverless::Function
+    Properties:
+      MemorySize: 2048
+"""
+        with self.assertRaises(ruamel.yaml.constructor.DuplicateKeyError):
+            yaml_parse(misindented_template)
+
+    def test_yaml_merge_tag_override_allowed(self):
+        test_yaml = """
+        base: &base
+            property: value
+            other: kept
+        test:
+            <<: *base
+            property: overridden
+        """
+        output = yaml_parse(test_yaml)
+        self.assertTrue(isinstance(output, OrderedDict))
+        self.assertEqual(output.get('test').get('property'), 'overridden')
+        self.assertEqual(output.get('test').get('other'), 'kept')

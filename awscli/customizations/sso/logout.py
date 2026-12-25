@@ -60,7 +60,12 @@ class BaseCredentialSweeper:
     def _get_json_contents(self, filename):
         try:
             with open(filename) as f:
-                return json.load(f)
+                data = json.load(f)
+            # Skip files that are valid JSON but not objects (e.g., [], 0, "string")
+            if not isinstance(data, dict):
+                LOG.debug('Skipping non-object JSON in: %s', filename)
+                return None
+            return data
         except Exception:
             # We do not want to include the traceback in the exception
             # so that we do not accidentally log sensitive contents because
@@ -95,6 +100,10 @@ class SSOTokenSweeper(BaseCredentialSweeper):
             except ClientError:
                 # The token may already be expired or otherwise invalid. If we
                 # get a client error on logout just log and continue on
+                LOG.debug('Failed to call logout API:', exc_info=True)
+            except Exception:
+                # Log any other errors (network issues, etc.) but still delete
+                # the local token file to avoid leaving stale credentials
                 LOG.debug('Failed to call logout API:', exc_info=True)
 
 

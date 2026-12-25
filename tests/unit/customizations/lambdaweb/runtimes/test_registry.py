@@ -44,7 +44,7 @@ def test_resolve_requested_omitted():
         ('node', constants.DEFAULT_RUNTIME, nodejs.RUNTIME),
         ('nodejs', constants.DEFAULT_RUNTIME, nodejs.RUNTIME),
         ('python', 'python3.15', python.RUNTIME),
-        ('nodejs24.x', 'nodejs24.x', nodejs.RUNTIME),
+        ('nodejs26.x', 'nodejs26.x', nodejs.RUNTIME),
         ('nodejs22.x', 'nodejs22.x', nodejs.RUNTIME),
         ('python3.14', 'python3.14', python.RUNTIME),
         ('python3.15', 'python3.15', python.RUNTIME),
@@ -73,13 +73,13 @@ def test_for_identifier():
 
 def test_hello_world_values():
     assert runtimes.hello_world_values() == [
-        'nodejs24.x',
+        'nodejs26.x',
         'node',
         'nodejs',
         'python3.15',
         'python',
     ]
-    assert nodejs.RUNTIME.accepts_hello_world('nodejs24.x')
+    assert nodejs.RUNTIME.accepts_hello_world('nodejs26.x')
     assert not nodejs.RUNTIME.accepts_hello_world('nodejs22.x')
     assert python.RUNTIME.accepts_hello_world('python3.15')
     assert not python.RUNTIME.accepts_hello_world('python3.14')

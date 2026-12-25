@@ -364,7 +364,7 @@ def guess_content_type(filename):
     # The mimetypes library prefers types configured on the system, such as
     # in the Windows registry, where JavaScript may be set to text/plain.
     # Browsers refuse to run JavaScript modules served with that type.
-    if content_type == 'text/plain' and filename.lower().endswith(
+    if content_type == 'text/plain' and os.fspath(filename).lower().endswith(
         JAVASCRIPT_EXTENSIONS
     ):
         return 'text/javascript'

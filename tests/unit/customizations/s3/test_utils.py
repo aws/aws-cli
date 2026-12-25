@@ -15,6 +15,7 @@ import datetime
 import ntpath
 import os
 import time
+from pathlib import Path
 
 import pytest
 from botocore.hooks import HierarchicalEmitter
@@ -449,6 +450,9 @@ class TestGuessContentType(unittest.TestCase):
         # Other extensions are not affected.
         ('foo.txt', 'text/plain', 'text/plain'),
         ('js', 'text/plain', 'text/plain'),
+        # Path objects are supported, as in the mimetypes library.
+        (Path('foo.js'), 'text/plain', 'text/javascript'),
+        (Path('foo.txt'), 'text/plain', 'text/plain'),
     ],
 )
 def test_guess_content_type_corrects_plain_text_javascript(

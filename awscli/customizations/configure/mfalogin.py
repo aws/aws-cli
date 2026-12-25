@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
-import os
 import random
 import string
 import sys
@@ -174,7 +173,7 @@ class ConfigureMFALoginCommand(BasicCommand):
 
     def _write_temporary_credentials(self, temp_credentials, target_profile):
         """Write temporary credentials to the credentials file."""
-        credentials_file = os.path.expanduser(self._session.get_config_variable('credentials_file'))
+        credentials_file = self._session.get_config_variable('credentials_file')
 
         credential_values = {
             '__section__': target_profile,

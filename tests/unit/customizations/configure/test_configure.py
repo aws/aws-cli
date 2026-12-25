@@ -10,7 +10,6 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import os
 
 import pytest
 
@@ -40,7 +39,7 @@ class TestConfigureCommand(unittest.TestCase):
     def assert_credentials_file_updated_with(self, new_values):
         called_args = self.writer.update_config.call_args_list
         credentials_file_call = called_args[0]
-        expected_creds_file = os.path.expanduser('~/fake_credentials_filename')
+        expected_creds_file = '~/fake_credentials_filename'
         self.assertEqual(
             credentials_file_call,
             mock.call(new_values, expected_creds_file, check_permissions=True),
@@ -237,7 +236,7 @@ class TestConfigureCommand(unittest.TestCase):
 
     def test_check_permissions_when_credential_values_provided(self):
         self.configure(args=[], parsed_globals=self.global_args)
-        expected_creds_file = os.path.expanduser('~/fake_credentials_filename')
+        expected_creds_file = '~/fake_credentials_filename'
         self.writer.update_config.assert_any_call(
             mock.ANY, expected_creds_file, check_permissions=True
         )

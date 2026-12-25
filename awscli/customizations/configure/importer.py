@@ -16,7 +16,10 @@ import sys
 
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure import warn_if_permissive
-from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.configure.writer import (
+    ConfigFileWriter,
+    expand_config_path,
+)
 from awscli.customizations.utils import uni_print
 
 
@@ -85,13 +88,12 @@ class ConfigureImportCommand(BasicCommand):
         self._out_stream = out_stream
 
     def _get_config_path(self):
-        config_file = self._session.get_config_variable('credentials_file')
-        return os.path.expanduser(config_file)
+        return self._session.get_config_variable('credentials_file')
 
     def _import_csv(self, contents):
         self._check_possible_filepath(contents)
         config_path = self._get_config_path()
-        warn_if_permissive(config_path)
+        warn_if_permissive(expand_config_path(config_path))
         credentials = self._csv_parser.parse_credentials(contents)
         for credential in credentials:
             self._importer.import_credential(

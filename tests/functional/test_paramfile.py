@@ -56,6 +56,24 @@ class TestCLIFollowParamFileDefault(BaseTestCLIFollowParamFile):
             provided_param=param, expected_param='file content'
         )
 
+    def test_binary_file_for_string_parameter_does_not_dump_contents(self):
+        path = self.files.create_file('code.zip', b'\x00' * 65536, mode='wb')
+        _, stderr, _ = self.run_cmd(
+            [
+                'lambda',
+                'update-function-code',
+                '--function-name',
+                'Example',
+                '--image-uri',
+                f'fileb://{path}',
+            ],
+            expected_rc=252,
+        )
+        self.assertLess(len(stderr), 1024)
+        self.assertIn('Invalid type for parameter ImageUri', stderr)
+        self.assertIn('value: <65536 bytes>', stderr)
+        self.assertIn("valid types: <class 'str'>", stderr)
+
     def test_does_use_fileb_prefix(self):
         # The command will fail with error code 255 since bytes type does
         # not work for this parameter, however we still record the raw

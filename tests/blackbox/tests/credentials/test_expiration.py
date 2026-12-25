@@ -1,5 +1,4 @@
 import json
-import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Final
@@ -13,7 +12,6 @@ from credhelpers import (
     FileChanges,
     Sandbox,
     Stub,
-    command_line,
     export_credentials_output,
     routed,
     run_export_credentials,
@@ -26,9 +24,17 @@ SECRET_KEY: Final = "EXPIRY-secret"
 REFRESHED_KEY: Final = "AKIDREFRESHED"
 REFRESHED_SECRET: Final = "REFRESHED-secret"
 PROCESS_OUTPUT: Final = "process-output.json"
-# The grammar rows' process source runs `cat` on a fixed JSON file: no
-# interpreter, no HTTP, and the same file again on a refresh.
-CAT: Final = shutil.which("cat") or "/bin/cat"
+# The grammar rows' process source: prints a fixed JSON file, with no HTTP,
+# and the same file again on a refresh. A Python helper rather than `cat`,
+# which Windows doesn't have.
+PRINT_HELPER: Final = f"""\
+import sys
+from pathlib import Path
+
+sys.stdout.write(
+    (Path(__file__).parent / "{PROCESS_OUTPUT}").read_text(encoding="utf-8")
+)
+"""
 CALLS_LOG: Final = "calls.jsonl"
 RESPONSES: Final = "responses.json"
 # The refresh-window rows' process source: prints responses.json in order
@@ -185,7 +191,7 @@ def assert_outcome(
 ) -> None:
     """Assert the output, no requests, and exactly `changes` on disk.
 
-    Env and `cat` only read, so `changes` defaults to none.
+    Env and PRINT_HELPER only read, so `changes` defaults to none.
     """
     assert (run.returncode, run.stdout, run.stderr) == (
         expected.returncode,
@@ -228,11 +234,11 @@ def use_credential_process(sandbox: Sandbox, command: str) -> None:
 
 
 def expire_through_process(sandbox: Sandbox, value: str) -> None:
-    """ProcessProvider input: `cat` of a JSON file with `value`."""
-    output = sandbox.write(
+    """ProcessProvider input: PRINT_HELPER printing JSON with `value`."""
+    sandbox.write(
         PROCESS_OUTPUT, process_document(ACCESS_KEY, SECRET_KEY, value)
     )
-    use_credential_process(sandbox, command_line([CAT, str(output)]))
+    use_credential_process(sandbox, sandbox.helper("print.py", PRINT_HELPER))
 
 
 def expire_through_replay(

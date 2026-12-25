@@ -1233,8 +1233,8 @@ class BaseMD5Test(BaseSessionTest):
         self.md5_object = mock.Mock()
         self.md5_digest = mock.Mock(return_value=b'foo')
         self.md5_object.digest = self.md5_digest
-        md5_builder = mock.Mock(return_value=self.md5_object)
-        self.md5_patch = mock.patch('hashlib.md5', md5_builder)
+        self.md5_builder = mock.Mock(return_value=self.md5_object)
+        self.md5_patch = mock.patch('hashlib.md5', self.md5_builder)
         self.md5_patch.start()
         self._md5_available_patch = None
         self.set_md5_available()
@@ -1319,6 +1319,12 @@ class TestSSEMD5(BaseMD5Test):
         )
         self.assertEqual(params['CopySourceSSECustomerKey'], 'YmFy')
         self.assertEqual(params['CopySourceSSECustomerKeyMD5'], 'Zm9v')
+
+    def test_sse_md5_not_used_for_security(self):
+        handlers.sse_md5(
+            {'SSECustomerKey': b'bar', 'SSECustomerAlgorithm': 'AES256'}
+        )
+        self.md5_builder.assert_called_once_with(b'bar', usedforsecurity=False)
 
 
 class TestAddMD5(BaseMD5Test):
@@ -1428,6 +1434,7 @@ class TestAddMD5(BaseMD5Test):
         self.assertEqual(
             request_dict['headers']['Content-MD5'], 'OFj2IjCsPJFfMAxmQxLGPw=='
         )
+        self.md5_builder.assert_called_once_with(usedforsecurity=False)
 
     def test_add_md5_with_bytes_object(self):
         request_dict = {'body': b'foobar', 'headers': {}}
@@ -1435,6 +1442,9 @@ class TestAddMD5(BaseMD5Test):
         conditionally_calculate_md5(request_dict)
         self.assertEqual(
             request_dict['headers']['Content-MD5'], 'OFj2IjCsPJFfMAxmQxLGPw=='
+        )
+        self.md5_builder.assert_called_once_with(
+            b'foobar', usedforsecurity=False
         )
 
     def test_add_md5_with_empty_body(self):

@@ -834,6 +834,12 @@ PLUGIN_REGISTRY = {
     'doc-title.kms.create-grant': [
         ('awscli.customizations.kms', 'register_fix_kms_create_grant_docs')
     ],
+    'global-endpoint-fallback.sts': [
+        (
+            'awscli.customizations.stsglobalendpoint',
+            'register_sts_global_endpoint_warning',
+        )
+    ],
     'operation-args-parsed.cloudfront.create-distribution': [
         ('awscli.customizations.cloudfront', 'register')
     ],

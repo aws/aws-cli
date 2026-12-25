@@ -98,20 +98,17 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             }
         }
         
-        with mock.patch('botocore.session.Session') as mock_session_class:
-            mock_session_instance = mock.Mock()
-            mock_session_instance.create_client.return_value = sts_client
-            mock_session_class.return_value = mock_session_instance
+        self.session.create_client.return_value = sts_client
             
-            with mock.patch(
-                'sys.stdin.isatty', return_value=False
-            ):  # Non-interactive
-                with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
-                    with mock.patch('sys.stdout'):
-                        rc = self.command._run_main(
-                            self.parsed_args, self.parsed_globals
-                        )
-                        self.assertEqual(rc, 0)  # Should succeed via interactive prompting
+        with mock.patch(
+            'sys.stdin.isatty', return_value=False
+        ):  # Non-interactive
+            with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
+                with mock.patch('sys.stdout'):
+                    rc = self.command._run_main(
+                        self.parsed_args, self.parsed_globals
+                    )
+                    self.assertEqual(rc, 0)  # Should succeed via interactive prompting
 
     def test_profile_not_found(self):
         # Set profile to a non-existent profile
@@ -141,18 +138,15 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             }
         }
         
-        with mock.patch('botocore.session.Session') as mock_session_class:
-            mock_session_instance = mock.Mock()
-            mock_session_instance.create_client.return_value = sts_client
-            mock_session_class.return_value = mock_session_instance
+        self.session.create_client.return_value = sts_client
             
-            with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
-                with mock.patch('sys.stdout'):
-                    rc = self.command._run_main(
-                        self.parsed_args, self.parsed_globals
-                    )
-                    # Should succeed via interactive prompting
-                    self.assertEqual(rc, 0)
+        with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
+            with mock.patch('sys.stdout'):
+                rc = self.command._run_main(
+                    self.parsed_args, self.parsed_globals
+                )
+                # Should succeed via interactive prompting
+                self.assertEqual(rc, 0)
 
     def test_no_mfa_serial_provided(self):
         # Mock botocore.session.Session
@@ -373,19 +367,52 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             }
         }
         
-        with mock.patch('botocore.session.Session') as mock_session_class:
-            mock_session_instance = mock.Mock()
-            mock_session_instance.create_client.return_value = sts_client
-            mock_session_class.return_value = mock_session_instance
+        self.session.create_client.return_value = sts_client
             
-            with mock.patch('sys.stdin.isatty', return_value=False):
-                with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
-                    with mock.patch('sys.stdout'):
-                        rc = self.command._run_main(
-                            self.parsed_args, self.parsed_globals
-                        )
+        with mock.patch('sys.stdin.isatty', return_value=False):
+            with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
+                with mock.patch('sys.stdout'):
+                    rc = self.command._run_main(
+                        self.parsed_args, self.parsed_globals
+                    )
 
-                        self.assertEqual(rc, 0)  # Should succeed via interactive prompting
+                    self.assertEqual(rc, 0)  # Should succeed via interactive prompting
+
+    def test_interactive_prompting_uses_cli_session(self):
+        # The STS client comes from the CLI session, so --region,
+        # --profile and CLI event handlers apply to it.
+        self.prompter.get_credential_value.side_effect = [
+            'AKIAIOSFODNN7EXAMPLE',
+            'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+            'arn:aws:iam::123456789012:mfa/user',
+            '123456',
+        ]
+        self.prompter.get_value.return_value = 'session-test'
+        self.session.get_credentials.return_value = None
+        sts_client = self.session.create_client.return_value
+        sts_client.get_session_token.return_value = {
+            'Credentials': {
+                'AccessKeyId': 'ASIAIOSFODNN7EXAMPLE',
+                'SecretAccessKey': 'SECRET',
+                'SessionToken': 'SESSION_TOKEN',
+                'Expiration': datetime.datetime(2023, 5, 19, 18, 6, 10),
+            }
+        }
+        with mock.patch('sys.stdin.isatty', return_value=False):
+            with mock.patch(
+                'os.path.expanduser', return_value='/tmp/credentials'
+            ):
+                with mock.patch('sys.stdout'):
+                    rc = self.command._run_main(
+                        self.parsed_args, self.parsed_globals
+                    )
+
+        self.assertEqual(rc, 0)
+        self.session.create_client.assert_called_once_with(
+            'sts',
+            aws_access_key_id='AKIAIOSFODNN7EXAMPLE',
+            aws_secret_access_key='wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+        )
 
     def test_handle_missing_default_profile_success(self):
         """Test successful credential prompting and MFA login when no default profile exists."""
@@ -409,20 +436,18 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             }
         }
 
-        # Mock botocore session and STS client
-        mock_session = mock.Mock()
+        # Mock STS client
         sts_client = mock.Mock()
         sts_client.get_session_token.return_value = sts_response
-        mock_session.create_client.return_value = sts_client
 
-        with mock.patch('botocore.session.Session', return_value=mock_session):
-            with mock.patch(
-                'os.path.expanduser', return_value='/tmp/credentials'
-            ):
-                with mock.patch('sys.stdout'):
-                    rc = self.command._handle_interactive_prompting(
-                        self.parsed_args, 43200
-                    )
+        self.session.create_client.return_value = sts_client
+        with mock.patch(
+            'os.path.expanduser', return_value='/tmp/credentials'
+        ):
+            with mock.patch('sys.stdout'):
+                rc = self.command._handle_interactive_prompting(
+                    self.parsed_args, 43200
+                )
 
         # Verify success
         self.assertEqual(rc, 0)
@@ -494,7 +519,6 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         self.prompter.get_value.return_value = 'session-test'  # profile name
 
         # Mock STS client to raise an error
-        mock_session = mock.Mock()
         sts_client = mock.Mock()
         sts_client.get_session_token.side_effect = ClientError(
             {
@@ -505,18 +529,17 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             },
             'GetSessionToken',
         )
-        mock_session.create_client.return_value = sts_client
 
-        with mock.patch('botocore.session.Session', return_value=mock_session):
-            with mock.patch('sys.stderr') as mock_stderr:
-                rc = self.command._handle_interactive_prompting(
-                    self.parsed_args, 43200
-                )
+        self.session.create_client.return_value = sts_client
+        with mock.patch('sys.stderr') as mock_stderr:
+            rc = self.command._handle_interactive_prompting(
+                self.parsed_args, 43200
+            )
 
-                self.assertEqual(rc, 1)
-                all_writes = ''.join(str(call) for call in mock_stderr.write.call_args_list)
-                self.assertIn("aws: [ERROR]:", all_writes)
-                self.assertIn("An error occurred", all_writes)
+            self.assertEqual(rc, 1)
+            all_writes = ''.join(str(call) for call in mock_stderr.write.call_args_list)
+            self.assertIn("aws: [ERROR]:", all_writes)
+            self.assertIn("An error occurred", all_writes)
 
     def test_non_interactive_missing_mfa_serial(self):
         """Test non-interactive mode when MFA serial is missing."""

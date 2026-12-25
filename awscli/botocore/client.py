@@ -45,6 +45,7 @@ from botocore.exceptions import (
     ClientError,  # noqa
     DataNotFoundError,
     InvalidEndpointDiscoveryConfigurationError,
+    NoRegionError,
     OperationNotPageableError,
     UnknownServiceError,
     UnknownSignatureVersionError,
@@ -187,6 +188,7 @@ class ClientCreator:
             service_signing_name=service_model.metadata.get('signingName'),
             config_store=self._config_store,
             service_signature_version=service_signature_version,
+            event_emitter=self._event_emitter,
         )
         if token := self._evaluate_client_specific_token(
             service_model.signing_name
@@ -536,6 +538,7 @@ class ClientEndpointBridge:
         service_signing_name=None,
         config_store=None,
         service_signature_version=None,
+        event_emitter=None,
     ):
         self.service_signing_name = service_signing_name
         self.endpoint_resolver = endpoint_resolver
@@ -544,11 +547,20 @@ class ClientEndpointBridge:
         self.default_endpoint = default_endpoint or self.DEFAULT_ENDPOINT
         self.config_store = config_store
         self.service_signature_version = service_signature_version
+        self._event_emitter = event_emitter
 
     def resolve(
         self, service_name, region_name=None, endpoint_url=None, is_secure=True
     ):
         region_name = self._check_default_region(service_name, region_name)
+        is_sts_global_fallback = self._is_sts_global_endpoint_fallback(
+            service_name, region_name, endpoint_url
+        )
+        if (
+            is_sts_global_fallback
+            and self._is_sts_global_endpoint_disallowed()
+        ):
+            raise NoRegionError()
         use_dualstack_endpoint = self._resolve_use_dualstack_endpoint(
             service_name
         )
@@ -561,6 +573,8 @@ class ClientEndpointBridge:
             use_dualstack_endpoint=use_dualstack_endpoint,
             use_fips_endpoint=use_fips_endpoint,
         )
+        if is_sts_global_fallback and resolved:
+            self._emit_sts_global_endpoint_fallback(resolved['hostname'])
 
         # If we can't resolve the region, we'll attempt to get a global
         # endpoint for non-regionalized services (iam, route53, etc)
@@ -586,6 +600,38 @@ class ClientEndpointBridge:
 
     def resolver_uses_builtin_data(self):
         return self.endpoint_resolver.uses_builtin_data
+
+    def _is_sts_global_endpoint_fallback(
+        self, service_name, region_name, endpoint_url
+    ):
+        # With no region and no endpoint URL (explicit or configured), the
+        # endpoint resolver falls back to the partition endpoint for STS,
+        # which is the global endpoint (sts.amazonaws.com).
+        return (
+            service_name == 'sts'
+            and region_name is None
+            and endpoint_url is None
+        )
+
+    def _emit_sts_global_endpoint_fallback(self, hostname):
+        logger.debug(
+            'No region configured for sts, falling back to the global '
+            'endpoint: %s',
+            hostname,
+        )
+        if self._event_emitter is not None:
+            self._event_emitter.emit(
+                'global-endpoint-fallback.sts', hostname=hostname
+            )
+
+    def _is_sts_global_endpoint_disallowed(self):
+        if self.config_store is None:
+            return False
+        return ensure_boolean(
+            self.config_store.get_config_variable(
+                'sts_disallow_global_endpoint'
+            )
+        )
 
     def _check_default_region(self, service_name, region_name):
         if region_name is not None:

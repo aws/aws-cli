@@ -14,6 +14,7 @@ import io
 
 import botocore
 import botocore.config
+import pytest
 from botocore import client, exceptions, hooks, utils
 from botocore.auth import AUTH_TYPE_MAPS, BaseSigner
 from botocore.client import ClientEndpointBridge
@@ -2371,3 +2372,143 @@ class TestClientEndpointBridge(unittest.TestCase):
             use_dualstack_endpoint=True,
             use_fips_endpoint=True,
         )
+
+
+class TestClientEndpointBridgeSTSGlobalEndpointFallback:
+    STS_GLOBAL_RESPONSE = {
+        'endpointName': 'aws-global',
+        'hostname': 'sts.amazonaws.com',
+        'partition': 'aws',
+        'protocols': ['https'],
+        'dnsSuffix': 'amazonaws.com',
+        'signatureVersions': ['v4'],
+        'credentialScope': {'region': 'us-east-1'},
+    }
+    FALLBACK_EVENT = 'global-endpoint-fallback.sts'
+
+    @pytest.fixture
+    def resolver(self):
+        resolver = mock.Mock()
+        resolver.construct_endpoint.return_value = dict(
+            self.STS_GLOBAL_RESPONSE
+        )
+        return resolver
+
+    @pytest.fixture
+    def emitter(self):
+        return mock.Mock()
+
+    def create_config_store(self, disallow_global_endpoint):
+        config_store = mock.Mock()
+
+        def get_config_variable(name):
+            if name == 'sts_disallow_global_endpoint':
+                return disallow_global_endpoint
+            return None
+
+        config_store.get_config_variable.side_effect = get_config_variable
+        return config_store
+
+    def create_bridge(
+        self, resolver, emitter, disallow_global_endpoint=False, **kwargs
+    ):
+        return ClientEndpointBridge(
+            resolver,
+            config_store=self.create_config_store(disallow_global_endpoint),
+            event_emitter=emitter,
+            **kwargs,
+        )
+
+    def test_raises_no_region_error_when_global_endpoint_disallowed(
+        self, resolver, emitter
+    ):
+        bridge = self.create_bridge(resolver, emitter, True)
+        with pytest.raises(exceptions.NoRegionError):
+            bridge.resolve('sts')
+        resolver.construct_endpoint.assert_not_called()
+        emitter.emit.assert_not_called()
+
+    def test_string_config_value_is_treated_as_boolean(
+        self, resolver, emitter
+    ):
+        bridge = self.create_bridge(resolver, emitter, 'true')
+        with pytest.raises(exceptions.NoRegionError):
+            bridge.resolve('sts')
+
+    def test_emits_event_when_falling_back_to_global_endpoint(
+        self, resolver, emitter
+    ):
+        bridge = self.create_bridge(resolver, emitter)
+        resolved = bridge.resolve('sts')
+        assert resolved['endpoint_url'] == 'https://sts.amazonaws.com'
+        assert resolved['region_name'] == 'aws-global'
+        assert resolved['signing_region'] == 'us-east-1'
+        emitter.emit.assert_called_once_with(
+            self.FALLBACK_EVENT, hostname='sts.amazonaws.com'
+        )
+
+    def test_falls_back_without_event_emitter(self, resolver):
+        bridge = ClientEndpointBridge(resolver)
+        resolved = bridge.resolve('sts')
+        assert resolved['endpoint_url'] == 'https://sts.amazonaws.com'
+
+    def test_no_event_if_endpoint_cannot_be_resolved(self, emitter):
+        resolver = mock.Mock()
+        resolver.construct_endpoint.return_value = None
+        bridge = self.create_bridge(resolver, emitter)
+        resolved = bridge.resolve('sts')
+        # Falls through to the partition retry and then to an assumed
+        # endpoint, without reporting a global endpoint fallback.
+        assert resolver.construct_endpoint.call_count == 2
+        assert (
+            resolver.construct_endpoint.call_args.kwargs['partition_name']
+            == 'aws'
+        )
+        assert resolved['metadata'] == {}
+        emitter.emit.assert_not_called()
+
+    @pytest.mark.parametrize('disallow_global_endpoint', [True, False])
+    @pytest.mark.parametrize('region_name', ['us-west-2', 'aws-global'])
+    def test_no_event_or_error_when_region_set(
+        self, resolver, emitter, region_name, disallow_global_endpoint
+    ):
+        bridge = self.create_bridge(
+            resolver, emitter, disallow_global_endpoint
+        )
+        bridge.resolve('sts', region_name=region_name)
+        assert resolver.construct_endpoint.call_args[0][1] == region_name
+        emitter.emit.assert_not_called()
+
+    @pytest.mark.parametrize('disallow_global_endpoint', [True, False])
+    def test_no_event_or_error_when_client_config_region_set(
+        self, resolver, emitter, disallow_global_endpoint
+    ):
+        bridge = self.create_bridge(
+            resolver,
+            emitter,
+            disallow_global_endpoint,
+            client_config=botocore.config.Config(region_name='us-west-2'),
+        )
+        bridge.resolve('sts')
+        emitter.emit.assert_not_called()
+
+    @pytest.mark.parametrize('disallow_global_endpoint', [True, False])
+    def test_no_event_or_error_when_endpoint_url_set(
+        self, resolver, emitter, disallow_global_endpoint
+    ):
+        bridge = self.create_bridge(
+            resolver, emitter, disallow_global_endpoint
+        )
+        resolved = bridge.resolve(
+            'sts', endpoint_url='https://custom.endpoint.aws'
+        )
+        assert resolved['endpoint_url'] == 'https://custom.endpoint.aws'
+        emitter.emit.assert_not_called()
+
+    @pytest.mark.parametrize('service_name', ['iam', 'route53', 's3'])
+    def test_other_global_services_are_unaffected(
+        self, resolver, emitter, service_name
+    ):
+        bridge = self.create_bridge(resolver, emitter, True)
+        bridge.resolve(service_name)
+        emitter.emit.assert_not_called()

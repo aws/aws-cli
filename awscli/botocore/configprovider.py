@@ -115,6 +115,12 @@ BOTOCORE_DEFAUT_SESSION_VARIABLES = {
         None,
         utils.ensure_boolean,
     ),
+    'sts_disallow_global_endpoint': (
+        'sts_disallow_global_endpoint',
+        'AWS_STS_DISALLOW_GLOBAL_ENDPOINT',
+        False,
+        utils.ensure_boolean,
+    ),
     'ignore_configured_endpoint_urls': (
         'ignore_configured_endpoint_urls',
         'AWS_IGNORE_CONFIGURED_ENDPOINT_URLS',

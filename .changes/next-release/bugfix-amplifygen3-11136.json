@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "amplifygen3",
+  "description": "Fix ``amplifygen3 local reset`` reporting a replayed migration when the local backend kept its migration ledger, which makes ``/mgmt/apply`` treat the file as already applied and run none of it. The reset now reads the ledger back after its SQL and fails with ``reset_failed``, naming the ids that survived, instead of exiting 0."
+}

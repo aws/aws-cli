@@ -25,6 +25,7 @@ import unittest
 from awscli.customizations.amplifygen3.var.masking import (
     MASK_TOKEN,
     mask_value,
+    masked_entry,
 )
 
 
@@ -110,6 +111,40 @@ class TestMaskValueSignature(unittest.TestCase):
             list(signature.parameters.keys()),
             ['variable'],
         )
+
+
+class TestMaskedEntryComment(unittest.TestCase):
+    """A comment set with ``var set --comment`` is part of the structured entry."""
+
+    def _entry(self, **fields):
+        return masked_entry(dict(
+            {'Key': 'K', 'Value': 'v', 'Type': 'PLAINTEXT', 'Comment': None, 'Scope': 'ALL'},
+            **fields,
+        ))
+
+    def test_a_comment_is_carried_in_the_services_field_order(self):
+        entry = self._entry(Comment='the comment')
+        self.assertEqual(entry['Comment'], 'the comment')
+        self.assertEqual(list(entry), ['Key', 'Value', 'Type', 'Comment', 'Scope'])
+
+    def test_no_comment_leaves_no_key(self):
+        for comment in (None, ''):
+            with self.subTest(comment=comment):
+                entry = self._entry(Comment=comment)
+                self.assertNotIn('Comment', entry)
+                self.assertEqual(list(entry), ['Key', 'Value', 'Type', 'Scope'])
+
+    def test_the_comment_is_as_stored(self):
+        text = 'line one\nline two  \u2014  \u00e9'
+        self.assertEqual(self._entry(Comment=text)['Comment'], text)
+
+    def test_a_secret_stays_masked_beside_its_comment(self):
+        entry = self._entry(Type='SENSITIVE', Value=None, Comment='rotate in March')
+        self.assertEqual(entry['Value'], MASK_TOKEN)
+        self.assertEqual(entry['Comment'], 'rotate in March')
+
+    def test_a_key_missing_from_the_entry_is_no_comment(self):
+        self.assertNotIn('Comment', masked_entry({'Key': 'K', 'Value': 'v', 'Type': 'PLAINTEXT'}))
 
 
 if __name__ == '__main__':

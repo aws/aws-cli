@@ -491,5 +491,41 @@ class TestStructuredOutput(unittest.TestCase):
         self.assertNotEqual(stdout, 'production\n')
 
 
+class TestCommentShown(unittest.TestCase):
+    """``--output json`` carries the comment ``var set --comment`` stored; the text view prints the value alone."""
+
+    def _variable(self, **fields):
+        return dict(
+            {'Key': 'CMT_VAR', 'Value': 'VAR_VALUE', 'Type': 'PLAINTEXT', 'Comment': None, 'Scope': 'ALL'},
+            **fields,
+        )
+
+    def test_json_has_the_comment(self):
+        rc, out = _run_structured([self._variable(Comment='the comment')], ['CMT_VAR'])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out), {
+            'Key': 'CMT_VAR', 'Value': 'VAR_VALUE', 'Type': 'PLAINTEXT',
+            'Comment': 'the comment', 'Scope': 'ALL',
+        })
+
+    def test_json_without_a_comment_has_no_comment_key(self):
+        for comment in (None, ''):
+            with self.subTest(comment=comment):
+                _, out = _run_structured([self._variable(Comment=comment)], ['CMT_VAR'])
+                self.assertEqual(list(json.loads(out)), ['Key', 'Value', 'Type', 'Scope'])
+
+    def test_a_secret_is_masked_and_keeps_its_comment(self):
+        variable = self._variable(Type='SENSITIVE', Value=None, Comment='rotate in March')
+        _, out = _run_structured([variable], ['CMT_VAR'])
+        entry = json.loads(out)
+        self.assertEqual(entry['Value'], '******')
+        self.assertEqual(entry['Comment'], 'rotate in March')
+
+    def test_the_text_view_still_prints_only_the_value(self):
+        rc, _, stdout, _ = _run_command(['CMT_VAR'], [self._variable(Comment='the comment')])
+        self.assertEqual(rc, 0)
+        self.assertEqual(''.join(stdout), 'VAR_VALUE\n')
+
+
 if __name__ == '__main__':
     unittest.main()

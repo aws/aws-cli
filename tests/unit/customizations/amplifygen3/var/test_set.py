@@ -1524,5 +1524,144 @@ class TestBackendOnlyScopeWarning(unittest.TestCase):
         self.assertIn('scope ALL in preview', err)
 
 
+_SECRET_PROMPT = 'awscli.customizations.amplifygen3.var.set.secret_prompt'
+
+
+class TestPublicPrefixSecretWarning(unittest.TestCase):
+    """A secret named with a framework's public prefix can reach the browser.
+
+    The warning is advice after a successful write: it never changes the exit
+    code, and it only applies to a secret that the build receives (scope ALL).
+    """
+
+    def _set(self, args, harness=None, output=None):
+        with patch(_SECRET_PROMPT, return_value='FAKE'):
+            return _run_with_config(args, None, harness, output)
+
+    def test_a_secret_named_with_a_public_prefix_warns(self):
+        rc, harness, stdout, stderr = self._set(
+            ['VITE_FAKE_SECRET', '--secret', '-e', 'preview']
+        )
+        self.assertEqual(rc, 0)
+        harness.backend.set_variable.assert_called_once()
+        self.assertIn(
+            'Set VITE_FAKE_SECRET in preview environment', ''.join(stdout)
+        )
+        text = ''.join(stderr)
+        self.assertIn('Warning: VITE_FAKE_SECRET is stored as a secret', text)
+        self.assertIn('starting with VITE_', text)
+
+    def test_every_framework_prefix_warns(self):
+        for key in (
+            'VITE_X',
+            'NEXT_PUBLIC_X',
+            'NUXT_PUBLIC_X',
+            'PUBLIC_X',
+        ):
+            with self.subTest(key):
+                _, _, _, stderr = self._set([key, '--secret'])
+                self.assertIn(f'Warning: {key} is stored', ''.join(stderr))
+
+    def test_type_sensitive_is_a_secret_too(self):
+        _, _, _, stderr = self._set(['VITE_X', '--type', 'SENSITIVE'])
+        self.assertIn('Warning: VITE_X is stored', ''.join(stderr))
+
+    def test_the_help_names_the_prefixes_as_literals(self):
+        # A bare ``VITE_`` ends in an underscore, which the help renderer
+        # reads as a link and breaks the sentence around.
+        from awscli.customizations.amplifygen3.var.set import VarSetCommand
+
+        description = VarSetCommand.DESCRIPTION
+        for prefix in ('VITE_', 'NEXT_PUBLIC_', 'NUXT_PUBLIC_', 'PUBLIC_'):
+            with self.subTest(prefix):
+                self.assertIn(f'``{prefix}``', description)
+
+    def test_a_plain_variable_with_the_prefix_is_public_on_purpose(self):
+        for args in (['VITE_X', 'v'], ['VITE_X', 'v', '--scope', 'ALL']):
+            with self.subTest(args):
+                rc, harness, _, stderr = _run_with_config(args, None)
+                self.assertEqual(rc, 0)
+                self.assertEqual(''.join(stderr), '')
+                harness.backend.get_variable.assert_not_called()
+
+    def test_a_secret_without_the_prefix_is_left_alone_and_costs_no_read(self):
+        rc, harness, _, stderr = self._set(['API_KEY', '--secret'])
+        self.assertEqual(rc, 0)
+        self.assertEqual(''.join(stderr), '')
+        harness.backend.get_variable.assert_not_called()
+
+    def test_backend_scope_never_reaches_the_build_so_it_is_not_warned_about(
+        self,
+    ):
+        rc, harness, _, stderr = self._set(
+            ['VITE_X', '--secret', '--scope', 'BACKEND']
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(''.join(stderr), '')
+        harness.backend.get_variable.assert_not_called()
+
+    def test_an_explicit_all_warns_without_a_read(self):
+        _, harness, _, stderr = self._set(
+            ['VITE_X', '--secret', '--scope', 'ALL']
+        )
+        self.assertIn('Warning: VITE_X is stored', ''.join(stderr))
+        harness.backend.get_variable.assert_not_called()
+
+    def test_an_existing_backend_secret_keeps_its_scope_and_is_not_warned_about(
+        self,
+    ):
+        existing = [
+            {
+                'Key': 'VITE_X',
+                'Value': None,
+                'Type': 'SENSITIVE',
+                'Scope': 'BACKEND',
+            }
+        ]
+        harness = _SetHarness(
+            existing_variables=existing, existing_keeps_scope=True
+        )
+        rc, _, _, stderr = self._set(['VITE_X', '--secret'], harness)
+        self.assertEqual(rc, 0)
+        self.assertEqual(''.join(stderr), '')
+
+    def test_an_existing_all_secret_stays_all_and_is_warned_about(self):
+        existing = [
+            {
+                'Key': 'VITE_X',
+                'Value': None,
+                'Type': 'SENSITIVE',
+                'Scope': 'ALL',
+            }
+        ]
+        harness = _SetHarness(
+            existing_variables=existing, existing_keeps_scope=True
+        )
+        _, _, _, stderr = self._set(['VITE_X', '--secret'], harness)
+        self.assertIn('Warning: VITE_X is stored', ''.join(stderr))
+
+    def test_several_environments_warn_once(self):
+        rc, _, _, stderr = self._set(
+            ['VITE_X', '--secret', '-e', 'preview', '-e', 'production']
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(''.join(stderr).count('Warning:'), 1)
+
+    def test_the_warning_never_carries_the_value(self):
+        with patch(_SECRET_PROMPT, return_value='hunter2-do-not-print'):
+            _, _, stdout, stderr = _run_with_config(
+                ['VITE_X', '--secret'], None
+            )
+        self.assertNotIn('hunter2', ''.join(stdout) + ''.join(stderr))
+
+    def test_structured_output_stays_one_document_and_the_warning_goes_to_stderr(
+        self,
+    ):
+        rc, _, out, err = self._set(['VITE_X', '--secret'], output='json')
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['Key'], 'VITE_X')
+        self.assertIn('Warning: VITE_X is stored', err)
+
+
 if __name__ == '__main__':
     unittest.main()

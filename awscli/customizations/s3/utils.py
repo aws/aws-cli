@@ -122,7 +122,10 @@ def human_readable_to_int(value):
             raise ValueError("Invalid size value: %s" % value)
     else:
         multiplier = SIZE_SUFFIX[suffix]
-        return int(value[: -len(suffix)]) * multiplier
+        try:
+            return int(value[: -len(suffix)]) * multiplier
+        except ValueError:
+            raise ValueError(f"Invalid size value: {value}")
 
 
 class AppendFilter(argparse.Action):

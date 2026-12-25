@@ -23,6 +23,10 @@ from awscli.autocomplete.filters import fuzzy_filter
 LOG = logging.getLogger(__name__)
 
 
+def _owner_only_opener(path, flags):
+    return os.open(path, flags, 0o600)
+
+
 class HistoryDriver(FileHistory):
     HISTORY_VERSION = 1
 
@@ -51,7 +55,7 @@ class HistoryDriver(FileHistory):
                 os.makedirs(os.path.dirname(self.filename))
             history['commands'].append(string)
             history['commands'] = history['commands'][-self._max_commands :]
-            with open(self.filename, 'w') as f:
+            with open(self.filename, 'w', opener=_owner_only_opener) as f:
                 json.dump(history, f)
             try:
                 os.chmod(self.filename, 0o600)

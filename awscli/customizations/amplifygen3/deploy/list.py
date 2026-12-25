@@ -23,7 +23,10 @@ from awscli.customizations.amplifygen3.deploy._timestamps import (
 from awscli.customizations.amplifygen3.deploy.rollback import (
     _current_leader_deployment_id,
 )
-from awscli.customizations.amplifygen3.exceptions import AmplifyError
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
+    ValidationError,
+)
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
@@ -116,6 +119,19 @@ def _print_deployments_table(deployments, live=None):
     write_table(sys.stdout, headers, rows)
 
 
+def _parse_max_results(value):
+    """``--max-results`` as an int of 1 or more, or None when it was left out."""
+    if value is None:
+        return None
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        raise ValidationError('--max-results must be an integer.')
+    if count < 1:
+        raise ValidationError('--max-results must be 1 or more.')
+    return count
+
+
 class DeploymentListCommand(AmplifyBaseCommand):
     NAME = 'list'
     DESCRIPTION = (
@@ -125,7 +141,9 @@ class DeploymentListCommand(AmplifyBaseCommand):
         '(the deployment\'s own address, which serves that deployment '
         'whichever one is active). Each environment\'s active '
         'deployment, the one its environment URL serves, is marked '
-        '(ACTIVE) after its ID, so a rollback shows as the mark moving.'
+        '(ACTIVE) after its ID, so a rollback shows as the mark moving. '
+        'Without --max-results every deployment is listed; the service '
+        'returns the newest first.'
     )
     ARG_TABLE = [
         {
@@ -149,6 +167,20 @@ class DeploymentListCommand(AmplifyBaseCommand):
                 'Only list deployments for this environment (e.g., '
                 'preview, production). If omitted, deployments for all '
                 'environments are listed. Shorthand: -e.'
+            ),
+        },
+        {
+            'name': 'max-results',
+            # A string, checked by _parse_max_results: the CLI's own integer
+            # conversion would reject "abc" with a Python error and exit 255.
+            'cli_type_name': 'string',
+            'default': None,
+            'required': False,
+            'help_text': (
+                'List at most this many deployments (a whole number, 1 or '
+                'more), then stop. '
+                'The service returns the newest first, so --max-results 10 '
+                'is the 10 latest. Without it, every deployment is listed.'
             ),
         },
         {
@@ -184,6 +216,7 @@ class DeploymentListCommand(AmplifyBaseCommand):
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
+        max_results = _parse_max_results(parsed_args.max_results)
         app_name = resolve_app_name(
             parsed_args.app,
             parsed_args.config,
@@ -197,6 +230,7 @@ class DeploymentListCommand(AmplifyBaseCommand):
         deployments = api.list_deployments(
             app_name,
             environment=parsed_args.env,
+            max_results=max_results,
         )
 
         live = _live_deployment_ids(api, app_name, deployments)

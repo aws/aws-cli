@@ -17,7 +17,7 @@ import pytest
 from botocore.paginate import TokenDecoder, TokenEncoder
 from botocore.stub import StubAssertionError, Stubber
 
-from tests import BaseSessionTest, random_chars
+from tests import BaseSessionTest, ClientHTTPStubber, random_chars
 
 
 class TestRDSPagination(BaseSessionTest):
@@ -219,6 +219,54 @@ class TestCloudwatchLogsPagination(BaseSessionTest):
         )
         result = pages.build_full_result()
         self.assertEqual(len(result['events']), 1)
+
+
+class TestS3StartingTokenKeys(BaseSessionTest):
+    def setUp(self):
+        super().setUp()
+        self.client = self.session.create_client(
+            's3',
+            'us-east-1',
+            aws_access_key_id='foo',
+            aws_secret_access_key='bar',
+        )
+        self.http_stubber = ClientHTTPStubber(self.client)
+
+    def _paginate_with_token(self, token_dict, **kwargs):
+        body = (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b'<ListBucketResult '
+            b'xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+            b'<Name>mybucket</Name><KeyCount>0</KeyCount>'
+            b'<IsTruncated>false</IsTruncated>'
+            b'</ListBucketResult>'
+        )
+        self.http_stubber.add_response(body=body)
+        token = TokenEncoder().encode(token_dict)
+        paginator = self.client.get_paginator('list_objects_v2')
+        with self.http_stubber:
+            list(
+                paginator.paginate(
+                    Bucket='mybucket',
+                    PaginationConfig={'StartingToken': token},
+                    **kwargs,
+                )
+            )
+        self.assertEqual(len(self.http_stubber.requests), 1)
+        return self.http_stubber.requests[0].url
+
+    def test_starting_token_cannot_override_bucket(self):
+        url = self._paginate_with_token(
+            {'ContinuationToken': None, 'Bucket': 'otherbucket'}
+        )
+        self.assertIn('mybucket', url)
+        self.assertNotIn('otherbucket', url)
+
+    def test_starting_token_cannot_remove_prefix(self):
+        url = self._paginate_with_token(
+            {'ContinuationToken': None, 'Prefix': None}, Prefix='logs/'
+        )
+        self.assertIn('prefix=logs%2F', url)
 
 
 @pytest.mark.parametrize(

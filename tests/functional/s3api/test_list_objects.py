@@ -67,6 +67,22 @@ class TestListObjects(BaseAWSCommandParamsTest):
             {'Bucket': 'mybucket', 'Marker': 'foo', 'EncodingType': 'url'},
         )
 
+    def test_starting_token_cannot_override_command_line_params(self):
+        cmdline = self.prefix
+        cmdline += ' --bucket mybucket --prefix logs/'
+        token = {"Marker": "foo", "Bucket": "otherbucket", "Prefix": None}
+        token = base64.b64encode(json.dumps(token).encode('utf-8'))
+        cmdline += f" --starting-token {token.decode('utf-8')}"
+        self.assert_params_for_cmd(
+            cmdline,
+            {
+                'Bucket': 'mybucket',
+                'Prefix': 'logs/',
+                'Marker': 'foo',
+                'EncodingType': 'url',
+            },
+        )
+
     def test_no_paginate(self):
         cmdline = self.prefix
         cmdline += ' --bucket mybucket --no-paginate'

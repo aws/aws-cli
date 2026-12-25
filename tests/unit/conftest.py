@@ -12,6 +12,11 @@ EC_PRIVATE_KEY_SEC1_BASE64 = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _isolated_environ(isolated_environ):
+    """Keep unit tests independent of the developer's AWS environment."""
+
+
 @pytest.fixture
 def private_key():
     """Loads a fixed private key"""

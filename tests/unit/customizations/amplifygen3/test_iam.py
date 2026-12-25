@@ -10,13 +10,14 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import json
 import io
+import json
 import os
 import unittest
 from unittest.mock import MagicMock, call, patch
 
 import botocore.exceptions as botocore_exceptions
+import pytest
 
 from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
@@ -38,10 +39,13 @@ from awscli.customizations.amplifygen3.iam import (
 )
 
 
-# Disable the IAM propagation wait globally for this test module so the
+# Disable the IAM propagation wait for every test in this module so the
 # create_iam_roles tests don't sleep 15s each. The TestIamPropagationWait
 # class re-enables it explicitly via patch.dict to verify the wait behavior.
-os.environ['AWS_AMPLIFY_SKIP_IAM_PROPAGATION_WAIT'] = '1'
+@pytest.fixture(autouse=True)
+def _skip_iam_propagation_wait(monkeypatch):
+    monkeypatch.setenv('AWS_AMPLIFY_SKIP_IAM_PROPAGATION_WAIT', '1')
+
 
 # Fixed role names used throughout the test module. Tests patch
 # _build_role_name to return these predictable values so assertions

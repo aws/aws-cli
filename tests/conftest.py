@@ -12,7 +12,10 @@
 # language governing permissions and limitations under the License.
 import collections
 import logging
+import os
 import platform
+import shutil
+import tempfile
 
 import pytest
 from botocore.model import OperationModel
@@ -22,6 +25,44 @@ from prompt_toolkit.output import DummyOutput
 
 import awscli.logger
 from awscli.clidriver import ServiceCommand, create_clidriver
+
+# Non-AWS_* variables that change how the CLI and botocore behave. Proxy
+# variables are matched case-insensitively.
+_ISOLATED_ENV_VARS = (
+    'ALL_PROXY',
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'NO_PROXY',
+    'MANPAGER',
+    'PAGER',
+    'REQUESTS_CA_BUNDLE',
+)
+
+
+@pytest.fixture
+def isolated_environ(monkeypatch):
+    """Isolate a test from the developer's AWS environment.
+
+    Removes AWS_* and related variables and points the home directory at an
+    empty temporary directory, so ~/.aws/config and ~/.aws/credentials are
+    not read. Tests can still set variables with monkeypatch,
+    mock.patch.dict(os.environ) or BaseCLIDriverTest.environ.
+    """
+    for name in list(os.environ):
+        upper = name.upper()
+        if upper == 'AWS_DATA_PATH':
+            # awscli/__init__.py sets this at import time to find its models.
+            continue
+        if upper.startswith('AWS_') or upper in _ISOLATED_ENV_VARS:
+            monkeypatch.delenv(name)
+    # Not tmp_path, which tests may inspect or populate themselves, and not
+    # tmp_path_factory, which gets slower with every directory it creates.
+    home = tempfile.mkdtemp(prefix='aws-test-home-')
+    monkeypatch.setenv('HOME', home)
+    # Windows expands ~ from USERPROFILE instead of HOME.
+    monkeypatch.setenv('USERPROFILE', home)
+    yield home
+    shutil.rmtree(home, ignore_errors=True)
 
 
 @pytest.fixture

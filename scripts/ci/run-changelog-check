@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+NEXT_RELEASE_DIR = '.changes/next-release/'
+VALID_TYPES = ('api-change', 'bugfix', 'enhancement', 'feature')
+REQUIRED_KEYS = ('category', 'description', 'type')
+# Only changes under awscli/ need a changelog entry, so test changes
+# (tests/) never do. Under awscli/, these don't either:
+CHANGELOG_NOT_REQUIRED = (
+    'awscli/examples/',  # command examples
+    'awscli/topics/',  # help topics
+    'awscli/testutils.py',  # test utilities, used only by tests/
+)
+OPT_OUT_LABEL = 'no-changelog'
+PR_LABELS_ENV = 'CHANGELOG_CHECK_PR_LABELS'
+NEW_CHANGE_HINT = (
+    'run `scripts/new-change -t <bugfix|enhancement|feature> '
+    '-c <category> -d "<description>"`'
+)
+
+_dname = os.path.dirname
+REPO_ROOT = _dname(_dname(_dname(os.path.abspath(__file__))))
+
+
+class GitError(Exception):
+    pass
+
+
+def git(root, *args):
+    proc = subprocess.run(
+        ['git', *args], cwd=root, capture_output=True, check=False
+    )
+    if proc.returncode:
+        raise GitError(
+            f'git {" ".join(args)} failed: '
+            f'{proc.stderr.decode("utf-8", "replace").strip()}'
+        )
+    return proc.stdout.decode('utf-8', 'replace')
+
+
+def is_entry(path):
+    if not path.startswith(NEXT_RELEASE_DIR) or not path.endswith('.json'):
+        return False
+    return '/' not in path[len(NEXT_RELEASE_DIR) :]
+
+
+def needs_changelog(path):
+    return path.startswith('awscli/') and not path.startswith(
+        CHANGELOG_NOT_REQUIRED
+    )
+
+
+def collect_changes(root, base):
+    """Return [(status, path, old_path)] for the working tree vs base."""
+    out = git(root, 'diff', '--name-status', '-z', '-M', base, '--')
+    fields = out.split('\0')
+    changes = []
+    i = 0
+    while i < len(fields) and fields[i]:
+        status = fields[i][0]
+        if status in 'RC':
+            old, new = fields[i + 1], fields[i + 2]
+            changes.append((status, new, old))
+            i += 3
+        else:
+            changes.append((status, fields[i + 1], None))
+            i += 2
+    untracked = git(root, 'ls-files', '--others', '--exclude-standard', '-z')
+    changes += [('A', p, None) for p in untracked.split('\0') if p]
+    return changes
+
+
+def format_problems(name, text):
+    """Return the problems with one changelog entry's contents."""
+    try:
+        entry = json.loads(text)
+    except ValueError as e:
+        return [f'not valid JSON: {getattr(e, "msg", e)}']
+    if not isinstance(entry, dict):
+        return [
+            f'entry must be a JSON object, got {type(entry).__name__}; '
+            'one change per file'
+        ]
+    problems = []
+    missing = [k for k in REQUIRED_KEYS if k not in entry]
+    if missing:
+        problems.append(f'missing key(s): {", ".join(missing)}')
+    extra = sorted(k for k in entry if k not in REQUIRED_KEYS)
+    if extra:
+        problems.append(
+            f'unexpected key(s): {", ".join(extra)}; only '
+            f'{", ".join(REQUIRED_KEYS)} are allowed'
+        )
+    for key in REQUIRED_KEYS:
+        value = entry.get(key)
+        if key in entry and not (isinstance(value, str) and value.strip()):
+            problems.append(f'`{key}` must be a non-empty string')
+    etype = entry.get('type')
+    if isinstance(etype, str) and etype.strip():
+        if etype not in VALID_TYPES:
+            problems.append(
+                f'type {etype!r} is not one of {", ".join(VALID_TYPES)}'
+            )
+        elif not name.startswith(etype + '-'):
+            problems.append(
+                f'filename {name!r} does not start with the entry type '
+                f'{etype!r}'
+            )
+    return problems
+
+
+def check(root, base_ref, labels):
+    """Return a list of (path, check_id, message) violations."""
+    base = git(root, 'merge-base', base_ref, 'HEAD').strip()
+    changes = collect_changes(root, base)
+    violations = []
+    entries = []
+    needs_entry = []
+    for status, path, old_path in changes:
+        if status != 'D' and is_entry(path):
+            entries.append((status, path))
+        if any(needs_changelog(p) for p in (path, old_path) if p):
+            needs_entry.append(path)
+    for status, path in sorted(entries):
+        full = os.path.join(root, path)
+        try:
+            with open(full, encoding='utf-8') as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            violations.append((path, 'changelog-format', f'unreadable: {e}'))
+            continue
+        name = path[len(NEXT_RELEASE_DIR) :]
+        for problem in format_problems(name, text):
+            violations.append((path, 'changelog-format', problem))
+    added_entry = any(status in 'AR' for status, _ in entries)
+    if needs_entry and not added_entry and OPT_OUT_LABEL not in labels:
+        more = len(needs_entry) - 1
+        suffix = f' and {more} more' if more else ''
+        violations.append(
+            (
+                needs_entry[0],
+                'changelog-entry-required',
+                f'{needs_entry[0]}{suffix} changed but no '
+                f'{NEXT_RELEASE_DIR}*.json entry was added; opt out with '
+                f'the `{OPT_OUT_LABEL}` PR label',
+            )
+        )
+    return violations
+
+
+def default_base():
+    base_ref = os.getenv('GITHUB_BASE_REF')
+    return f'origin/{base_ref}' if base_ref else 'origin/v2'
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description='Check that a pull request adds a well-formed changelog entry.',
+    )
+    parser.add_argument(
+        '--base',
+        default=None,
+        help='base ref (default origin/$GITHUB_BASE_REF or origin/v2)',
+    )
+    parser.add_argument('--repo', default=REPO_ROOT, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    raw = os.environ.get(PR_LABELS_ENV, '')
+    labels = {x.strip() for x in raw.split(',') if x.strip()}
+    base_ref = args.base or default_base()
+    try:
+        violations = check(args.repo, base_ref, labels)
+    except GitError as e:
+        print(
+            f'changelog-check: {e} (is {base_ref} fetched?)', file=sys.stderr
+        )
+        return 2
+    for path, check_id, message in violations:
+        print(f'{path}: {check_id} {message} (fix: {NEW_CHANGE_HINT})')
+    if violations:
+        return 1
+    print(f'changelog-check: clean (vs {base_ref})')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

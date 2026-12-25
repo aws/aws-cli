@@ -62,6 +62,9 @@ def profile_to_section(profile_name):
 
 
 def get_section_header(section_type, section_name):
+    # Escape closing bracket to avoid regex matching issues in config file
+    if ']' in section_name:
+        section_name = section_name.replace(']', r'\]')
     if any(c in _WHITESPACE for c in section_name):
         section_name = shlex.quote(section_name)
     return f'{section_type} {section_name}'

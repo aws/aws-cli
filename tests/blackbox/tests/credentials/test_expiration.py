@@ -191,7 +191,7 @@ def assert_outcome(
 ) -> None:
     """Assert the output, no requests, and exactly `changes` on disk.
 
-    Env and `cat` only read, so `changes` defaults to none.
+    Env and PRINT_HELPER only read, so `changes` defaults to none.
     """
     assert (run.returncode, run.stdout, run.stderr) == (
         expected.returncode,

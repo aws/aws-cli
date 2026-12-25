@@ -224,10 +224,10 @@ class SshCommand(BasicCommand):
 
         # Validate ssh key exist (either use user defined or create new one)
         key_file = parsed_args.private_key_file
+        generated_key_file = None
 
-        with tempfile.TemporaryDirectory() as tmp_dir:
+        try:
             if not key_file:
-                key_file = os.path.join(tmp_dir, 'private-key')
                 logger.debug('Generate new ssh key and upload')
                 private_pem_bytes = self._generate_and_upload_ssh_key(
                     parsed_args.instance_id,
@@ -235,10 +235,18 @@ class SshCommand(BasicCommand):
                     parsed_globals,
                 )
 
-                with open(key_file, 'wb') as fd:
-                    fd.write(private_pem_bytes)
-                    logger.debug('Generated temporary key file: %s', key_file)
-                os.chmod(key_file, 0o400)
+                # Create the key file directly with restrictive permissions
+                # instead of inside a TemporaryDirectory, whose directory
+                # permissions may be too open for OpenSSH on Windows.
+                # https://github.com/python/cpython/issues/128038
+                fd, generated_key_file = tempfile.mkstemp()
+                logger.debug(
+                    'Generated temporary key file: %s', generated_key_file
+                )
+                with os.fdopen(fd, 'wb') as key_fd:
+                    key_fd.write(private_pem_bytes)
+                os.chmod(generated_key_file, 0o400)
+                key_file = generated_key_file
 
             return self._ssh(
                 use_open_tunnel,
@@ -255,6 +263,12 @@ class SshCommand(BasicCommand):
                 ),
                 parsed_globals,
             )
+        finally:
+            if generated_key_file:
+                # Restore write permissions first, otherwise the read-only
+                # key file cannot be removed on Windows.
+                os.chmod(generated_key_file, 0o700)
+                os.remove(generated_key_file)
 
     def _validate_parsed_args(self, parsed_args):
         if parsed_args.instance_id:

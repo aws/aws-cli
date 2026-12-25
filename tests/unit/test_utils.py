@@ -195,6 +195,10 @@ class PopenException(Exception):
 
 class TestOutputStreamFactory(unittest.TestCase):
     def setUp(self):
+        original_handler = signal.signal(
+            signal.SIGINT, signal.default_int_handler
+        )
+        self.addCleanup(signal.signal, signal.SIGINT, original_handler)
         self.session = mock.Mock(session.Session)
         self.popen = mock.Mock(subprocess.Popen)
         self.environ = {}
@@ -245,10 +249,49 @@ class TestOutputStreamFactory(unittest.TestCase):
 
     def test_exit_of_context_manager_for_pager(self):
         self.set_session_pager('mypager --option')
+        returned_process = self.popen.return_value
+
+        def spawn(**kwargs):
+            self.assertIs(
+                signal.getsignal(signal.SIGINT), signal.default_int_handler
+            )
+            return returned_process
+
+        def assert_sigint_ignored(*args):
+            self.assertEqual(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+        self.popen.side_effect = spawn
+        returned_process.stdin.write.side_effect = assert_sigint_ignored
+        returned_process.communicate.side_effect = assert_sigint_ignored
         with self.stream_factory.get_pager_stream() as stream:
             stream.write()
-        returned_process = self.popen.return_value
         self.assertTrue(returned_process.communicate.called)
+        self.assertIs(
+            signal.getsignal(signal.SIGINT), signal.default_int_handler
+        )
+
+    def test_restores_sigint_after_pager_errors(self):
+        for communicate_fails in (False, True):
+            with self.subTest(communicate_fails=communicate_fails):
+                error = RuntimeError('pager error')
+
+                def communicate():
+                    self.assertEqual(
+                        signal.getsignal(signal.SIGINT), signal.SIG_IGN
+                    )
+                    if communicate_fails:
+                        raise error
+
+                self.popen.return_value.communicate.side_effect = communicate
+                with self.assertRaises(RuntimeError) as raised:
+                    with self.stream_factory.get_pager_stream() as stream:
+                        stream.write()
+                        if not communicate_fails:
+                            raise error
+                self.assertIs(raised.exception, error)
+                self.assertIs(
+                    signal.getsignal(signal.SIGINT), signal.default_int_handler
+                )
 
     def test_propagates_exception_from_popen(self):
         self.popen.side_effect = PopenException
@@ -322,6 +365,13 @@ class TestOutputStreamFactory(unittest.TestCase):
         self.set_session_pager('sessionpager --option')
         with self.stream_factory.get_pager_stream('mypager --option'):
             self.assertEqual(self.popen.call_count, 0)
+            self.assertIs(
+                signal.getsignal(signal.SIGINT), signal.default_int_handler
+            )
+        self.assertEqual(self.popen.call_count, 0)
+        self.assertIs(
+            signal.getsignal(signal.SIGINT), signal.default_int_handler
+        )
 
     def test_create_process_on_stdin_method_call(self):
         self.set_session_pager('less')

@@ -18,6 +18,7 @@ from botocore.exceptions import ProfileNotFound
 
 from awscli.customizations.agenttoolkit.agents import (
     AGENT_CONFIGS,
+    MCPConfigError,
     UNIVERSAL_ROW_ID,
     McpConfigureAction,
     collapse_home,
@@ -462,9 +463,14 @@ class ConfigureAgentToolkitCommand(BasicCommand):
 
         uni_print('\nAWS MCP server configured for:\n', self._stream)
         skipped = []
+        failed = []
         any_configured = False
         for agent in agents:
-            action, detail = agent.configure_mcp_server(mcp_region)
+            try:
+                action, detail = agent.configure_mcp_server(mcp_region)
+            except MCPConfigError as e:
+                failed.append((agent, e))
+                continue
             if action is McpConfigureAction.SKIPPED:
                 skipped.append((agent, detail))
             elif action is McpConfigureAction.ALREADY_CONFIGURED:
@@ -509,5 +515,18 @@ class ConfigureAgentToolkitCommand(BasicCommand):
                 )
                 uni_print(
                     f'  \u2717 {agent.display_name} ({reason})\n',
+                    self._stream,
+                )
+
+        if failed:
+            uni_print(
+                '\nMCP config could not be read for the following agents. '
+                'Their config files were left unchanged.\n',
+                self._stream,
+            )
+            for agent, error in failed:
+                uni_print(
+                    f'  \u2717 {agent.display_name} \u2014 '
+                    f'{collapse_home(error.path)}: {error.reason}\n',
                     self._stream,
                 )

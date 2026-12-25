@@ -65,14 +65,19 @@ def entry_env_vars():
     return tuple(runtime.entry_env_var for runtime in ALL)
 
 
-def detect(source_dir):
-    """Return the runtimes whose project markers appear in ``source_dir``."""
+def detect(source_dir, package=None):
+    """Return the runtimes whose project markers appear in ``source_dir``,
+    or in ``package`` when ``--code`` is a prebuilt .zip file."""
+    if package is not None:
+        return tuple(
+            runtime for runtime in ALL if runtime.detect_package(package)
+        )
     return tuple(runtime for runtime in ALL if runtime.detect(source_dir))
 
 
-def detect_single(source_dir):
+def detect_single(source_dir, package=None):
     """Return the one detected runtime, ``None``, or raise when ambiguous."""
-    matches = detect(source_dir)
+    matches = detect(source_dir, package)
     if len(matches) <= 1:
         return matches[0] if matches else None
     names = ' and '.join(runtime.display_name for runtime in matches)

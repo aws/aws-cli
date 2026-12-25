@@ -15,6 +15,7 @@
 import copy
 import io
 import json
+import zipfile
 from unittest import mock
 
 import botocore.session
@@ -3057,3 +3058,256 @@ def test_update_no_wait_reports_known_endpoint_url(harness, tmp_path, capsys):
     assert 'https://abc123.x9y.lambda-web.us-east-1.on.aws' in (
         capsys.readouterr().out
     )
+
+
+def _write_prebuilt_zip(tmp_path, files, name='app.zip'):
+    """Write a prebuilt .zip with ``{arcname: content}`` and return its path."""
+    path = tmp_path / name
+    with zipfile.ZipFile(path, 'w') as zf:
+        for arcname, content in files.items():
+            zf.writestr(arcname, content)
+    return str(path)
+
+
+def _stub_create_through_endpoint(harness):
+    _stub_sts(harness)
+    _stub_probe_not_found(harness)
+    _stub_bucket_ok(harness)
+    _stub_role_ok(harness)
+    harness.lambda_web.add_response(
+        'create_web_function', _create_web_function_response()
+    )
+    harness.lambda_web.add_response(
+        'get_web_function_endpoint', _endpoint_response()
+    )
+
+
+def _created_env(harness):
+    request = _request_for(harness, 'create_web_function')
+    return request['revisionConfig']['serviceConfig'].get(
+        'environmentVariables', {}
+    )
+
+
+def test_prebuilt_zip_is_uploaded_as_built(
+    harness, tmp_path, _patch_bundle_and_upload
+):
+    zip_path = _write_prebuilt_zip(tmp_path, {'index.js': 'ok\n'})
+    _stub_create_through_endpoint(harness)
+
+    with (
+        mock.patch.object(deploy.bundle, 'build_zip') as build_mock,
+        mock.patch.object(deploy.bundle, 'remove_bundle') as remove_mock,
+    ):
+        rc = _run(harness, _make_args(zip_path), _make_globals())
+
+    assert rc == 0
+    build_mock.assert_not_called()
+    remove_mock.assert_not_called()
+    assert _patch_bundle_and_upload.call_args[0][3] == zip_path
+    assert deploy.os.path.isfile(zip_path)
+    request = _request_for(harness, 'create_web_function')
+    runtime_config = request['revisionConfig']['buildConfig']['runtimeConfig']
+    assert runtime_config['runtime'] == constants.DEFAULT_RUNTIME
+    assert constants.ENTRYPOINT_ENV_VAR not in _created_env(harness)
+
+
+def test_prebuilt_zip_node_entry_point_sets_entrypoint_env(
+    harness, tmp_path, capsys
+):
+    zip_path = _write_prebuilt_zip(
+        tmp_path, {'package.json': '{}', 'dist/server.js': 'ok\n'}
+    )
+    _stub_create_through_endpoint(harness)
+
+    rc = _run(
+        harness,
+        _make_args(zip_path, entry_point='dist/server.js'),
+        _make_globals(),
+    )
+
+    assert rc == 0
+    assert _created_env(harness)[constants.ENTRYPOINT_ENV_VAR] == (
+        'dist/server.js'
+    )
+    assert "Using entry point 'dist/server.js'" in capsys.readouterr().err
+
+
+def test_prebuilt_zip_without_index_js_fails_before_upload(
+    harness, tmp_path, capsys, _patch_bundle_and_upload
+):
+    zip_path = _write_prebuilt_zip(tmp_path, {'server.js': 'ok\n'})
+    _stub_sts(harness)
+    _stub_probe_not_found(harness)
+
+    rc = _run(harness, _make_args(zip_path), _make_globals())
+
+    assert rc == 252
+    assert 'index.js' in capsys.readouterr().err
+    _patch_bundle_and_upload.assert_not_called()
+    assert _mutating_calls(harness) == []
+
+
+def test_prebuilt_zip_missing_entry_point_fails_before_upload(
+    harness, tmp_path, capsys, _patch_bundle_and_upload
+):
+    zip_path = _write_prebuilt_zip(tmp_path, {'index.js': 'ok\n'})
+    _stub_sts(harness)
+    _stub_probe_not_found(harness)
+
+    rc = _run(
+        harness,
+        _make_args(zip_path, entry_point='server.js'),
+        _make_globals(),
+    )
+
+    assert rc == 252
+    assert 'server.js' in capsys.readouterr().err
+    _patch_bundle_and_upload.assert_not_called()
+
+
+def test_prebuilt_zip_customer_entrypoint_env_checked_against_zip(
+    harness, tmp_path, capsys, _patch_bundle_and_upload
+):
+    zip_path = _write_prebuilt_zip(tmp_path, {'index.js': 'ok\n'})
+    _stub_sts(harness)
+    _stub_probe_not_found(harness)
+
+    rc = _run(
+        harness,
+        _make_args(
+            zip_path, env=[f'{constants.ENTRYPOINT_ENV_VAR}=missing.mjs']
+        ),
+        _make_globals(),
+    )
+
+    assert rc == 252
+    assert 'missing.mjs' in capsys.readouterr().err
+    _patch_bundle_and_upload.assert_not_called()
+
+
+def test_prebuilt_zip_detects_python_runtime(harness, tmp_path, capsys):
+    zip_path = _write_prebuilt_zip(
+        tmp_path, {'requirements.txt': 'flask\n', 'main.py': 'app = 1\n'}
+    )
+    _stub_create_through_endpoint(harness)
+
+    rc = _run(harness, _make_args(zip_path), _make_globals())
+
+    assert rc == 0
+    request = _request_for(harness, 'create_web_function')
+    runtime_config = request['revisionConfig']['buildConfig']['runtimeConfig']
+    assert runtime_config['runtime'].startswith('python')
+    assert 'AWS_LAMBDA_PYTHON_ENTRYPOINT' not in _created_env(harness)
+    assert 'Detected a Python application' in capsys.readouterr().err
+
+
+def test_prebuilt_zip_python_entry_point_sets_entrypoint_env(
+    harness, tmp_path
+):
+    zip_path = _write_prebuilt_zip(
+        tmp_path,
+        {'pyproject.toml': '', 'app/__init__.py': '', 'app/server.py': ''},
+    )
+    _stub_create_through_endpoint(harness)
+
+    rc = _run(
+        harness,
+        _make_args(zip_path, entry_point='app.server:api'),
+        _make_globals(),
+    )
+
+    assert rc == 0
+    assert _created_env(harness)['AWS_LAMBDA_PYTHON_ENTRYPOINT'] == (
+        'app.server:api'
+    )
+
+
+def test_prebuilt_zip_python_without_main_fails_before_upload(
+    harness, tmp_path, capsys, _patch_bundle_and_upload
+):
+    zip_path = _write_prebuilt_zip(
+        tmp_path, {'requirements.txt': 'flask\n', 'app.py': 'app = 1\n'}
+    )
+    _stub_sts(harness)
+    _stub_probe_not_found(harness)
+
+    rc = _run(harness, _make_args(zip_path), _make_globals())
+
+    assert rc == 252
+    assert 'main.py' in capsys.readouterr().err
+    _patch_bundle_and_upload.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    'overrides, flag',
+    [
+        ({'force_include': ['.env']}, '--force-include'),
+        ({'include_hidden_files': True}, '--include-hidden-files'),
+    ],
+)
+def test_prebuilt_zip_rejects_bundling_flags(
+    harness, tmp_path, capsys, overrides, flag
+):
+    zip_path = _write_prebuilt_zip(tmp_path, {'index.js': 'ok\n'})
+    captured, rc = _assert_fails_before_any_client(
+        harness, _make_args(zip_path, **overrides), _make_globals(), capsys
+    )
+    assert rc == 255
+    assert flag in captured.err
+
+
+def test_non_zip_file_code_rejected(harness, tmp_path, capsys):
+    path = tmp_path / 'index.js'
+    path.write_text('ok\n')
+    captured, rc = _assert_fails_before_any_client(
+        harness, _make_args(str(path)), _make_globals(), capsys
+    )
+    assert rc == 252
+    assert 'not a .zip file' in captured.err
+
+
+def test_prebuilt_zip_over_max_size_fails_before_upload(
+    harness, tmp_path, capsys, _patch_bundle_and_upload
+):
+    zip_path = _write_prebuilt_zip(tmp_path, {'index.js': 'ok\n'})
+    _stub_sts(harness)
+    _stub_probe_not_found(harness)
+    too_big = deploy.constants.BUNDLE_SIZE_MAX_BYTES + 1
+
+    with (
+        mock.patch.object(deploy.os.path, 'getsize', return_value=too_big),
+        mock.patch.object(deploy.bundle, 'remove_bundle') as remove_mock,
+    ):
+        rc = _run(harness, _make_args(zip_path), _make_globals())
+
+    assert rc == 252
+    assert 'The .zip file is' in capsys.readouterr().err
+    _patch_bundle_and_upload.assert_not_called()
+    remove_mock.assert_not_called()
+    assert deploy.os.path.isfile(zip_path)
+
+
+def test_prebuilt_zip_entry_point_replaces_inherited_node_entrypoint(
+    harness, tmp_path
+):
+    zip_path = _write_prebuilt_zip(
+        tmp_path, {'index.js': 'ok\n', 'server.js': 'ok\n'}
+    )
+    existing = _existing_revision(
+        env_vars={constants.ENTRYPOINT_ENV_VAR: 'old.mjs'}
+    )
+    _stub_update_prelude(harness, existing=existing)
+    _stub_bucket_ok(harness)
+    _stub_update_tail(harness)
+
+    rc = _run(
+        harness,
+        _make_args(zip_path, execution_role_arn=None, entry_point='server.js'),
+        _make_globals(),
+    )
+
+    assert rc == 0
+    request = _request_for(harness, 'create_web_function_revision')
+    env = request['serviceConfig']['environmentVariables']
+    assert env[constants.ENTRYPOINT_ENV_VAR] == 'server.js'

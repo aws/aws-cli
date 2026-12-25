@@ -245,6 +245,60 @@ def remove_bundle(zip_path):
         logger.debug('could not remove bundle %s', zip_path, exc_info=True)
 
 
+class PrebuiltPackage:
+    """A prebuilt .zip deployment package, which is uploaded as built.
+
+    Runtime detection and entry-point checks only look at the file paths the
+    archive lists; no file is extracted or read.
+    """
+
+    def __init__(self, path, size, names):
+        self.path = path
+        self.size = size
+        files = set()
+        dirs = set()
+        for name in names:
+            name = name[2:] if name.startswith('./') else name
+            if name.endswith('/'):
+                name = name.rstrip('/')
+                if name:
+                    dirs.add(name)
+                continue
+            files.add(name)
+            parts = name.split('/')[:-1]
+            for i in range(1, len(parts) + 1):
+                dirs.add('/'.join(parts[:i]))
+        self._files = frozenset(files)
+        self._dirs = frozenset(dirs)
+
+    @classmethod
+    def open(cls, path):
+        """Return the package at ``path``, or raise when it isn't a .zip."""
+        if not zipfile.is_zipfile(path):
+            raise InvalidSourceError(
+                f"--code '{path}' is a file but not a .zip file. Specify a "
+                'directory that contains the Web Function source code, or a '
+                'prebuilt .zip deployment package.'
+            )
+        try:
+            with zipfile.ZipFile(path) as zf:
+                names = zf.namelist()
+            size = os.path.getsize(path)
+        except (OSError, zipfile.BadZipFile) as e:
+            raise InvalidSourceError(
+                f"Unable to read the .zip file '{path}'. Check that the file "
+                'is a readable .zip file and try again.'
+            ) from e
+        return cls(path, size, names)
+
+    def isfile(self, relpath):
+        """Return True when the archive contains the ``/``-separated path."""
+        return relpath in self._files
+
+    def isdir(self, relpath):
+        return relpath in self._dirs
+
+
 def _write_zip(
     temp_path,
     source_dir,

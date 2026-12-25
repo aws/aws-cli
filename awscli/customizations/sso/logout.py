@@ -60,13 +60,19 @@ class BaseCredentialSweeper:
     def _get_json_contents(self, filename):
         try:
             with open(filename) as f:
-                return json.load(f)
+                contents = json.load(f)
         except Exception:
             # We do not want to include the traceback in the exception
             # so that we do not accidentally log sensitive contents because
             # of the exception or its Traceback.
             LOG.debug('Failed to load: %s', filename)
             return None
+        if not isinstance(contents, dict):
+            # The cache directories are shared with other tools, so skip
+            # valid JSON that is not an object instead of failing the sweep.
+            LOG.debug('Skipping non-object JSON file: %s', filename)
+            return None
+        return contents
 
     def _before_deletion(self, contents):
         pass

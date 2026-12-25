@@ -45,7 +45,14 @@ import json
 import sys
 from typing import Any, Dict, List, Optional
 
+import colorama
+
 from awscli.customizations.amplifygen3 import dbexec_core
+from awscli.customizations.amplifygen3.display import (
+    HEADING_STYLE,
+    SUCCESS_STYLE,
+    StatusStyler,
+)
 from awscli.customizations.amplifygen3.error_category import CLI_ERROR
 from awscli.customizations.amplifygen3.error_kinds import (
     category_for_kind,
@@ -120,6 +127,7 @@ class Output:
         parsed_globals: Any = None,
         session: Any = None,
         grouped: bool = False,
+        colorize: bool = False,
     ):
         # Human mode only: the command lays its output out in groups (`local
         # run`), so a line outside a group starts at the groups' column (2), beside
@@ -136,6 +144,11 @@ class Output:
             self.json_mode = True
         else:
             self.json_mode = not sys.stdout.isatty()
+        self._status = StatusStyler(
+            getattr(parsed_globals, "color", "auto")
+            if colorize and not self.json_mode
+            else "off"
+        )
         # The result document goes through the AWS CLI formatter: --query
         # filters it, or --output names a format other than json.
         self._formatted = self.json_mode and (
@@ -244,7 +257,12 @@ class Output:
             if show_message:
                 # The CLI's check mark, before the text, as the cloud
                 # commands print "✓ App 'x' created".
-                print(f"{CHECK_MARK} {message}" if mark else message)
+                prefix = (
+                    self._status.style(CHECK_MARK, SUCCESS_STYLE) + " "
+                    if mark
+                    else ""
+                )
+                print(f"{prefix}{message}", file=self._status.stream)
             if data and show_data:
                 # Two spaces in from the message's first word, not from the
                 # mark: "✓ Created x" puts its block at column 4.
@@ -306,12 +324,14 @@ class Output:
         if style == "group":
             self._in_group = False
             print("")
-            print(f"  {message}")
+            heading = self._status.style(message, HEADING_STYLE)
+            print(f"  {heading}", file=self._status.stream)
             self._in_group = True
             return
         done = style == "done"
+        mark = self._status.style(CHECK_MARK, SUCCESS_STYLE) if done else "·"
         if self._in_group:
-            print(f"    {CHECK_MARK if done else '·'} {message}")
+            print(f"    {mark} {message}", file=self._status.stream)
             pad = "      "
         else:
             # A line outside a group starts at column 0, as the command's result
@@ -319,7 +339,8 @@ class Output:
             # belongs under a line is indented, two spaces in from its first word.
             top = self._top_indent
             print(
-                f"{top}{CHECK_MARK} {message}" if done else f"{top}{message}"
+                f"{top}{mark} {message}" if done else f"{top}{message}",
+                file=self._status.stream,
             )
             pad = top + ("    " if done else "  ")
         if data and show_data:
@@ -332,10 +353,10 @@ class Output:
             self._event({"ok": True, "warning": message})
         elif self._holding:
             self._held.append((self.warn, (message,), {}))
-        elif self._in_group:
-            print(f"    Warning: {message}")
         else:
-            print(f"Warning: {message}")
+            indent = "    " if self._in_group else ""
+            label = self._status.style("Warning:", colorama.Fore.YELLOW)
+            print(f"{indent}{label} {message}", file=self._status.stream)
 
     def hold(self):
         """Human mode: keep the lines printed from here until `stop_holding` (or

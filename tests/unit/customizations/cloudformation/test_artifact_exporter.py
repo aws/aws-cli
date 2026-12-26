@@ -42,10 +42,12 @@ from awscli.customizations.cloudformation.artifact_exporter import (
     is_s3_url,
     make_abs_path,
     make_zip,
+    mktempfile,
     parse_s3_url,
     upload_local_artifacts,
     zip_folder,
 )
+from awscli.customizations.cloudformation.yamlhelper import yaml_parse
 from awscli.testutils import FileCreator, mock
 from tests.unit.customizations.cloudformation import BaseYAMLTest
 
@@ -1678,3 +1680,209 @@ class TestArtifactExporter(BaseYAMLTest):
             Timeout: 20
             Runtime: nodejs4.3
         """
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_mktempfile_uses_file_encoding(monkeypatch, encoding):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", encoding)
+    data = "Description: テスト \U0002000b"
+
+    with mktempfile() as handle:
+        temp_path = handle.name
+        handle.write(data)
+        handle.flush()
+
+        with open(temp_path, "rb") as fp:
+            assert fp.read() == data.encode(encoding)
+
+    assert not os.path.exists(temp_path)
+
+
+def test_mktempfile_cleans_up_on_encode_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", "ascii")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    temp_path = None
+
+    with pytest.raises(UnicodeEncodeError):
+        with mktempfile() as handle:
+            temp_path = handle.name
+            handle.write("Description: \u20ac\n")
+            handle.flush()
+
+    assert temp_path is not None
+    assert not os.path.exists(temp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_mktempfile_cleans_up_on_unknown_encoding(tmp_path, monkeypatch):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", "not-a-valid-encoding")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+
+    with pytest.raises(LookupError):
+        with mktempfile():
+            pass
+
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_export_cloudformation_stack_uses_file_encoding(
+    tmp_path, monkeypatch, encoding
+):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", encoding)
+    nested_template_path = tmp_path / "nested.yaml"
+    nested_template_content = (
+        "AWSTemplateFormatVersion: '2010-09-09'\n"
+        "Description: テスト \U0002000b\n"
+    )
+    nested_template_path.write_bytes(nested_template_content.encode(encoding))
+
+    uploaded_bytes = []
+
+    def capture_upload(filename, extension):
+        with open(filename, "rb") as fp:
+            uploaded_bytes.append(fp.read())
+        return "s3://hello/world"
+
+    s3_uploader_mock = mock.Mock()
+    s3_uploader_mock.upload_with_dedup.side_effect = capture_upload
+    s3_uploader_mock.to_path_style_s3_url.return_value = (
+        "https://s3.amazonaws.com/hello/world"
+    )
+
+    stack_resource = CloudFormationStackResource(s3_uploader_mock)
+    resource_dict = {"TemplateURL": "nested.yaml"}
+    stack_resource.export("NestedStack", resource_dict, str(tmp_path))
+
+    assert len(uploaded_bytes) == 1
+    decoded = uploaded_bytes[0].decode(encoding).replace("\r\n", "\n")
+    parsed = yaml_parse(decoded)
+    assert parsed["AWSTemplateFormatVersion"] == "2010-09-09"
+    assert parsed["Description"] == "テスト \U0002000b"
+    assert resource_dict["TemplateURL"] == (
+        "https://s3.amazonaws.com/hello/world"
+    )
+
+
+def test_export_cloudformation_stack_cleans_up_tempfile_on_upload_error(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", "utf-8")
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    temp_dir = tmp_path / "tmp"
+    temp_dir.mkdir()
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(temp_dir))
+
+    nested_template_path = src_dir / "nested.yaml"
+    nested_template_path.write_text(
+        "AWSTemplateFormatVersion: '2010-09-09'\nDescription: nested\n",
+        encoding="utf-8",
+    )
+
+    created_temp_paths = []
+
+    def fail_upload(filename, extension):
+        assert os.path.exists(filename)
+        created_temp_paths.append(filename)
+        raise RuntimeError("upload failed")
+
+    s3_uploader_mock = mock.Mock()
+    s3_uploader_mock.upload_with_dedup.side_effect = fail_upload
+
+    stack_resource = CloudFormationStackResource(s3_uploader_mock)
+    resource_dict = {"TemplateURL": "nested.yaml"}
+
+    with pytest.raises(exceptions.ExportFailedError):
+        stack_resource.export("NestedStack", resource_dict, str(src_dir))
+
+    assert len(created_temp_paths) == 1
+    assert not os.path.exists(created_temp_paths[0])
+    assert list(temp_dir.iterdir()) == []
+
+
+def test_export_cloudformation_stack_cp932_dual_key_rejects_lossy_encoding(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", "cp932")
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    temp_dir = tmp_path / "tmp"
+    temp_dir.mkdir()
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(temp_dir))
+
+    nested_template_path = src_dir / "nested.json"
+    nested_template_path.write_bytes(
+        b'{"Resources":{"B":{"Type":"AWS::S3::Bucket",'
+        b'"Metadata":{"\\u301c":"a","\\uff5e":"b"}}}}'
+    )
+
+    s3_uploader_mock = mock.Mock()
+    stack_resource = CloudFormationStackResource(s3_uploader_mock)
+    resource_dict = {"TemplateURL": "nested.json"}
+
+    with pytest.raises(exceptions.ExportFailedError) as exc_info:
+        stack_resource.export("NestedStack", resource_dict, str(src_dir))
+
+    cause = exc_info.value.kwargs["ex"]
+    assert isinstance(cause, UnicodeEncodeError)
+    assert exc_info.value.__context__ is cause
+    assert "cp932" in str(cause)
+    assert "utf-8" in str(cause)
+    assert "cp932" in str(exc_info.value)
+    assert "utf-8" in str(exc_info.value)
+    assert cause.object[cause.start : cause.end] == "\u301c"
+    assert s3_uploader_mock.upload_with_dedup.call_count == 0
+    assert list(temp_dir.iterdir()) == []
+    assert resource_dict["TemplateURL"] == "nested.json"
+
+    with pytest.raises(UnicodeEncodeError) as direct_exc_info:
+        stack_resource.do_export("NestedStack", resource_dict, str(src_dir))
+
+    assert "cp932" in str(direct_exc_info.value)
+    assert "utf-8" in str(direct_exc_info.value)
+    assert (
+        direct_exc_info.value.object[
+            direct_exc_info.value.start : direct_exc_info.value.end
+        ]
+        == "\u301c"
+    )
+    assert s3_uploader_mock.upload_with_dedup.call_count == 0
+    assert list(temp_dir.iterdir()) == []
+
+
+def test_export_cloudformation_stack_cp932_lossless_japanese(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", "cp932")
+    nested_template_path = tmp_path / "nested.yaml"
+    nested_template_content = (
+        "AWSTemplateFormatVersion: '2010-09-09'\nDescription: テスト\n"
+    )
+    nested_template_path.write_bytes(nested_template_content.encode("cp932"))
+
+    uploaded_bytes = []
+
+    def capture_upload(filename, extension):
+        with open(filename, "rb") as fp:
+            uploaded_bytes.append(fp.read())
+        return "s3://hello/world"
+
+    s3_uploader_mock = mock.Mock()
+    s3_uploader_mock.upload_with_dedup.side_effect = capture_upload
+    s3_uploader_mock.to_path_style_s3_url.return_value = (
+        "https://s3.amazonaws.com/hello/world"
+    )
+
+    stack_resource = CloudFormationStackResource(s3_uploader_mock)
+    resource_dict = {"TemplateURL": "nested.yaml"}
+    stack_resource.export("NestedStack", resource_dict, str(tmp_path))
+
+    assert len(uploaded_bytes) == 1
+    decoded = uploaded_bytes[0].decode("cp932").replace("\r\n", "\n")
+    parsed = yaml_parse(decoded)
+    assert parsed["AWSTemplateFormatVersion"] == "2010-09-09"
+    assert parsed["Description"] == "テスト"
+    assert resource_dict["TemplateURL"] == (
+        "https://s3.amazonaws.com/hello/world"
+    )

@@ -216,7 +216,7 @@ def compat_open(filename, mode='r', encoding=None, access_permissions=None):
     encoding.
 
     """
-    opener = os.open
+    opener = None
     if access_permissions is not None:
         opener = partial(os.open, mode=access_permissions)
     if 'b' not in mode:

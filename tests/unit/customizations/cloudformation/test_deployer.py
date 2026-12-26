@@ -1,4 +1,8 @@
+import os
+import tempfile
+
 import botocore.session
+import pytest
 from botocore.stub import Stubber
 
 from awscli.customizations.cloudformation import exceptions
@@ -564,3 +568,158 @@ def make_stack_obj(stack_name, status="CREATE_COMPLETE"):
         "CreationTime": "2013-08-23T01:02:15.422Z",
         "StackStatus": status,
     }
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_create_changeset_s3_bucket_uses_file_encoding(monkeypatch, encoding):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", encoding)
+    client = botocore.session.get_session().create_client(
+        "cloudformation", region_name="us-east-1"
+    )
+    stub_client = Stubber(client)
+    deployer = Deployer(client, "some-changeset-prefix")
+    deployer.has_stack = mock.Mock(return_value=False)
+
+    template = (
+        "AWSTemplateFormatVersion: '2010-09-09'\n# 日本語コメント \U0002000b\n"
+    )
+    uploaded_bytes = []
+
+    def capture_upload(filename, extension):
+        with open(filename, "rb") as fp:
+            uploaded_bytes.append(fp.read())
+        return "s3://bucket/file"
+
+    s3_uploader = mock.Mock()
+    s3_uploader.upload_with_dedup.side_effect = capture_upload
+    s3_uploader.to_path_style_s3_url.return_value = (
+        "https://s3.amazonaws.com/bucket/file"
+    )
+
+    stub_client.add_response(
+        "create_change_set",
+        {"Id": "changeset ID"},
+        {
+            "ChangeSetName": botocore.stub.ANY,
+            "StackName": "stack_name",
+            "TemplateURL": "https://s3.amazonaws.com/bucket/file",
+            "ChangeSetType": "CREATE",
+            "Parameters": [],
+            "Capabilities": [],
+            "Description": botocore.stub.ANY,
+            "Tags": [],
+        },
+    )
+
+    with stub_client:
+        deployer.create_changeset(
+            "stack_name",
+            template,
+            [],
+            [],
+            None,
+            None,
+            s3_uploader,
+            [],
+        )
+
+    assert len(uploaded_bytes) == 1
+    expected = template.replace("\n", os.linesep).encode(encoding)
+    assert uploaded_bytes[0] == expected
+
+
+def test_create_changeset_s3_bucket_cp932_dual_key_rejects_lossy_encoding(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", "cp932")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+
+    client = botocore.session.get_session().create_client(
+        "cloudformation", region_name="us-east-1"
+    )
+    stub_client = Stubber(client)
+    deployer = Deployer(client, "some-changeset-prefix")
+    deployer.has_stack = mock.Mock(return_value=False)
+
+    template = (
+        '{"Resources":{"B":{"Type":"AWS::S3::Bucket",'
+        '"Metadata":{"\u301c":"a","\uff5e":"b"}}}}'
+    )
+    s3_uploader = mock.Mock()
+
+    with stub_client:
+        with pytest.raises(UnicodeEncodeError) as exc_info:
+            deployer.create_changeset(
+                "stack_name",
+                template,
+                [],
+                [],
+                None,
+                None,
+                s3_uploader,
+                [],
+            )
+
+    assert "cp932" in str(exc_info.value)
+    assert "utf-8" in str(exc_info.value)
+    assert (
+        exc_info.value.object[exc_info.value.start : exc_info.value.end]
+        == "\u301c"
+    )
+    assert s3_uploader.upload_with_dedup.call_count == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_create_changeset_s3_bucket_cp932_lossless_japanese(monkeypatch):
+    monkeypatch.setenv("AWS_CLI_FILE_ENCODING", "cp932")
+    client = botocore.session.get_session().create_client(
+        "cloudformation", region_name="us-east-1"
+    )
+    stub_client = Stubber(client)
+    deployer = Deployer(client, "some-changeset-prefix")
+    deployer.has_stack = mock.Mock(return_value=False)
+
+    template = "AWSTemplateFormatVersion: '2010-09-09'\n# テスト\n"
+    uploaded_bytes = []
+
+    def capture_upload(filename, extension):
+        with open(filename, "rb") as fp:
+            uploaded_bytes.append(fp.read())
+        return "s3://bucket/file"
+
+    s3_uploader = mock.Mock()
+    s3_uploader.upload_with_dedup.side_effect = capture_upload
+    s3_uploader.to_path_style_s3_url.return_value = (
+        "https://s3.amazonaws.com/bucket/file"
+    )
+
+    stub_client.add_response(
+        "create_change_set",
+        {"Id": "changeset ID"},
+        {
+            "ChangeSetName": botocore.stub.ANY,
+            "StackName": "stack_name",
+            "TemplateURL": "https://s3.amazonaws.com/bucket/file",
+            "ChangeSetType": "CREATE",
+            "Parameters": [],
+            "Capabilities": [],
+            "Description": botocore.stub.ANY,
+            "Tags": [],
+        },
+    )
+
+    with stub_client:
+        deployer.create_changeset(
+            "stack_name",
+            template,
+            [],
+            [],
+            None,
+            None,
+            s3_uploader,
+            [],
+        )
+
+    assert len(uploaded_bytes) == 1
+    expected = template.replace("\n", os.linesep).encode("cp932")
+    assert uploaded_bytes[0] == expected

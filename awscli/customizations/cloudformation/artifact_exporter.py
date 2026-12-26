@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 
 import contextlib
+import io
 import logging
 import os
 import shutil
@@ -204,11 +205,51 @@ def mktempfile():
     filename = os.path.join(directory, uuid.uuid4().hex)
 
     try:
-        with open(filename, "w+") as handle:
+        with compat_open(filename, "w+") as handle:
             yield handle
     finally:
         if os.path.exists(filename):
             os.remove(filename)
+
+
+def validate_lossless_encoding(data, encoding):
+    check_buf = io.BytesIO()
+    with io.TextIOWrapper(
+        check_buf, encoding=encoding, newline=""
+    ) as check_wrapper:
+        resolved_encoding = check_wrapper.encoding
+        check_wrapper.write(data)
+        check_wrapper.flush()
+        check_bytes = check_buf.getvalue()
+
+    with io.TextIOWrapper(
+        io.BytesIO(check_bytes), encoding=resolved_encoding, newline=""
+    ) as check_reader:
+        round_tripped = check_reader.read()
+
+    if round_tripped != data:
+        pos = next(
+            (
+                i
+                for i, (orig, dec) in enumerate(zip(data, round_tripped))
+                if orig != dec
+            ),
+            min(len(data), len(round_tripped)),
+        )
+        end = min(pos + 1, len(data))
+        if pos == len(data):
+            reason = (
+                f"decoded output had trailing characters in '{encoding}'; "
+                "set AWS_CLI_FILE_ENCODING=utf-8"
+            )
+        else:
+            reason = (
+                f"cannot losslessly encode character in '{encoding}'; "
+                "set AWS_CLI_FILE_ENCODING=utf-8"
+            )
+        raise UnicodeEncodeError(resolved_encoding, data, pos, end, reason)
+
+    return resolved_encoding
 
 
 def copy_to_temp_dir(filepath):
@@ -501,6 +542,9 @@ class CloudFormationStackResource(Resource):
         exported_template_str = yaml_dump(exported_template_dict)
 
         with mktempfile() as temporary_file:
+            validate_lossless_encoding(
+                exported_template_str, temporary_file.encoding
+            )
             temporary_file.write(exported_template_str)
             temporary_file.flush()
 

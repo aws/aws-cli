@@ -292,6 +292,49 @@ class TestCompatOpenWithAccessPermissions(unittest.TestCase):
             f.write('bar')
         self.assertEqual(os.stat(file_path).st_mode & 0o777, 0o600)
 
+    @skip_if_windows('Permissions tests only supported on mac/linux')
+    def test_default_access_permissions_match_open(self):
+        default_path = os.path.join(self.files.rootdir, "default.txt")
+        compat_path = os.path.join(self.files.rootdir, "compat.txt")
+        compat_binary_path = os.path.join(self.files.rootdir, "compat.bin")
+        awscli_root = os.path.dirname(
+            os.path.dirname(
+                os.path.abspath(sys.modules[compat_open.__module__].__file__)
+            )
+        )
+        script = (
+            "import os, sys\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "from awscli.compat import compat_open\n"
+            "os.umask(0o022)\n"
+            "with open(sys.argv[2], mode='w') as f:\n"
+            "    f.write('bar')\n"
+            "with compat_open(sys.argv[3], mode='w') as f:\n"
+            "    f.write('bar')\n"
+            "with compat_open(sys.argv[4], mode='wb') as f:\n"
+            "    f.write(b'bar')\n"
+        )
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                script,
+                awscli_root,
+                default_path,
+                compat_path,
+                compat_binary_path,
+            ],
+            check=True,
+        )
+        default_mode = os.stat(default_path).st_mode & 0o777
+        compat_mode = os.stat(compat_path).st_mode & 0o777
+        compat_binary_mode = os.stat(compat_binary_path).st_mode & 0o777
+        self.assertEqual(default_mode, 0o644)
+        self.assertEqual(compat_mode, default_mode)
+        self.assertEqual(compat_mode & 0o111, 0)
+        self.assertEqual(compat_binary_mode, default_mode)
+        self.assertEqual(compat_binary_mode & 0o111, 0)
+
     def test_not_override_existing_file_access_permissions(self):
         file_path = os.path.join(self.files.rootdir, "foo.txt")
         with open(file_path, mode='w') as f:

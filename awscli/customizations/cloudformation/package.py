@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+import io
 import json
 import logging
 import os
@@ -18,8 +19,12 @@ import sys
 
 from botocore.client import Config
 
+from awscli.compat import compat_open, getpreferredencoding
 from awscli.customizations.cloudformation import exceptions
-from awscli.customizations.cloudformation.artifact_exporter import Template
+from awscli.customizations.cloudformation.artifact_exporter import (
+    Template,
+    validate_lossless_encoding,
+)
 from awscli.customizations.cloudformation.yamlhelper import yaml_dump
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.s3uploader import S3Uploader
@@ -178,5 +183,17 @@ class PackageCommand(BasicCommand):
             sys.stdout.write(data)
             return
 
-        with open(output_file_name, "w") as fp:
-            fp.write(data)
+        encoded_bytes = self._encode_output(data, getpreferredencoding())
+        with compat_open(output_file_name, "wb") as fp:
+            fp.write(encoded_bytes)
+
+    def _encode_output(self, data, encoding):
+        resolved_encoding = validate_lossless_encoding(data, encoding)
+
+        out_buf = io.BytesIO()
+        with io.TextIOWrapper(
+            out_buf, encoding=resolved_encoding
+        ) as out_wrapper:
+            out_wrapper.write(data)
+            out_wrapper.flush()
+            return out_buf.getvalue()

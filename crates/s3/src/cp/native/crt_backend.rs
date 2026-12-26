@@ -530,7 +530,7 @@ impl SyncDownload<'_> {
         let name = relative.to_lowercase();
         let root = transfer::normalize_local_directory_root(&self.request.local_root);
         let destination = transfer::build_recursive_destination_path(&root, relative);
-        if self.scheduler.holds_case_name(&name) || destination.exists() {
+        if self.scheduler.holds_case_name(&name) || localfs::invocation().exists(&destination) {
             let message = |text: &str| {
                 [
                     text.as_bytes(),

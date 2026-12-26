@@ -129,7 +129,7 @@ impl Operations for CrtOperations {
     /// Upstream's `os.path.exists`: any failure, and a path holding a NUL,
     /// counts as absent.
     fn exists(&self, path: &Path) -> bool {
-        !transfer::path_holds_nul(path) && path.try_exists().unwrap_or(false)
+        !transfer::path_holds_nul(path) && localfs::invocation().exists(path)
     }
     fn inspect_source(&self, path: &Path) -> transfer::SourceInspection {
         transfer::inspect_upload_source(path)
@@ -177,7 +177,9 @@ impl Operations for CrtOperations {
             return Ok(());
         };
         if self.request.direction == transfer::Direction::Upload {
-            return std::fs::remove_file(&job.local_path).map_err(SourceDeleteError::Local);
+            return localfs::invocation()
+                .remove(&job.local_path)
+                .map_err(SourceDeleteError::Local);
         }
         let runtime = self.runtime.as_deref();
         assert!(runtime.is_some(), "a transfer that succeeded had a runtime");
@@ -265,7 +267,7 @@ impl CrtOperations {
     fn directory_source_failure(&self, job: &Job) -> Option<Vec<u8>> {
         let single_upload =
             self.request.direction == transfer::Direction::Upload && self.request.object.is_some();
-        if !single_upload || !std::fs::metadata(&job.local_path).is_ok_and(|m| m.is_dir()) {
+        if !single_upload || !localfs::invocation().is_dir(&job.local_path) {
             return None;
         }
         Some(transfer::directory_source_failure(&job.local_path))

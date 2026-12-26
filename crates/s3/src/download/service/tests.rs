@@ -6,6 +6,7 @@ use crate::download::{
     platform::Advice,
     testing::fakes::{self, FakePlatform, Fault},
 };
+use std::fs::OpenOptions;
 use std::sync::atomic::{AtomicUsize, Ordering};
 mod queues;
 mod reentry;

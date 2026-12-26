@@ -156,13 +156,19 @@ fn text<'a>(env: &'a impl EnvMap, name: &'static str) -> Result<&'a str, LoadErr
 /// The whole file, as botocore reads it
 /// (`ContainerProvider._build_headers`).
 fn read_token(path: &Path) -> Result<String, LoadError> {
-    std::fs::read_to_string(path).map_err(|error| {
-        let reason = format!(
-            "cannot read the authorization token file {}: {error}",
-            path.display()
-        );
-        ContainerError::Unreadable { reason }.into()
-    })
+    let named = localfs::ReadOptions {
+        follow: localfs::Follow::Always,
+        ..localfs::ReadOptions::default()
+    };
+    localfs::invocation()
+        .read_to_string(path, named)
+        .map_err(|error| {
+            let reason = format!(
+                "cannot read the authorization token file {}: {error}",
+                path.display()
+            );
+            ContainerError::Unreadable { reason }.into()
+        })
 }
 
 /// botocore's `_validate_allowed_url`.

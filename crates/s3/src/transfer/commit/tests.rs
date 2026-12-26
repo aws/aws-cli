@@ -1,5 +1,6 @@
 #![expect(clippy::unwrap_used, reason = "fixed parity fixtures and assertions")]
 use super::*;
+use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 struct Directory(std::path::PathBuf);

@@ -1,5 +1,6 @@
 #![expect(clippy::unwrap_used, reason = "fixed parity fixtures and assertions")]
 use super::*;
+use std::fs;
 
 #[cfg(unix)]
 #[test]

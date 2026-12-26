@@ -2,7 +2,7 @@
 use crate::sync::comparator::Modified;
 use std::{
     collections::TryReserveError,
-    fs, io,
+    io,
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -241,7 +241,8 @@ pub enum SourceInspection {
 /// The kind is checked before anything opens the source, so a FIFO with no
 /// writer cannot block the check.
 pub fn inspect_upload_source(path: &Path) -> SourceInspection {
-    let Ok(metadata) = fs::metadata(path) else {
+    let files = localfs::invocation();
+    let Ok(metadata) = files.metadata(path) else {
         return SourceInspection::Skipped(SourceSkip::Missing);
     };
     #[cfg(unix)]
@@ -254,9 +255,17 @@ pub fn inspect_upload_source(path: &Path) -> SourceInspection {
     }
     let readable = if metadata.is_dir() {
         // `is_readable` lists a directory, which reads its first entries.
-        fs::read_dir(path).is_ok_and(|mut entries| entries.next().is_none_or(|e| e.is_ok()))
+        files
+            .read_dir(path)
+            .is_ok_and(|mut entries| entries.next().is_none_or(|e| e.is_ok()))
     } else {
-        fs::File::open(path).is_ok()
+        // The walk's link policy has already decided whether this source is
+        // read; the check only asks whether it opens.
+        let followed = localfs::ReadOptions {
+            follow: localfs::Follow::Always,
+            ..localfs::ReadOptions::default()
+        };
+        files.open_read(path, followed).is_ok()
     };
     match (readable, metadata.is_dir()) {
         (true, _) if Modified::from_metadata(&metadata).is_none() => {
@@ -434,7 +443,7 @@ fn key_encode_error(key: &[u8]) -> Option<String> {
 const EMPTY_KEY_MESSAGE: &str = "Parameter validation failed:\n\
     Invalid length for parameter Key, value: 0, valid min length: 1";
 fn expect_directory(path: &Path) -> io::Result<()> {
-    match fs::metadata(path) {
+    match localfs::invocation().metadata(path) {
         Ok(metadata) if metadata.is_dir() => Ok(()),
         Ok(_) => Err(io::Error::from(io::ErrorKind::NotADirectory)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -455,7 +464,7 @@ pub fn create_local_dir_path(path: &Path) -> io::Result<()> {
     let mut index = 0usize;
     let mut unresolved = None;
     for _ in 0..path.as_os_str().len().max(1) {
-        match fs::create_dir(ancestors[index]) {
+        match localfs::invocation().create_dir(ancestors[index]) {
             Ok(()) => unresolved = None,
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
                 expect_directory(ancestors[index])?;
@@ -590,10 +599,11 @@ pub enum UploadWalkStep {
 pub fn recursive_upload_walk_step(path: &Path) -> io::Result<UploadWalkStep> {
     let mut separated = path.as_os_str().to_os_string();
     separated.push(std::path::MAIN_SEPARATOR_STR);
-    let metadata = match fs::metadata(&separated) {
+    let files = localfs::invocation();
+    let metadata = match files.metadata(Path::new(&separated)) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::InvalidFilename => {
-            return Ok(if fs::metadata(path)?.is_dir() {
+            return Ok(if files.metadata(path)?.is_dir() {
                 UploadWalkStep::SkipDirectory
             } else {
                 UploadWalkStep::Inspect
@@ -643,7 +653,7 @@ pub fn random_bytes<const N: usize>() -> io::Result<[u8; N]> {
 pub fn random_bytes<const N: usize>() -> io::Result<[u8; N]> {
     use io::Read;
     let mut bytes = [0; N];
-    fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
     Ok(bytes)
 }
 /// Fills an array from the operating system's random source.
@@ -766,7 +776,7 @@ pub fn delete_file_best_effort(path: &Path) {
     if path_holds_nul(path) {
         return;
     }
-    let _ = fs::remove_file(path);
+    let _ = localfs::invocation().remove(path);
 }
 pub fn timestamp_from_epoch_seconds(seconds: i64) -> SystemTime {
     if seconds < 0 {
@@ -783,52 +793,31 @@ pub fn timestamp_from_list_entry(present: bool, seconds: i64) -> Option<SystemTi
 /// Sets both the access and modification times to `seconds` past the epoch,
 /// as upstream's `os.utime(filename, (desired_time, desired_time))` does.
 /// POSIX sets them by path: the owner may set times on a file it cannot open,
-/// such as one a umask of 0222 created read-only. The error is its stable
-/// filesystem name.
-#[cfg(unix)]
+/// such as one a umask of 0222 created read-only. Windows sets them through
+/// a handle opened for writing, which grants the right to set them. The
+/// error is its stable filesystem name.
 pub fn set_destination_mtime(path: &Path, seconds: i64) -> Result<(), &'static str> {
-    use std::os::unix::ffi::OsStrExt;
-    let path = std::ffi::CString::new(path.as_os_str().as_bytes())
-        .map_err(|_| crate::local_error::BAD_PATH_NAME)?;
-    let time = libc::timespec {
-        tv_sec: seconds as _,
-        tv_nsec: 0,
-    };
-    let times = [time, time];
-    loop {
-        // SAFETY: the path is NUL-terminated and both timespecs outlive the call.
-        if unsafe { libc::utimensat(libc::AT_FDCWD, path.as_ptr(), times.as_ptr(), 0) } == 0 {
-            return Ok(());
-        }
-        let errno = io::Error::last_os_error().raw_os_error();
-        if errno != Some(libc::EINTR) {
-            return Err(match errno {
-                Some(libc::EACCES) => crate::local_error::ACCESS_DENIED,
-                Some(libc::EPERM) => crate::local_error::PERMISSION_DENIED,
-                Some(libc::EROFS) => crate::local_error::READ_ONLY_FILE_SYSTEM,
-                _ => crate::local_error::UNEXPECTED,
-            });
-        }
+    // A path with a NUL reaches no system call on POSIX; Windows refuses it
+    // when opening, which names the failure as any other.
+    if cfg!(unix) && path_holds_nul(path) {
+        return Err(crate::local_error::BAD_PATH_NAME);
+    }
+    localfs::invocation()
+        .set_times(path, seconds)
+        .map_err(|error| mtime_error_name(&error))
+}
+#[cfg(unix)]
+fn mtime_error_name(error: &io::Error) -> &'static str {
+    match error.raw_os_error() {
+        Some(libc::EACCES) => crate::local_error::ACCESS_DENIED,
+        Some(libc::EPERM) => crate::local_error::PERMISSION_DENIED,
+        Some(libc::EROFS) => crate::local_error::READ_ONLY_FILE_SYSTEM,
+        _ => crate::local_error::UNEXPECTED,
     }
 }
-/// Sets both the access and modification times to `seconds` past the epoch,
-/// as upstream's `os.utime(filename, (desired_time, desired_time))` does,
-/// through a handle opened for writing, which grants the right to set them.
-/// The error is its stable filesystem name.
 #[cfg(windows)]
-pub fn set_destination_mtime(path: &Path, seconds: i64) -> Result<(), &'static str> {
-    let timestamp = timestamp_from_epoch_seconds(seconds);
-    fs::OpenOptions::new()
-        .write(true)
-        .open(path)
-        .and_then(|file| {
-            file.set_times(
-                fs::FileTimes::new()
-                    .set_accessed(timestamp)
-                    .set_modified(timestamp),
-            )
-        })
-        .map_err(|error| crate::cp::io_error_name(&error))
+fn mtime_error_name(error: &io::Error) -> &'static str {
+    crate::cp::io_error_name(error)
 }
 mod commit;
 mod directory_open;

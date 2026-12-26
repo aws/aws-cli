@@ -595,7 +595,7 @@ impl Scheduler {
         let Some(id) = self.queue_job(&job, 0)? else {
             return Ok(());
         };
-        let event = match std::fs::remove_file(local_path) {
+        let event = match localfs::invocation().remove(local_path) {
             Ok(()) => {
                 lock(&self.state).stats.succeeded += 1;
                 crate::results::Event::Success { key: id, line }

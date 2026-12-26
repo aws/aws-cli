@@ -7,7 +7,7 @@ use super::{
 };
 use std::{
     collections::VecDeque,
-    fs::{File, OpenOptions},
+    fs::File,
     path::Path,
     sync::{
         Arc, Condvar, Mutex,
@@ -713,12 +713,12 @@ impl SharedWriterService {
     ) -> Result<SharedOutput, WriteError> {
         self.check_slot(slot, size);
         let started = diagnostics::start();
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(path)
+        let temp = localfs::WriteOptions {
+            read: true,
+            ..localfs::WriteOptions::default()
+        };
+        let file = localfs::invocation()
+            .open_write_handle(path, temp)
             .map_err(|error| WriteError::create(create_error(error, path)))?;
         let phases = ObjectPhases {
             file_create_ns: diagnostics::elapsed_ns(started),
@@ -849,7 +849,7 @@ pub(crate) mod testing;
 /// create a file over a directory with `PermissionDenied`; this reports
 /// `IsDir` for it instead, as POSIX already does.
 fn create_error(error: std::io::Error, path: &Path) -> std::io::Error {
-    directory_create_error(error, || path.is_dir())
+    directory_create_error(error, || localfs::invocation().is_dir(path))
 }
 fn directory_create_error(error: std::io::Error, is_dir: impl FnOnce() -> bool) -> std::io::Error {
     if error.kind() == std::io::ErrorKind::PermissionDenied && is_dir() {

@@ -936,6 +936,11 @@ fn open_regular_file(directory: &Path, path: &Path) -> Option<std::fs::File> {
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::OpenOptionsExt;
+    // The opens below are relative to a descriptor of `directory`, which the
+    // layer has no primitive for; only its containment check applies.
+    localfs::invocation()
+        .check_contained(&directory.join(path))
+        .ok()?;
     let base = if path.is_absolute() {
         None
     } else {
@@ -964,14 +969,13 @@ fn open_regular_file(directory: &Path, path: &Path) -> Option<std::fs::File> {
 }
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 fn open_regular_file(directory: &Path, path: &Path) -> Option<std::fs::File> {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK);
-    }
-    let file = options.open(directory.join(path)).ok()?;
+    let options = localfs::ReadOptions {
+        non_blocking: cfg!(unix),
+        ..crate::local_files::NAMED
+    };
+    let file = localfs::invocation()
+        .open_read(&directory.join(path), options)
+        .ok()?;
     file.metadata().ok()?.is_file().then_some(file)
 }
 fn is_blank_path(path: &OsStr) -> bool {

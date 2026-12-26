@@ -5,7 +5,7 @@ use crate::transfer::{self, SourceInspection, SourceSkip, UploadWalkStep};
 use cli_core::interrupt;
 use crt::s3::{HeadObjectResult, TransferResult};
 use std::ffi::OsString;
-use std::fs::{self, ReadDir};
+use std::fs::ReadDir;
 use std::io;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -38,7 +38,7 @@ fn open_walk_root(request: &TransferRequest) -> io::Result<LocalRoot> {
         return Ok(LocalRoot::Unfollowed);
     }
     let root = &request.local_root;
-    let skip = match fs::read_dir(root) {
+    let skip = match localfs::invocation().read_dir(root) {
         Ok(source) => return Ok(LocalRoot::Directory(source)),
         Err(error) => match error.kind() {
             io::ErrorKind::NotADirectory | io::ErrorKind::NotFound => SourceSkip::Missing,
@@ -49,7 +49,7 @@ fn open_walk_root(request: &TransferRequest) -> io::Result<LocalRoot> {
     Ok(LocalRoot::Skipped(skip))
 }
 fn denied_root_skip(local_root: &Path) -> SourceSkip {
-    match fs::metadata(local_root) {
+    match localfs::invocation().metadata(local_root) {
         Ok(_) => SourceSkip::UnreadableDirectory,
         Err(_) => SourceSkip::Missing,
     }
@@ -75,7 +75,7 @@ pub(crate) fn produce_walk(
         request,
         scheduler,
         state,
-        list: |path: &Path| fs::read_dir(path),
+        list: |path: &Path| localfs::invocation().read_dir(path),
     };
     match walk.run(source) {
         Ok(()) => ProducerOutcome::WalkCompleted,
@@ -187,7 +187,7 @@ impl<L: Fn(&Path) -> io::Result<ReadDir>> Walk<'_, L> {
             local_path.push(std::path::MAIN_SEPARATOR_STR);
         }
         let local_path = PathBuf::from(local_path);
-        let Ok(metadata) = fs::metadata(&local_path) else {
+        let Ok(metadata) = localfs::invocation().metadata(&local_path) else {
             return self.skip(&local_path, SourceSkip::Missing).map(|()| None);
         };
         if metadata.is_dir() {
@@ -258,14 +258,14 @@ impl<L: Fn(&Path) -> io::Result<ReadDir>> Walk<'_, L> {
             return Ok(None);
         }
         match transfer::recursive_upload_walk_step(&path).unwrap_or(UploadWalkStep::Inspect) {
-            UploadWalkStep::Descend => match fs::read_dir(&path) {
+            UploadWalkStep::Descend => match localfs::invocation().read_dir(&path) {
                 Ok(_) => Ok(Some(true)),
                 Err(error) if error.kind() == io::ErrorKind::PermissionDenied => self
                     .skip(&path, SourceSkip::UnreadableSubdirectory)
                     .map(|()| None),
                 Err(error) => Err(super::io_error_name(&error).to_owned()),
             },
-            UploadWalkStep::SkipDirectory => match fs::read_dir(&path) {
+            UploadWalkStep::SkipDirectory => match localfs::invocation().read_dir(&path) {
                 Err(error) if error.kind() == io::ErrorKind::PermissionDenied => self
                     .skip(&path, SourceSkip::UnreadableSubdirectory)
                     .map(|()| None),
@@ -343,7 +343,7 @@ pub(crate) fn produce_sync_walk<D: Destination<Name = Vec<u8>>>(
                 request,
                 scheduler,
                 state,
-                list: |path: &Path| fs::read_dir(path),
+                list: |path: &Path| localfs::invocation().read_dir(path),
             };
             walk.run_sync(source, comparator)
         }
@@ -393,7 +393,7 @@ impl<'a> LocalDestination<'a> {
                 request,
                 scheduler,
                 state,
-                list: |path: &Path| fs::read_dir(path),
+                list: |path: &Path| localfs::invocation().read_dir(path),
             },
             frames: None,
         }

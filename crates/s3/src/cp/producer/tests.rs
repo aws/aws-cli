@@ -10,6 +10,7 @@ use crate::filter::{Filter, Roots};
 use crate::scheduler::{
     Completion as Callbacks, Event, Finalize, Job, Operations, OwnedRequest, Sink, SubmitError,
 };
+use std::fs;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 

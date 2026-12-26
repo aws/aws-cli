@@ -200,7 +200,7 @@ fn generator_key_refusal(operation: Operation<'_>, syncs: bool) -> Option<String
     }
 }
 fn require_upload_source(plan: &CopyPlan<'_>) -> Result<(), CommandFailure> {
-    if plan.operation.uploads() && !Path::new(plan.source).try_exists().unwrap_or(false) {
+    if plan.operation.uploads() && !localfs::invocation().exists(Path::new(plan.source)) {
         return Err(command::failure(
             [
                 b"The user-provided path ".as_slice(),
@@ -256,7 +256,7 @@ fn content_types(plan: &CopyPlan<'_>) -> Option<Arc<crate::mime::Database>> {
 /// abspath: normalization must not erase a failing raw directory component.
 fn prepare_recursive_download_destination(plan: &CopyPlan<'_>) -> Result<(), CommandFailure> {
     if matches!(plan.operation, Operation::RecursiveDownload(_))
-        && !Path::new(plan.destination).try_exists().unwrap_or(false)
+        && !localfs::invocation().exists(Path::new(plan.destination))
     {
         transfer::create_local_dir_path(Path::new(plan.destination))
             .map_err(|error| command::failure(transfer::create_dir_error_name(&error)))?;
@@ -412,7 +412,7 @@ fn run_transfer(
 }
 fn download_destination(destination: &OsStr, key: &[u8]) -> (PathBuf, EntryLocal) {
     let destination = Path::new(destination);
-    let directory = std::fs::metadata(destination).is_ok_and(|metadata| metadata.is_dir());
+    let directory = localfs::invocation().is_dir(destination);
     let trailing_separator = destination
         .as_os_str()
         .as_encoded_bytes()
@@ -535,7 +535,7 @@ fn single_upload_request(
 /// existing directory, following symlinks, ends with a separator.
 fn single_upload_source_path(source: &OsStr) -> PathBuf {
     let source = Path::new(source);
-    if std::fs::metadata(source).is_ok_and(|metadata| metadata.is_dir()) {
+    if localfs::invocation().is_dir(source) {
         transfer::normalize_local_directory_root(source)
     } else {
         source.to_path_buf()
@@ -596,7 +596,8 @@ fn recursive_request(
     }
 }
 fn link_policy(plan: &CopyPlan<'_>) -> transfer::LinkPolicy {
-    transfer::LinkPolicy::from_flag(plan.follow_symlinks, local_operand(plan))
+    let mode = localfs::invocation().policy().symlinks();
+    transfer::LinkPolicy::from_flag_and_mode(plan.follow_symlinks, mode, local_operand(plan))
 }
 fn io_failure(error: std::io::Error) -> CommandFailure {
     if error.kind() == std::io::ErrorKind::BrokenPipe {

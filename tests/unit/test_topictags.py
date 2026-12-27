@@ -574,3 +574,12 @@ class TestTopicDBScan(TestTopicTagDB):
             }
             topic_files.append(self.create_topic_src_file(topic_name, tags))
         self.assert_json_index(topic_files, reference_tag_dict)
+
+    def test_default_topic_index_matches_return_codes_tags(self):
+        loaded_db = TopicTagDB()
+        loaded_db.load_json_index()
+        related_commands = loaded_db.get_tag_value(
+            'return-codes', 'related command'
+        )
+        self.assertIn('configure get', related_commands)
+        self.assertIn('s3', related_commands)

@@ -1,7 +1,7 @@
 :title: AWS CLI Return Codes
 :description: Describes the various return codes of the AWS CLI
 :category: General
-:related command: s3, s3 cp, s3 sync, s3 mv, s3 rm
+:related command: s3, s3 cp, s3 sync, s3 mv, s3 rm, configure get
 
 These are the following return codes returned at the end of execution
 of a CLI command:
@@ -9,8 +9,16 @@ of a CLI command:
 * ``0`` -- The service responded with an HTTP response status code of 200 and there 
   were no errors from either the CLI or the service the request was made to.
 
-* ``1`` -- Limited to ``s3`` commands, at least one or more s3 transfers
-  failed for the command executed.
+* ``1`` -- The meaning of this return code depends on the command being run.
+
+  * For ``s3`` commands, at least one or more s3 transfers failed for the
+    command executed.
+
+  * For ``configure get``, the requested configuration value is not set or
+    references a section or sub-section instead of a value.
+
+  * For ``cloudtrail validate-logs``, one or more digest files or log files
+    failed validation.
 
 * ``2`` -- The meaning of this return code depends on the command being run.
 

@@ -4,6 +4,11 @@ The ``aws configure get`` command can be used to print a configuration value in
 the AWS config file.  The ``get`` command supports two types of configuration
 values, *unqualified* and *qualified* config values.
 
+If the configuration value is found, it is printed to stdout and the command
+exits with a return code of ``0``.  If the configuration value is not set, or
+if the name references a section or sub-section rather than a value, the
+command exits with a return code of ``1``.
+
 
 Note that ``aws configure get`` only looks at values in the AWS configuration
 file.  It does **not** resolve configuration variables specified anywhere else,

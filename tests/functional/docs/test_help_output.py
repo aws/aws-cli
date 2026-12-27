@@ -134,6 +134,15 @@ class TestHelpOutput(BaseAWSHelpOutputTest):
             '********************\nAWS CLI Return Codes\n********************'
         )
         self.assert_contains('These are the following return codes')
+        self.assert_not_contains('Limited to ``s3`` commands')
+        self.assert_contains('For ``s3`` commands')
+        self.assert_contains('For ``configure get``')
+        self.assert_contains('For ``cloudtrail validate-logs``')
+
+    def test_configure_get_help_documents_return_codes(self):
+        self.driver.main(['configure', 'get', 'help'])
+        self.assert_contains('exits with a return code of ``0``')
+        self.assert_contains('exits with a return code of ``1``')
 
     def test_arguments_with_example_json_syntax(self):
         self.driver.main(['ec2', 'run-instances', 'help'])

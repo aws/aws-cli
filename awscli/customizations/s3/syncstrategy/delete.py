@@ -22,9 +22,7 @@ DELETE = {'name': 'delete', 'action': 'store_true',
           'help_text': (
               "Files that exist in the destination but not in the source are "
               "deleted during sync. Note that files excluded by filters are "
-              "excluded from deletion. Files that are skipped with a "
-              "warning, for example because they are not readable, are not "
-              "deleted either.")}
+              "excluded from deletion.")}
 
 
 class DeleteSync(BaseSync):

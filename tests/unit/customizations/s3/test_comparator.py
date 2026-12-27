@@ -292,6 +292,29 @@ class ComparatorTest(unittest.TestCase):
             result_list.append(filename)
         self.assertEqual(result_list, ref_list)
 
+    def test_not_at_src_strategy_not_used_if_skipped_at_src(self):
+        self.not_at_src_sync_strategy.determine_should_sync.return_value = True
+        self.not_at_dest_sync_strategy.determine_should_sync.return_value = (
+            False
+        )
+        comparator = Comparator(
+            self.sync_strategy,
+            self.not_at_dest_sync_strategy,
+            self.not_at_src_sync_strategy,
+            is_src_skipped=lambda key: key.startswith('skipped'),
+        )
+        # The first two are compared to a source file, and the last two are
+        # handled once there are no more source files.
+        src_files = [FileStat(src='', compare_key='skipped-b')]
+        dest_files = [
+            FileStat(src='', compare_key=key)
+            for key in ('gone-a', 'skipped-a', 'skipped-c', 'zgone')
+        ]
+        result = comparator.call(iter(src_files), iter(dest_files))
+        self.assertEqual(
+            [file.compare_key for file in result], ['gone-a', 'zgone']
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

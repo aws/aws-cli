@@ -306,6 +306,55 @@ class TestThrowsWarning(unittest.TestCase):
         )
 
 
+class TestIsSkipped(unittest.TestCase):
+    def setUp(self):
+        self.files = FileCreator()
+        self.root = self.files.rootdir + os.sep
+        self.file_gen = FileGenerator(None, '')
+
+    def tearDown(self):
+        self.files.remove_all()
+
+    def _generate(self, unreadable=()):
+        files = {
+            'src': {'path': self.root, 'type': 'local'},
+            'dest': {'path': 'bucket/', 'type': 's3'},
+            'dir_op': True,
+            'use_src_name': True,
+        }
+        unreadable = [os.path.join(self.root, path) for path in unreadable]
+        with mock.patch(
+            'awscli.customizations.s3.filegenerator.is_readable',
+            side_effect=lambda path: path not in unreadable,
+        ):
+            return [f.compare_key for f in self.file_gen.call(files)]
+
+    def test_nothing_skipped(self):
+        self.files.create_file('a.txt', 'a')
+        self.assertEqual(self._generate(), ['a.txt'])
+        self.assertFalse(self.file_gen.is_skipped('a.txt'))
+        self.assertFalse(self.file_gen.is_skipped('other.txt'))
+
+    def test_skipped_path_and_keys_beneath_it(self):
+        self.files.create_file(os.path.join('dir', 'sub', 'a.txt'), 'a')
+        self.assertEqual(self._generate([os.path.join('dir', 'sub')]), [])
+        for key in ('dir/sub', 'dir/sub/', 'dir/sub/a.txt', 'dir/sub/b/c'):
+            self.assertTrue(self.file_gen.is_skipped(key), key)
+        for key in ('dir', 'dir/a.txt', 'dir/sub.txt', 'sub/a.txt'):
+            self.assertFalse(self.file_gen.is_skipped(key), key)
+
+    def test_skipped_root(self):
+        self.assertEqual(self._generate(['']), [])
+        self.assertTrue(self.file_gen.is_skipped('a.txt'))
+        self.assertTrue(self.file_gen.is_skipped('dir/a.txt'))
+
+    def test_undecodable_filename(self):
+        with mock.patch('os.listdir', return_value=[b'a.txt']):
+            self.assertEqual(self._generate(), [])
+        self.assertTrue(self.file_gen.is_skipped('a.txt'))
+        self.assertFalse(self.file_gen.is_skipped('b.txt'))
+
+
 @skip_if_windows('Symlink tests only supported on mac/linux')
 class TestSymlinksIgnoreFiles(unittest.TestCase):
     """

@@ -1600,7 +1600,12 @@ class CommandArchitecture:
                     create_filter(self.parameters),
                     create_filter(self.parameters),
                 ],
-                'comparator': [Comparator(**sync_strategies)],
+                'comparator': [
+                    Comparator(
+                        **sync_strategies,
+                        is_src_skipped=file_generator.is_skipped,
+                    )
+                ],
                 'file_info_builder': [file_info_builder],
                 's3_handler': [s3_transfer_handler],
             }

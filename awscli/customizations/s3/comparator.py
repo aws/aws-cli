@@ -27,10 +27,18 @@ class Comparator:
         file_at_src_and_dest_sync_strategy,
         file_not_at_dest_sync_strategy,
         file_not_at_src_sync_strategy,
+        is_src_skipped=None,
     ):
+        """
+        :param is_src_skipped: A callable that takes a compare key and returns
+            True if the source has a file for it that had to be skipped, e.g.
+            because it is not readable. Such a file is missing from the
+            source files, but must not be handled as not being at the source.
+        """
         self._sync_strategy = file_at_src_and_dest_sync_strategy
         self._not_at_dest_sync_strategy = file_not_at_dest_sync_strategy
         self._not_at_src_sync_strategy = file_not_at_src_sync_strategy
+        self._is_src_skipped = is_src_skipped
 
     def call(self, src_files, dest_files):
         """
@@ -116,11 +124,7 @@ class Comparator:
                 elif compare_keys == 'greater_than':
                     src_take = False
                     dest_take = True
-                    should_sync = (
-                        self._not_at_src_sync_strategy.determine_should_sync(
-                            None, dest_file
-                        )
-                    )
+                    should_sync = self._should_sync_not_at_src(dest_file)
                     if should_sync:
                         yield dest_file
 
@@ -136,15 +140,24 @@ class Comparator:
 
             elif src_done and (not dest_done):
                 dest_take = True
-                should_sync = (
-                    self._not_at_src_sync_strategy.determine_should_sync(
-                        None, dest_file
-                    )
-                )
+                should_sync = self._should_sync_not_at_src(dest_file)
                 if should_sync:
                     yield dest_file
             else:
                 break
+
+    def _should_sync_not_at_src(self, dest_file):
+        if self._is_src_skipped is not None and self._is_src_skipped(
+            dest_file.compare_key
+        ):
+            LOG.debug(
+                "not syncing: %s, file was skipped at source",
+                dest_file.src,
+            )
+            return False
+        return self._not_at_src_sync_strategy.determine_should_sync(
+            None, dest_file
+        )
 
     def compare_comp_key(self, src_file, dest_file):
         """

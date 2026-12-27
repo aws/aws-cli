@@ -174,6 +174,27 @@ PARSING_TEST_CASES = (
         'Name=[{foo@=[a,b]}, {bar=[c,d]}]',
         {'Name': [{'foo': ['a', 'b']}, {'bar': ['c', 'd']}]},
     ),
+    # "]" and "}" are part of a value that is not inside a list or a hash.
+    ('foo=a}b', {'foo': 'a}b'}),
+    ('foo=a]b', {'foo': 'a]b'}),
+    ('foo=${bar}', {'foo': '${bar}'}),
+    ('foo=a}b,bar=c', {'foo': 'a}b', 'bar': 'c'}),
+    ('foo=a}b,c]', {'foo': ['a}b', 'c]']}),
+    (
+        'op=replace,path=/uri,'
+        'value=arn:aws:lambda:us-east-1:123456789012:function:'
+        'f:${stageVariables.version}/invocations',
+        {
+            'op': 'replace',
+            'path': '/uri',
+            'value': 'arn:aws:lambda:us-east-1:123456789012:function:'
+            'f:${stageVariables.version}/invocations',
+        },
+    ),
+    # Inside a list or a hash they still close it.
+    ('foo=[a,b]', {'foo': ['a', 'b']}),
+    ('foo={a=b}', {'foo': {'a': 'b'}}),
+    ('foo={a=b},bar=[c]', {'foo': {'a': 'b'}, 'bar': ['c']}),
 )
 
 

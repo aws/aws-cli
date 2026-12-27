@@ -19,6 +19,7 @@ from botocore.utils import percent_encode_sequence
 from s3transfer.subscribers import BaseSubscriber
 
 from awscli.customizations.s3 import utils
+from awscli.customizations.s3.filegenerator import is_special_file
 
 LOGGER = logging.getLogger(__name__)
 
@@ -229,6 +230,10 @@ class ProvideLastModifiedTimeSubscriber(OnDoneFilteredSubscriber):
     def _on_success(self, future, **kwargs):
         filename = future.meta.call_args.fileobj
         try:
+            if is_special_file(filename):
+                # A device, FIFO or socket (for example /dev/null) has no
+                # last modified time of its own to set.
+                return
             last_update_tuple = self._last_modified_time.timetuple()
             mod_timestamp = time.mktime(last_update_tuple)
             utils.set_file_utime(filename, int(mod_timestamp))

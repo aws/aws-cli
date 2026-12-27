@@ -52,7 +52,7 @@ from awscli.customizations.s3.subscribers import (
     SetMetadataDirectivePropsSubscriber,
     SetTagsSubscriber,
 )
-from awscli.testutils import FileCreator, mock, unittest
+from awscli.testutils import FileCreator, mock, skip_if_windows, unittest
 from tests.unit.customizations.s3 import (
     FakeTransferFuture,
     FakeTransferFutureCallArgs,
@@ -255,6 +255,27 @@ class TestProvideLastModifiedTimeSubscriber(BaseTestWithFileCreator):
         self.assertIn(
             'unable to update the last modified time', result.message
         )
+
+    def _future_for(self, filename):
+        call_args = FakeTransferFutureCallArgs(fileobj=filename)
+        meta = FakeTransferFutureMeta(call_args=call_args)
+        return FakeTransferFuture(meta=meta)
+
+    @skip_if_windows('/dev/null and FIFOs are POSIX special files.')
+    def test_on_success_skips_utime_for_dev_null(self):
+        with mock.patch.object(utils, 'set_file_utime') as set_file_utime:
+            self.subscriber.on_done(self._future_for(os.devnull))
+        set_file_utime.assert_not_called()
+        self.assertTrue(self.result_queue.empty())
+
+    @skip_if_windows('/dev/null and FIFOs are POSIX special files.')
+    def test_on_success_skips_utime_for_fifo(self):
+        fifo = os.path.join(self.file_creator.rootdir, 'myfifo')
+        os.mkfifo(fifo)
+        with mock.patch.object(utils, 'set_file_utime') as set_file_utime:
+            self.subscriber.on_done(self._future_for(fifo))
+        set_file_utime.assert_not_called()
+        self.assertTrue(self.result_queue.empty())
 
 
 class TestDirectoryCreatorSubscriber(BaseTestWithFileCreator):

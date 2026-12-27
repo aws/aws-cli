@@ -35,7 +35,9 @@ class Completer:
         if point is None:
             point = len(cmdline)
 
-        args = cmdline[0:point].split()
+        args = self._split_cmdline(cmdline[0:point])
+        if not args:
+            return []
         current_arg = args[-1]
         cmd_args = [w for w in args if not w.startswith('-')]
         opts = [w for w in args if w.startswith('-')]
@@ -52,6 +54,37 @@ class Completer:
         return self._complete_subcommand(
             subcmd_name, subcmd, current_arg, opts
         )
+
+    def _split_cmdline(self, cmdline):
+        tokens = []
+        current = []
+        quote = None
+        escaped = False
+        for char in cmdline:
+            if escaped:
+                current.append(char)
+                escaped = False
+            elif quote is not None:
+                current.append(char)
+                if char == '\\' and quote == '"':
+                    escaped = True
+                elif char == quote:
+                    quote = None
+            elif char == '\\':
+                current.append(char)
+                escaped = True
+            elif char in ('"', "'"):
+                current.append(char)
+                quote = char
+            elif char.isspace():
+                if current:
+                    tokens.append(''.join(current))
+                    current = []
+            else:
+                current.append(char)
+        if current:
+            tokens.append(''.join(current))
+        return tokens
 
     def _complete_command(self, command_name, command_help, current_arg, opts):
         if current_arg == command_name:
@@ -131,7 +164,7 @@ class Completer:
             # options that have already been specified and they are
             # not the current word, remove them from list of possibles.
             if option != current_arg:
-                stripped_opt = option.lstrip('-')
+                stripped_opt = option.lstrip('-').split('=', 1)[0]
                 if stripped_opt in all_options:
                     all_options.remove(stripped_opt)
         cw = current_arg.lstrip('-')

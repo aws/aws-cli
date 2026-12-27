@@ -287,6 +287,211 @@ class TestCompleter(BaseCompleterTest):
             self.clidriver_creator.create_clidriver(commands))
         self.assert_completion(completer, 'aws ', ['foo'])
 
+    def test_complete_after_quoted_arg_with_whitespace(self):
+        commands = {
+            'subcommands': {
+                'dynamodb': {
+                    'subcommands': {
+                        'scan': {
+                            'arguments': [
+                                'filter-expression',
+                                'table-name',
+                                'limit',
+                            ]
+                        }
+                    }
+                }
+            },
+            'arguments': ['region'],
+        }
+        completer = Completer(
+            self.clidriver_creator.create_clidriver(commands)
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression "Artist = :a" --',
+            ['--table-name', '--limit', '--region'],
+        )
+        self.assert_completion(
+            completer,
+            "aws dynamodb scan --filter-expression 'Artist = :a' --",
+            ['--table-name', '--limit', '--region'],
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression="Artist = :a" --',
+            ['--table-name', '--limit', '--region'],
+        )
+
+    def test_complete_after_quoted_arg_containing_option_like_token(self):
+        commands = {
+            'subcommands': {
+                'dynamodb': {
+                    'subcommands': {
+                        'scan': {
+                            'arguments': [
+                                'filter-expression',
+                                'table-name',
+                                'limit',
+                            ]
+                        }
+                    }
+                }
+            },
+            'arguments': [],
+        }
+        completer = Completer(
+            self.clidriver_creator.create_clidriver(commands)
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression '
+            '"Artist = :a --table-name foo" --',
+            ['--table-name', '--limit'],
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression "--table-name" --',
+            ['--table-name', '--limit'],
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression '
+            '"Artist = \\"The --table-name\\"" --',
+            ['--table-name', '--limit'],
+        )
+
+    def test_complete_after_quoted_arg_containing_subcommand_name(self):
+        commands = {
+            'subcommands': {
+                'foo': {
+                    'subcommands': {
+                        'bar': {'arguments': ['opt']},
+                        'baz': {},
+                    }
+                }
+            },
+            'arguments': ['profile'],
+        }
+        completer = Completer(
+            self.clidriver_creator.create_clidriver(commands)
+        )
+        self.assert_completion(
+            completer,
+            'aws foo --profile "a bar b" b',
+            ['bar', 'baz'],
+        )
+        self.assert_completion(
+            completer,
+            'aws foo --profile "bar" b',
+            ['bar', 'baz'],
+        )
+
+    def test_complete_after_escaped_whitespace(self):
+        commands = {
+            'subcommands': {
+                'dynamodb': {
+                    'subcommands': {
+                        'scan': {
+                            'arguments': [
+                                'filter-expression',
+                                'table-name',
+                                'limit',
+                            ]
+                        }
+                    }
+                }
+            },
+            'arguments': [],
+        }
+        completer = Completer(
+            self.clidriver_creator.create_clidriver(commands)
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression '
+            'Artist\\ =\\ :a\\ --table-name --',
+            ['--table-name', '--limit'],
+        )
+
+    def test_complete_with_unclosed_quote(self):
+        commands = {
+            'subcommands': {
+                'dynamodb': {
+                    'subcommands': {
+                        'scan': {
+                            'arguments': [
+                                'filter-expression',
+                                'table-name',
+                            ]
+                        }
+                    }
+                }
+            },
+            'arguments': [],
+        }
+        completer = Completer(
+            self.clidriver_creator.create_clidriver(commands)
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression "Artist = :a',
+            [],
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression "Artist = :a --',
+            [],
+        )
+        self.assert_completion(
+            completer,
+            "aws dynamodb scan --filter-expression 'Artist = :a",
+            [],
+        )
+        self.assert_completion(
+            completer,
+            'aws dynamodb scan --filter-expression "',
+            [],
+        )
+
+    def test_complete_empty_whitespace_and_trailing_backslash(self):
+        commands = {
+            'subcommands': {'foo': {}},
+            'arguments': ['bar'],
+        }
+        completer = Completer(
+            self.clidriver_creator.create_clidriver(commands)
+        )
+        self.assert_completion(completer, '', [])
+        self.assert_completion(completer, '   ', [])
+        self.assert_completion(completer, 'aws foo --bar baz\\', [])
+
+    def test_complete_midline_point_after_quoted_whitespace(self):
+        commands = {
+            'subcommands': {
+                'dynamodb': {
+                    'subcommands': {
+                        'scan': {
+                            'arguments': [
+                                'filter-expression',
+                                'table-name',
+                                'limit',
+                            ]
+                        }
+                    }
+                }
+            },
+            'arguments': [],
+        }
+        completer = Completer(
+            self.clidriver_creator.create_clidriver(commands)
+        )
+        prefix = 'aws dynamodb scan --filter-expression "Artist = :a" --t'
+        cmdline = prefix + ' --limit 5'
+        self.assert_completion(
+            completer, cmdline, ['--table-name'], point=len(prefix)
+        )
+
 
 class TestCompleteCustomCommands(BaseCompleterTest):
     def setUp(self):

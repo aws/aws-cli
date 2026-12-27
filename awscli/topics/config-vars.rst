@@ -39,6 +39,23 @@ creating a section titled "profile profilename"::
     aws_secret_access_key=bar
     region=us-west-2
 
+Drop-in Configuration Files
+---------------------------
+
+You can split configuration across multiple files by placing them in a
+``config.d`` directory next to the config file (by default,
+``~/.aws/config.d``, or ``<AWS_CONFIG_FILE>.d`` when ``AWS_CONFIG_FILE`` is
+set). Every regular, non-hidden file in that directory is loaded as an
+additional INI configuration file, regardless of its extension. Files are
+loaded in ascending lexicographic order by file name, so naming them with a
+numeric prefix such as ``10-work`` and ``20-personal`` makes the order
+explicit. The main config file takes precedence over all files in
+``config.d``, and earlier files in ``config.d`` take precedence over later
+ones. Sections are not merged key by key: the first file that defines a
+section provides all of its values. Hidden files (names starting with ``.``)
+and subdirectories are ignored, and a missing ``config.d`` directory has no
+effect.
+
 Nested Values
 -------------
 

@@ -98,12 +98,67 @@ def load_config(config_filename):
     This will parse an INI config file and map top level profiles
     into a top level "profile" key.
 
+    In addition to ``config_filename``, regular non-hidden files in the
+    ``<config_filename>.d`` directory (for example ``~/.aws/config.d`` when
+    the default config file is used) are loaded as drop-in configuration
+    files. Drop-in file names are sorted in ascending lexicographic order;
+    the primary config file has precedence over all drop-in files, and
+    earlier drop-in files have precedence over later ones. Sections are
+    not deep merged: the first file defining a section provides all of its
+    values. Hidden files (names starting with ``.``) and non-files such as
+    subdirectories are ignored. A missing drop-in directory is ignored,
+    but malformed drop-in files raise ``ConfigParseError``.
+
     If you want to parse an INI file and map all section names to
     top level keys, use ``raw_config_parse`` instead.
 
     """
-    parsed = raw_config_parse(config_filename)
+    try:
+        parsed = raw_config_parse(config_filename)
+    except botocore.exceptions.ConfigNotFound:
+        # The primary config file may be omitted when all configuration
+        # lives in drop-in files, but still raise ConfigNotFound if there
+        # are no drop-in files so callers see the same behavior as before.
+        if config_filename is None:
+            raise
+        parsed = {}
+        if not _merge_config_d(parsed, config_filename):
+            raise
+        return build_profile_map(parsed)
+    if config_filename is not None:
+        _merge_config_d(parsed, config_filename)
     return build_profile_map(parsed)
+
+
+def _merge_config_d(parsed, config_filename):
+    """Merge drop-in files from ``<config_filename>.d`` into ``parsed``.
+
+    Returns True if at least one drop-in file was found.
+    """
+    config_d = _config_d_path(config_filename)
+    if not os.path.isdir(config_d):
+        return False
+    hidden_prefix = b'.' if isinstance(config_d, bytes) else '.'
+    filenames = []
+    for name in os.listdir(config_d):
+        if name.startswith(hidden_prefix):
+            continue
+        path = os.path.join(config_d, name)
+        if os.path.isfile(path):
+            filenames.append(path)
+    for filename in sorted(filenames):
+        drop_in = raw_config_parse(filename)
+        for section, values in drop_in.items():
+            if section not in parsed:
+                parsed[section] = values
+    return bool(filenames)
+
+
+def _config_d_path(config_filename):
+    path = os.path.expandvars(config_filename)
+    path = os.path.expanduser(path)
+    suffix = b'.d' if isinstance(path, bytes) else '.d'
+    return path + suffix
 
 
 def raw_config_parse(config_filename, parse_subsections=True):

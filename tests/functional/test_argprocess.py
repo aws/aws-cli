@@ -470,6 +470,42 @@ class TestUnpackJSONParams(BaseArgProcessTest):
         self.assertIn('[{', str(e.exception))
 
 
+class TestListOfStringsStartingWithBracket(BaseArgProcessTest):
+    def setUp(self):
+        super().setUp()
+        self.p = self.get_param_model('cloudwatch.DeleteAlarms.AlarmNames')
+
+    def test_value_that_is_not_a_json_list_is_a_string(self):
+        self.assertEqual(
+            unpack_cli_arg(self.p, ['[test] this is not JSON']),
+            ['[test] this is not JSON'],
+        )
+
+    def test_several_values_starting_with_bracket(self):
+        self.assertEqual(
+            unpack_cli_arg(self.p, ['[test] one', '[test] two']),
+            ['[test] one', '[test] two'],
+        )
+
+    def test_json_list_is_still_parsed(self):
+        self.assertEqual(
+            unpack_cli_arg(self.p, ['["[test] alarm", "other"]']),
+            ['[test] alarm', 'other'],
+        )
+
+    def test_invalid_json_list_still_raises(self):
+        with self.assertRaises(ParamError) as e:
+            unpack_cli_arg(self.p, ['["a", "b"'])
+        self.assertIn('Invalid JSON', str(e.exception))
+        with self.assertRaises(ParamError):
+            unpack_cli_arg(self.p, ['[a,b]'])
+
+    def test_list_of_structures_still_needs_valid_json(self):
+        p = self.get_param_model('ec2.RunInstances.BlockDeviceMappings')
+        with self.assertRaises(ParamError):
+            unpack_cli_arg(p, ['[{DeviceName:/dev/sdf'])
+
+
 class TestJSONValueHeaderParams(BaseArgProcessTest):
     def setUp(self):
         super().setUp()

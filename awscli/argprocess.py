@@ -183,6 +183,22 @@ def _unpack_json_cli_arg(argument_model, value, cli_name):
         )
 
 
+# The start of a JSON list: "[" followed by a JSON value or "]".
+_JSON_LIST_START = re.compile(r'\s*\[\s*[\[{"\-\d\]]')
+
+
+def _is_literal_string_list_value(argument_model, value):
+    # A single value for a list of strings that starts with "[" is read as
+    # JSON. A value that does not end with "]" and does not continue like a
+    # JSON list, such as an alarm name like "[prod] high CPU", cannot be a
+    # JSON list, so it is the string itself. Anything that looks like a JSON
+    # list still has to be valid JSON, so a mistyped JSON list keeps its
+    # error.
+    if argument_model.member.type_name != 'string':
+        return False
+    return not (value.rstrip().endswith(']') or _JSON_LIST_START.match(value))
+
+
 def _unpack_complex_cli_arg(argument_model, value, cli_name):
     type_name = argument_model.type_name
     if type_name == 'structure' or type_name == 'map':
@@ -196,7 +212,10 @@ def _unpack_complex_cli_arg(argument_model, value, cli_name):
         elif isinstance(value, list) and len(value) == 1:
             single_value = value[0].strip()
             if single_value and single_value[0] == '[':
-                return _unpack_json_cli_arg(argument_model, value[0], cli_name)
+                if not _is_literal_string_list_value(argument_model, value[0]):
+                    return _unpack_json_cli_arg(
+                        argument_model, value[0], cli_name
+                    )
         try:
             # There's a couple of cases remaining here.
             # 1. It's possible that this is just a list of strings, i.e

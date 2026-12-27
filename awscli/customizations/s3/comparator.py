@@ -29,13 +29,8 @@ class Comparator:
         file_not_at_src_sync_strategy,
         should_keep_dest=None,
     ):
-        """
-        :param should_keep_dest: A callable that takes the compare key of a
-            destination file that has no source file with the same compare
-            key. It returns True if the source still accounts for that file,
-            e.g. because the source file was skipped, and the file must not be
-            handled as not being at the source.
-        """
+        # should_keep_dest(compare_key) is True for destination files the
+        # source still accounts for, e.g. a skipped file; they aren't deleted.
         self._sync_strategy = file_at_src_and_dest_sync_strategy
         self._not_at_dest_sync_strategy = file_not_at_dest_sync_strategy
         self._not_at_src_sync_strategy = file_not_at_src_sync_strategy

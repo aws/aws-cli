@@ -1683,10 +1683,8 @@ class CommandArchitecture:
         return rc
 
     def _get_should_keep_dest(self, file_generator, not_at_dest_strategy):
-        # Destination files without a matching source file are deleted with
-        # --delete. Keep the ones that the source still accounts for: source
-        # files that were skipped with a warning, and local files that are
-        # the destination of a source file whose name differs only by case.
+        # With --delete, keep destination files whose source was skipped with
+        # a warning, or local files that differ only by case from a source key.
         checks = [file_generator.is_skipped]
         if isinstance(not_at_dest_strategy, CaseConflictSync):
             checks.append(not_at_dest_strategy.should_keep_dest)

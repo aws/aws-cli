@@ -31,8 +31,6 @@ class CaseConflictSync(BaseSync):
         if submitted is None:
             submitted = set()
         self._submitted = submitted
-        # Lowercased compare keys of source files whose destination already
-        # existed as a local file whose name differs only by case.
         self._existing_dest_keys = set()
 
     @property
@@ -40,12 +38,8 @@ class CaseConflictSync(BaseSync):
         return self._submitted
 
     def should_keep_dest(self, compare_key):
-        """Whether a local file is the destination of a source file.
-
-        On a case-insensitive filesystem, the source file ``A.txt`` is
-        downloaded to (or skipped because of) the local file ``a.txt``. The
-        local file must not be deleted as not being at the source.
-        """
+        """Whether the local file is the destination of a source key that
+        differs only by case, so it must not be deleted."""
         return compare_key.lower() in self._existing_dest_keys
 
     def determine_should_sync(self, src_file, dest_file):

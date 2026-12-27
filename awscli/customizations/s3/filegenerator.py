@@ -183,16 +183,11 @@ class FileGenerator:
             yield FileStat(**file_stat_kwargs)
 
     def is_skipped(self, compare_key):
-        """Whether a local path for the compare key was skipped with a warning.
-
-        This is also true for compare keys beneath a skipped path, because
-        the contents of e.g. an unreadable directory are unknown. A path is
-        only known to be skipped once the generator has advanced past it.
-        """
+        """Whether the compare key is at or beneath a local path that was
+        skipped with a warning, e.g. an unreadable file or directory."""
         if not self._skipped_keys:
             return False
-        # An empty compare key means that the root of the operation was
-        # skipped.
+        # An empty key means the root of the operation was skipped.
         if '' in self._skipped_keys or compare_key in self._skipped_keys:
             return True
         end = compare_key.find('/')

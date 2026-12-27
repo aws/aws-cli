@@ -253,6 +253,8 @@ def check_should_enable_pagination(
     **kwargs,
 ):
     normalized_paging_args = ['start_token', 'max_items']
+    user_disabled_pagination = not parsed_globals.paginate
+    manual_paging_args = []
     for token in input_tokens:
         py_name = token.replace('-', '_')
         if (
@@ -266,9 +268,18 @@ def check_should_enable_pagination(
                 "Automatically setting --no-paginate."
             )
             parsed_globals.paginate = False
+            manual_paging_args.append(f'--{token}')
 
     if not parsed_globals.paginate:
-        ensure_paging_params_not_set(parsed_args, shadowed_args)
+        ensure_paging_params_not_set(
+            parsed_args,
+            shadowed_args,
+            # Name the arguments that turned pagination off, unless the
+            # user turned it off with --no-paginate.
+            disabled_by=(
+                None if user_disabled_pagination else manual_paging_args
+            ),
+        )
         # Because pagination is now disabled, there's a chance that
         # we were shadowing arguments.  For example, we inject a
         # --max-items argument in unify_paging_params().  If the
@@ -281,7 +292,7 @@ def check_should_enable_pagination(
             argument_table[key] = value
 
 
-def ensure_paging_params_not_set(parsed_args, shadowed_args):
+def ensure_paging_params_not_set(parsed_args, shadowed_args, disabled_by=None):
     paging_params = ['starting_token', 'page_size', 'max_items']
     shadowed_params = [p.replace('-', '_') for p in shadowed_args.keys()]
     params_used = [
@@ -294,6 +305,15 @@ def ensure_paging_params_not_set(parsed_args, shadowed_args):
         converted_params = ', '.join(
             ["--" + p.replace('_', '-') for p in params_used]
         )
+        if disabled_by:
+            # Pagination was turned off because the user passed one of the
+            # operation's own paging arguments, not --no-paginate.
+            disabling_params = ', '.join(disabled_by)
+            raise ParamValidationError(
+                f"Cannot specify {converted_params} along with "
+                f"{disabling_params}: setting {disabling_params} turns "
+                "off automatic pagination, as --no-paginate does."
+            )
         raise ParamValidationError(
             "Cannot specify --no-paginate along with pagination "
             "arguments: %s" % converted_params

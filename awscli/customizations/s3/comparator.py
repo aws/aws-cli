@@ -27,10 +27,19 @@ class Comparator:
         file_at_src_and_dest_sync_strategy,
         file_not_at_dest_sync_strategy,
         file_not_at_src_sync_strategy,
+        should_keep_dest=None,
     ):
+        """
+        :param should_keep_dest: A callable that takes the compare key of a
+            destination file that has no source file with the same compare
+            key. It returns True if the source still accounts for that file,
+            e.g. because the source file was skipped, and the file must not be
+            handled as not being at the source.
+        """
         self._sync_strategy = file_at_src_and_dest_sync_strategy
         self._not_at_dest_sync_strategy = file_not_at_dest_sync_strategy
         self._not_at_src_sync_strategy = file_not_at_src_sync_strategy
+        self._should_keep_dest = should_keep_dest
 
     def call(self, src_files, dest_files):
         """
@@ -116,11 +125,7 @@ class Comparator:
                 elif compare_keys == 'greater_than':
                     src_take = False
                     dest_take = True
-                    should_sync = (
-                        self._not_at_src_sync_strategy.determine_should_sync(
-                            None, dest_file
-                        )
-                    )
+                    should_sync = self._should_sync_not_at_src(dest_file)
                     if should_sync:
                         yield dest_file
 
@@ -136,15 +141,24 @@ class Comparator:
 
             elif src_done and (not dest_done):
                 dest_take = True
-                should_sync = (
-                    self._not_at_src_sync_strategy.determine_should_sync(
-                        None, dest_file
-                    )
-                )
+                should_sync = self._should_sync_not_at_src(dest_file)
                 if should_sync:
                     yield dest_file
             else:
                 break
+
+    def _should_sync_not_at_src(self, dest_file):
+        if self._should_keep_dest is not None and self._should_keep_dest(
+            dest_file.compare_key
+        ):
+            LOG.debug(
+                "not syncing: %s, file is accounted for at source",
+                dest_file.src,
+            )
+            return False
+        return self._not_at_src_sync_strategy.determine_should_sync(
+            None, dest_file
+        )
 
     def compare_comp_key(self, src_file, dest_file):
         """

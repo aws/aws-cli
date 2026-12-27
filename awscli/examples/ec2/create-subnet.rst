@@ -5,7 +5,7 @@ The following ``create-subnet`` example creates a subnet in the specified VPC wi
     aws ec2 create-subnet \
         --vpc-id vpc-081ec835f3EXAMPLE \
         --cidr-block 10.0.0.0/24 \
-        --tag-specifications ResourceType=subnet,Tags=[{Key=Name,Value=my-ipv4-only-subnet}]
+        --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=my-ipv4-only-subnet}]'
 
 Output::
 
@@ -41,7 +41,7 @@ The following ``create-subnet`` example creates a subnet in the specified VPC wi
         --vpc-id vpc-081ec835f3EXAMPLE \
         --cidr-block 10.0.0.0/24 \
         --ipv6-cidr-block 2600:1f16:cfe:3660::/64 \
-        --tag-specifications ResourceType=subnet,Tags=[{Key=Name,Value=my-ipv4-ipv6-subnet}]
+        --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=my-ipv4-ipv6-subnet}]'
 
 Output::
 
@@ -85,7 +85,7 @@ The following ``create-subnet`` example creates a subnet in the specified VPC wi
         --vpc-id vpc-081ec835f3EXAMPLE \
         --ipv6-native \
         --ipv6-cidr-block 2600:1f16:115:200::/64 \
-        --tag-specifications ResourceType=subnet,Tags=[{Key=Name,Value=my-ipv6-only-subnet}]
+        --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=my-ipv6-only-subnet}]'
 
 Output::
 

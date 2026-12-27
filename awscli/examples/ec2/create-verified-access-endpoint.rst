@@ -11,7 +11,7 @@ The following ``create-verified-access-endpoint`` example creates a Verified Acc
         --endpoint-domain-prefix my-ava-app \
         --security-group-ids sg-004915970c4c8f13a \
         --network-interface-options NetworkInterfaceId=eni-0aec70418c8d87a0f,Protocol=https,Port=443 \
-        --tag-specifications ResourceType=verified-access-endpoint,Tags=[{Key=Name,Value=my-va-endpoint}]
+        --tag-specifications 'ResourceType=verified-access-endpoint,Tags=[{Key=Name,Value=my-va-endpoint}]'
 
 Output::
 

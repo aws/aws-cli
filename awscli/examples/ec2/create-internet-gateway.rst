@@ -3,7 +3,7 @@
 The following ``create-internet-gateway`` example creates an internet gateway with the tag ``Name=my-igw``. ::
 
     aws ec2 create-internet-gateway \
-        --tag-specifications ResourceType=internet-gateway,Tags=[{Key=Name,Value=my-igw}]
+        --tag-specifications 'ResourceType=internet-gateway,Tags=[{Key=Name,Value=my-igw}]'
 
 Output::
 

@@ -719,14 +719,14 @@ class SectionConfigProvider(BaseProvider):
 
     def provide(self):
         section_config = self._scoped_config_provider.provide()
-        if section_config and not isinstance(section_config, dict):
+        if section_config is not None and not isinstance(section_config, dict):
             logger.debug(
                 "The %s config key is not a dictionary type, "
                 "ignoring its value of: %s",
                 self._section_name,
                 section_config,
             )
-            return None
+            section_config = None
         for section_config_var, provider in self._override_providers.items():
             provider_val = provider.provide()
             if provider_val is not None:

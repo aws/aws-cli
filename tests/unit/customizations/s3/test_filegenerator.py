@@ -264,6 +264,99 @@ class TestThrowsWarning(unittest.TestCase):
                           "socket." % file_path))
 
 
+class TestIsSkipped(unittest.TestCase):
+    def setUp(self):
+        self.files = FileCreator()
+        self.root = self.files.rootdir + os.sep
+        self.file_gen = FileGenerator(None, '')
+
+    def tearDown(self):
+        self.files.remove_all()
+
+    def generate(self, unreadable=()):
+        files = {
+            'src': {'path': self.root, 'type': 'local'},
+            'dest': {'path': 'bucket/', 'type': 's3'},
+            'dir_op': True,
+            'use_src_name': True,
+        }
+        unreadable = {
+            os.path.join(self.root, path).rstrip(os.sep) for path in unreadable
+        }
+        with mock.patch(
+            'awscli.customizations.s3.filegenerator.is_readable',
+            side_effect=lambda path: path.rstrip(os.sep) not in unreadable,
+        ):
+            return [f.compare_key for f in self.file_gen.call(files)]
+
+    def test_nothing_skipped(self):
+        self.files.create_file('a.txt', 'a')
+        self.assertEqual(self.generate(), ['a.txt'])
+        self.assertFalse(self.file_gen.is_skipped('a.txt'))
+        self.assertFalse(self.file_gen.is_skipped('b.txt'))
+
+    def test_unreadable_file(self):
+        self.files.create_file('a.txt', 'a')
+        self.files.create_file('locked.txt', 'l')
+        self.assertEqual(self.generate(['locked.txt']), ['a.txt'])
+        self.assertTrue(self.file_gen.is_skipped('locked.txt'))
+        self.assertFalse(self.file_gen.is_skipped('a.txt'))
+        self.assertFalse(self.file_gen.is_skipped('locked.txt.bak'))
+
+    def test_keys_beneath_unreadable_directory(self):
+        self.files.create_file(os.path.join('dir', 'sub', 'a.txt'), 'a')
+        self.files.create_file(os.path.join('dir', 'b.txt'), 'b')
+        self.assertEqual(
+            self.generate([os.path.join('dir', 'sub')]), ['dir/b.txt']
+        )
+        for key in ('dir/sub', 'dir/sub/a.txt', 'dir/sub/x/y.txt'):
+            self.assertTrue(self.file_gen.is_skipped(key), key)
+        for key in ('dir', 'dir/b.txt', 'dir/sub.txt', 'dir/subdir/a.txt'):
+            self.assertFalse(self.file_gen.is_skipped(key), key)
+
+    def test_unreadable_root(self):
+        self.files.create_file('a.txt', 'a')
+        self.assertEqual(self.generate(['']), [])
+        self.assertTrue(self.file_gen.is_skipped('a.txt'))
+        self.assertTrue(self.file_gen.is_skipped('dir/a.txt'))
+
+    def test_file_that_fails_to_stat(self):
+        self.files.create_file('a.txt', 'a')
+        self.files.create_file('b.txt', 'b')
+        real_get_file_stat = get_file_stat
+
+        def fail_for_a(path):
+            if path.endswith('a.txt'):
+                raise OSError()
+            return real_get_file_stat(path)
+
+        with mock.patch(
+            'awscli.customizations.s3.filegenerator.get_file_stat',
+            side_effect=fail_for_a,
+        ):
+            self.assertEqual(self.generate(), ['b.txt'])
+        self.assertTrue(self.file_gen.is_skipped('a.txt'))
+        self.assertFalse(self.file_gen.is_skipped('b.txt'))
+
+    @skip_if_windows('Symlink tests only supported on mac/linux')
+    def test_broken_symlink(self):
+        os.symlink(
+            os.path.join(self.root, 'missing'),
+            os.path.join(self.root, 'link'),
+        )
+        self.assertEqual(self.generate(), [])
+        self.assertTrue(self.file_gen.is_skipped('link'))
+        self.assertTrue(self.file_gen.is_skipped('link/a.txt'))
+
+    @skip_if_windows('Symlink tests only supported on mac/linux')
+    def test_symlink_not_followed_is_not_skipped(self):
+        target = self.files.create_file('target.txt', 't')
+        os.symlink(target, os.path.join(self.root, 'link.txt'))
+        self.file_gen = FileGenerator(None, '', follow_symlinks=False)
+        self.assertEqual(self.generate(), ['target.txt'])
+        self.assertFalse(self.file_gen.is_skipped('link.txt'))
+
+
 @skip_if_windows('Symlink tests only supported on mac/linux')
 class TestSymlinksIgnoreFiles(unittest.TestCase):
     """

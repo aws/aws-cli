@@ -1241,7 +1241,14 @@ class CommandArchitecture(object):
                                                rev_generator],
                             'filters': [create_filter(self.parameters),
                                         create_filter(self.parameters)],
-                            'comparator': [Comparator(**sync_strategies)],
+                            'comparator': [Comparator(
+                                **sync_strategies,
+                                should_keep_dest=self._get_should_keep_dest(
+                                    file_generator,
+                                    sync_strategies[
+                                        'file_not_at_dest_sync_strategy'],
+                                ),
+                            )],
                             'file_info_builder': [file_info_builder],
                             's3_handler': [s3_transfer_handler]}
         elif self.cmd == 'cp' and self.parameters['is_stream']:
@@ -1305,6 +1312,15 @@ class CommandArchitecture(object):
         elif files[0].num_tasks_warned > 0:
             rc = 2
         return rc
+
+    def _get_should_keep_dest(self, file_generator, not_at_dest_strategy):
+        # With --delete, keep destination files whose source was skipped with
+        # a warning, or local files that differ only by case from a source key.
+        checks = [file_generator.is_skipped]
+        if isinstance(not_at_dest_strategy, CaseConflictSync):
+            checks.append(not_at_dest_strategy.should_keep_dest)
+        return lambda compare_key: any(
+            check(compare_key) for check in checks)
 
     def _get_file_generator_request_parameters_skeleton(self):
         return {

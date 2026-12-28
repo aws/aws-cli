@@ -80,8 +80,7 @@ def sso_profiles(*names):
     for name in names:
         profiles[f'on-{name}'] = {
             'sso_session': name,
-            'sso_account_id': '111111111111',
-            'sso_role_name': 'Admin',
+            **SSO_ROLE,
             'credential_daemon': name,
         }
     return profiles
@@ -987,8 +986,7 @@ def test_clears_an_older_profiles_start_url_credential(fake, caches, capsys):
         'old': {
             'sso_start_url': url,
             'sso_region': 'us-east-1',
-            'sso_account_id': '111111111111',
-            'sso_role_name': 'Admin',
+            **SSO_ROLE,
         }
     }
     assert sso_logout(fake.socket_path, profiles) == 0

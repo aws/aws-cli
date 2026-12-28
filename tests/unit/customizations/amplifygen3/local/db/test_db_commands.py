@@ -287,17 +287,17 @@ class TestToken(unittest.TestCase):
         with _GatewayServer(200, _ADMIN) as gw:
             uri, uri_err, _ = self._run(gw.port)
             raw, json_err, _ = self._run(gw.port, output="json", query=None)
-            piped, piped_err, _ = self._run(
-                gw.port, output=None, query=None, json_mode=True
-            )
+            piped, piped_err, _ = self._run(gw.port, output=None, query=None)
             psql, psql_err, _ = self._run(
                 gw.port, output=None, query=None, json_mode=False
             )
         self.assertEqual(uri, _ADMIN_URI + "\n")
         record = {**_ADMIN, "host": "localhost", "uri": _ADMIN_URI}
         self.assertEqual(json.loads(raw), {"ok": True, "data": record})
-        # A pipe gets what --output json prints.
-        self.assertEqual(piped, raw)
+        # A pipe gets what a terminal does: the psql command, not the record
+        # (whose password the psql view keeps out of the text). --output json
+        # is how a script asks for the record.
+        self.assertEqual(piped, psql)
         # psql: the password travels shell-quoted in PGPASSWORD, never on the argv.
         self.assertIn(
             f"PGPASSWORD={shlex.quote(_ADMIN['password'])} psql -h localhost "
@@ -501,7 +501,9 @@ class TestConnect(unittest.TestCase):
         self.assertEqual((err["kind"], code), ("interactive_only", 252))
         resolution = err.get("resolution", "")
         self.assertIn("'aws amplifygen3 local db query", resolution)
-        self.assertIn("'aws amplifygen3 local db token'", resolution)
+        self.assertIn(
+            "'aws amplifygen3 local db token --output json'", resolution
+        )
 
     def test_help_names_db_query_to_run_sql(self):
         with patch.object(_runtime, "load_config", return_value={}):
@@ -533,11 +535,25 @@ class TestConnect(unittest.TestCase):
         )
         shell.assert_not_called()
 
+    def test_without_a_terminal_it_is_interactive_only(self):
+        # A pipe or a redirect has no shell to attach, with or without
+        # --output: the shell is not started and the error says why.
+        out = Output(json_mode=False)
+        with patch.object(_db, "psql_interactive") as shell:
+            _, err, code = _capture(
+                lambda: connect_mod.cmd_db_connect(Args(), out), out
+            )
+        self.assertEqual(code, 252)
+        shell.assert_not_called()
+        self.assertIn("needs a terminal", err["raw"])
+        self.assertIn("local db token --output json", err["raw"])
+
     def test_returns_psql_exit_code(self):
         out = Output(json_mode=False)
         with (
             patch.object(_leaf, "resolve_running_db", return_value=_CONN),
             patch.object(_db, "psql_interactive", return_value=7),
+            patch("sys.stdout", _Terminal()),
         ):
             self.assertEqual(connect_mod.cmd_db_connect(Args(), out), 7)
 
@@ -547,6 +563,7 @@ class TestConnect(unittest.TestCase):
         with (
             patch.object(_leaf, "resolve_running_db", return_value=_CONN),
             patch.object(_db, "psql_interactive", return_value=0) as shell,
+            patch("sys.stdout", _Terminal()),
         ):
             connect_mod.cmd_db_connect(Args(), out)
         self.assertEqual(shell.call_args, ((_CONN,), {}))
@@ -927,9 +944,13 @@ class TestQueryGlobalOutput(unittest.TestCase):
     _CSV = "a,b\n1,2\n3,4\n"
     _ROWS = [{"a": "1", "b": "2"}, {"a": "3", "b": "4"}]
 
-    def _run(self, output=None, query=None, **args):
-        """Run the command on a terminal; return (rc, stdout, stderr)."""
-        stdout, stderr = _Terminal(), io.StringIO()
+    def _run(self, output=None, query=None, terminal=True, **args):
+        """Run the command; return (rc, stdout, stderr). stdout is a terminal
+        unless ``terminal`` is False, which is a pipe or a redirect."""
+        stdout, stderr = (
+            (_Terminal() if terminal else io.StringIO()),
+            io.StringIO(),
+        )
         session = MagicMock()
         session.get_config_variable.return_value = None
         parsed_globals = argparse.Namespace(
@@ -949,6 +970,35 @@ class TestQueryGlobalOutput(unittest.TestCase):
                 parsed_args, parsed_globals
             )
         return rc, stdout.getvalue(), stderr.getvalue()
+
+    def test_a_pipe_gets_the_table_the_terminal_gets(self):
+        # The cloud ``db query`` prints the table whatever stdout is. A piped
+        # ``local db query`` used to print JSON, so the two differed.
+        _, on_terminal, _ = self._run()
+        rc, piped, stderr = self._run(terminal=False)
+        self.assertEqual(rc, 0)
+        self.assertEqual(piped, on_terminal)
+        self.assertEqual(stderr, "")
+        with self.assertRaises(ValueError):
+            json.loads(piped)
+        self.assertIn("(2 rows)", piped)
+
+    def test_a_pipe_with_output_json_gets_the_rows_as_json(self):
+        rc, stdout, _ = self._run(output="json", terminal=False)
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(stdout), self._ROWS)
+
+    def test_a_pipe_with_query_gets_the_filtered_rows(self):
+        rc, stdout, _ = self._run(
+            query=jmespath.compile("[].a"), terminal=False
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(stdout), ["1", "3"])
+
+    def test_a_pipe_with_output_text_prints_tab_separated_rows(self):
+        rc, stdout, _ = self._run(output="text", terminal=False)
+        self.assertEqual(rc, 0)
+        self.assertEqual(stdout, "1\t2\n3\t4\n")
 
     def test_output_json_prints_the_rows_as_json_on_a_terminal(self):
         rc, stdout, stderr = self._run(output="json")
@@ -1014,6 +1064,136 @@ class TestQueryGlobalOutput(unittest.TestCase):
         self.assertEqual(rc, 252)
         self.assertEqual(stdout, "")
         self.assertEqual(json.loads(stderr)["error"]["kind"], "no_sql")
+
+
+class TestAPipeGetsWhatATerminalGets(unittest.TestCase):
+    """No ``local db`` command prints JSON because stdout is a pipe.
+
+    As the cloud ``db`` commands do, they print for a person unless
+    ``--output`` or ``--query`` asks for a document, so the same command
+    piped or not gives the same text.
+    """
+
+    _COMMANDS = (
+        query_mod.LocalDbQueryCommand,
+        inspect_mod.LocalDbInspectCommand,
+        lint_mod.LocalDbLintCommand,
+        token_mod.LocalDbTokenCommand,
+        dump_mod.LocalDbDumpCommand,
+        connect_mod.LocalDbConnectCommand,
+        report_mod.LocalDbReportCommand,
+    )
+
+    @staticmethod
+    def _out(output=None, query=None, **options):
+        """An Output as ``LocalBaseCommand`` builds it for a leaf."""
+        session = MagicMock()
+        session.get_config_variable.return_value = None
+        parsed_globals = argparse.Namespace(
+            output=output, query=query, color="auto"
+        )
+        return Output(
+            parsed_globals=parsed_globals, session=session, **options
+        )
+
+    def test_a_pipe_alone_does_not_ask_for_json(self):
+        for command in self._COMMANDS:
+            with self.subTest(command.__name__):
+                with patch("sys.stdout", io.StringIO()):
+                    out = self._out(**command.OUTPUT_OPTIONS)
+                self.assertFalse(out.json_mode)
+
+    def test_output_and_query_ask_for_json_on_a_pipe(self):
+        with patch("sys.stdout", io.StringIO()):
+            self.assertTrue(self._out(output="json").json_mode)
+            self.assertTrue(self._out(query=jmespath.compile("[]")).json_mode)
+
+    def test_inspect_prints_the_table(self):
+        out = self._out()
+        with (
+            patch.object(_leaf, "resolve_running_db", return_value=_CONN),
+            patch.object(
+                _db, "run_sql_csv", return_value="pid,state\n42,active\n"
+            ),
+        ):
+            stdout, err, code = _capture(
+                lambda: inspect_mod.cmd_db_inspect(Args(name="locks"), out),
+                out,
+            )
+        self.assertEqual((err, code), (None, 0))
+        self.assertIn("pid", stdout)
+        self.assertIn("(1 row)", stdout)
+        with self.assertRaises(ValueError):
+            json.loads(stdout)
+
+    def test_lint_prints_the_table(self):
+        out = self._out()
+        csv = {
+            "pg_extension": "present\n1\n",
+            "plpgsql_check_function_tb": (
+                "schema,object,line,level,message\npublic,f,1,warning,bad\n"
+            ),
+        }
+
+        def fake_run(conn, sql):
+            return next((c for needle, c in csv.items() if needle in sql), "")
+
+        with (
+            patch.object(_leaf, "resolve_running_db", return_value=_CONN),
+            patch.object(_db, "run_sql_csv", side_effect=fake_run),
+        ):
+            stdout, err, code = _capture(
+                lambda: lint_mod.cmd_db_lint(
+                    Args(schema=None, level="warning", fail_on=None), out
+                ),
+                out,
+            )
+        self.assertEqual((err, code), (None, 0))
+        self.assertIn("bad", stdout)
+        with self.assertRaises(ValueError):
+            json.loads(stdout)
+
+    def test_dump_writes_the_dump_itself_not_a_json_envelope(self):
+        # `local db dump > dump.sql` is a redirect: the file must be the SQL.
+        args = Args(
+            output_file=None, data_only=False, schema=None, exclude=None
+        )
+        for output, expected in (
+            (None, "-- DUMP\n"),
+            ("json", None),
+        ):
+            with self.subTest(output=output):
+                out = self._out(output=output)
+                with (
+                    patch.object(
+                        _leaf, "resolve_running_db", return_value=_CONN
+                    ),
+                    patch.object(_db, "run_pg_dump", return_value="-- DUMP\n"),
+                ):
+                    stdout, _, _ = _capture(
+                        lambda: dump_mod.cmd_db_dump(args, out), out
+                    )
+                if expected is not None:
+                    self.assertEqual(stdout, expected)
+                else:
+                    self.assertEqual(
+                        json.loads(stdout),
+                        {"ok": True, "data": {"dump": "-- DUMP\n"}},
+                    )
+
+    def test_the_help_does_not_say_a_pipe_gets_json(self):
+        for command in self._COMMANDS:
+            with self.subTest(command.__name__):
+                text = " ".join(command.DESCRIPTION.split())
+                self.assertNotIn("piped", text)
+
+    def test_the_query_help_says_what_the_cloud_help_says(self):
+        text = " ".join(query_mod.LocalDbQueryCommand.DESCRIPTION.split())
+        self.assertIn(
+            "Prints a table; with --output or --query, prints the rows in the "
+            "--output format (JSON by default), filtered by --query.",
+            text,
+        )
 
 
 class TestLint(unittest.TestCase):

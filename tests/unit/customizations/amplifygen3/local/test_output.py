@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import argparse
 import contextlib
 import io
 import json
@@ -39,6 +40,10 @@ def _session():
     session = unittest.mock.MagicMock()
     session.get_config_variable.return_value = None
     return session
+
+
+# A script asks for JSON with --output json; stdout being a pipe does not.
+_JSON_GLOBALS = argparse.Namespace(output='json', query=None, color='auto')
 
 
 class InitArgs:
@@ -679,8 +684,10 @@ class TestInitSingleJsonDocument(_TmpCwd):
         init_mod.cmd_init(args, Output(json_mode=True))
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
-            # stdout is not a TTY here, so _run_main's Output is JSON mode.
-            rc = init_mod.LocalInitCommand(_session())._run_main(args, None)
+            # --output json puts _run_main's Output in JSON mode.
+            rc = init_mod.LocalInitCommand(_session())._run_main(
+                args, _JSON_GLOBALS
+            )
         self.assertEqual(rc, 0)
         payload = json.loads(stdout.getvalue())
         self.assertTrue(payload['ok'])
@@ -742,7 +749,7 @@ class TestInitTypeDefaultMessaging(_TmpCwd):
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
             rc = init_mod.LocalInitCommand(_session())._run_main(
-                InitArgs(app='g', **kwargs), None
+                InitArgs(app='g', **kwargs), _JSON_GLOBALS
             )
         self.assertEqual(rc, 0)
         return json.loads(stdout.getvalue())

@@ -50,6 +50,10 @@ def _session():
     return session
 
 
+# A script asks for JSON with --output json; stdout being a pipe does not.
+_JSON = argparse.Namespace(output='json', query=None, color='auto')
+
+
 class _Probe(_base.LocalBaseCommand):
     """A local leaf whose body is ``steps(out)``."""
 
@@ -129,10 +133,18 @@ def test_output_error_carries_its_kinds_category_unless_told():
 
 
 def test_a_command_that_succeeds_records_success(recorder, capsys):
-    rc = _run(_Probe(lambda out: out.success('done')))
+    rc = _run(_Probe(lambda out: out.success('done')), parsed_globals=_JSON)
     assert rc == 0
     assert _recorded(recorder) == (0, Outcome('Success', None))
     assert json.loads(capsys.readouterr().out)['ok'] is True
+
+
+def test_a_command_on_a_pipe_prints_for_a_person(recorder, capsys):
+    rc = _run(_Probe(lambda out: out.success('done')))
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert captured.out == '\u2713 done\n'
+    assert captured.err == ''
 
 
 def test_an_error_keeps_its_output_and_exit_code_and_is_recorded_once(
@@ -143,7 +155,7 @@ def test_an_error_keeps_its_output_and_exit_code_and_is_recorded_once(
             'not_running', 'Local stack is not running.', resolution='Run it'
         )
 
-    rc = _run(_Probe(steps))
+    rc = _run(_Probe(steps), parsed_globals=_JSON)
     assert rc == 253
     assert _recorded(recorder) == (
         253,
@@ -213,10 +225,47 @@ def _destructive(steps_after):
     return _Probe(steps)
 
 
-def test_without_yes_where_it_cannot_ask_it_fails_252(recorder, capsys):
+def test_an_error_on_a_pipe_is_text_on_stderr(recorder, capsys):
+    def steps(out):
+        out.error(
+            'not_running', 'Local stack is not running.', resolution='Run it'
+        )
+
+    rc = _run(_Probe(steps))
+    assert rc == 253
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert captured.err == (
+        '\u2717 Local stack is not running.\n  Hint: Run it\n'
+    )
+
+
+def test_without_yes_on_a_pipe_fails_252_in_text_and_asks_nothing(
+    recorder, capsys
+):
     destroy = MagicMock()
     with patch('builtins.input') as prompt:
         rc = _run(_destructive(destroy))
+    assert rc == 252
+    prompt.assert_not_called()
+    destroy.assert_not_called()
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert captured.err.startswith(
+        '\u2717 Confirmation required: This will permanently delete ALL '
+        'local data.\n'
+    )
+    assert (
+        "Hint: Run 'aws amplifygen3 local destroy --yes' to confirm"
+        in captured.err
+    )
+    assert 'Remove the container' in captured.err
+
+
+def test_without_yes_where_it_cannot_ask_it_fails_252(recorder, capsys):
+    destroy = MagicMock()
+    with patch('builtins.input') as prompt:
+        rc = _run(_destructive(destroy), parsed_globals=_JSON)
     assert rc == 252
     prompt.assert_not_called()
     destroy.assert_not_called()

@@ -20,7 +20,7 @@ CONFIRM_CREATE_FLAG = f'--{CONFIRM_CREATE_ARG}'
 # The CLI pins a runtime only when a new function omits --runtime. Update this
 # value when the recommended default runtime changes. Function updates inherit
 # the deployed runtime unless the customer specifies --runtime.
-DEFAULT_RUNTIME = 'nodejs24.x'
+DEFAULT_RUNTIME = 'nodejs26.x'
 RUNTIME_HTTP_PORT = 3000
 LOCAL_PORT_ENV_VAR = 'LOCAL_PORT'
 RUNTIME_ARCHITECTURE = 'arm64'

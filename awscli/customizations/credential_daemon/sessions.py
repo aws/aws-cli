@@ -95,10 +95,12 @@ def has_session(row):
 
 
 def profiles_using_credential_daemon(session, sso=False):
-    """The sorted profiles with ``credential_daemon``; SSO ones if ``sso``."""
+    """The sorted profiles whose ``credential_daemon`` tools read; SSO ones
+    if ``sso``."""
+    view = ProfileView.of(session)
     return sorted(
         name
-        for name, profile in ProfileView.of(session).profiles.items()
-        if CREDENTIAL_DAEMON_KEY in profile
+        for name, profile in view.profiles.items()
+        if view.daemon_setting(name).name is not None
         and (not sso or is_sso_profile(profile))
     )

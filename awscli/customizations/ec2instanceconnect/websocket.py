@@ -267,7 +267,7 @@ class Websocket:
     def _on_connection(self, data: OnConnectionSetupData) -> None:
         request_id_header = [
             header
-            for header in data.handshake_response_headers
+            for header in (data.handshake_response_headers or ())
             if any("x-amzn-requestid" == key.lower() for key in header)
         ]
         if request_id_header:

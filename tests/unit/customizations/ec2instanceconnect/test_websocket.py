@@ -576,6 +576,26 @@ class TestWebsocket:
 
         assert mock_on_connection_event.set.called
 
+    def test_on_connection_with_none_headers(
+        self,
+        mock_on_connection_event,
+        web_socket,
+        websocket_url,
+        capture_crt_websocket,
+    ):
+        data = OnConnectionSetupData()
+        data.handshake_response_headers = None
+        data.exception = RuntimeError("AWS_IO_DNS_QUERY_FAILED")
+        data.handshake_response_status = None
+        data.handshake_response_body = None
+
+        web_socket.connect(websocket_url)
+        capture_crt_websocket.on_connection_setup_handler(data)
+
+        assert web_socket.exception is data.exception
+        assert web_socket._websocket is None
+        assert mock_on_connection_event.set.called
+
     def test_on_incoming_frame_payload_data_with_binary_frame(
         self,
         mock_websocketio,

@@ -60,6 +60,7 @@ from botocore.exceptions import (
     CredentialDaemonProtocolError,
     CredentialDaemonRequestRejectedError,
     CredentialDaemonTimeoutError,
+    CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
 )
@@ -1517,6 +1518,42 @@ class TestSocketPathCheck:
                 CredentialDaemonClient(checks=off)
             with pytest.raises(ValueError):
                 _Connection.open('/x', 1, checks=off)
+
+    @pytest.mark.parametrize(
+        'case', ['link-loop', 'ordinary-socket', 'socket-in-open-folder']
+    )
+    def test_no_geteuid_is_an_unsupported_platform_before_any_check(
+        self, private_dir, case
+    ):
+        path = private_dir / 'd.sock'
+        server = None
+        if case == 'link-loop':
+            path.symlink_to(path)
+        else:
+            if case == 'socket-in-open-folder':
+                path = private_dir / 'open' / 'd.sock'
+                path.parent.mkdir()
+            server = listen(path)
+            path.parent.chmod(
+                0o777 if case == 'socket-in-open-folder' else 0o700
+            )
+        with (
+            mock.patch.object(
+                botocore.credential_daemon.host, 'os', _WithoutGeteuid()
+            ),
+            mock.patch(f'{CD}.trust.os.lstat', wraps=os.lstat) as lstat,
+            pytest.raises(CredentialDaemonUnsupportedPlatformError) as e,
+        ):
+            _Connection.open(str(path), 1)
+        assert str(e.value) == (
+            'The credential daemon isn\'t available on this platform: your '
+            'effective user ID can\'t be read, so its socket can\'t be '
+            'checked. Nothing was sent to it.'
+        )
+        lstat.assert_not_called()
+        if server is not None:
+            with server:
+                assert_never_connected(server)
 
 
 @skip_if_windows

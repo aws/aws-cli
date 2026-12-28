@@ -347,6 +347,52 @@ def _check_backend_flags(parsed_args, backend):
         )
 
 
+#: The ARN a ``--firewall-web-acl`` value must have, as the hint shows it.
+_WEB_ACL_ARN_SHAPE = (
+    'arn:aws:wafv2:us-east-1:<account-id>:global/webacl/<name>/<id>'
+)
+_GLOBAL_WEB_ACL_PREFIX = 'global/webacl/'
+
+
+def _check_firewall_web_acl(firewall_web_acl):
+    """Reject a ``--firewall-web-acl`` that is not a global web ACL ARN.
+
+    The same check the service makes (its web ACL ARN parser and
+    global-scope rule): six colon-separated parts, ``arn``, an 
+    ``aws`` partition, ``wafv2``, a region, an account
+    and ``global/webacl/<name>/<id>``. Without it a malformed ARN failed
+    with botocore's or AWS WAF's text, which names the wire field
+    ``WebACLArn`` rather than the flag. ``None`` (not passed) and ``""``
+    (remove the web ACL) are not ARNs and pass.
+
+    Runs before any API call.
+    """
+    if not firewall_web_acl:
+        return
+    parts = firewall_web_acl.split(':', 5)
+    valid = (
+        len(parts) == 6
+        and parts[0] == 'arn'
+        and parts[1].startswith('aws')
+        and parts[2] == 'wafv2'
+        and bool(parts[3].strip())
+        and bool(parts[4].strip())
+        and parts[5].startswith(_GLOBAL_WEB_ACL_PREFIX)
+    )
+    if valid:
+        name_and_id = parts[5][len(_GLOBAL_WEB_ACL_PREFIX) :].split('/')
+        valid = len(name_and_id) == 2 and all(p.strip() for p in name_and_id)
+    if not valid:
+        raise ValidationError(
+            f"--firewall-web-acl: '{firewall_web_acl}' is not the ARN of a "
+            'global (CloudFront-scope) web ACL.',
+            hint=(
+                f'Pass an ARN like {_WEB_ACL_ARN_SHAPE}, or "" to remove '
+                "the app's web ACL."
+            ),
+        )
+
+
 def _environment_names(api, app_name):
     """The app's environment names, sorted, or None when unreadable."""
     try:
@@ -1836,6 +1882,7 @@ class EditCommand(AmplifyBaseCommand):
         # Before credentials, like the backend check: a build value the
         # service would refuse is a usage error of the flags alone.
         _check_build_values(_collect_update_fields(parsed_args))
+        _check_firewall_web_acl(getattr(parsed_args, 'firewall_web_acl', None))
 
         # Validate AWS credentials up front, short-circuiting before any
         # service call.

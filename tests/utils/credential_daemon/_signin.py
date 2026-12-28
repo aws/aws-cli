@@ -18,6 +18,8 @@ from tests.utils.credential_daemon._protocol import (
     KIND_SSO,
     LOGIN_HOME_REGION,
     LOGIN_METHOD,
+    LOGIN_PROMPT,
+    LOGIN_PROMPTS,
     NO_SESSION,
     PROVIDER_KINDS,
     RERUN_AFTER_APPROVAL,
@@ -56,10 +58,12 @@ from tests.utils.credential_daemon._protocol import (
     _same_login_source,
     _same_principal,
     _sso_flow,
+    after_account_creation,
     approval_data,
     identity_credential_name,
     identity_record,
     principal_of,
+    prompt_over_existing_error,
 )
 
 # The fake's sign-in pages live under a reserved domain that never resolves:
@@ -218,6 +222,9 @@ class SignInMixin:
     def _bootstrap_login_kind(self, params, provider, interaction):
         _require_region(provider)
         _refuse_login_region(provider['region'])
+        prompt = provider.get(LOGIN_PROMPT)
+        if prompt is not None and prompt not in LOGIN_PROMPTS:
+            raise InvalidParams(f'Unknown prompt {prompt!r}')
         if 'name_prefix' in params:
             return self._bootstrap_login_by_identity(
                 params, provider, interaction
@@ -422,12 +429,18 @@ class SignInMixin:
         name = _require_name(params, 'credential')
         region = provider['region']
         with self._lock:
+            if (
+                provider.get(LOGIN_PROMPT) is not None
+                and name in self._credentials
+            ):
+                raise prompt_over_existing_error(name)
             # Before the sign-in, as credsd's admit: anything of that name
             # but an aws login session in this region needs approval.
             approved = self._check_replace(name, KIND_LOGIN, params, region)
         self._sign_in(name, region, provider, interaction)
         principal, account_id = self._identity()
-        with self._lock:
+        with self._lock, after_account_creation(provider, account_id):
+            self._fail_after_sign_in()
             # The state can change while the customer is in the browser.
             self._commit_login(name, region, principal, params, approved)
             self._store_session(
@@ -458,7 +471,8 @@ class SignInMixin:
         self._sign_in(prefix, region, provider, interaction)
         principal, account_id = self._identity()
         name = identity_credential_name(prefix, principal)
-        with self._lock:
+        with self._lock, after_account_creation(provider, account_id):
+            self._fail_after_sign_in()
             approved = self._check_replace(name, KIND_LOGIN, params, region)
             self._commit_login(name, region, principal, params, approved)
             self._store_session(
@@ -636,6 +650,9 @@ class SignInMixin:
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'
+        if provider.get(LOGIN_PROMPT) is not None:
+            # Passed on to Sign-In as the OIDC prompt.
+            query += f'&prompt={provider[LOGIN_PROMPT]}'
         url = f'https://{region}.signin.{MOCK_DOMAIN}/v1/authorize?{query}'
         if provider.get('remote'):
             if provider.get('callback_port') is not None:
@@ -650,20 +667,32 @@ class SignInMixin:
                 safe='',
             )
             url = url.replace('client_id=mock', f'client_id={CROSS_DEVICE}')
-            self._read_authorization_code(
-                interaction, f'{url}&redirect_uri={redirect_uri}'
-            )
+            with after_account_creation(provider):
+                self._read_authorization_code(
+                    interaction, f'{url}&redirect_uri={redirect_uri}'
+                )
             return
         with _redirect_listener(_aws_login_callback_port(provider)) as port:
             redirect_uri = urllib.parse.quote(
                 f'http://127.0.0.1:{port}/oauth/callback', safe=''
             )
-            self._browser_step(
-                name,
-                interaction,
-                'authorize_url',
-                url=f'{url}&redirect_uri={redirect_uri}',
-            )
+            with after_account_creation(provider):
+                self._browser_step(
+                    name,
+                    interaction,
+                    'authorize_url',
+                    url=f'{url}&redirect_uri={redirect_uri}',
+                )
+
+    def _fail_after_sign_in(self):
+        """Raise the refusal fail_after_sign_in set, if any. Call it under
+        the lock."""
+        failure, self._after_sign_in_failure = (
+            self._after_sign_in_failure,
+            None,
+        )
+        if failure is not None:
+            raise DomainError(*failure)
 
     def _read_authorization_code(self, interaction, url):
         # One code, as the credential daemon takes. Like the credential

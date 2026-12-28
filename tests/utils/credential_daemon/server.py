@@ -492,6 +492,8 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
         self._sso_logout = (SSO_LOGOUT_ENDED, _SESSION_END)
         # Set by fail_auth_code_sign_in.
         self._auth_code_failure = None
+        # Set by fail_after_sign_in.
+        self._after_sign_in_failure = None
         self._sso_renewal_failure = None
         # Set by refuse_caller_identity.
         self._caller_refusal = None
@@ -598,6 +600,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
             self._removals.clear()
             self._sso_logout = (SSO_LOGOUT_ENDED, _SESSION_END)
             self._auth_code_failure = None
+            self._after_sign_in_failure = None
             self._sso_renewal_failure = None
             self._caller_refusal = None
             self._listing_failures.clear()

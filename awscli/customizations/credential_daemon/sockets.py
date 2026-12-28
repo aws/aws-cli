@@ -16,6 +16,7 @@ from botocore.credential_daemon.trust import (
     LINUX_OWN_SOCKET_PATH,
     OWN_SOCKET_DIR_NAME,
     OWN_SOCKET_FILE_NAME,
+    shown_socket,
 )
 
 # The per-user data folder on macOS, relative to HOME, where the signed
@@ -42,11 +43,12 @@ def own_socket_path(environ=None, platform=None):
 
 
 def _too_long(path, platform):
-    """``(size, limit)`` when ``path`` is too long to dial, else None."""
-    size = len(os.fsencode(path))
+    """``(size, limit, resolved)`` if ``path`` resolves too long to dial."""
+    resolved = os.path.realpath(path)
+    size = len(os.fsencode(resolved))
     limit = Host.current(platform=platform).sun_path_size()
     if size >= limit:
-        return size, limit
+        return size, limit, resolved
     return None
 
 
@@ -74,10 +76,10 @@ def socket_discovery_notes(environ=None, platform=None):
         return notes
     too_long = _too_long(path, host.platform)
     if too_long is not None:
-        size, limit = too_long
+        size, limit, resolved = too_long
         notes.append(
             f'The credential daemon socket path is {size} bytes, over the '
             f'limit of {limit - 1}, so it can\'t be dialed: '
-            f'{strip_control_characters(path)}'
+            f'{shown_socket(path, resolved)}'
         )
     return notes

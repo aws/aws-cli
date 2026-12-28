@@ -897,6 +897,32 @@ class TestSocketDiscoveryNotes:
             + '/.aws/credential-daemon.sock'
         )
 
+    @skip_if_windows
+    def test_a_long_home_link_to_a_short_socket_has_no_notes(
+        self, private_dir
+    ):
+        home = private_dir / ('h' * 100)
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        target = private_dir / 'd.sock'
+        (home / '.aws' / 'credential-daemon.sock').symlink_to(target)
+        with listen(target):
+            notes = socket_discovery_notes({'HOME': str(home)}, sys.platform)
+        assert notes == []
+
+    @skip_if_windows
+    def test_a_short_home_link_to_a_long_socket_names_both(self, private_dir):
+        home = private_dir / 'h'
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        link = home / '.aws' / 'credential-daemon.sock'
+        with listen_at_long_path(private_dir, 145) as (target, _):
+            link.symlink_to(target)
+            notes = socket_discovery_notes({'HOME': str(home)}, sys.platform)
+        limit = 103 if sys.platform == 'darwin' else 107
+        assert notes == [
+            'The credential daemon socket path is 145 bytes, over the limit '
+            f"of {limit}, so it can't be dialed: {link} ({target})"
+        ]
+
     def test_an_absolute_override_has_no_notes(self):
         environ = {'AWS_CREDENTIAL_DAEMON_SOCKET': '/s.sock'}
         assert socket_discovery_notes(environ, 'linux') == []

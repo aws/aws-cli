@@ -41,10 +41,73 @@ is missing -- the failure mode for a malformed wire payload is to
 render the value as plaintext, which is loud rather than silent.
 """
 
+import random
+import time
+
 from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyResourceConflictError,
+)
 from awscli.customizations.amplifygen3.var.integration_vars import (
     compute_integration_variables,
 )
+
+# The service keeps an environment's variables in one record, so two writes
+# at once race for it. It retries that itself and, when it gives up, answers
+# ``ConflictException`` "Environment variables for <env> were modified
+# concurrently. Retry the request." All conflicts share that wire code, so
+# the message is the only thing that tells this one from the others.
+_CONCURRENT_WRITE_MESSAGE = 'were modified concurrently'
+
+# Seconds to wait before each further attempt at a write that lost that
+# race: four attempts in all, about two seconds at most. Each wait is
+# jittered so writers that collided do not collide again in step.
+_CONCURRENT_WRITE_RETRY_DELAYS = (0.25, 0.5, 1.0)
+
+
+def _is_concurrent_write(error):
+    """Whether ``error`` says the write lost the race for the environment's
+    variables, which a retry can win. Other conflicts are not retried."""
+    return isinstance(
+        error, AmplifyResourceConflictError
+    ) and _CONCURRENT_WRITE_MESSAGE in str(error)
+
+
+def _retry_concurrent_write(write):
+    """Run ``write()``, retrying it when it loses the race for the
+    environment's variables, and return what it returns.
+
+    Every write to an environment's variables (set, unset, upload) takes the
+    same record under the same lock, so they lose the same race and share
+    this. The loser changed nothing, so repeating the write is safe: after a
+    short jittered wait, up to three more times
+    (:data:`_CONCURRENT_WRITE_RETRY_DELAYS`). Any other error is raised at
+    once.
+    """
+    for delay in (*_CONCURRENT_WRITE_RETRY_DELAYS, None):
+        try:
+            return write()
+        except AmplifyResourceConflictError as e:
+            if not _is_concurrent_write(e):
+                raise
+            if delay is None:
+                # Out of attempts. Losing the race says nothing wrong with
+                # the request, so running it again can win it: mark it
+                # retryable for a caller that reads that (an agent), and say
+                # the CLI has already tried, which the service's own "Retry
+                # the request." does not.
+                raise e.with_message(
+                    str(e),
+                    hint=(
+                        'The CLI already retried this write '
+                        f'{len(_CONCURRENT_WRITE_RETRY_DELAYS)} times. '
+                        'Run the command again, or run the commands that '
+                        "change this environment's variables one after "
+                        'another.'
+                    ),
+                    retryable=True,
+                )
+            time.sleep(delay / 2 + random.uniform(0, delay / 2))
 
 
 def _is_sensitive(variable):
@@ -254,10 +317,16 @@ compute_integration_variables` aggregator. Leaf commands that do not
         ``sensitive=True`` on an existing PLAINTEXT entry promotes
         it to SENSITIVE.
 
-        Concurrency: a concurrent writer's ``ResourceConflictException``
-        is translated by the API client to an :class:`AmplifyError`
-        recommending retry; the merge/upsert wire still leaves the
-        env in a coherent state (either pre-write or post-write).
+        Concurrency: a write that loses the race for the environment's
+        variables to another writer's is answered with a conflict that
+        says the variables "were modified concurrently". The write is a
+        merge/upsert of one key, so repeating it is safe and this method
+        does, up to three more times (:func:`_retry_concurrent_write`),
+        then raises that conflict, marked retryable and with a hint that
+        the CLI already retried. Any other error is raised at once.
+        Writers of the *same* key can both succeed, the later replacing
+        the earlier; the service does not report that, so nothing here
+        can retry it.
         """
         new_type = 'SENSITIVE' if sensitive else 'PLAINTEXT'
         new_entry = {
@@ -268,10 +337,12 @@ compute_integration_variables` aggregator. Leaf commands that do not
             'Scope': scope,
         }
         payload = [_to_envvar_input(new_entry)]
-        self._api.put_environment_variables(
-            self._app_name,
-            environment,
-            payload,
+        _retry_concurrent_write(
+            lambda: self._api.put_environment_variables(
+                self._app_name,
+                environment,
+                payload,
+            )
         )
 
     def unset_variable(self, environment, key):
@@ -284,12 +355,16 @@ compute_integration_variables` aggregator. Leaf commands that do not
         command) renders it through the standard error envelope
         without re-wrapping. The wire DELETE is ``@idempotent`` and
         is side-effect-free on the failure path, so an env is never
-        left partially modified by a failed unset.
+        left partially modified by a failed unset, and one that lost the
+        race for the environment's variables is retried
+        (:func:`_retry_concurrent_write`).
         """
-        self._api.delete_environment_variables(
-            self._app_name,
-            environment,
-            [key],
+        _retry_concurrent_write(
+            lambda: self._api.delete_environment_variables(
+                self._app_name,
+                environment,
+                [key],
+            )
         )
 
     def bulk_upload_variables(self, environment, variables):
@@ -306,10 +381,12 @@ compute_integration_variables` aggregator. Leaf commands that do not
         to obtain full-collection replacement on top of this PUT.
         """
         payload = [_to_envvar_input(v) for v in variables]
-        self._api.put_environment_variables(
-            self._app_name,
-            environment,
-            payload,
+        _retry_concurrent_write(
+            lambda: self._api.put_environment_variables(
+                self._app_name,
+                environment,
+                payload,
+            )
         )
 
     def delete_missing_variables(self, environment, keep_keys):

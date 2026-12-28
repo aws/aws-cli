@@ -78,7 +78,7 @@ class TestTransferManager(StubbedClientTest):
         )
         try:
             with manager:
-                for i in range(num_transfers):
+                for _i in range(num_transfers):
                     futures.append(manager.delete('mybucket', 'mykey'))
                 raise ArbitraryException(ref_exception_msg)
         except ArbitraryException:
@@ -116,7 +116,7 @@ class TestTransferManager(StubbedClientTest):
         )
         try:
             with manager:
-                for i in range(num_transfers):
+                for _i in range(num_transfers):
                     futures.append(manager.delete('mybucket', 'mykey'))
                 raise KeyboardInterrupt()
         except KeyboardInterrupt:

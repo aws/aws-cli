@@ -30,7 +30,7 @@ def parse_last_evaluated_key_binary(parsed, **kwargs):
     last_evaluated_key = parsed.get('LastEvaluatedKey', None)
     if last_evaluated_key is None:
         return
-    for key, val in last_evaluated_key.items():
+    for _key, val in last_evaluated_key.items():
         if 'B' in val:
             val['B'] = base64.b64decode(val['B'])
 

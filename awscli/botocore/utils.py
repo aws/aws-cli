@@ -457,7 +457,7 @@ class IMDSFetcher:
         request = botocore.awsrequest.AWSRequest(
             method='PUT', url=url, headers=headers
         )
-        for i in range(self._num_attempts):
+        for _i in range(self._num_attempts):
             try:
                 response = self._session.send(request.prepare())
                 if response.status_code == 200:
@@ -510,7 +510,7 @@ class IMDSFetcher:
             headers['x-aws-ec2-metadata-token'] = token
         self._add_user_agent(headers)
         last_failure = None
-        for i in range(self._num_attempts):
+        for _i in range(self._num_attempts):
             try:
                 request = botocore.awsrequest.AWSRequest(
                     method='GET', url=url, headers=headers

@@ -452,7 +452,7 @@ class DeployCommand(BasicCommand):
         if not isinstance(template_dict.get("Parameters", None), dict):
             return parameter_values
 
-        for key, value in template_dict["Parameters"].items():
+        for key, _value in template_dict["Parameters"].items():
             obj = {"ParameterKey": key}
 
             if key in parameter_overrides:

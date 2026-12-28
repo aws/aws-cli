@@ -73,7 +73,7 @@ def _load_registry(event_hooks):
 @_load_registry.register
 def _(event_hooks: HierarchicalEmitter):
     seen = set()
-    for event_pattern, entries in PLUGIN_REGISTRY.items():
+    for _event_pattern, entries in PLUGIN_REGISTRY.items():
         for entry in entries:
             if entry not in seen:
                 seen.add(entry)

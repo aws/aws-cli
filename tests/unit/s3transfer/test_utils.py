@@ -1131,7 +1131,7 @@ class TestThreadingPropertiesForSlidingWindowSemaphore(unittest.TestCase):
                 time.sleep(0.001)
                 sem.release('a', num)
 
-        for i in range(num_threads):
+        for _i in range(num_threads):
             t = threading.Thread(target=acquire)
             self.threads.append(t)
         self.start_threads()

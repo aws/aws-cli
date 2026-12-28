@@ -132,7 +132,7 @@ class KubeconfigValidator:
         :param config: The config to validate
         :type config: Kubeconfig
         """
-        for key, value in self._validation_content.items():
+        for key, _value in self._validation_content.items():
             if key in config.content and isinstance(config.content[key], list):
                 for element in config.content[key]:
                     if not isinstance(element, OrderedDict):

@@ -214,7 +214,7 @@ class RequestParamsDocumenter(BaseParamsDocumenter):
             self._add_member_documentation(section, shape, **kwargs)
             section.style.indent()
         members = self._add_members_to_shape(shape.members, include)
-        for i, param in enumerate(members):
+        for _i, param in enumerate(members):
             if exclude and param in exclude:
                 continue
             param_shape = members[param]

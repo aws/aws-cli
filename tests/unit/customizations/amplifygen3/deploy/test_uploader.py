@@ -588,7 +588,7 @@ class TestAmplifyignore(unittest.TestCase):
         self.assertEqual(
             sorted(name for name, _ in uploader.archived), sorted(members)
         )
-        for name, path in uploader.archived:
+        for _name, path in uploader.archived:
             self.assertTrue(os.path.isfile(path), path)
 
     def test_gitignore_and_amplifyignore_both_apply(self):

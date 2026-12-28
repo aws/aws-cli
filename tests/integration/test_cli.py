@@ -427,7 +427,7 @@ class TestCommandLineage(unittest.TestCase):
 
     def assert_lineage_names(self, ref_lineage_names):
         command_table = self.top_help.command_table
-        for i, cmd_name in enumerate(ref_lineage_names):
+        for _i, cmd_name in enumerate(ref_lineage_names):
             command = command_table[cmd_name]
             help_command = command.create_help_command()
             command_table = help_command.command_table

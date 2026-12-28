@@ -580,7 +580,7 @@ def _clean_list_header_values(
     ):
         return
 
-    for member, shape in input_shape.members.items():
+    for _member, shape in input_shape.members.items():
         header_name = shape.serialization.get("name")
         if not (
             header_name

@@ -198,7 +198,7 @@ class WizardTraverser:
             if section_name == self.DONE:
                 prompts_to_sections[section_name] = self.DONE
                 continue
-            for name, value_definition in section_definition['values'].items():
+            for name, _ in section_definition['values'].items():
                 prompts_to_sections[name] = section_name
         return prompts_to_sections
 

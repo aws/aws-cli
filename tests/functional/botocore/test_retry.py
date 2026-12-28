@@ -224,7 +224,7 @@ class BaseRetryTest(BaseSessionTest):
         client = self.create_client_with_retry_config(
             'dynamodb', retry_mode='standard'
         )
-        for i in range(11):
+        for _i in range(11):
             with self.assert_will_retry_n_times(client, 3, status=502):
                 client.list_tables()
         # On the 12th call, the first two retries consume 28 of the

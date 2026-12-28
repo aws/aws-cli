@@ -29,7 +29,7 @@ class TestRetryQuota(unittest.TestCase):
         # random capacity.  They'll check that they never see an invalid
         # capacity.
         threads = []
-        for i in range(10):
+        for _i in range(10):
             threads.append(threading.Thread(target=self.run_in_thread))
         for thread in threads:
             thread.start()

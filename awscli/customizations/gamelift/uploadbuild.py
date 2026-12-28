@@ -155,7 +155,7 @@ def zip_directory(zipfile_name, source_root):
     with open(zipfile_name, 'wb') as f:
         zip_file = zipfile.ZipFile(f, 'w', zipfile.ZIP_DEFLATED, True)
         with contextlib.closing(zip_file) as zf:
-            for root, dirs, files in os.walk(source_root):
+            for root, _dirs, files in os.walk(source_root):
                 for filename in files:
                     full_path = os.path.join(root, filename)
                     relative_path = os.path.relpath(full_path, source_root)
@@ -169,7 +169,7 @@ def validate_directory(source_root):
         return False
     # We walk the root because we want to validate there's at least one file
     # that exists recursively from the root directory
-    for path, dirs, files in os.walk(source_root):
+    for _path, _dirs, files in os.walk(source_root):
         if files:
             return True
     return False

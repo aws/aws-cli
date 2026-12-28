@@ -1055,7 +1055,7 @@ class RestJSONSerializer(BaseRestSerializer, JSONSerializer):
         Serialize an empty JSON object whenever the shape has
         members not targeting a location.
         """
-        for member, val in shape.members.items():
+        for _member, val in shape.members.items():
             if 'location' not in val.serialization:
                 return True
         return False

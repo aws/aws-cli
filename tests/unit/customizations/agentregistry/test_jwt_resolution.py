@@ -1269,7 +1269,7 @@ def test_initialize_runs_once_however_often_its_events_fire():
         ) as initialize,
         patch.object(agentregistry, 'redact_logs_and_history') as redact,
     ):
-        for round_ in range(3):
+        for _round in range(3):
             command_table = {}
             emitter.emit(
                 'building-command-table.agent-registry',

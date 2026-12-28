@@ -171,8 +171,8 @@ def unify_paging_params(
         if type_name not in PageArgument.type_map:
             raise TypeError(
                 (
-                    'Unsupported pagination type {0} for operation {1}'
-                    ' and parameter {2}'
+                    'Unsupported pagination type {} for operation {}'
+                    ' and parameter {}'
                 ).format(
                     type_name,
                     operation_model.name,

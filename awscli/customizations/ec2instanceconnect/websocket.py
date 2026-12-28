@@ -76,7 +76,10 @@ class StdinStdoutIO(BaseWebsocketIO):
         return False
 
     def read(self, amt) -> bytes:
-        return sys.stdin.buffer.read1(amt)
+        data = sys.stdin.buffer.read1(amt)
+        if not data:
+            raise InputClosedError()
+        return data
 
     def write(self, data):
         sys.stdout.buffer.write(data)
@@ -241,6 +244,7 @@ class Websocket:
             except InputClosedError:
                 logger.debug('Input closed. Shutting down websocket.')
                 self.close()
+                return
 
             try:
                 self._websocket.send_frame(

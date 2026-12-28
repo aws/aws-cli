@@ -66,6 +66,16 @@ class TestWebsocketIO:
 
         assert returned_data == expected_data
 
+    def test_stdin_stdout_io_read_raise_error_when_empty_data(
+        self, monkeypatch
+    ):
+        io = StdinStdoutIO()
+
+        monkeypatch.setattr('sys.stdin', TextIOWrapper(BytesIO(b"")))
+
+        with pytest.raises(InputClosedError):
+            io.read(100)
+
     def test_stdin_stdout_io_write(self, monkeypatch):
         io = StdinStdoutIO()
 
@@ -491,6 +501,49 @@ class TestWebsocket:
 
         mock_sleep.assert_called_with(0.05)
 
+        assert_websocket_closed(
+            mock_shutdown_event, mock_crt_websocket, mock_websocketio
+        )
+
+    def test_write_data_from_input_shuts_down_on_input_closed_error(
+        self,
+        mock_websocketio,
+        mock_crt_websocket,
+        mock_shutdown_event,
+        web_socket,
+    ):
+        mock_websocketio.has_data_to_read.return_value = True
+        mock_websocketio.read.side_effect = InputClosedError()
+        mock_shutdown_event.is_set.side_effect = [False, True]
+
+        web_socket.write_data_from_input()
+
+        mock_crt_websocket.send_frame.assert_not_called()
+        assert_websocket_closed(
+            mock_shutdown_event, mock_crt_websocket, mock_websocketio
+        )
+
+    def test_write_data_from_input_shuts_down_on_input_closed_after_data(
+        self,
+        mock_websocketio,
+        mock_crt_websocket,
+        mock_send_frame_results_queue,
+        mock_shutdown_event,
+        web_socket,
+    ):
+        data_as_bytes = b"Test"
+        mock_websocketio.has_data_to_read.return_value = True
+        mock_websocketio.read.side_effect = [data_as_bytes, InputClosedError()]
+        mock_shutdown_event.is_set.side_effect = [False, False, True]
+
+        web_socket.write_data_from_input()
+
+        mock_crt_websocket.send_frame.assert_called_once_with(
+            opcode=Opcode.BINARY,
+            payload=data_as_bytes,
+            on_complete=mock.ANY,
+        )
+        assert mock_send_frame_results_queue.get.call_count == 1
         assert_websocket_closed(
             mock_shutdown_event, mock_crt_websocket, mock_websocketio
         )

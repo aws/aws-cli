@@ -62,6 +62,7 @@ from awscli.customizations.amplifygen3.local._runtime import (
     ports_outlive_containers,
     runtime_path,
     runtime_cli,
+    runtime_command,
     runtime_name,
 )
 
@@ -833,12 +834,12 @@ def container_running(container_name):
     return result.returncode == 0 and "true" in result.stdout
 
 
-def _listing(argv):
-    """The names the runtime listing ``argv`` prints (one per line), or None when
-    the listing fails."""
+def _listing(args):
+    """The names the runtime listing ``args`` prints (one per line), or None when
+    the listing fails or the runtime is not on PATH."""
     try:
         result = subprocess.run(
-            argv, capture_output=True, text=True, timeout=15
+            [runtime_cli(), *args], capture_output=True, text=True, timeout=15
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -847,10 +848,10 @@ def _listing(argv):
     return {line.strip() for line in result.stdout.splitlines()}
 
 
-def _listed(argv, name):
-    """Whether the runtime listing ``argv`` has ``name``, or None when the listing
+def _listed(args, name):
+    """Whether the runtime listing ``args`` has ``name``, or None when the listing
     fails. Its name filter matches substrings, so only a whole line counts."""
-    names = _listing(argv)
+    names = _listing(args)
     return None if names is None else name in names
 
 
@@ -861,7 +862,6 @@ def container_exists(container_name):
     Finch "no such container"; for a volume, "no such volume" and "not found")."""
     return _listed(
         [
-            runtime_cli(),
             "ps",
             "-a",
             "--filter",
@@ -888,7 +888,6 @@ def volume_exists(volume_name):
     :func:`container_exists`)."""
     return _listed(
         [
-            runtime_cli(),
             "volume",
             "ls",
             "--filter",
@@ -949,7 +948,6 @@ def _any_container_may_exist(names):
     prefix = os.path.commonprefix(list(names))
     found = _listing(
         [
-            runtime_cli(),
             "ps",
             "-a",
             "--filter",
@@ -1179,7 +1177,7 @@ def save_stopped_logs(container_name):
             return (
                 error[-1]
                 if error
-                else f"'{runtime_cli()} logs' exited {result.returncode}"
+                else f"'{runtime_command()} logs' exited {result.returncode}"
             )
         os.replace(tmp, path)
         return None
@@ -1240,7 +1238,7 @@ def network_create_resolution(error):
     rerun = "then run 'aws amplifygen3 local run' again"
     if not error.pools_exhausted:
         return f"Fix the {runtime_name()} error in the message, {rerun}"
-    if runtime_cli() == "docker":
+    if runtime_command() == "docker":
         return (
             "Docker has no free address range for a new network. Remove networks no "
             "container uses with 'docker network prune', or add default-address-pools to "
@@ -1250,8 +1248,8 @@ def network_create_resolution(error):
     # that container's host ports then stay reserved (see `_remove_network`).
     return (
         f"{runtime_name()} has no free address range for a new network. List its networks "
-        f"with '{runtime_cli()} network ls' and remove ones you no longer need with "
-        f"'{runtime_cli()} network rm <name>', {rerun}"
+        f"with '{runtime_command()} network ls' and remove ones you no longer need with "
+        f"'{runtime_command()} network rm <name>', {rerun}"
     )
 
 

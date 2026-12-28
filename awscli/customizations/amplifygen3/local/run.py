@@ -177,6 +177,7 @@ from awscli.customizations.amplifygen3.local._runtime import (
     require_runtime_answers,
     RUNTIME_RUN_FAILED,
     runtime_cli,
+    runtime_command,
     runtime_name,
     ports_outlive_containers,
     stale_port_hint,
@@ -1130,7 +1131,7 @@ def _port_in_use_resolution(port, key, flag, role, from_flag):
         source = f"Port {port} is this app's {role} port, recorded as local.{key} in amplify.local.json"
         move = f"pass {flag} <port> to move the stack there"
     return (
-        f"{source}. Stop the process that holds it ('{runtime_cli()} ps' lists other "
+        f"{source}. Stop the process that holds it ('{runtime_command()} ps' lists other "
         f"local stacks), or {move}.{stale_port_hint(port)}"
     )
 
@@ -1426,7 +1427,7 @@ def _start_stack(
             out.error(
                 RUNTIME_RUN_FAILED,
                 result.stderr.strip(),
-                resolution=f"Check '{runtime_cli()} ps -a' for conflicts",
+                resolution=f"Check '{runtime_command()} ps -a' for conflicts",
             )
             return None
         # The runtime creates the container before it publishes the ports, so the

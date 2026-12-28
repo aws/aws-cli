@@ -16,9 +16,13 @@ import os
 import posixpath
 import re
 import shlex
-import shutil
 import subprocess
 import sys
+
+from awscli.customizations.amplifygen3.path_lookup import (
+    find_on_path,
+    not_found,
+)
 
 
 def _parse_version(version_str):
@@ -1067,11 +1071,14 @@ def spawnable_argv(argv):
     """*argv* with its program resolved on PATH, for running without a shell.
 
     Without a shell, Windows does not apply PATHEXT, so a bare ``npm`` /
-    ``yarn`` / ``pnpm`` never finds the ``npm.cmd`` shim Node installs. A
-    program not on PATH is left as is, so running it raises FileNotFoundError.
+    ``yarn`` / ``pnpm`` never finds the ``npm.cmd`` shim Node installs, and it
+    looks in the current folder first. Raises FileNotFoundError for a program
+    not on PATH.
     """
-    resolved = shutil.which(argv[0])
-    return [resolved, *argv[1:]] if resolved else list(argv)
+    resolved = find_on_path(argv[0])
+    if resolved is None:
+        raise not_found(argv[0])
+    return [resolved, *argv[1:]]
 
 
 def _run_resolved(argv, **kwargs):

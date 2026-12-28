@@ -507,7 +507,7 @@ class TestCloudTarget(unittest.TestCase):
                     'AWS_AMPLIFY_CONTAINER_RUNTIME': '',
                 },
             ),
-            patch('shutil.which', return_value=None),
+            patch.object(local_runtime, 'find_on_path', return_value=None),
         ):
             with self.assertRaises(ConfigError) as cm:
                 _db.resolve_pg_dump()
@@ -557,7 +557,7 @@ class TestCloudTarget(unittest.TestCase):
                 '_verified_recorded_image',
                 return_value='repo@sha256:abc',
             ),
-            patch('shutil.which', return_value=None),
+            patch.object(local_runtime, 'find_on_path', return_value=None),
         ):
             with self.assertRaises(ConfigError) as cm:
                 _db.resolve_psql(pull=False)
@@ -1428,9 +1428,10 @@ class _ImageLeafCase(unittest.TestCase):
             ),
             patch('awscli.customizations.amplifygen3.base.TelemetryRecorder'),
             # Nothing on PATH but the container runtime.
-            patch(
-                'shutil.which',
-                side_effect=lambda name, *a, **k: (
+            patch.object(
+                local_runtime,
+                'find_on_path',
+                side_effect=lambda name: (
                     '/usr/bin/docker' if name == 'docker' else None
                 ),
             ),
@@ -1994,7 +1995,9 @@ class TestContainerClient(unittest.TestCase):
                 'recorded_project_image',
                 return_value=None,
             ),
-            patch('shutil.which', return_value='/usr/bin/docker'),
+            patch.object(
+                local_runtime, 'find_on_path', return_value='/usr/bin/docker'
+            ),
             patch('subprocess.run', side_effect=fake_run),
             patch.dict(os.environ, {**_NO_HOST_PSQL, **env}),
         ):

@@ -242,7 +242,7 @@ class TestConfigChangeRestart(unittest.TestCase):
             )
             stack.enter_context(
                 patch.object(
-                    _runtime.shutil, "which", return_value="/usr/bin/docker"
+                    _runtime, "find_on_path", return_value="/usr/bin/docker"
                 )
             )
             stack.enter_context(patch.object(run_mod.time, "sleep"))

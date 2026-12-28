@@ -56,7 +56,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import socket
 import subprocess
 import sys
@@ -122,6 +121,7 @@ from awscli.customizations.amplifygen3.local._config import (
 )
 from awscli.customizations.amplifygen3.local.run import forget_frontend_port
 from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
+from awscli.customizations.amplifygen3.path_lookup import find_on_path
 
 
 __all__ = ['LocalInitCommand']
@@ -651,7 +651,7 @@ def _unreachable_registry(project_root):
         for v in ('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy')
     ):
         return None
-    npm = shutil.which('npm')
+    npm = find_on_path('npm')
     if npm is None:
         return None
     keys = [f'{SDK_SCOPE}:registry', 'registry', 'https-proxy', 'proxy']
@@ -764,8 +764,9 @@ def _install_backend_client(project_root, out):
 
     command = ADD_COMMANDS[detect_package_manager(project_root)] + missing
     manual = ' '.join(command)
-    # Resolve the executable so Windows' npm.cmd / yarn.cmd shims are found.
-    executable = shutil.which(command[0])
+    # Resolve the executable so Windows' npm.cmd / yarn.cmd shims are found,
+    # and never one in the current folder.
+    executable = find_on_path(command[0])
     if executable is None:
         out.warn(
             f"{command[0]} not found; install the backend client SDK "

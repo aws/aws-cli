@@ -32,7 +32,7 @@ class TestStatusGuiUrl(unittest.TestCase):
         out = Output(json_mode=True)
         with (
             patch.object(status_mod, "load_config", return_value=cfg),
-            patch.object(_runtime.shutil, "which", return_value=None),
+            patch.object(_runtime, "find_on_path", return_value=None),
             patch.object(out, "success") as success,
         ):
             status_mod.cmd_status(None, out)
@@ -66,7 +66,7 @@ class TestStatusDataApiCalls(unittest.TestCase):
         with (
             patch.object(status_mod, "load_config", return_value=cfg),
             patch.object(
-                _runtime.shutil, "which", return_value="/usr/bin/docker"
+                _runtime, "find_on_path", return_value="/usr/bin/docker"
             ),
             patch.object(_shared.subprocess, "run", return_value=proc),
             patch.object(
@@ -165,7 +165,7 @@ class TestStatusMail(unittest.TestCase):
         with (
             patch.object(status_mod, "load_config", return_value=cfg),
             patch.object(
-                _runtime.shutil, "which", return_value="/usr/bin/docker"
+                _runtime, "find_on_path", return_value="/usr/bin/docker"
             ),
             patch.object(_shared.subprocess, "run", side_effect=fake_run),
             patch.object(
@@ -315,7 +315,7 @@ class TestStatusStateWords(unittest.TestCase):
         with (
             patch.object(status_mod, "load_config", return_value=cfg),
             patch.object(
-                _runtime.shutil, "which", return_value="/usr/bin/docker"
+                _runtime, "find_on_path", return_value="/usr/bin/docker"
             ),
             patch.object(_shared.subprocess, "run", return_value=proc),
             patch.object(

@@ -2070,10 +2070,12 @@ class _ChdirTmp(unittest.TestCase):
         self._prev = os.getcwd()
         self._tmp = tempfile.TemporaryDirectory()
         os.chdir(self._tmp.name)
-        # The dev command's program is not on PATH, so the argv run hands
-        # Popen is the bare dev command, whatever this machine has installed.
-        which_patch = patch.object(framework_mod, "shutil")
-        which_patch.start().which.return_value = None
+        # The dev command's program resolves to its own name, so the argv run
+        # hands Popen is the bare dev command, whatever this machine has installed.
+        which_patch = patch.object(
+            framework_mod, "find_on_path", side_effect=lambda name: name
+        )
+        which_patch.start()
         self.addCleanup(which_patch.stop)
 
     def tearDown(self):
@@ -2313,9 +2315,11 @@ class TestRunFrontend(_ChdirTmp):
     def test_runs_package_manager_found_on_path(self):
         self._write("package.json", "{}")
         npm = os.path.join("nodejs", "npm.cmd")
-        framework_mod.shutil.which.side_effect = {"npm": npm}.get
         out = io.StringIO()
         with (
+            patch.object(
+                framework_mod, "find_on_path", side_effect={"npm": npm}.get
+            ),
             patch.object(run_mod, "subprocess") as sp,
             redirect_stdout(out),
         ):
@@ -7000,7 +7004,7 @@ class TestEnsureStackNetwork(unittest.TestCase):
         )
         self.assertTrue(error.pools_exhausted)
         with (
-            patch.object(self.shared, "runtime_cli", return_value="finch"),
+            patch.object(self.shared, "runtime_command", return_value="finch"),
             patch.object(self.shared, "runtime_name", return_value="Finch"),
         ):
             resolution = self.shared.network_create_resolution(error)

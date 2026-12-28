@@ -62,6 +62,7 @@ from awscli.customizations.amplifygen3.exceptions import (
     ConfigError,
     ValidationError,
 )
+from awscli.customizations.amplifygen3.path_lookup import find_on_path
 
 __all__ = [
     'CLOUD_PRIVILEGE_NOTE',
@@ -313,6 +314,15 @@ def _host_client(name, flag, env_var, explicit, minimum):
     if not candidate:
         return None
     hint = _install_hint(name, flag, env_var, minimum)
+    # A bare name comes from PATH; Windows would try the current folder first.
+    if not os.path.dirname(candidate):
+        resolved = find_on_path(candidate)
+        if resolved is None:
+            raise ConfigError(
+                f'Could not run {name} at {candidate}: it is not on PATH.',
+                hint=hint,
+            )
+        candidate = resolved
     major = _pg_client_version(name, candidate, hint)
     if major < minimum:
         raise ConfigError(

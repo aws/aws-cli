@@ -779,7 +779,7 @@ class TestSqlExecution(unittest.TestCase):
         self.assertIn("permission denied", str(ctx.exception))
 
     def test_docker_missing_raises(self):
-        with patch.object(_runtime.shutil, "which", return_value=None):
+        with patch.object(_runtime, "find_on_path", return_value=None):
             with self.assertRaises(_db.LocalDbError):
                 _db.run_sql_csv(_CONN, "select 1")
 

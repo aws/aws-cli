@@ -31,6 +31,10 @@ from awscli.customizations.amplifygen3.exceptions import (
     GitLabConnectionError,
     ValidationError,
 )
+from awscli.customizations.amplifygen3.path_lookup import (
+    find_on_path,
+    not_found,
+)
 
 _GITLAB_HOST_RE = re.compile(
     r'^https?://(?:[^/]*\.)?gitlab\.com(?:/|$)', re.IGNORECASE
@@ -152,8 +156,11 @@ def _https_host(ssh_host):
 def _run_git(*args):
     """Run a git command and return stdout. Raises AmplifyError on failure."""
     try:
+        git = find_on_path('git')
+        if git is None:
+            raise not_found('git')
         result = subprocess.run(
-            ['git'] + list(args),
+            [git] + list(args),
             capture_output=True,
             text=True,
             timeout=30,

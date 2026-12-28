@@ -21,12 +21,15 @@ Only runtimes registered in :data:`RUNTIMES` are accepted: Docker and Finch.
 import os
 import platform
 import re
-import shutil
 import subprocess
 from typing import NamedTuple
 
 from awscli.customizations.amplifygen3.exit_codes import CONFIGURATION_ERROR_RC
 from awscli.customizations.amplifygen3.local._config import load_config
+from awscli.customizations.amplifygen3.path_lookup import (
+    find_on_path,
+    not_found,
+)
 
 RUNTIME_ENV_VAR = "AWS_AMPLIFY_CONTAINER_RUNTIME"
 RUNTIME_CONFIG_KEY = "containerRuntime"
@@ -153,14 +156,25 @@ def unsupported_runtime_resolution():
 
 
 def runtime_cli():
-    """Executable name to put at argv[0] of a container command."""
+    """Full path to put at argv[0] of a container command. Raises
+    :class:`FileNotFoundError` when the runtime is not on PATH."""
+    rt = container_runtime()
+    path = runtime_path(rt)
+    if path is None:
+        raise not_found(rt.binary)
+    return path
+
+
+def runtime_command():
+    """The runtime's command name, for messages that tell the user what to run."""
     return container_runtime().binary
 
 
 def runtime_path(rt=None):
     """Full path to the executable of `rt` (default: the configured runtime), or
-    None when it is not on PATH."""
-    return shutil.which((rt or container_runtime()).binary)
+    None when it is not on PATH. Never one in the current folder
+    (:func:`amplifygen3.path_lookup.find_on_path`)."""
+    return find_on_path((rt or container_runtime()).binary)
 
 
 # A line of `info` stderr that says why it failed: logrus-style `level=fatal`
@@ -194,7 +208,8 @@ def probe_info(rt=None):
     configured = container_runtime()
     rt = rt or configured
     detached = rt.name != configured.name
-    if not runtime_path(rt):
+    cli = runtime_path(rt)
+    if not cli:
         return InfoProbe(installed=False)
     no_prompt = (
         {
@@ -209,7 +224,7 @@ def probe_info(rt=None):
     )
     try:
         result = subprocess.run(
-            [rt.binary, "info"],
+            [cli, "info"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,

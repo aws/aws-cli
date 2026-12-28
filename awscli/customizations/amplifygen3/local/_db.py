@@ -67,7 +67,7 @@ from awscli.customizations.amplifygen3.local._config import (
 )
 from awscli.customizations.amplifygen3.local._runtime import (
     UnsupportedRuntimeError,
-    runtime_cli,
+    runtime_command,
     runtime_missing_message,
     runtime_path,
 )
@@ -551,7 +551,7 @@ def _run_client(
         _interrupt(client)
         raise LocalDbError("database client timed out") from e
     except OSError as e:
-        raise LocalDbError(f"Failed to launch {runtime_cli()}: {e}") from e
+        raise LocalDbError(f"Failed to launch {runtime_command()}: {e}") from e
     # Decode as UTF-8, not the platform locale: psql/pg_dump output is UTF-8,
     # and the leaves re-encode it UTF-8 downstream. The client in the stack
     # container is Linux's, so its stdout comes back with every carriage
@@ -691,7 +691,7 @@ def psql_interactive(conn: StackConnection) -> int:
                 _restore_terminal(stdin, settings)
                 raise
     except OSError as e:
-        raise LocalDbError(f"Failed to launch {runtime_cli()}: {e}")
+        raise LocalDbError(f"Failed to launch {runtime_command()}: {e}")
     # The shell's stderr went to the terminal: nothing tells a refused SQL.
     _fail_if_stack_stopped(returncode, "", client.container)
     return returncode

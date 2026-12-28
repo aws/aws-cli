@@ -37,6 +37,7 @@ from awscli.customizations.amplifygen3.local._runtime import (
     require_runtime_answers,
     require_runtime_installed,
     runtime_cli,
+    runtime_command,
     runtime_name,
 )
 
@@ -148,7 +149,7 @@ def cmd_destroy(args, out):
             f"Could not remove the local backend container {container_name}: {reason}",
             resolution=(
                 "Run 'aws amplifygen3 local destroy --yes' again. If "
-                f"'{runtime_cli()} ps -a' still lists {container_name}, restart "
+                f"'{runtime_command()} ps -a' still lists {container_name}, restart "
                 f"{runtime_name()}, then run it again"
             ),
             data=_receipt(removed, failed_at=BACKEND_CONTAINER),

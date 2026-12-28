@@ -106,6 +106,15 @@ class TestNormalizeGitUrl(unittest.TestCase):
 
 
 class TestResolveGitRemote(unittest.TestCase):
+    def setUp(self):
+        # git is on PATH whatever this machine has installed.
+        which = patch(
+            'awscli.customizations.amplifygen3.git.find_on_path',
+            return_value='/usr/bin/git',
+        )
+        which.start()
+        self.addCleanup(which.stop)
+
     def _mock_git(
         self, remote_output=None, remote_rc=0, url_output=None, url_rc=0
     ):

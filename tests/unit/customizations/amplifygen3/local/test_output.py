@@ -813,7 +813,7 @@ class TestStatusNextSteps(unittest.TestCase):
                 status_mod, 'load_config', return_value=self._CONFIG
             ),
             unittest.mock.patch.object(
-                _runtime.shutil, 'which', return_value='/bin/docker'
+                _runtime, 'find_on_path', return_value='/bin/docker'
             ),
             unittest.mock.patch.object(
                 _shared.subprocess, 'run', return_value=inspect

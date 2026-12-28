@@ -73,9 +73,7 @@ class TestLocalDestroy(unittest.TestCase):
     def _destroy(self, run):
         with (
             patch.object(destroy_mod, 'load_config', return_value=_CONFIG),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(destroy_mod, 'remove_mailpit'),
             patch.object(destroy_mod.subprocess, 'run', side_effect=run),
             patch.object(self.out, 'success') as success,
@@ -165,9 +163,7 @@ class TestDestroyOnFinch(unittest.TestCase):
             patch.object(destroy_mod, 'load_config', return_value=_CONFIG),
             patch.object(_runtime, 'load_config', return_value={}),
             patch.dict(_runtime.os.environ, {}, clear=True),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(destroy_mod.subprocess, 'run', side_effect=finch),
             patch.object(out, 'success') as success,
         ):
@@ -217,9 +213,7 @@ class TestDestroyNamesWhatItRemoves(unittest.TestCase):
 
         with (
             patch.object(destroy_mod, 'load_config', return_value=_CONFIG),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch('subprocess.run', side_effect=run),
             patch.object(out, 'confirm_destructive') as confirm,
             patch.object(out, 'success'),
@@ -346,9 +340,7 @@ class TestDestroyReportsWhatItRemoved(unittest.TestCase):
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
             patch.object(destroy_mod, 'load_config', return_value=_CONFIG),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(
                 destroy_mod, 'ports_outlive_containers', return_value=False
             ),

@@ -176,9 +176,7 @@ class TestLocalLogs(unittest.TestCase):
         stdout = io.StringIO()
         with (
             patch.object(logs_mod, 'load_config', return_value=_CONFIG),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(logs_mod.subprocess, 'run', side_effect=docker.run),
             patch.object(
                 logs_mod.subprocess, 'Popen', side_effect=docker.popen

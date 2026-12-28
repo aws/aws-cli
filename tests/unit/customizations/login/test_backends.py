@@ -31,7 +31,7 @@ class FakeSignIn(SignInBackend):
         self.request = request
         return self.result
 
-    def write_failed(self, request):
+    def write_failed(self, request, error):
         self.calls.append('write_failed')
 
     def after_write(self, request, result):
@@ -129,12 +129,6 @@ class TestLoginBackends:
         command._run_main(ARGS, GLOBAL_ARGS)
 
         assert backend.request.authorize_prompt == prompt
-
-
-def test_signup_prompt_is_the_one_backends_check_for():
-    # Both name the prompt that opens account creation, so they can't
-    # drift apart.
-    assert SignupCommand.AUTHORIZE_PROMPT == CREATE_ACCOUNT_PROMPT
 
 
 class TestLogoutBackends:

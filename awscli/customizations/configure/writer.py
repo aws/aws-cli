@@ -16,6 +16,11 @@ import re
 from . import SectionNotFoundError, warn_if_permissive
 
 
+def expand_config_path(path):
+    # The same expansion botocore applies when it reads the file.
+    return os.path.expanduser(os.path.expandvars(path))
+
+
 class ConfigFileWriter:
     SECTION_REGEX = re.compile(r'^\s*\[(?P<header>[^]]+)\]')
     OPTION_REGEX = re.compile(
@@ -61,13 +66,14 @@ class ConfigFileWriter:
 
         :type config_filename: str
         :param config_filename: The config filename where values will be
-            written.
+            written.  ``~`` and environment variables are expanded.
 
         :type check_permissions: bool
         :param check_permissions: If True, warn if the file has
             permissions more permissive than 0o600.
 
         """
+        config_filename = expand_config_path(config_filename)
         section_name = new_values.pop('__section__', 'default')
         self._validate_no_newlines_or_carriage_returns(
             section_name,

@@ -10,7 +10,6 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import os
 import re
 
 from awscli.customizations.commands import BasicCommand
@@ -80,8 +79,7 @@ class ConfigureSetCommand(BasicCommand):
         self._config_writer = config_writer
 
     def _get_config_file(self, path):
-        config_path = self._session.get_config_variable(path)
-        return os.path.expanduser(config_path)
+        return self._session.get_config_variable(path)
 
     def _subsection_parameter_to_argument_name(self, parameter_name):
         return parameter_name.replace("-", "_")

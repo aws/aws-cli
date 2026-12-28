@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
-import os
 
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.emr.constants import EC2_ROLE_NAME, EMR_ROLE_NAME
@@ -73,8 +72,6 @@ class ConfigWriter:
         self.config_file_writer = ConfigFileWriter()
 
     def update_config(self, key, value):
-        config_filename = os.path.expanduser(
-            self.session.get_config_variable('config_file')
-        )
+        config_filename = self.session.get_config_variable('config_file')
         updated_config = {'__section__': self.section, 'emr': {key: value}}
         self.config_file_writer.update_config(updated_config, config_filename)

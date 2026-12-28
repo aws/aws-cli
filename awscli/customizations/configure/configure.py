@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
-import os
 import sys
 
 from botocore.exceptions import ProfileNotFound
@@ -212,9 +211,7 @@ class ConfigureCommand(BasicCommand):
             and config.get('aws_session_token')
         ):
             new_values['aws_session_token'] = None
-        config_filename = os.path.expanduser(
-            self._session.get_config_variable('config_file')
-        )
+        config_filename = self._session.get_config_variable('config_file')
         if new_values:
             region = self._resolve_configured_region(new_values)
             profile = self._session.profile
@@ -259,8 +256,8 @@ class ConfigureCommand(BasicCommand):
         if credential_file_values:
             if profile_name is not None:
                 credential_file_values['__section__'] = profile_name
-            shared_credentials_filename = os.path.expanduser(
-                self._session.get_config_variable('credentials_file')
+            shared_credentials_filename = self._session.get_config_variable(
+                'credentials_file'
             )
             self._config_writer.update_config(
                 credential_file_values,

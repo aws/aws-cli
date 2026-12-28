@@ -582,9 +582,7 @@ class SharedConfigAPI:
                 section = 'profile %s' % section
             config_params['__section__'] = section
         config_params.update(values)
-        config_filename = os.path.expanduser(
-            self._session.get_config_variable('config_file')
-        )
+        config_filename = self._session.get_config_variable('config_file')
         self._config_writer.update_config(config_params, config_filename)
 
 

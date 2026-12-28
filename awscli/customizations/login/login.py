@@ -1,6 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-import os
 import webbrowser
 
 import botocore
@@ -387,9 +386,7 @@ class LoginCommand(BasicCommand):
     def _update_profile_with_login_session(
         self, profile_name, session_id, region
     ):
-        config_filename = os.path.expanduser(
-            self._session.get_config_variable('config_file')
-        )
+        config_filename = self._session.get_config_variable('config_file')
 
         section_name = (
             'default'

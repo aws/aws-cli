@@ -42,6 +42,13 @@ import argparse
 import re
 
 from awscli.arguments import CustomArgument
+
+# Re-exported so the var leaf commands import their whole arg-table
+# vocabulary (``--app``, ``--env``) from one module. The flag lives
+# next to ``resolve_app_name``, the chain it overrides.
+from awscli.customizations.amplifygen3.app.utils import (  # noqa: F401
+    app_arg_table_entry,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
@@ -51,14 +58,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
 from awscli.customizations.amplifygen3.multi_env import (
     build_repeatable_env_argument,
 )
-
-# Re-exported so the var leaf commands import their whole arg-table
-# vocabulary (``--app``, ``--env``) from one module. The flag lives
-# next to ``resolve_app_name``, the chain it overrides.
-from awscli.customizations.amplifygen3.app.utils import (  # noqa: F401
-    app_arg_table_entry,
-)
-
 
 PREVIEW_ENV = 'preview'
 

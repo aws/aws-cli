@@ -31,7 +31,6 @@ import socket
 import urllib.error
 import urllib.request
 
-
 __all__ = ['NoAnswer', 'request_json']
 
 

@@ -46,10 +46,9 @@ import os
 import re
 
 from awscli.customizations.amplifygen3.exceptions import (
-    ConfigError,
     AmplifyError,
+    ConfigError,
 )
-
 
 _KEY_PATTERN = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*=')
 # The shell's ``export KEY=VALUE``. Stripped only when an assignment

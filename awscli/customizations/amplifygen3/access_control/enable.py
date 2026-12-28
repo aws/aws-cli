@@ -39,11 +39,15 @@ from awscli.customizations.amplifygen3.access_control.utils import (
     parse_rule_conditions,
     render_access_control_change,
     resolve_app_or_raise,
-    target_envs,
     run_multi_env,
+    target_envs,
     validate_rule_and_conditions,
 )
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_ARG_HELP_TEXT,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.ci_wait import (
     build_timeout_argument,
@@ -62,10 +66,6 @@ from awscli.customizations.amplifygen3.multi_env import (
     multi_env_results_payload,
 )
 from awscli.customizations.amplifygen3.output import wants_structured_output
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_ARG_HELP_TEXT,
-    validate_aws_credentials,
-)
 from awscli.customizations.amplifygen3.waiter import (
     DEFAULT_TIMEOUT_SECONDS,
     WaitTimeout,

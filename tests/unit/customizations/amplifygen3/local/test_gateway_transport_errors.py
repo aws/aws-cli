@@ -43,7 +43,6 @@ from awscli.customizations.amplifygen3.local.migration import (
 )
 from awscli.customizations.amplifygen3.local.migration import list as list_mod
 
-
 ENDPOINT = "http://localhost:3171"
 
 # What `http.client` and `socket` raise once the connection is open.

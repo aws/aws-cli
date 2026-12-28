@@ -21,7 +21,6 @@ from awscli.customizations.amplifygen3.telemetry.recorder import (
     TelemetryRecorder,
 )
 
-
 _MODULE = 'awscli.customizations.amplifygen3.telemetry.recorder'
 
 

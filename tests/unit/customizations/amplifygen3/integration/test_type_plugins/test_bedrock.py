@@ -25,7 +25,6 @@ from awscli.customizations.amplifygen3.integration.type_plugins.bedrock import (
     _parse_model_arn,
 )
 
-
 _MODEL_ID = 'anthropic.claude-sonnet-4-20250514-v1:0'
 _MODEL_ARN_USW2 = f'arn:aws:bedrock:us-west-2::foundation-model/{_MODEL_ID}'
 _MODEL_ARN_EUW1 = f'arn:aws:bedrock:eu-west-1::foundation-model/{_MODEL_ID}'

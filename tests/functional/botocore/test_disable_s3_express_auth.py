@@ -15,9 +15,9 @@ import os
 from unittest import mock
 
 import pytest
+from botocore.config import Config
 from dateutil.tz import tzutc
 
-from botocore.config import Config
 from tests import ClientHTTPStubber, temporary_file
 
 

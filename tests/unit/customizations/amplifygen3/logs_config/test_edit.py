@@ -18,8 +18,8 @@ from io import StringIO
 from unittest.mock import ANY, MagicMock, patch
 
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
     AmplifyError,
+    AuthError,
     SelectionCancelled,
 )
 from awscli.customizations.amplifygen3.exit_codes import (

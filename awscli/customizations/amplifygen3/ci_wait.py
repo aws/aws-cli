@@ -54,9 +54,9 @@ import re
 import time
 
 from awscli.arguments import CustomArgument
+from awscli.customizations.amplifygen3.app.utils import _is_ci_mode
 from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.exceptions import ValidationError
-from awscli.customizations.amplifygen3.app.utils import _is_ci_mode
 
 #: Wall-clock ceiling applied to an uncapped ``--follow`` / ``--watch`` in
 #: CI or agent mode. One minute is long enough to surface a build failure

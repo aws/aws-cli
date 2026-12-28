@@ -45,10 +45,10 @@ import jmespath
 
 from awscli.customizations.amplifygen3.env.create import EnvCreateCommand
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    ConfigError,
     AmplifyError,
     AmplifyResourceNotFoundError,
+    AuthError,
+    ConfigError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

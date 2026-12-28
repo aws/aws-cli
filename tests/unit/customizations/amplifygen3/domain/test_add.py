@@ -26,10 +26,10 @@ from awscli.customizations.amplifygen3.domain.utils import (
     build_routing as _real_build_routing,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    ConfigError,
     AmplifyError,
     AmplifyResourceNotFoundError,
+    AuthError,
+    ConfigError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

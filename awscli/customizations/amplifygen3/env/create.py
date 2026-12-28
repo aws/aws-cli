@@ -40,43 +40,43 @@ deploys, and pull requests don't.
 import sys
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import (
     ROLE_PERMISSIONS_MODE_HELP,
     AmplifyApiClient,
     normalize_role_permissions_mode,
+)
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
+from awscli.customizations.amplifygen3.env.edit import (
+    _DATABASE_CONFIG_MEMBERS,
+    CAPACITY_UNIT_HELP,
+    _read_auth_config_document,
+    _validate_auth_config_path,
+    _validate_database_config_value,
+)
+from awscli.customizations.amplifygen3.env.utils import (
+    _MAX_BRANCH_PATTERNS,
+    DATABASE_MEMBER,
+    _app_tracks_git,
+    _build_app_config_args,
+    _build_name_arg_table,
+    _resolve_app_or_exit,
+    _validate_git_branch_patterns,
+    check_branch_pattern_syntax,
+    validate_environment_name,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     ValidationError,
 )
-from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
-from awscli.customizations.amplifygen3.env.edit import (
-    CAPACITY_UNIT_HELP,
-    _DATABASE_CONFIG_MEMBERS,
-    _read_auth_config_document,
-    _validate_auth_config_path,
-    _validate_database_config_value,
-)
-from awscli.customizations.amplifygen3.env.utils import (
-    DATABASE_MEMBER,
-    _MAX_BRANCH_PATTERNS,
-    _app_tracks_git,
-    _build_name_arg_table,
-    _build_app_config_args,
-    _resolve_app_or_exit,
-    _validate_git_branch_patterns,
-    check_branch_pattern_syntax,
-    validate_environment_name,
-)
 from awscli.customizations.amplifygen3.iam import (
     create_iam_role_for_env,
     delete_iam_role_for_env,
 )
+from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import (
     NextStep,
     next_steps_text,

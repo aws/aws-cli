@@ -7,9 +7,8 @@ import os
 import shutil
 
 import pytest
-
-from tests.blackbox.utils import cli_env, mock_server, run_cli
 from localstub.server import HTTPResponse
+from tests.blackbox.utils import cli_env, mock_server, run_cli
 
 
 def pytest_configure(config):

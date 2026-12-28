@@ -19,6 +19,10 @@ the service ``ResetCache`` operation.
 """
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.cache.utils import (
     DeploymentResolver,
@@ -27,10 +31,6 @@ from awscli.customizations.amplifygen3.cache.utils import (
     render_submission_confirmation,
     submission_document,
     validate_cache_tags,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.output import wants_structured_output
 

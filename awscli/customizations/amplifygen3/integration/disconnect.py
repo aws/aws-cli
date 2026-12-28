@@ -15,7 +15,6 @@ integration from an app environment."""
 
 import sys
 
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import (
     AmplifyApiClient,
     resolve_sts_region,
@@ -24,15 +23,16 @@ from awscli.customizations.amplifygen3.app.utils import (
     resolve_app_name,
     validate_aws_credentials,
 )
+from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
+from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
     AmplifyError,
     AmplifyResourceNotFoundError,
-    ValidationError,
+    AuthError,
     UnexpectedResponseError,
+    ValidationError,
 )
-from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
-from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
 from awscli.customizations.amplifygen3.integration.utils import (
     EFFECT_REMOVED,
     _ShortAliasArgument,
@@ -41,8 +41,8 @@ from awscli.customizations.amplifygen3.integration.utils import (
     render_redeploy_note,
     resolve_resource_region,
 )
+from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import wants_structured_output
-from awscli.customizations.amplifygen3.clients import create_aux_client
 
 
 class IntegrationDisconnectCommand(AmplifyBaseCommand):

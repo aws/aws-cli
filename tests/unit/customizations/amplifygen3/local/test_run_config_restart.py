@@ -28,8 +28,7 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.amplifygen3.local import _runtime
-from awscli.customizations.amplifygen3.local import _shared
+from awscli.customizations.amplifygen3.local import _runtime, _shared
 from awscli.customizations.amplifygen3.local import run as run_mod
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,

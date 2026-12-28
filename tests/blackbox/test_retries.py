@@ -11,7 +11,6 @@ import json
 
 import pytest
 from localstub.server import HTTPResponse
-
 from tests.blackbox.utils import (
     cli_env,
     error_response,

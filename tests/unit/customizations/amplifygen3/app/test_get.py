@@ -18,16 +18,6 @@ import unittest
 from io import StringIO
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    AmplifyError,
-    AmplifyThrottledError,
-)
-from awscli.customizations.amplifygen3.exit_codes import (
-    GENERAL_ERROR_RC,
-    PARAM_VALIDATION_ERROR_RC,
-    SERVICE_NOT_FOUND_RC,
-)
 from awscli.customizations.amplifygen3.app.command import AppCommand
 from awscli.customizations.amplifygen3.app.get import (
     GetCommand,
@@ -37,6 +27,16 @@ from awscli.customizations.amplifygen3.app.get import (
 )
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
+)
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
+    AmplifyThrottledError,
+    AuthError,
+)
+from awscli.customizations.amplifygen3.exit_codes import (
+    GENERAL_ERROR_RC,
+    PARAM_VALIDATION_ERROR_RC,
+    SERVICE_NOT_FOUND_RC,
 )
 
 

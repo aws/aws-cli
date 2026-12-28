@@ -7,7 +7,6 @@ import os
 import pytest
 from dateutil import parser, tz
 from dateutil import parser as dateutil_parser
-
 from tests.blackbox.s3_assertions import (
     assert_list_buckets,
     assert_list_objects_v2,

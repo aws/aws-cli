@@ -16,21 +16,19 @@ import json
 import os
 import tempfile
 import unittest
-from pathlib import Path
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
-from awscli.customizations.amplifygen3.local import _runtime
 from awscli.customizations.amplifygen3 import gen_types_catalog, gen_types_core
-from awscli.customizations.amplifygen3.local import _db
+from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
+from awscli.customizations.amplifygen3.local import _db, _runtime
 from awscli.customizations.amplifygen3.local import gen_types as gen_mod
-from awscli.customizations.amplifygen3.local.db import _leaf
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
     Output,
 )
-
+from awscli.customizations.amplifygen3.local.db import _leaf
 
 # amplify_admin's connection, as the stack's gateway answers it.
 _ADMIN_PARTS = {

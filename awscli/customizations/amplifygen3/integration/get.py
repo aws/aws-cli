@@ -14,8 +14,8 @@
 
 import sys
 
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
 )

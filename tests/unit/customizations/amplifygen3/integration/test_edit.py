@@ -31,10 +31,10 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from awscli.argparser import ArgTableArgParser
-from awscli.customizations.exceptions import ParamValidationError
+from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
     AmplifyResourceConflictError,
+    AuthError,
     SelectionCancelled,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
@@ -45,13 +45,13 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_NOT_FOUND_RC,
 )
 from awscli.customizations.amplifygen3.integration import (
-    IntegrationEditCommand,
     AmplifyIntegrationCommand,
+    IntegrationEditCommand,
 )
 from awscli.customizations.amplifygen3.integration.edit import (
     _build_edit_arg_table,
 )
-from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
+from awscli.customizations.exceptions import ParamValidationError
 
 
 class TestIntegrationEditCommand(unittest.TestCase):

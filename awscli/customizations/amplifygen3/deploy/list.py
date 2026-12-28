@@ -15,8 +15,8 @@
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.app.utils import resolve_app_name
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
 )
@@ -32,7 +32,6 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
     write_table,
 )
-
 
 # Public re-export under the module-private name so existing tests
 # (and any other consumer that imports it) keep working after the

@@ -36,7 +36,6 @@ from awscli.customizations.amplifygen3.var.command import (
     VarUploadCommand,
 )
 
-
 _EXPECTED_SUBCOMMANDS = {
     'download': VarDownloadCommand,
     'get': VarGetCommand,

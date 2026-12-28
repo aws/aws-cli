@@ -36,7 +36,6 @@ from awscli.customizations.amplifygen3.var.integration_vars import (
     compute_integration_variables,
 )
 
-
 _APP_NAME = 'my-app'
 _ENVIRONMENT_ARN = (
     'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app/environment/preview'

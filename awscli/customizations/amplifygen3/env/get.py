@@ -22,18 +22,21 @@ as ``AppliedBackendConfig``; see ``env.utils.applied_backend_config``).
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.env.utils import (
-    _build_env_arg_table,
+    INSTANT_ROLLOUT,
+    SERVICE_TO_ROLLOUT_PRESET,
     _build_app_config_args,
+    _build_env_arg_table,
     _resolve_app_or_exit,
     applied_backend_config,
     applied_backend_rows,
     backend_config_rows,
     deployment_branch_name,
     rows_section,
-    SERVICE_TO_ROLLOUT_PRESET,
-    INSTANT_ROLLOUT,
     validate_environment_name,
 )
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
@@ -48,9 +51,6 @@ from awscli.customizations.amplifygen3.resource_tags import (
     read_tags,
     tag_lines,
     wants_tags,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
 )
 
 

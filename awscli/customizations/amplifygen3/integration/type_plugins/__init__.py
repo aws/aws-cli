@@ -35,11 +35,10 @@ from typing import Any, Optional, TextIO
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
-    ValidationError,
     InternalCLIError,
+    ValidationError,
 )
 from awscli.customizations.amplifygen3.output import detail_lines
-
 
 # ``namespace:category:name`` lowercase form, or a bare lowercase
 # name for catalog types with no namespace (``custom``).

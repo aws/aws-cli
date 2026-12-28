@@ -35,7 +35,6 @@ requires no change once they all exist.
 
 from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
 
-
 __all__ = [
     'NetworkCommand',
 ]

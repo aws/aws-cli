@@ -29,8 +29,8 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
     write_structured,
 )
-from awscli.customizations.commands import BasicCommand
 from awscli.customizations.amplifygen3.telemetry.config import TelemetryConfig
+from awscli.customizations.commands import BasicCommand
 
 
 class _SetTelemetryCommand(BasicCommand):

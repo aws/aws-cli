@@ -7,7 +7,6 @@ import os
 
 import pytest
 from localstub.handlers import handle_expect_header
-
 from tests.blackbox.s3_assertions import (
     assert_copy_object,
     assert_delete_object,

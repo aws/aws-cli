@@ -32,7 +32,6 @@ from awscli.customizations.amplifygen3.deploy.uploader import (
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.testutils import skip_if_windows
 
-
 _UPLOAD_ID = 'upload-abc-123'
 _UPLOAD_URL = 'https://s3.example.com/presigned-put'
 

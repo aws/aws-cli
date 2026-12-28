@@ -26,11 +26,11 @@ lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
 """
 
 from awscli.customizations.amplifygen3 import db_commands_core
-from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (
     RuntimeHelpMixin,
 )
+from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 
 __all__ = ['LocalDbConnectCommand']
 

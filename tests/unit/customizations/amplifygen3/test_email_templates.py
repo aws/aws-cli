@@ -18,17 +18,17 @@ import unittest
 from pathlib import Path, PurePosixPath
 
 from awscli.customizations.amplifygen3.email_templates import (
-    deploy_problems,
     FLOW_SPECS,
     TEMPLATE_FLOWS,
     TEMPLATE_LOCALES,
     TemplateName,
     builtin_templates,
-    load_email_templates,
-    template_name,
+    deploy_problems,
     environment_names,
+    load_email_templates,
     sends_custom_smtp,
     smtp_coverage,
+    template_name,
     templates_warning,
     unused_templates_warning,
     validate_template,

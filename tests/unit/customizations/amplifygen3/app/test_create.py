@@ -18,10 +18,19 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+import botocore.exceptions as botocore_exceptions
 from botocore.exceptions import ClientError
 
-import botocore.exceptions as botocore_exceptions
 from awscli.customizations.amplifygen3.api import git_connect_url
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_NAME_FROM_ARG,
+    APP_NAME_FROM_CONFIG,
+    APP_NAME_FROM_DIRECTORY,
+    APP_NAME_FROM_PACKAGE_JSON,
+    resolve_app_name,
+    resolve_app_name_and_source,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.config import (
     AMPLIFY_BUILD_OUTPUT_DIRECTORY,
 )
@@ -38,15 +47,6 @@ from awscli.customizations.amplifygen3.exit_codes import (
     PARAM_VALIDATION_ERROR_RC,
     SERVICE_CONFLICT_RC,
     SERVICE_QUOTA_RC,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_NAME_FROM_ARG,
-    APP_NAME_FROM_CONFIG,
-    APP_NAME_FROM_DIRECTORY,
-    APP_NAME_FROM_PACKAGE_JSON,
-    resolve_app_name,
-    resolve_app_name_and_source,
-    validate_aws_credentials,
 )
 
 
@@ -1085,10 +1085,10 @@ class TestCreateCommandRunMain(unittest.TestCase):
         self.assertEqual(err_interactive, err_ci)
 
     def test_collision_raises_resource_conflict_error(self):
+        from awscli.customizations.amplifygen3.app.create import CreateCommand
         from awscli.customizations.amplifygen3.exceptions import (
             AmplifyResourceConflictError,
         )
-        from awscli.customizations.amplifygen3.app.create import CreateCommand
 
         patches = self._all_patches()
         session = self._make_session()

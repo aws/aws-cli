@@ -23,19 +23,18 @@ from awscli.customizations.amplifygen3.deploy.deployer import (
     AmplifyDeployer,
     deployment_watch_hint,
 )
+from awscli.customizations.amplifygen3.error_category import (
+    CUSTOMER_ERROR,
+    SERVICE_ERROR,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyResourceNotFoundError,
     AmplifyThrottledError,
     DeploymentFailedError,
 )
-from awscli.customizations.amplifygen3.error_category import (
-    CUSTOMER_ERROR,
-    SERVICE_ERROR,
-)
 from awscli.customizations.amplifygen3.exit_codes import GENERAL_ERROR_RC
 from awscli.customizations.amplifygen3.waiter import WaitTimeout
-
 
 # The deployer's wait loop has an inner busy-spin tied to wall-clock
 # time:

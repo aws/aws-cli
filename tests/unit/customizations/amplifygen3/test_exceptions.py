@@ -21,17 +21,17 @@ from botocore.exceptions import (
 )
 
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    ConfigError,
-    GitConnectionError,
-    GitLabConnectionError,
-    NetworkError,
     AmplifyError,
     AmplifyQuotaExceededError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     AmplifyServiceError,
     AmplifyThrottledError,
+    AuthError,
+    ConfigError,
+    GitConnectionError,
+    GitLabConnectionError,
+    NetworkError,
     ValidationError,
     _infer_retryable,
     _no_message_fallback,

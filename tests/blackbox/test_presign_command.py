@@ -13,7 +13,6 @@ import re
 from urllib.parse import urlsplit
 
 import pytest
-
 from tests.blackbox.utils import run_cli
 
 EXPECTED_SIGV4_KEYS = {

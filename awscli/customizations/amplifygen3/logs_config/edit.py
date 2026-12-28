@@ -70,13 +70,17 @@ import sys
 from collections import OrderedDict
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    _is_ci_mode,
+    validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.env.edit import _validate_sampling_rate
 from awscli.customizations.amplifygen3.env.utils import (
-    SERVICE_TO_FIREWALL_LOG_SCOPE,
     FIREWALL_LOG_SCOPE_TO_SERVICE,
     PREVIEW_ENV,
+    SERVICE_TO_FIREWALL_LOG_SCOPE,
     _build_app_config_args,
     _resolve_app_or_exit,
     render_settings_summary,
@@ -91,12 +95,12 @@ from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
 from awscli.customizations.amplifygen3.logs.logs import (
-    DEFAULT_CW_SAMPLING_RATE,
     _ACCESS_CWL_PATHS,
     _ACCESS_S3_PATHS,
+    DATABASE_LOG_GATE_HELP,
+    DEFAULT_CW_SAMPLING_RATE,
     _dig_any,
     _environment_body,
-    DATABASE_LOG_GATE_HELP,
     database_log_rate,
 )
 from awscli.customizations.amplifygen3.logs.s3_buckets import (
@@ -108,10 +112,6 @@ from awscli.customizations.amplifygen3.logs.s3_buckets import (
     command_partition,
     normalize_s3_bucket_flags,
     prompt_for_buckets,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    _is_ci_mode,
-    validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.output import (
     progress_to_stderr,

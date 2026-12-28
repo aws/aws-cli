@@ -88,31 +88,31 @@ import sys
 from collections import OrderedDict
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    app_arg_table_entry,
+    resolve_app_name,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
+    AmplifyResourceNotFoundError,
+    ValidationError,
+)
 from awscli.customizations.amplifygen3.iam import (
     delete_iam_role_for_env,
     get_amplify_role_name_for_env,
 )
+from awscli.customizations.amplifygen3.logs.logs import LOG_GROUP_PREFIX
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     CROSS_MARK,
     IN_PROGRESS_MARK,
     build_yes_flag_argument,
 )
-from awscli.customizations.amplifygen3.exceptions import (
-    AmplifyError,
-    AmplifyResourceNotFoundError,
-    ValidationError,
-)
-from awscli.customizations.amplifygen3.logs.logs import LOG_GROUP_PREFIX
 from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
     write_structured,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    app_arg_table_entry,
-    resolve_app_name,
-    validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.prompts import (
     confirm_deletion,

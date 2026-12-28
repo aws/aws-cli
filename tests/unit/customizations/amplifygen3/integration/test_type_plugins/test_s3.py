@@ -197,6 +197,7 @@ class TestAcceptedConfigKeysDefault(unittest.TestCase):
         """A plugin with RAW_CONFIG_TYPE and no override gets the
         default keyset for free."""
         from typing import TypedDict
+
         from awscli.customizations.amplifygen3.integration.type_plugins import (
             IntegrationTypePlugin,
         )

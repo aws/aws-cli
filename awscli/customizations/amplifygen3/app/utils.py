@@ -28,13 +28,14 @@ import json
 import os
 import re
 
-from botocore.exceptions import ClientError
-
 # ``botocore``, not ``awscli.botocore``: the alias finder loads the vendored
 # package under both names as separate modules, and clients raise the
 # ``botocore`` classes, so only these match in an ``except``.
 import botocore.exceptions as botocore_exceptions
+from botocore.exceptions import ClientError
+
 from awscli.customizations.amplifygen3.api import resolve_sts_region
+from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.config import (
     AmplifyConfigWriter,
     json_type_name,
@@ -48,7 +49,6 @@ from awscli.customizations.amplifygen3.git import (
     production_branch_from_patterns,
 )
 from awscli.customizations.amplifygen3.multi_env import _ShortAliasArgument
-from awscli.customizations.amplifygen3.clients import create_aux_client
 
 # The deployment service validates amplify.jsonc's ``name`` against
 # the amplify.jsonc schema's ``name`` pattern, and CreateApp's AppName shape

@@ -29,6 +29,10 @@ from awscli.customizations.amplifygen3.access_control.utils import (
     scrub_secrets,
 )
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_ARG_HELP_TEXT,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
@@ -39,10 +43,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
 from awscli.customizations.amplifygen3.output import (
     strip_response_metadata,
     wants_structured_output,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_ARG_HELP_TEXT,
-    validate_aws_credentials,
 )
 
 

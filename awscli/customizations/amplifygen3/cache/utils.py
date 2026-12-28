@@ -44,7 +44,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
 )
 from awscli.customizations.amplifygen3.multi_env import IN_PROGRESS_MARK
 
-
 # DeploymentId shape per the Smithy ``DeploymentId`` constraint:
 # exactly 10 characters, each a lowercase letter (a-z) or digit (0-9).
 _DEPLOYMENT_ID_RE = re.compile(r'^[a-z0-9]{10}$')

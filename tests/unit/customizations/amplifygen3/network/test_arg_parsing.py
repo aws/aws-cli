@@ -80,7 +80,6 @@ from awscli.customizations.amplifygen3.network.disconnect import (
 )
 from awscli.customizations.amplifygen3.network.edit import NetworkEditCommand
 
-
 _ACCOUNT = '123456789012'
 _REGION = 'us-west-2'
 _APP = 'my-app'

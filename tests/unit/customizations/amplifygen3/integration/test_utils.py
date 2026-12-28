@@ -27,10 +27,10 @@ from unittest import mock
 
 from awscli.customizations.amplifygen3.exceptions import ValidationError
 from awscli.customizations.amplifygen3.integration.env_vars import (
-    EnvVar,
-    EnvVarSpec,
     PLAINTEXT,
     SENSITIVE,
+    EnvVar,
+    EnvVarSpec,
 )
 from awscli.customizations.amplifygen3.integration.type_plugins.s3 import (
     S3IntegrationPlugin,
@@ -45,10 +45,10 @@ from awscli.customizations.amplifygen3.integration.utils import (
     _UsageError,
     _validate_connect_env,
     _validate_connect_name,
+    full_mode_steps,
     parse_connect_envs_strict,
     print_integration_detail,
     render_env_var_summary,
-    full_mode_steps,
     render_full_mode_note,
     render_redeploy_note,
     resolve_resource_region,

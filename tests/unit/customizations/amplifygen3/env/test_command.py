@@ -42,7 +42,6 @@ from awscli.customizations.amplifygen3.env.command import (
 )
 from awscli.testutils import BaseAWSHelpOutputTest
 
-
 # ---------------------------------------------------------------------------
 # Expected subcommand structure
 # ---------------------------------------------------------------------------

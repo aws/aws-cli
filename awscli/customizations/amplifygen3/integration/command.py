@@ -53,7 +53,6 @@ from awscli.customizations.amplifygen3.integration.list import (
     IntegrationListCommand,
 )
 
-
 __all__ = [
     'IntegrationConnectCommand',
     'IntegrationDeleteCommand',

@@ -37,7 +37,6 @@ import urllib.request
 from pathlib import Path
 
 from awscli.customizations.amplifygen3 import _progress
-from awscli.customizations.amplifygen3.output import NextStep
 from awscli.customizations.amplifygen3.local._auth_config import (
     auth_config_problems,
     auth_config_schema,
@@ -52,10 +51,11 @@ from awscli.customizations.amplifygen3.local._config import (
 from awscli.customizations.amplifygen3.local._runtime import (
     container_runtime,
     ports_outlive_containers,
-    runtime_path,
     runtime_cli,
     runtime_name,
+    runtime_path,
 )
+from awscli.customizations.amplifygen3.output import NextStep
 
 # The project's one config file. Its `backend.auth` is the local stack's auth
 # config, as it is the deployed backend's.

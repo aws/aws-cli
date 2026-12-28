@@ -29,7 +29,6 @@ from awscli.customizations.amplifygen3.local._output import (
 )
 from awscli.customizations.amplifygen3.output import format_next_steps
 
-
 _RUNNING = {
     'project': {'name': 'demo'},
     'local': {'endpoint': 'http://localhost:8443'},

@@ -42,7 +42,6 @@ from awscli.customizations.amplifygen3.local.init import (
     cmd_init,
 )
 
-
 __all__ = ['LocalBackendAddCommand']
 
 

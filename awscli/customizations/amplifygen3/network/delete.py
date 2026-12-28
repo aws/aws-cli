@@ -52,6 +52,9 @@ import sys
 from collections import OrderedDict
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceConflictError,
@@ -65,18 +68,14 @@ from awscli.customizations.amplifygen3.multi_env import (
     IN_PROGRESS_MARK,
     build_yes_flag_argument,
 )
-from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.network.utils import (
     format_attachment_conflict,
     prompt_for_required_option,
     strip_transport_metadata,
     validate_connector_name,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
+from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.prompts import confirm_deletion
-
 
 __all__ = [
     'NetworkDeleteCommand',

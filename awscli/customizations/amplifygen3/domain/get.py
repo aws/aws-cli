@@ -21,16 +21,16 @@ through with ``ResponseMetadata`` removed.
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.domain.utils import (
-    _build_domain_arg,
     _build_app_config_args,
+    _build_domain_arg,
     _resolve_app_or_exit,
-    parse_env_from_alias_arn,
     format_status_code_suffix,
+    parse_env_from_alias_arn,
     render_dns_records,
     status_to_word,
     validate_domain_name,
@@ -43,7 +43,6 @@ from awscli.customizations.amplifygen3.resource_tags import (
     tag_block,
     wants_tags,
 )
-
 
 # Reverse of the user-facing ``--dns-type`` choice -> enum map, for
 # rendering the DNS-management mode back in the user's vocabulary.

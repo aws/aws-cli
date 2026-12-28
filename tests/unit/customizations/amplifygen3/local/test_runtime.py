@@ -680,12 +680,14 @@ class TestRuntimeHelp(unittest.TestCase):
     def test_local_commands_render_without_placeholders(self):
         from awscli.customizations.amplifygen3.local import (
             command,
+            gen_types,
             logs,
             stop,
-            gen_types,
         )
         from awscli.customizations.amplifygen3.local.db import (
             command as db_command,
+        )
+        from awscli.customizations.amplifygen3.local.db import (
             connect,
             dump,
             inspect,

@@ -89,6 +89,17 @@ from collections import OrderedDict
 from botocore.exceptions import BotoCoreError
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.get import _first_waf_config
+from awscli.customizations.amplifygen3.app.utils import (
+    _is_ci_mode,
+    app_arg_table_entry,
+    resolve_app_name,
+    stored_backend_status,
+    stored_build_config,
+    stored_git_source,
+    stored_production_branch,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.config import (
     AMPLIFY_BUILD_OUTPUT_DIRECTORY,
@@ -116,17 +127,6 @@ from awscli.customizations.amplifygen3.git import (
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     IN_PROGRESS_MARK,
-)
-from awscli.customizations.amplifygen3.app.get import _first_waf_config
-from awscli.customizations.amplifygen3.app.utils import (
-    _is_ci_mode,
-    app_arg_table_entry,
-    resolve_app_name,
-    stored_backend_status,
-    stored_build_config,
-    stored_git_source,
-    stored_production_branch,
-    validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.output import (
     progress_to_stderr,

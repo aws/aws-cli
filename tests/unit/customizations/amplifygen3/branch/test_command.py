@@ -43,7 +43,6 @@ from awscli.customizations.amplifygen3.branch.command import (
 )
 from awscli.testutils import BaseAWSHelpOutputTest
 
-
 _EXPECTED_SUBCOMMANDS_ORDERED = [
     ('delete', BranchDeleteCommand),
     ('get', BranchGetCommand),

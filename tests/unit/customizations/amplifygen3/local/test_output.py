@@ -18,19 +18,18 @@ import tempfile
 import unittest
 import unittest.mock
 
-from awscli.customizations.amplifygen3.local import _runtime
+from awscli.customizations.amplifygen3.local import _runtime, _shared
 from awscli.customizations.amplifygen3.local import init as init_mod
-from awscli.customizations.amplifygen3.local import _shared
 from awscli.customizations.amplifygen3.local import status as status_mod
 from awscli.customizations.amplifygen3.local._config import (
     not_initialized_error,
 )
-from awscli.customizations.amplifygen3.output import NextStep
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
     Output,
     label,
 )
+from awscli.customizations.amplifygen3.output import NextStep
 
 
 def _session():

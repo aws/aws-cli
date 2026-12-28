@@ -35,7 +35,6 @@ from awscli.customizations.amplifygen3.integration.type_plugins import (
     detail_line,
 )
 
-
 # Default DatabaseUser when none is supplied via --database-user.
 # Every DSQL cluster has an 'admin' role, so it's the safe default
 # and the backfill for a partial edit.

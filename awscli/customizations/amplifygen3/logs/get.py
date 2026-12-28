@@ -15,13 +15,18 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_ARG_HELP_TEXT,
+    resolve_app_name,
+    validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.arn_utils import (
+    parse_branch_arn,
+)
 from awscli.customizations.amplifygen3.base import (
     AmplifyBaseCommand,
     safe_stderr_write,
-)
-from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.arn_utils import (
-    parse_branch_arn,
 )
 from awscli.customizations.amplifygen3.cache.utils import (
     validate_deployment_id,
@@ -38,7 +43,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
     ValidationError,
 )
-from awscli.customizations.amplifygen3.multi_env import _ShortAliasArgument
 from awscli.customizations.amplifygen3.logs.deployment import (
     check_environment_mismatch,
     resolve_deployment_active,
@@ -46,8 +50,8 @@ from awscli.customizations.amplifygen3.logs.deployment import (
     resolve_deployment_latest,
 )
 from awscli.customizations.amplifygen3.logs.logs import (
-    CloudWatchTarget,
     BRANCH_RECORD_FIELD,
+    CloudWatchTarget,
     LogGroupResolver,
     LogPrinter,
     OutputClosed,
@@ -71,11 +75,7 @@ from awscli.customizations.amplifygen3.logs.time_parser import (
     timestamp_to_ms,
     validate_range,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_ARG_HELP_TEXT,
-    resolve_app_name,
-    validate_aws_credentials,
-)
+from awscli.customizations.amplifygen3.multi_env import _ShortAliasArgument
 
 # --log-type deployment follow tuning. A build is a bounded event tied to a
 # single deployment, so its --follow loop terminates once the deployment

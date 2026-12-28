@@ -38,10 +38,10 @@ from awscli.customizations.amplifygen3.domain.remove import (
     _print_remove_summary,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    ConfigError,
     AmplifyError,
     AmplifyResourceNotFoundError,
+    AuthError,
+    ConfigError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

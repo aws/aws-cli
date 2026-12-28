@@ -14,11 +14,6 @@ import shlex
 import sys
 import time
 
-from awscli.customizations.amplifygen3.output import (
-    NextStep,
-    format_next_steps,
-    next_steps_text,
-)
 from awscli.customizations.amplifygen3._progress import (
     TICK_INTERVAL_SECONDS,
     Ticker,
@@ -45,8 +40,12 @@ from awscli.customizations.amplifygen3.multi_env import (
     CROSS_MARK,
     IN_PROGRESS_MARK,
 )
+from awscli.customizations.amplifygen3.output import (
+    NextStep,
+    format_next_steps,
+    next_steps_text,
+)
 from awscli.customizations.amplifygen3.waiter import WaitTimeout
-
 
 TERMINAL_SUCCESS = {'SUCCEEDED'}
 TERMINAL_FAILURE = {'FAILED', 'CANCELLED', 'EXPIRED'}

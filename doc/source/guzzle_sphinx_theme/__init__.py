@@ -4,24 +4,23 @@ import os
 import xml.etree.ElementTree as ET
 
 from docutils import nodes
-from sphinx.locale import _, admonitionlabels
-from sphinx.writers.html import HTMLTranslator as SphinxHTMLTranslator
-
 from pygments.style import Style
 from pygments.token import (
-    Keyword,
-    Name,
     Comment,
-    String,
     Error,
+    Generic,
+    Keyword,
+    Literal,
+    Name,
     Number,
     Operator,
-    Generic,
-    Whitespace,
-    Punctuation,
     Other,
-    Literal,
+    Punctuation,
+    String,
+    Whitespace,
 )
+from sphinx.locale import _, admonitionlabels
+from sphinx.writers.html import HTMLTranslator as SphinxHTMLTranslator
 
 
 def setup(app):

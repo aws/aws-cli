@@ -22,17 +22,17 @@ and renders a NAME / TYPE / URL / FIREWALL LOGS table (or JSON with
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
+from awscli.customizations.amplifygen3.env.get import (
+    _first_waf_log_config,
+    _waf_log_summary,
 )
 from awscli.customizations.amplifygen3.env.utils import (
     _build_app_config_args,
     _resolve_app_or_exit,
-)
-from awscli.customizations.amplifygen3.env.get import (
-    _first_waf_log_config,
-    _waf_log_summary,
 )
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.output import (

@@ -55,19 +55,18 @@ from awscli.customizations.amplifygen3.api import (
     AmplifyApiClient,
     check_deployment_environment,
 )
+from awscli.customizations.amplifygen3.app.utils import resolve_app_name
 from awscli.customizations.amplifygen3.base import (
     AmplifyBaseCommand,
     safe_stderr_write,
 )
-
-from awscli.customizations.amplifygen3.app.utils import resolve_app_name
 from awscli.customizations.amplifygen3.deploy._migration_step import (
     migration_step,
 )
 from awscli.customizations.amplifygen3.deploy.control import (
+    QUEUED,
     _render_rollout,
     _rollout_json,
-    QUEUED,
     format_duration,
     queued_note,
     read_leader_alias,
@@ -100,6 +99,8 @@ from awscli.customizations.amplifygen3.integration.utils import (
 )
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK as _CHECK,
+)
+from awscli.customizations.amplifygen3.multi_env import (
     CROSS_MARK as _CROSS,
 )
 from awscli.customizations.amplifygen3.output import (

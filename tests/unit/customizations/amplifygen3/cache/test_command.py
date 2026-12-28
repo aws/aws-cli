@@ -44,6 +44,7 @@ Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.8.
 import unittest
 from unittest.mock import MagicMock, patch
 
+from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.cache.command import (
     CacheCommand,
     PurgeCommand,
@@ -52,8 +53,6 @@ from awscli.customizations.amplifygen3.cache.command import (
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
-from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
-
 
 # ---------------------------------------------------------------------------
 # Expected subcommand structure

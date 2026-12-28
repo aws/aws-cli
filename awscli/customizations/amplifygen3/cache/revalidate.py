@@ -23,6 +23,10 @@ the service ``StartCacheRevalidation`` operation as
 """
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.cache.utils import (
     DeploymentResolver,
@@ -32,10 +36,6 @@ from awscli.customizations.amplifygen3.cache.utils import (
     submission_document,
     validate_cache_tags,
     validate_expiration_period,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.output import wants_structured_output
 

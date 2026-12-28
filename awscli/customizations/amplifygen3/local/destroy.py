@@ -15,8 +15,14 @@
 import subprocess
 
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3.output import NextStep
 from awscli.customizations.amplifygen3.local._config import load_config
+from awscli.customizations.amplifygen3.local._runtime import (
+    ports_outlive_containers,
+    require_runtime_answers,
+    require_runtime_installed,
+    runtime_cli,
+    runtime_name,
+)
 from awscli.customizations.amplifygen3.local._shared import (
     await_port_release,
     config_check_name,
@@ -32,14 +38,7 @@ from awscli.customizations.amplifygen3.local._shared import (
     stack_container_name,
     volume_exists,
 )
-from awscli.customizations.amplifygen3.local._runtime import (
-    ports_outlive_containers,
-    require_runtime_answers,
-    require_runtime_installed,
-    runtime_cli,
-    runtime_name,
-)
-
+from awscli.customizations.amplifygen3.output import NextStep
 
 __all__ = ['LocalDestroyCommand']
 

@@ -40,30 +40,29 @@ from awscli.customizations.amplifygen3.deploy.control import (
     rollout_wait,
 )
 from awscli.customizations.amplifygen3.deploy.get import (
+    _WATCH_BACKSTOP_SECONDS,
     DeploymentGetCommand,
     _active_deployment_id,
     _is_settled,
     _render_deployment_detail,
     _render_env_vars,
-    _ViewPainter,
-    _WATCH_BACKSTOP_SECONDS,
     _settled_note,
+    _ViewPainter,
 )
 from awscli.customizations.amplifygen3.error_category import (
     CUSTOMER_ERROR,
     SERVICE_ERROR,
 )
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
-from awscli.customizations.amplifygen3.telemetry.error_classifier import (
-    Outcome,
-    classify_outcome,
-)
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     IN_PROGRESS_RC,
     SERVICE_NOT_FOUND_RC,
 )
-
+from awscli.customizations.amplifygen3.telemetry.error_classifier import (
+    Outcome,
+    classify_outcome,
+)
 from tests.unit.customizations.amplifygen3.local_tz import (
     utc_local_tz,
 )

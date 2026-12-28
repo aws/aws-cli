@@ -87,18 +87,17 @@ from awscli.customizations.amplifygen3.exceptions import (
 from awscli.customizations.amplifygen3.integration.utils import (
     _parse_arn_region_account,
 )
+from awscli.customizations.amplifygen3.output import (
+    data_lines,
+    strip_response_metadata,
+    write_structured,
+)
 from awscli.customizations.amplifygen3.prompts import (  # noqa: F401
     is_headless,
     prompt_for_required_option,
     split_list_reply,
 )
 from awscli.customizations.amplifygen3.waiter import wait_for_status
-from awscli.customizations.amplifygen3.output import (
-    data_lines,
-    strip_response_metadata,
-    write_structured,
-)
-
 
 # ---------------------------------------------------------------------------
 # Shape constants

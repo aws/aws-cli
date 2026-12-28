@@ -22,11 +22,10 @@ import argparse
 import json
 import socket
 import unittest
-
-import urllib3
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+import urllib3
 from botocore.exceptions import (
     ClientError,
     ConnectionClosedError,
@@ -46,50 +45,50 @@ from awscli.customizations.amplifygen3.api import (
     GIT_ACCOUNT_NOT_CONNECTED,
     GIT_REPOSITORY_ACCESS_DENIED,
     ROLE_PERMISSIONS_MODES,
-    UNSET,
-    AmplifyApiClient,
     SERVICE_NAME,
-    configured_region,
+    UNSET,
     WAF_REGION,
+    AmplifyApiClient,
+    _TranslatingClient,
+    build_access_control_rule,
+    configured_region,
     console_url_host,
     git_authorization_redirect_url,
     git_connect_url,
-    _TranslatingClient,
-    build_access_control_rule,
     normalize_role_permissions_mode,
     resolve_account_id,
     split_access_control_rule,
 )
 from awscli.customizations.amplifygen3.constants import CONSOLE_URL_HOST
-from awscli.customizations.amplifygen3.framework import (
-    DEFAULT_OUTPUT_DIRECTORY,
-)
-from awscli.customizations.globalargs import (
-    resolve_cli_connect_timeout,
-    resolve_cli_read_timeout,
-)
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    GitConnectionError,
     AmplifyError,
     AmplifyQuotaExceededError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     AmplifyServiceError,
     AmplifyThrottledError,
+    AuthError,
+    GitConnectionError,
     NetworkError,
+    UnexpectedResponseError,
     UnknownOutcomeError,
     ValidationError,
-    UnexpectedResponseError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
     GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,
     SERVICE_FAILURE_RC,
+    SERVICE_NOT_FOUND_RC,
     UNKNOWN_OUTCOME_RC,
     UNREACHABLE_RC,
-    SERVICE_NOT_FOUND_RC,
+)
+from awscli.customizations.amplifygen3.framework import (
+    DEFAULT_OUTPUT_DIRECTORY,
+)
+from awscli.customizations.globalargs import (
+    resolve_cli_connect_timeout,
+    resolve_cli_read_timeout,
 )
 
 _ROLE_ARNS = [

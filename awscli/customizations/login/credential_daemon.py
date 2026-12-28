@@ -40,30 +40,29 @@ from awscli.customizations.credential_daemon.messages import (
     DAEMON_UNAVAILABLE_ERRORS,
     confirm_delete_leftover,
     confirm_session_overwrite,
-    copy_not_cleared_message,
     daemon_down_is_configuration_error,
     daemon_down_message,
     display_path,
     join_names,
     mark_created_by_cli,
-    moved_out_message,
-    note_copy_left_uninstalled,
     print_notice,
     profile_subject,
     redirect_port_refused_error,
     required_progress_text,
     uses_phrase,
-    warn_copy_left_on_unsupported_platform,
     warn_ignored_next_to_daemon,
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
     Status,
     find_credential_row,
-    is_logout_unsupported,
 )
 from awscli.customizations.credential_daemon.names import LOGIN_TAG
-from awscli.customizations.credential_daemon.results import ClearOutcome
+from awscli.customizations.credential_daemon.release import (
+    Release,
+    Releaser,
+    Wording,
+)
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
     leftover_credential_process,
@@ -100,8 +99,6 @@ from awscli.customizations.utils import uni_print
 from awscli.utils import is_stdin_a_tty
 
 LOG = logging.getLogger(__name__)
-
-_SESSION_SUBJECT = "this profile's session"
 
 
 class CredentialDaemonSignInHandler:
@@ -766,55 +763,20 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
         return []
 
     def _clear_from_credential_daemon(self, profile_name, name):
-        cache_dir = display_path(get_login_token_cache_directory())
-        users = ProfileView.of(self._session).naming(
-            name, exclude={profile_name}
-        )
-        if users:
-            uni_print(
-                f'Signed in to profile \'{profile_name}\' with a session '
-                f"file. Kept credential '{name}' in the {CREDENTIAL_DAEMON}, "
-                f'because {uses_phrase(users)}.\n'
-            )
-            return
-        # Signs out rather than deleting; the daemon refuses non-sign-ins.
-        cleared = self.clear_old_copy(lambda client: client.logout(name))
-        if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
-            # Such as Windows: a warning, not a failure.
-            warn_copy_left_on_unsupported_platform(
-                profile_subject(profile_name), cache_dir, name
-            )
-            return
-        if cleared.outcome is ClearOutcome.ABSENT:
-            # No daemon, such as after an uninstall: not a failure.
-            note_copy_left_uninstalled(cleared.socket_path, name)
-            return
-        if cleared.outcome is ClearOutcome.NOT_FOUND:
-            return
-        if cleared.outcome is ClearOutcome.FAILED:
-            e = cleared.error
-            if is_logout_unsupported(e):
-                self._keep_unmanaged(profile_name, name)
-                return
-            self._left_in_credential_daemon = True
-            message = copy_not_cleared_message(
-                _SESSION_SUBJECT,
-                cache_dir,
-                e,
+        # A move back signs out; credential/list still shows it, signed out.
+        report = Releaser(self._session, client=self.client()).run(
+            Release(
                 name,
-                self.logout_all_hint(e),
+                Wording.LOGIN_MOVE_BACK,
+                moved=frozenset({profile_name}),
+                subject=profile_subject(profile_name),
+                where=display_path(get_login_token_cache_directory()),
+                profile=profile_name,
             )
-            uni_print(f'{message}\n', sys.stderr)
-            return
-        uni_print(f'{moved_out_message(_SESSION_SUBJECT, cache_dir)}\n')
-
-    def _keep_unmanaged(self, profile_name, name):
-        """Keep what the daemon refused to sign out."""
-        uni_print(
-            f'Signed in to profile \'{profile_name}\' with a session file. '
-            f"Kept credential '{name}' in the {CREDENTIAL_DAEMON}; it isn't "
-            "a sign-in and the CLI doesn't manage it.\n"
         )
+        report.print_now()
+        if report.exit_code:
+            self._left_in_credential_daemon = True
 
 
 class SessionMove(Leaving):

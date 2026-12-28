@@ -852,10 +852,11 @@ class TestMoveToFilesRelease:
         group = mock.Mock()
         group.label.return_value = "sso-session 'acme'"
         group.credential_name.return_value = 'sso.acme'
-        target = SimpleNamespace(group=group)
+        profiles = SimpleNamespace(in_daemon=[], refused_named=[])
+        target = SimpleNamespace(group=group, session_profiles=profiles)
         step = MoveToFiles(mock.Mock(), target, client=mock.Mock())
-        step._others_using = lambda name: []
-        step.clear_old_copy = lambda sign_out: Cleared(
+        step._releaser.users = lambda release: ()
+        step._releaser.clear_old_copy = lambda sign_out: Cleared(
             ClearOutcome.UNSUPPORTED_PLATFORM
         )
         assert step.release() == 0

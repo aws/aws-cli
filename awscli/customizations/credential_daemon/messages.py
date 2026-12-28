@@ -276,14 +276,6 @@ def profile_subject(profile_name):
     return f"profile '{strip_control_characters(profile_name)}'"
 
 
-def warn_copy_left_on_unsupported_platform(subject, where, name):
-    """Warn that ``subject`` moved to ``where`` but its daemon copy, credential ``name``, can't be cleared."""
-    uni_print(
-        f'{copy_left_on_unsupported_platform(subject, where, name)}\n',
-        sys.stderr,
-    )
-
-
 def copy_left_on_unsupported_platform(subject, where, name):
     return (
         f'warning: {strip_control_characters(subject)} moved to {where}. '
@@ -291,15 +283,6 @@ def copy_left_on_unsupported_platform(subject, where, name):
         f'(credential {quoted_names([name])}) can\'t be cleared on this '
         f'platform; clear it on the machine where the {CREDENTIAL_DAEMON} '
         'runs.'
-    )
-
-
-def note_copy_left_uninstalled(
-    socket_path, name, what="this profile's credential"
-):
-    """Say that the copy of ``what``, credential ``name``, wasn't cleared on a move back to files."""
-    uni_print(
-        f'{copy_left_uninstalled(socket_path, name, what)}\n', sys.stderr
     )
 
 

@@ -50,6 +50,17 @@ def test_each_file_keeps_its_own_keys(files):
     assert snapshot.credentials['dev'] == {'credential_daemon': 'keys.dev'}
 
 
+def test_the_credentials_file_wins_in_the_merged_view(files):
+    snapshot = files(
+        '[profile dev]\nregion = us-west-2\ncredential_daemon = login.dev\n',
+        '[dev]\ncredential_daemon = keys.dev\n[ci]\nregion = x\n',
+    )
+    assert snapshot.loaded['profiles'] == {
+        'dev': {'region': 'us-west-2', 'credential_daemon': 'keys.dev'},
+        'ci': {'region': 'x'},
+    }
+
+
 def test_a_file_is_read_once(files, tmp_path):
     snapshot = files('[profile dev]\na = 1\n')
     assert snapshot.config == {'profile dev': {'a': '1'}}

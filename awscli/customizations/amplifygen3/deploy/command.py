@@ -162,17 +162,6 @@ from awscli.customizations.amplifygen3.resource_tags import (
     build_tags_argument,
     validate_tags,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_NAME_FROM_DIRECTORY,
-    APP_NAME_FROM_PACKAGE_JSON,
-    get_root_directory,
-    resolve_filter,
-    resolve_app_name_and_source,
-    stored_backend_status,
-    stored_build_config,
-    validate_aws_credentials,
-    validate_new_app_name,
-)
 from awscli.customizations.amplifygen3.waiter import BACKEND_FAILURE
 
 # Even after ``iam.create_iam_roles`` / ``iam.create_iam_role_for_env``

@@ -191,11 +191,11 @@ class WizardPromptCompletionAnswer(WizardPromptAnswer):
             self._buffer.apply_completion(current_completion)
 
         @kb.add(Keys.BackTab, filter=is_completing)
-        def apply_completion(event):
+        def complete_previous(event):
             self._buffer.complete_previous()
 
         @kb.add(Keys.Tab, filter=is_completing)
-        def apply_completion(event):
+        def complete_next(event):
             self._buffer.complete_next()
 
         return kb

@@ -17,7 +17,6 @@ import locale
 import logging
 import os
 import os.path
-import platform
 import queue
 import re
 import shlex

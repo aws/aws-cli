@@ -1,0 +1,37 @@
+{
+  "version" : 2,
+  "waiters" : {
+    "ProfileActive" : {
+      "description" : "Waits until the account's Kiro profile is ACTIVE. An account has at most one Kiro profile, so the waiter checks the status of the profile that ListProfiles returns. The waiter fails if the profile is CREATE_FAILED, UPDATE_FAILED, DELETING, or DELETE_FAILED. While ListProfiles returns no profile, the waiter keeps polling until it times out.",
+      "delay" : 2,
+      "maxAttempts" : 60,
+      "operation" : "ListProfiles",
+      "acceptors" : [ {
+        "matcher" : "pathAll",
+        "argument" : "profiles[].status",
+        "state" : "success",
+        "expected" : "ACTIVE"
+      }, {
+        "matcher" : "pathAny",
+        "argument" : "profiles[].status",
+        "state" : "failure",
+        "expected" : "CREATE_FAILED"
+      }, {
+        "matcher" : "pathAny",
+        "argument" : "profiles[].status",
+        "state" : "failure",
+        "expected" : "UPDATE_FAILED"
+      }, {
+        "matcher" : "pathAny",
+        "argument" : "profiles[].status",
+        "state" : "failure",
+        "expected" : "DELETING"
+      }, {
+        "matcher" : "pathAny",
+        "argument" : "profiles[].status",
+        "state" : "failure",
+        "expected" : "DELETE_FAILED"
+      } ]
+    }
+  }
+}

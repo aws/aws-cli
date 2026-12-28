@@ -1724,6 +1724,23 @@
       ],
       "documentation":"<p>Modify the default properties used to create WorkSpaces.</p>"
     },
+    "ModifyWorkspaceIamProperties":{
+      "name":"ModifyWorkspaceIamProperties",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ModifyWorkspaceIamPropertiesRequest"},
+      "output":{"shape":"ModifyWorkspaceIamPropertiesResult"},
+      "errors":[
+        {"shape":"InvalidParameterValuesException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"OperationNotSupportedException"},
+        {"shape":"ResourceLimitExceededException"}
+      ],
+      "documentation":"<p>Modifies the IAM role associated with a WorkSpace or with a WorkSpace directory.</p> <p>Specify the identifier of a WorkSpace to set the role for that WorkSpace, or the identifier of a directory to set the default role for the WorkSpaces in that directory. WorkSpaces that have a role of their own keep it; a WorkSpace that has no role of its own uses the default role of its directory.</p> <p>To remove a role instead of replacing it, specify <code>WORKSPACE_IAM_ROLE_ARN</code> in <code>PropertiesToDelete</code>.</p> <note> <p>Removing or replacing a role does not revoke credentials that a WorkSpace already obtained for it. Those credentials remain valid until they expire. To end them sooner, revoke the active sessions for the role in IAM.</p> <p>Revoking sessions affects every use of the role, not only the WorkSpaces that you changed. A WorkSpace that still uses the role obtains new credentials the next time it requests them.</p> </note>"
+    },
     "ModifyWorkspaceProperties":{
       "name":"ModifyWorkspaceProperties",
       "http":{
@@ -2127,7 +2144,7 @@
     },
     "ARN":{
       "type":"string",
-      "pattern":"^arn:aws[a-z-]{0,7}:[A-Za-z0-9][A-za-z0-9_/.-]{0,62}:[A-za-z0-9_/.-]{0,63}:[A-za-z0-9_/.-]{0,63}:[A-Za-z0-9][A-Za-z0-9:_/+=,@.\\\\-]{0,1023}$"
+      "pattern":"^arn:aws[a-z-]{0,7}:[A-Za-z0-9][A-Za-z0-9_/.-]{0,62}:[A-Za-z0-9_/.-]{0,63}:[A-Za-z0-9_/.-]{0,63}:[A-Za-z0-9][A-Za-z0-9:_/+=,@.\\\\-]{0,1023}$"
     },
     "AcceptAccountLinkInvitationRequest":{
       "type":"structure",
@@ -5200,6 +5217,14 @@
       "type":"string",
       "enum":["CERTIFICATE_BASED_AUTH_PROPERTIES_CERTIFICATE_AUTHORITY_ARN"]
     },
+    "DeletableIamPropertiesList":{
+      "type":"list",
+      "member":{"shape":"DeletableIamProperty"}
+    },
+    "DeletableIamProperty":{
+      "type":"string",
+      "enum":["WORKSPACE_IAM_ROLE_ARN"]
+    },
     "DeletableSamlPropertiesList":{
       "type":"list",
       "member":{"shape":"DeletableSamlProperty"}
@@ -6763,6 +6788,16 @@
       },
       "documentation":"<p>Specifies the configurations of the identity center.</p>"
     },
+    "IamProperties":{
+      "type":"structure",
+      "members":{
+        "WorkspaceIamRoleArn":{
+          "shape":"ARN",
+          "documentation":"<p>The ARN of the IAM role that the WorkSpace assumes to obtain short-lived credentials.</p>"
+        }
+      },
+      "documentation":"<p>Describes the IAM role that a WorkSpace uses to obtain short-lived credentials.</p>"
+    },
     "IdempotencyToken":{
       "type":"string",
       "max":128,
@@ -7943,6 +7978,28 @@
       "type":"structure",
       "members":{}
     },
+    "ModifyWorkspaceIamPropertiesRequest":{
+      "type":"structure",
+      "required":["ResourceId"],
+      "members":{
+        "ResourceId":{
+          "shape":"WorkspaceIamResourceId",
+          "documentation":"<p>The identifier of the WorkSpace or of the WorkSpace directory.</p>"
+        },
+        "WorkspaceIamRoleArn":{
+          "shape":"ARN",
+          "documentation":"<p>The ARN of the IAM role to associate. Omit this member when you are removing the role with <code>PropertiesToDelete</code>.</p>"
+        },
+        "PropertiesToDelete":{
+          "shape":"DeletableIamPropertiesList",
+          "documentation":"<p>The IAM properties to remove.</p>"
+        }
+      }
+    },
+    "ModifyWorkspaceIamPropertiesResult":{
+      "type":"structure",
+      "members":{}
+    },
     "ModifyWorkspacePropertiesRequest":{
       "type":"structure",
       "required":["WorkspaceId"],
@@ -8575,7 +8632,7 @@
     },
     "SecretsManagerArn":{
       "type":"string",
-      "pattern":"^arn:aws[a-z-]{0,7}:secretsmanager:[A-za-z0-9_/.-]{0,63}:[A-za-z0-9_/.-]{0,63}:secret:[A-Za-z0-9][A-za-z0-9_/.-]{8,519}$"
+      "pattern":"^arn:aws[a-z-]{0,7}:secretsmanager:[A-Za-z0-9_/.-]{0,63}:[A-Za-z0-9_/.-]{0,63}:secret:[A-Za-z0-9_/+=.@-]{8,519}$"
     },
     "SecurityGroupId":{
       "type":"string",
@@ -9616,6 +9673,10 @@
           "shape":"WorkspaceName",
           "documentation":"<p>The name of the user-decoupled WorkSpace.</p>"
         },
+        "IamProperties":{
+          "shape":"IamProperties",
+          "documentation":"<p>The IAM role that is associated with the WorkSpace. This member is absent when the WorkSpace has no role of its own, in which case it uses the default role of its directory.</p>"
+        },
         "WorkspaceProperties":{
           "shape":"WorkspaceProperties",
           "documentation":"<p>The properties of the WorkSpace.</p>"
@@ -10033,6 +10094,10 @@
           "shape":"WorkspaceOSUserMode",
           "documentation":"<p>Indicates how users are set up on the WorkSpace operating system.</p>"
         },
+        "IamProperties":{
+          "shape":"IamProperties",
+          "documentation":"<p>The default IAM role for the WorkSpaces in the directory. A WorkSpace that has a role of its own uses that role instead. This is not the role that Amazon WorkSpaces itself assumes to call other services on your behalf, which is reported by <code>IamRoleId</code>.</p>"
+        },
         "ErrorMessage":{
           "shape":"Description",
           "documentation":"<p>The error message returned.</p>"
@@ -10237,6 +10302,10 @@
       "documentation":"<p>Summary information about a WorkSpace-enforced policy.</p>"
     },
     "WorkspaceErrorCode":{"type":"string"},
+    "WorkspaceIamResourceId":{
+      "type":"string",
+      "pattern":"^(d-[0-9a-f]{8,63}|wsd-[0-9a-z]{8,63}|ws-[0-9a-z]{8,63})$"
+    },
     "WorkspaceId":{
       "type":"string",
       "pattern":"^ws-[0-9a-z]{8,63}$"
@@ -10549,6 +10618,10 @@
         "AgenticPersonaConfigurationId":{
           "shape":"AgenticPersonaConfigurationId",
           "documentation":"<p>The identifier of the agentic persona configuration to apply when you create the WorkSpace. If you omit this field, the service creates the WorkSpace without a persona configuration.</p> <p>The persona configuration must be in your account, and your account must have its agentic models set up. The models in the persona configuration must be allowed for your account, and its connectors must be activated.</p> <p>The bundle must meet all of these requirements:</p> <ul> <li> <p>It runs Windows Server 2025.</p> </li> <li> <p>It uses the DCV (formerly WSP) protocol.</p> </li> <li> <p>It isn't a Bring Your Own License or Bring Your Own Protocol bundle.</p> </li> <li> <p>It doesn't use the Value, Standard, or Performance compute type.</p> </li> </ul> <p>If the persona configuration isn't found or your account can't use it, the request is listed in <code>FailedRequests</code> with the error code <code>AgenticWorkspaceInvalidPersona</code>, and the WorkSpace isn't created. An unsupported bundle is also listed in <code>FailedRequests</code>, and the WorkSpace isn't created.</p> <p>A WorkSpace that you create with a persona configuration has the <code>AGENTIC</code> category. If you delete the persona configuration before the WorkSpace is provisioned, the WorkSpace goes to the <code>ERROR</code> state with the error code <code>AgenticConfiguration.PersonaNotFound</code>.</p>"
+        },
+        "IamProperties":{
+          "shape":"IamProperties",
+          "documentation":"<p>The IAM role to associate with the WorkSpace. Omit this member to have the WorkSpace use the default role of its directory.</p>"
         }
       },
       "documentation":"<p>Describes the information used to create a WorkSpace.</p>"

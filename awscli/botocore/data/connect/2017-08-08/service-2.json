@@ -7590,12 +7590,17 @@
     "AfterContactWorkConfig":{
       "type":"structure",
       "members":{
+        "AfterContactWorkMode":{
+          "shape":"AfterContactWorkMode",
+          "documentation":"<p>Specifies how after contact work (ACW) begins when a contact ends.</p> <ul> <li> <p> <code>ON</code> – ACW starts automatically when the contact ends. ACW ends when the agent closes the contact. If <code>AfterContactWorkTimeLimit</code> is greater than 0, ACW also ends when that limit elapses.</p> </li> <li> <p> <code>OFF</code> – ACW does not start. The agent becomes available for the next contact when the contact ends, and <code>AfterContactWorkTimeLimit</code> is not applied.</p> </li> <li> <p> <code>ON_DEMAND</code> – ACW does not start automatically. The agent becomes available for the next contact, but can request ACW for the contact that ended. <code>AfterContactWorkTimeLimit</code> applies to ACW that the agent requests.</p> </li> </ul> <p>If you don't specify a mode, the default is <code>ON</code>.</p>"
+        },
         "AfterContactWorkTimeLimit":{
           "shape":"AfterContactWorkTimeLimit",
-          "documentation":"<p>The after contact work (ACW) timeout duration in seconds. Minimum: 1 second. Maximum: 2,000,000 seconds (24 days). For the CHAT channel, the maximum for a specific duration is 5,400 seconds (90 minutes); higher values end ACW after 90 minutes. For all channels, including chat, you can enter 0 for an indefinite amount of time, meaning agents must manually choose to end ACW.</p>"
+          "documentation":"<p>The after contact work (ACW) timeout duration in seconds. Minimum: 1 second. Maximum: 2,000,000 seconds (24 days). For the CHAT channel, the maximum for a specific duration is 5,400 seconds (90 minutes); higher values end ACW after 90 minutes. For all channels, including chat, you can enter 0 for an indefinite amount of time, meaning agents must manually choose to end ACW.</p> <p>This value applies when <code>AfterContactWorkMode</code> is <code>ON</code>, and to ACW that the agent requests when the mode is <code>ON_DEMAND</code>. It is not applied when the mode is <code>OFF</code>.</p> <p>This parameter is optional. If you omit it in an <code>UpdateUserConfig</code> request, the stored value is unchanged. If you omit it in a <code>CreateUser</code> request, it is set to 0.</p> <note> <p>Newer Amazon Web Services SDK for Go v2, Rust, and Kotlin versions model this parameter as optional. Upgrading to one of these versions can cause compile errors in existing code.</p> <ul> <li> <p>Amazon Web Services SDK for Go v2 – The field type changes from <code>int32</code> to <code>*int32</code>. Set it with <code>aws.Int32(n)</code> and read it with <code>aws.ToInt32</code>.</p> </li> <li> <p>Amazon Web Services SDK for Rust – The accessor returns <code>Option&lt;i32&gt;</code> instead of <code>i32</code>. Builder calls are unchanged. Handle the returned value, for example with <code>unwrap_or(0)</code>.</p> </li> <li> <p>Amazon Web Services SDK for Kotlin – The property type changes from <code>Int</code> to <code>Int?</code>. Assignments are unchanged. Handle the returned value, for example with <code>?: 0</code>.</p> </li> </ul> <p>The Amazon Web Services SDKs for Java, Python, JavaScript, and .NET, and the Amazon Web Services CLI, are not affected.</p> </note> <p>We recommend that you set <code>AfterContactWorkTimeLimit</code> explicitly when you want a specific value, including 0 for indefinite ACW time. Treat a missing value in a response as not set.</p>",
+          "box":true
         }
       },
-      "documentation":"<p>Configuration settings for after contact work (ACW) timeout.</p>"
+      "documentation":"<p>Configuration settings for after contact work (ACW). These settings specify whether ACW begins when a contact ends, and how long it lasts.</p>"
     },
     "AfterContactWorkConfigPerChannel":{
       "type":"structure",
@@ -7624,6 +7629,21 @@
       "member":{"shape":"AfterContactWorkConfigPerChannel"},
       "documentation":"<p>A list of after contact work (ACW) timeout configuration settings for each channel.</p>"
     },
+    "AfterContactWorkHandling":{
+      "type":"string",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "AfterContactWorkMode":{
+      "type":"string",
+      "enum":[
+        "ON",
+        "OFF",
+        "ON_DEMAND"
+      ]
+    },
     "AfterContactWorkTimeLimit":{
       "type":"integer",
       "min":0
@@ -7645,6 +7665,16 @@
         }
       },
       "documentation":"<p>The distribution of agents between the instance and its replica(s).</p>"
+    },
+    "AgentContactHandlingConfig":{
+      "type":"structure",
+      "members":{
+        "AfterContactWorkHandling":{
+          "shape":"AfterContactWorkHandling",
+          "documentation":"<p>Specifies whether after contact work (ACW) is enabled for this contact.</p> <ul> <li> <p> <code>ENABLED</code> – The agent enters ACW when the contact ends.</p> </li> <li> <p> <code>DISABLED</code> – The agent does not enter ACW when the contact ends. The agent becomes available for the next contact.</p> </li> </ul> <p>This value applies only when the ACW mode of the agent is <code>ON_DEMAND</code> for the channel of the contact. If the mode is <code>ON_DEMAND</code> and this value is not set, the agent does not enter ACW.</p> <p>The <code>AfterContactWorkTimeLimit</code> value of the agent applies to ACW that is enabled for this contact.</p>"
+        }
+      },
+      "documentation":"<p>Information about how after contact work (ACW) is handled for a contact.</p>"
     },
     "AgentContactReference":{
       "type":"structure",
@@ -12321,6 +12351,10 @@
         "VoicemailInfo":{
           "shape":"VoicemailInfo",
           "documentation":"<p>If one or more voicemails were recorded for the contact, this contains information about the voicemails.</p>"
+        },
+        "AgentContactHandlingConfig":{
+          "shape":"AgentContactHandlingConfig",
+          "documentation":"<p>Information about how after contact work (ACW) is handled for the contact. This value is present only when it was set for the contact.</p> <p>This value reports the setting that was requested for the contact. It does not report whether the agent entered ACW.</p>"
         }
       },
       "documentation":"<p>Contains information about a contact.</p>"
@@ -41533,6 +41567,10 @@
         "AdditionalRecipients":{
           "shape":"NullableAdditionalRecipients",
           "documentation":"<p>The additional recipients of an outbound email. Use this field to update the CC email address recipients of a contact. An empty list clears the existing CC recipients.</p>"
+        },
+        "AgentContactHandlingConfig":{
+          "shape":"AgentContactHandlingConfig",
+          "documentation":"<p>Information about how after contact work (ACW) is handled for the contact. Use this parameter to enable or disable ACW for a contact that the agent is handling.</p> <p>The ACW mode of the agent must be <code>ON_DEMAND</code> for the channel of the contact. This parameter cannot be updated for external audio contacts.</p> <p>When you include this parameter, you cannot include <code>Name</code>, <code>Description</code>, <code>References</code>, or <code>SegmentAttributes</code> in the same request.</p> <p>Only the Connect Customer agent workspace and Contact Control Panel (CCP) can set this parameter. They call <code>UpdateContact</code> through the Connect Customer service-linked role. If you include this parameter in a request made with other credentials, the request fails with <code>InvalidRequestException</code>.</p>"
         }
       }
     },

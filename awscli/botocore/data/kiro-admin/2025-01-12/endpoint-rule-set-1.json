@@ -1,0 +1,189 @@
+{
+    "version": "1.0",
+    "parameters": {
+        "Region": {
+            "type": "String",
+            "required": false,
+            "builtIn": "AWS::Region",
+            "documentation": "The AWS Region used to dispatch the request."
+        },
+        "Endpoint": {
+            "type": "String",
+            "required": false,
+            "builtIn": "SDK::Endpoint",
+            "documentation": "Override the endpoint used to send this request."
+        },
+        "UseDualStack": {
+            "type": "Boolean",
+            "required": true,
+            "default": false,
+            "builtIn": "AWS::UseDualStack",
+            "documentation": "When true, send this request to the dual-stack (IPv4 and IPv6) endpoint."
+        }
+    },
+    "rules": [
+        {
+            "type": "error",
+            "conditions": [
+                {
+                    "fn": "isSet",
+                    "argv": [
+                        {
+                            "ref": "Endpoint"
+                        }
+                    ]
+                },
+                {
+                    "fn": "booleanEquals",
+                    "argv": [
+                        {
+                            "ref": "UseDualStack"
+                        },
+                        true
+                    ]
+                }
+            ],
+            "error": "Invalid Configuration: Dualstack and custom endpoint are not supported"
+        },
+        {
+            "type": "endpoint",
+            "conditions": [
+                {
+                    "fn": "isSet",
+                    "argv": [
+                        {
+                            "ref": "Endpoint"
+                        }
+                    ]
+                }
+            ],
+            "endpoint": {
+                "url": {
+                    "ref": "Endpoint"
+                }
+            }
+        },
+        {
+            "type": "error",
+            "conditions": [
+                {
+                    "fn": "isSet",
+                    "argv": [
+                        {
+                            "ref": "Region"
+                        }
+                    ]
+                },
+                {
+                    "fn": "aws.partition",
+                    "argv": [
+                        {
+                            "ref": "Region"
+                        }
+                    ],
+                    "assign": "PartitionResult"
+                },
+                {
+                    "fn": "stringEquals",
+                    "argv": [
+                        {
+                            "fn": "getAttr",
+                            "argv": [
+                                {
+                                    "ref": "PartitionResult"
+                                },
+                                "name"
+                            ]
+                        },
+                        "aws-eusc"
+                    ]
+                }
+            ],
+            "error": "Kiro Admin is not available in the aws-eusc partition"
+        },
+        {
+            "type": "tree",
+            "conditions": [
+                {
+                    "fn": "isSet",
+                    "argv": [
+                        {
+                            "ref": "Region"
+                        }
+                    ]
+                },
+                {
+                    "fn": "booleanEquals",
+                    "argv": [
+                        {
+                            "ref": "UseDualStack"
+                        },
+                        true
+                    ]
+                }
+            ],
+            "rules": [
+                {
+                    "type": "endpoint",
+                    "conditions": [
+                        {
+                            "fn": "stringEquals",
+                            "argv": [
+                                {
+                                    "ref": "Region"
+                                },
+                                "us-east-1"
+                            ]
+                        }
+                    ],
+                    "endpoint": {
+                        "url": "https://dualstack.management.{Region}.kiro.dev"
+                    }
+                },
+                {
+                    "type": "endpoint",
+                    "conditions": [
+                        {
+                            "fn": "stringEquals",
+                            "argv": [
+                                {
+                                    "ref": "Region"
+                                },
+                                "eu-central-1"
+                            ]
+                        }
+                    ],
+                    "endpoint": {
+                        "url": "https://dualstack.management.{Region}.kiro.dev"
+                    }
+                },
+                {
+                    "type": "error",
+                    "conditions": [],
+                    "error": "DualStack is enabled but is not supported in this Region"
+                }
+            ]
+        },
+        {
+            "type": "endpoint",
+            "conditions": [
+                {
+                    "fn": "isSet",
+                    "argv": [
+                        {
+                            "ref": "Region"
+                        }
+                    ]
+                }
+            ],
+            "endpoint": {
+                "url": "https://management.{Region}.kiro.dev"
+            }
+        },
+        {
+            "type": "error",
+            "conditions": [],
+            "error": "Invalid Configuration: Missing Region"
+        }
+    ]
+}

@@ -202,6 +202,14 @@ def verify_entrypoint_in_tree(source_dir, value):
     A missing in-tree file is a hard error. A value whose on-disk mapping
     cannot be resolved with certainty only warns.
     """
+    _verify_entrypoint(
+        value,
+        f"--code '{source_dir}'",
+        lambda rel: os.path.isfile(os.path.join(source_dir, *rel.split('/'))),
+    )
+
+
+def _verify_entrypoint(value, where, isfile):
     rel = value[2:] if value.startswith('./') else value
     uncertain = (
         os.path.isabs(rel)
@@ -211,12 +219,11 @@ def verify_entrypoint_in_tree(source_dir, value):
         or '?' in rel
         or rel != rel.strip()
     )
-    local = os.path.join(source_dir, *rel.split('/'))
-    if os.path.isfile(local):
+    if isfile(rel):
         return
     message = (
         f"{constants.ENTRYPOINT_ENV_VAR} points at '{value}', but no such "
-        f"file exists under --code '{source_dir}'. Include the file in the "
+        f'file exists under {where}. Include the file in the '
         'deployment package or specify a different entry point.'
     )
     if uncertain:
@@ -338,6 +345,7 @@ class NodeRuntime(Runtime):
     versions = (constants.DEFAULT_RUNTIME,)
     entry_env_var = constants.ENTRYPOINT_ENV_VAR
     default_entry = constants.RUNTIME_ENTRY_FILE
+    marker_files = ('package.json',) + constants.ENTRY_POINT_CANDIDATES
     docs = _DOCS
     symlink_hint = (
         'If these are dependencies (for example, pnpm or workspace '
@@ -347,13 +355,6 @@ class NodeRuntime(Runtime):
         'deploying.'
     )
 
-    def detect(self, source_dir):
-        candidates = ('package.json',) + constants.ENTRY_POINT_CANDIDATES
-        return any(
-            os.path.isfile(os.path.join(source_dir, name))
-            for name in candidates
-        )
-
     def resolve_entry(self, source_dir, explicit=None):
         return select(resolve_entry_point(source_dir, explicit))
 
@@ -361,6 +362,33 @@ class NodeRuntime(Runtime):
         # the runtime loads the named file directly, so nothing is generated.
         value = PureWindowsPath(value).as_posix()
         verify_entrypoint_in_tree(source_dir, value)
+        return EntrySelection(display=value, env={self.entry_env_var: value})
+
+    def resolve_package_entry(self, package, explicit=None):
+        entry = constants.RUNTIME_ENTRY_FILE
+        if explicit is not None:
+            entry = posix_relpath(
+                validate_relative_entry(package.path, explicit)
+            )
+        if not package.isfile(entry):
+            if explicit is not None:
+                raise EntryPointNotFoundError(
+                    f"entry point '{explicit}' not found in '{package.path}'"
+                )
+            raise EntryPointNotFoundError(
+                f"The .zip file '{package.path}' has no {entry} at its root, "
+                'which the runtime loads by default. Use --entry-point to '
+                'specify the entry file.'
+            )
+        if entry == constants.RUNTIME_ENTRY_FILE:
+            return EntrySelection(display=entry)
+        # the package is deployed as built, so the runtime loads the entry
+        # through the variable instead of a generated wrapper.
+        return EntrySelection(display=entry, env={self.entry_env_var: entry})
+
+    def customer_package_entry(self, value, package):
+        value = PureWindowsPath(value).as_posix()
+        _verify_entrypoint(value, f"'{package.path}'", package.isfile)
         return EntrySelection(display=value, env={self.entry_env_var: value})
 
     def scaffold_files(self, function_name):

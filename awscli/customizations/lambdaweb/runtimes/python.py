@@ -167,20 +167,30 @@ def module_file(source_dir, module):
     namespace package (a directory without ``__init__.py``) is importable
     but cannot define an application object, so it is rejected.
     """
-    base = os.path.join(source_dir, *module.split('.'))
-    for candidate in (f'{base}.py', os.path.join(base, '__init__.py')):
-        if os.path.isfile(candidate):
-            return posix_relpath(os.path.relpath(candidate, source_dir))
-    if os.path.isdir(base):
+    return _module_file(
+        module,
+        source_dir,
+        lambda rel: os.path.isfile(os.path.join(source_dir, *rel.split('/'))),
+        lambda rel: os.path.isdir(os.path.join(source_dir, *rel.split('/'))),
+    )
+
+
+def _module_file(module, where, isfile, isdir):
+    """Find ``module`` with ``/``-separated path lookups under ``where``."""
+    base = '/'.join(module.split('.'))
+    for candidate in (f'{base}.py', f'{base}/__init__.py'):
+        if isfile(candidate):
+            return candidate
+    if isdir(base):
         raise InvalidSourceError(
             f"Python module '{module}' is a directory without __init__.py "
-            f"under '{source_dir}', so it cannot define an application "
+            f"under '{where}', so it cannot define an application "
             'object. Add an __init__.py that defines it, or use a module '
             'file.'
         )
     raise EntryPointNotFoundError(
-        f"Python module '{module}' was not found under '{source_dir}'. The "
-        f"command looked for {posix_relpath(os.path.relpath(base, source_dir))}"
+        f"Python module '{module}' was not found under '{where}'. The "
+        f'command looked for {base}'
         '.py and a package directory with that name. Check --entry-point, or '
         'include the module in --code.'
     )
@@ -188,13 +198,24 @@ def module_file(source_dir, module):
 
 def _entry_from_path(source_dir, value):
     """Translate ``pkg/module.py[:object]`` into ``(module, obj)``."""
+    return _path_entry(
+        value,
+        source_dir,
+        lambda rel: os.path.isfile(os.path.join(source_dir, rel)),
+        # Match auto-detection: pick ``app`` or ``application`` from the
+        # module's assignments when the path names no object.
+        lambda rel: _object_name(source_dir, rel),
+    )
+
+
+def _path_entry(value, where, isfile, object_name):
     path, obj = value, None
     if not value.endswith('.py'):
         path, sep, obj = value.rpartition(':')
         if not sep or not path.endswith('.py'):
             raise _invalid_entry(value)
-    normalized = validate_relative_entry(source_dir, path)
-    if not os.path.isfile(os.path.join(source_dir, normalized)):
+    normalized = validate_relative_entry(where, path)
+    if not isfile(normalized):
         head = path.split(':', 1)[0]
         if ':' in path and head in INTERFACES:
             raise InvalidSourceError(
@@ -204,7 +225,7 @@ def _entry_from_path(source_dir, value):
                 'without a prefix.'
             ) from None
         raise EntryPointNotFoundError(
-            f"--entry-point '{path}' was not found under '{source_dir}'."
+            f"--entry-point '{path}' was not found under '{where}'."
         )
     parts = posix_relpath(normalized)[: -len('.py')].split('/')
     if parts[-1] == '__init__':
@@ -219,9 +240,7 @@ def _entry_from_path(source_dir, value):
             'importable module.'
         )
     if obj is None:
-        # Match auto-detection: pick ``app`` or ``application`` from the
-        # module's assignments when the path names no object.
-        obj = _object_name(source_dir, normalized)
+        obj = object_name(normalized)
     _check_dotted(obj, value)
     return '.'.join(parts), obj
 
@@ -287,29 +306,11 @@ def _django_entry(source_dir):
 def resolve_entry_point(source_dir, explicit=None):
     """Return the ``module:object`` entry for ``source_dir``."""
     if explicit is not None:
-        head = explicit.split(':', 1)[0]
-        if (
-            explicit.endswith('.py')
-            or head.endswith('.py')
-            or '/' in explicit
-            or os.sep in explicit
-        ):
-            module, obj = _entry_from_path(source_dir, explicit)
-            return format_entry(None, module, obj)
-        interface, module, obj = parse_entry(explicit)
-        if module.endswith('.py'):
-            example = (
-                f"{interface or 'asgi'}:"
-                f"{module[: -len('.py')].replace('/', '.')}:{obj}"
-            )
-            raise InvalidSourceError(
-                f"--entry-point '{explicit}' names module '{module}', "
-                'which looks like a file path. Use module:object '
-                f'without the .py suffix (for example, {example}), or '
-                'the file form without an interface prefix.'
-            )
-        module_file(source_dir, module)
-        return format_entry(interface, module, obj)
+        return _explicit_entry(
+            explicit,
+            lambda value: _entry_from_path(source_dir, value),
+            lambda module: module_file(source_dir, module),
+        )
 
     for candidate in ENTRY_CANDIDATES:
         if os.path.isfile(os.path.join(source_dir, candidate)):
@@ -324,6 +325,74 @@ def resolve_entry_point(source_dir, explicit=None):
         f'checked: {candidates}, and a Django project with manage.py. Use '
         '--entry-point module:object to specify one (for example, '
         '--entry-point src.server:app).'
+    )
+
+
+def _explicit_entry(explicit, path_entry, find_module):
+    """Return the ``module:object`` entry for an explicit ``--entry-point``.
+
+    ``path_entry`` translates the file form and ``find_module`` checks that a
+    module is present, so the same parsing serves a source tree and a
+    prebuilt package.
+    """
+    head = explicit.split(':', 1)[0]
+    if (
+        explicit.endswith('.py')
+        or head.endswith('.py')
+        or '/' in explicit
+        or os.sep in explicit
+    ):
+        module, obj = path_entry(explicit)
+        return format_entry(None, module, obj)
+    interface, module, obj = parse_entry(explicit)
+    if module.endswith('.py'):
+        example = (
+            f"{interface or 'asgi'}:"
+            f"{module[: -len('.py')].replace('/', '.')}:{obj}"
+        )
+        raise InvalidSourceError(
+            f"--entry-point '{explicit}' names module '{module}', "
+            'which looks like a file path. Use module:object '
+            f'without the .py suffix (for example, {example}), or '
+            'the file form without an interface prefix.'
+        )
+    find_module(module)
+    return format_entry(interface, module, obj)
+
+
+def resolve_package_entry_point(package, explicit=None):
+    """Return the ``module:object`` entry for a prebuilt package.
+
+    Without ``--entry-point`` the runtime imports ``main:app``, so the
+    package must contain that module. A file-form entry that names no object
+    uses ``app``, because the package's files are not read.
+    """
+
+    def isfile(rel):
+        return package.isfile(posix_relpath(rel))
+
+    def find_module(module):
+        return _module_file(
+            module, package.path, package.isfile, package.isdir
+        )
+
+    if explicit is None:
+        _, module, _ = parse_entry(DEFAULT_ENTRY)
+        try:
+            find_module(module)
+        except EntryPointNotFoundError:
+            raise EntryPointNotFoundError(
+                f"The .zip file '{package.path}' has no {module}.py at its "
+                f'root, and the runtime imports {DEFAULT_ENTRY} by default. '
+                'Use --entry-point module:object to specify the entry point.'
+            ) from None
+        return DEFAULT_ENTRY
+    return _explicit_entry(
+        explicit,
+        lambda value: _path_entry(
+            value, package.path, isfile, lambda rel: 'app'
+        ),
+        find_module,
     )
 
 
@@ -660,6 +729,7 @@ class PythonRuntime(Runtime):
     entry_env_var = ENTRYPOINT_ENV_VAR
     default_entry = DEFAULT_ENTRY
     entry_point_uses_env = True
+    marker_files = MARKER_FILES + ENTRY_CANDIDATES
     exclude_patterns = EXCLUDE_PATTERNS
     docs = _DOCS
     symlink_hint = (
@@ -668,16 +738,30 @@ class PythonRuntime(Runtime):
         'write real files, before deploying.'
     )
 
-    def detect(self, source_dir):
-        return any(
-            os.path.isfile(os.path.join(source_dir, name))
-            for name in MARKER_FILES + ENTRY_CANDIDATES
-        )
-
     def resolve_entry(self, source_dir, explicit=None):
         return select(source_dir, resolve_entry_point(source_dir, explicit))
 
     def customer_entry(self, value, source_dir):
+        return self._customer_entry(
+            value, source_dir, lambda module: module_file(source_dir, module)
+        )
+
+    def resolve_package_entry(self, package, explicit=None):
+        entry = resolve_package_entry_point(package, explicit)
+        env = None if entry == DEFAULT_ENTRY else {ENTRYPOINT_ENV_VAR: entry}
+        return EntrySelection(display=entry, env=env)
+
+    def customer_package_entry(self, value, package):
+        return self._customer_entry(
+            value,
+            package.path,
+            lambda module: _module_file(
+                module, package.path, package.isfile, package.isdir
+            ),
+        )
+
+    @staticmethod
+    def _customer_entry(value, where, find_module):
         try:
             _, module, _ = parse_entry(value)
         except InvalidSourceError:
@@ -687,11 +771,11 @@ class PythonRuntime(Runtime):
                 'with asgi: or wsgi:.'
             ) from None
         try:
-            bundle_path = module_file(source_dir, module)
+            bundle_path = find_module(module)
         except EntryPointNotFoundError:
             raise EntryPointNotFoundError(
                 f"{ENTRYPOINT_ENV_VAR} names Python module '{module}', "
-                f"which was not found under '{source_dir}'. Check the "
+                f"which was not found under '{where}'. Check the "
                 'variable, or include the module in --code.'
             ) from None
         return EntrySelection(

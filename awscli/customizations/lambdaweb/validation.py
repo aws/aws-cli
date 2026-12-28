@@ -147,6 +147,25 @@ def entrypoint_conflict_error(env_var, inherited=False):
     )
 
 
+def validate_prebuilt_package_args(parsed_args):
+    """Reject bundling-only flags when ``--code`` is a prebuilt .zip file.
+
+    The package is uploaded as built, so the flags that choose which files
+    to bundle have nothing to act on.
+    """
+    offenders = []
+    if parsed_args.include_hidden_files:
+        offenders.append('--include-hidden-files')
+    if parsed_args.force_include:
+        offenders.append('--force-include')
+    if offenders:
+        raise LambdaWebError(
+            f'Do not use {" or ".join(offenders)} when --code is a .zip '
+            'file. The command uploads a prebuilt .zip file as is, so it '
+            'does not choose which files to include.'
+        )
+
+
 def validate_reuse_code_args(parsed_args, norm):
     """Reject bundling-only flags on the reuse-code path.
 

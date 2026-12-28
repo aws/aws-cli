@@ -44,6 +44,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.snapshot import (
     CONFIG_FILE,
+    CREDENTIALS_FILE,
     ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -1112,6 +1113,31 @@ def test_key_facts_merge_the_profile_as_botocore_does(edge):
                 facts if isinstance(facts, Failed) else facts.merged,
                 botocore,
             )
+
+
+@edge_params(cases_with(PROFILE))
+def test_snapshot_merges_the_files_as_botocore_does(edge):
+    session = edge.session()
+    files = {
+        variable: session.get_config_variable(variable)
+        for variable in (CONFIG_FILE, CREDENTIALS_FILE)
+    }
+    loaded = outcome(lambda: ConfigSnapshot(files).loaded)
+    botocore = outcome(lambda: session.full_config)
+    with parity(edge.case, 'snapshot_loaded') as p:
+        for name in _profile_names(edge.case):
+            p.check(
+                'snapshot_loaded',
+                name,
+                _profile_of(loaded, name),
+                _profile_of(botocore, name),
+            )
+
+
+def _profile_of(loaded, name):
+    if isinstance(loaded, Failed):
+        return loaded
+    return loaded['profiles'].get(name, {})
 
 
 def _flat(section):

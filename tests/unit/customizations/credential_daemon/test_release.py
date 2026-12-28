@@ -101,6 +101,12 @@ class TestKinds:
         assert released.kept is Kept.OTHER_KIND
         assert client.calls == ['list_credentials']
 
+    @pytest.mark.parametrize('wording', list(Wording), ids=lambda w: w.name)
+    def test_never_removes_keys_another_tool_stored(self, make, wording):
+        releaser, client = make([{**CLI_KEYS, 'tags': {}}])
+        releaser.release(release('keys.ci', wording))
+        assert ('remove', 'keys.ci') not in client.calls
+
     def test_missing_keys_send_nothing(self, make):
         releaser, client = make()
         released = releaser.release(release('keys.ci', KEYS))

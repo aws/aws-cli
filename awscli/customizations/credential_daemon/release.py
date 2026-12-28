@@ -464,8 +464,6 @@ def _keys_report(releaser, release, released):
     return report
 
 
-# Each wording's call and the kind it clears, so a remove always checks
-# for the CLI's keys first.
 _KINDS = {
     Wording.LOGIN_MOVE_BACK: (Action.SIGN_OUT, Expect.ANY),
     Wording.SSO_MOVE_OUT: (Action.SIGN_OUT, Expect.SSO_SESSION),

@@ -293,6 +293,27 @@ def validate_key_and_value(key, value):
     Raises:
         AmplifyError: when either constraint is violated.
     """
+    validate_key(key)
+    if not isinstance(value, str) or len(value) < _ENV_VAR_VALUE_MIN_LENGTH:
+        raise ValidationError(
+            f"A value is required for variable '{key}'. "
+            f"Empty values are not accepted."
+        )
+    if len(value) > _ENV_VAR_VALUE_MAX_LENGTH:
+        raise ValidationError(
+            f"Variable value for '{key}' exceeds "
+            f"{_ENV_VAR_VALUE_MAX_LENGTH} characters."
+        )
+
+
+def validate_key(key):
+    """Validate ``key`` alone against the Smithy ``EnvVarKey`` shape.
+
+    The key half of :func:`validate_key_and_value`, for a caller that
+    has to check the key before the value is known: ``var set`` reads
+    the stored variable before it prompts for a secret value, and a key
+    the service would reject should fail before that read.
+    """
     if (
         not isinstance(key, str)
         or len(key) < _ENV_VAR_KEY_MIN_LENGTH
@@ -304,14 +325,4 @@ def validate_key_and_value(key, value):
             f"^[a-zA-Z][a-zA-Z0-9_]*$ and be between "
             f"{_ENV_VAR_KEY_MIN_LENGTH} and "
             f"{_ENV_VAR_KEY_MAX_LENGTH} characters."
-        )
-    if not isinstance(value, str) or len(value) < _ENV_VAR_VALUE_MIN_LENGTH:
-        raise ValidationError(
-            f"A value is required for variable '{key}'. "
-            f"Empty values are not accepted."
-        )
-    if len(value) > _ENV_VAR_VALUE_MAX_LENGTH:
-        raise ValidationError(
-            f"Variable value for '{key}' exceeds "
-            f"{_ENV_VAR_VALUE_MAX_LENGTH} characters."
         )

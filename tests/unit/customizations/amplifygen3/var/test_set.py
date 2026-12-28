@@ -103,9 +103,13 @@ class _SetHarness:
         integration_variables=None,
         existing_variables=None,
         existing_keeps_scope=False,
+        existing_by_env=None,
     ):
         self._integration_variables = dict(integration_variables or {})
+        # ``existing_variables`` seeds every environment;
+        # ``existing_by_env`` overrides it for the environments it names.
         self._existing = list(existing_variables or [])
+        self._existing_by_env = dict(existing_by_env or {})
         # The service leaves an existing variable's scope alone when a
         # write names none; opt in to model that.
         self._existing_keeps_scope = existing_keeps_scope
@@ -140,18 +144,26 @@ class _SetHarness:
         # memory store so the Property-13 assertion (post-set
         # get_variable returns the user value) exercises a real
         # composite rather than a no-op mock.
-        self._store = list(self._existing)
+        # One store per environment, as on the service.
+        self._stores = {}
 
-        def _list_vars(env):  # noqa: ARG001
-            return list(self._store)
+        def _store_for(env):
+            if env not in self._stores:
+                self._stores[env] = list(
+                    self._existing_by_env.get(env, self._existing)
+                )
+            return self._stores[env]
 
-        def _get_variable(env, key):  # noqa: ARG001
-            for variable in self._store:
+        def _list_vars(env):
+            return list(_store_for(env))
+
+        def _get_variable(env, key):
+            for variable in _store_for(env):
                 if variable['Key'] == key:
                     return variable
             return None
 
-        def _set_variable(  # noqa: ARG001
+        def _set_variable(
             env,
             key,
             value,
@@ -167,13 +179,14 @@ class _SetHarness:
                 'Comment': comment,
                 'Scope': scope,
             }
-            for i, variable in enumerate(self._store):
+            store = _store_for(env)
+            for i, variable in enumerate(store):
                 if variable['Key'] == key:
                     if scope is None and self._existing_keeps_scope:
                         new_entry['Scope'] = variable.get('Scope')
-                    self._store[i] = new_entry
+                    store[i] = new_entry
                     return
-            self._store.append(new_entry)
+            store.append(new_entry)
 
         self.backend.list_variables.side_effect = _list_vars
         self.backend.get_variable.side_effect = _get_variable
@@ -206,6 +219,18 @@ def _run_command(args, harness=None):
     stdout_chunks = [call.args[0] for call in mock_stdout.write.call_args_list]
     stderr_chunks = [call.args[0] for call in mock_stderr.write.call_args_list]
     return rc, harness, stdout_chunks, stderr_chunks
+
+
+def _assert_only_the_lookup(harness, key, envs=('preview',)):
+    """The only read is the one lookup per environment before the write.
+
+    ``var set`` reads each environment once to learn whether ``key`` is
+    already a secret; the scope warnings reuse that read rather than
+    reading the variable back.
+    """
+    assert harness.backend.get_variable.call_args_list == [
+        unittest.mock.call(env, key) for env in envs
+    ], harness.backend.get_variable.call_args_list
 
 
 def _integration_entry(name='database', integration_id='int-001'):
@@ -1365,31 +1390,33 @@ class TestBackendOnlyScopeWarning(unittest.TestCase):
         )
         self.assertNotIn('hunter2', self._warning(stderr) + ''.join(stdout))
 
-    def test_backend_scope_is_not_warned_about_and_needs_no_read(self):
+    def test_backend_scope_is_not_warned_about_and_needs_no_extra_read(self):
         rc, harness, _, stderr = _run_with_config(
             ['SMTP_PASSWORD', 'x', '--scope', 'BACKEND'],
             _CONFIG_REFERENCING_SMTP,
         )
         self.assertEqual(rc, 0)
         self.assertEqual(self._warning(stderr), '')
-        harness.backend.get_variable.assert_not_called()
+        _assert_only_the_lookup(harness, 'SMTP_PASSWORD')
 
-    def test_an_explicit_all_warns_without_a_read(self):
+    def test_an_explicit_all_warns_without_an_extra_read(self):
         _, harness, _, stderr = _run_with_config(
             ['SMTP_PASSWORD', 'x', '--scope', 'ALL'],
             _CONFIG_REFERENCING_SMTP,
         )
         self.assertIn('scope ALL in preview', self._warning(stderr))
-        harness.backend.get_variable.assert_not_called()
+        _assert_only_the_lookup(harness, 'SMTP_PASSWORD')
 
-    def test_an_unreferenced_variable_is_left_alone_and_costs_no_read(self):
+    def test_an_unreferenced_variable_is_left_alone_and_costs_no_extra_read(
+        self,
+    ):
         rc, harness, _, stderr = _run_with_config(
             ['NODE_ENV', 'production'],
             _CONFIG_REFERENCING_SMTP,
         )
         self.assertEqual(rc, 0)
         self.assertEqual(self._warning(stderr), '')
-        harness.backend.get_variable.assert_not_called()
+        _assert_only_the_lookup(harness, 'NODE_ENV')
 
     def test_no_config_means_no_warning(self):
         for config in (None, {}, {'name': 'my-app'}):
@@ -1402,8 +1429,8 @@ class TestBackendOnlyScopeWarning(unittest.TestCase):
         existing = [
             {
                 'Key': 'SMTP_PASSWORD',
-                'Value': None,
-                'Type': 'SENSITIVE',
+                'Value': 'old',
+                'Type': 'PLAINTEXT',
                 'Scope': 'BACKEND',
             }
         ]
@@ -1422,8 +1449,8 @@ class TestBackendOnlyScopeWarning(unittest.TestCase):
         existing = [
             {
                 'Key': 'SMTP_PASSWORD',
-                'Value': None,
-                'Type': 'SENSITIVE',
+                'Value': 'old',
+                'Type': 'PLAINTEXT',
                 'Scope': 'ALL',
             }
         ]
@@ -1493,24 +1520,6 @@ class TestBackendOnlyScopeWarning(unittest.TestCase):
             'production', err.getvalue().split('Warning:')[-1].split('\n')[0]
         )
 
-    def test_a_failed_read_back_never_turns_success_into_failure(self):
-        harness = _SetHarness()
-        with (
-            patch(_READ_CONFIG, return_value=_CONFIG_REFERENCING_SMTP),
-            patch('sys.stdout'),
-            patch('sys.stderr', new_callable=io.StringIO) as err,
-            harness,
-        ):
-            harness.backend.get_variable.side_effect = AmplifyError(
-                'throttled'
-            )
-            rc = VarSetCommand(_make_session())(
-                ['SMTP_PASSWORD', 'x'],
-                _make_parsed_globals(),
-            )
-        self.assertEqual(rc, 0)
-        self.assertEqual(err.getvalue(), '')
-
     def test_structured_output_stays_one_document_and_the_warning_goes_to_stderr(
         self,
     ):
@@ -1522,6 +1531,355 @@ class TestBackendOnlyScopeWarning(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out)['Key'], 'SMTP_PASSWORD')
         self.assertIn('scope ALL in preview', err)
+
+
+_GETPASS = 'awscli.customizations.amplifygen3.var.prompts.getpass.getpass'
+
+
+def _secret(key):
+    return {'Key': key, 'Value': None, 'Type': 'SENSITIVE', 'Scope': 'ALL'}
+
+
+def _plain(key, value='old'):
+    return {'Key': key, 'Value': value, 'Type': 'PLAINTEXT', 'Scope': 'ALL'}
+
+
+def _run_prompted(
+    args,
+    harness,
+    *,
+    answer='y',
+    typed='rotated',
+    tty=True,
+    piped='',
+    ci=False,
+    output=None,
+    on_enter=None,
+):
+    """Run ``var set`` with the y/N answer and the hidden input scripted.
+
+    ``events`` records each ``input()`` (with the stderr written before
+    it) and each ``getpass`` prompt, in the order they happened.
+    ``on_enter`` runs inside the harness, before the command, as in
+    :func:`_run_structured`. Returns ``(rc, stdout, stderr, events)``.
+    """
+    events = []
+    session = _make_session()
+    session.get_config_variable.return_value = None
+    cmd = VarSetCommand(session)
+
+    def fake_input():
+        events.append(('input', err.getvalue()))
+        return answer
+
+    def fake_getpass(prompt):
+        events.append(('getpass', prompt))
+        return typed
+
+    with (
+        harness,
+        patch('sys.stdout', new_callable=io.StringIO) as out,
+        patch('sys.stderr', new_callable=io.StringIO) as err,
+        patch('sys.stdin') as stdin,
+        patch('builtins.input', side_effect=fake_input),
+        patch(_GETPASS, side_effect=fake_getpass),
+        patch(_READ_CONFIG, return_value=None),
+        patch.dict(os.environ, {'CI': 'true' if ci else 'false'}),
+    ):
+        stdin.isatty.return_value = tty
+        stdin.read.return_value = piped
+        if on_enter is not None:
+            on_enter(harness)
+        rc = cmd(args, _make_parsed_globals(output=output))
+    return rc, out.getvalue(), err.getvalue(), events
+
+
+class TestExistingSecret(unittest.TestCase):
+    """A variable that is already a secret is never turned into plain text.
+
+    Each target environment is read before anything is prompted for or
+    written, and the outcome is decided for each environment on its own.
+    """
+
+    def _harness(self, **kwargs):
+        kwargs.setdefault('existing_variables', [_secret('DB_PASSWORD')])
+        return _SetHarness(**kwargs)
+
+    def test_a_value_without_secret_is_refused_and_nothing_is_written(self):
+        harness = self._harness()
+        rc, out, err, events = _run_prompted(
+            ['DB_PASSWORD', 'plain-value'], harness
+        )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        harness.backend.set_variable.assert_not_called()
+        self.assertEqual(events, [])
+        self.assertIn('DB_PASSWORD is a secret in preview.', err)
+        self.assertIn(
+            "'aws amplifygen3 var set DB_PASSWORD --secret --env preview'",
+            err,
+        )
+        self.assertIn(
+            "'aws amplifygen3 var unset DB_PASSWORD --env preview', then "
+            "'aws amplifygen3 var set DB_PASSWORD <value> --env preview'",
+            err,
+        )
+        self.assertNotIn('plain-value', out + err)
+
+    def test_explicit_plaintext_is_refused_with_the_unset_route(self):
+        for args in (
+            ['DB_PASSWORD', 'plain-value', '--type', 'PLAINTEXT'],
+            ['DB_PASSWORD', '--type', 'PLAINTEXT'],
+        ):
+            with self.subTest(args):
+                harness = self._harness()
+                rc, _, err, events = _run_prompted(args, harness)
+                self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+                harness.backend.set_variable.assert_not_called()
+                self.assertEqual(events, [])
+                self.assertIn(
+                    'DB_PASSWORD is a secret in preview, and --type '
+                    'PLAINTEXT would store its value as plain text.',
+                    err,
+                )
+                self.assertIn('var unset DB_PASSWORD --env preview', err)
+
+    def test_the_suggested_commands_keep_an_explicit_app(self):
+        harness = self._harness()
+        _, _, err, _ = _run_prompted(
+            ['DB_PASSWORD', 'v', '--app', 'other-app'], harness
+        )
+        self.assertIn(
+            'var unset DB_PASSWORD --app other-app --env preview', err
+        )
+
+    def test_no_value_warns_confirms_then_prompts_and_keeps_it_secret(self):
+        harness = self._harness()
+        rc, out, err, events = _run_prompted(['DB_PASSWORD'], harness)
+        self.assertEqual(rc, 0)
+        self.assertEqual([name for name, _ in events], ['input', 'getpass'])
+        before_question = events[0][1]
+        self.assertIn(
+            'Warning: DB_PASSWORD is already a secret in preview. Its '
+            'current value will be replaced and cannot be recovered.',
+            before_question,
+        )
+        self.assertTrue(
+            before_question.endswith(
+                'Replace the secret value of DB_PASSWORD? [y/N]: '
+            )
+        )
+        self.assertEqual(events[1][1], 'Value for DB_PASSWORD: ')
+        harness.backend.set_variable.assert_called_once_with(
+            'preview',
+            'DB_PASSWORD',
+            'rotated',
+            sensitive=True,
+            comment=None,
+            scope=None,
+        )
+        self.assertEqual(
+            out, '\u2713 Updated secret DB_PASSWORD in preview environment\n'
+        )
+        self.assertNotIn('rotated', out + err)
+
+    def test_declining_writes_nothing_and_succeeds(self):
+        for answer in ('n', '', 'no'):
+            with self.subTest(answer=answer):
+                harness = self._harness()
+                rc, out, _, events = _run_prompted(
+                    ['DB_PASSWORD'], harness, answer=answer
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual([name for name, _ in events], ['input'])
+                harness.backend.set_variable.assert_not_called()
+                self.assertEqual(out, 'DB_PASSWORD was not changed.\n')
+
+    def test_declining_with_structured_output_prints_one_document(self):
+        harness = self._harness()
+        rc, out, _, _ = _run_prompted(
+            ['DB_PASSWORD'], harness, answer='n', output='json'
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            json.loads(out),
+            {
+                'AppName': _APP,
+                'Key': 'DB_PASSWORD',
+                'Updated': False,
+                'Message': 'DB_PASSWORD was not changed.',
+            },
+        )
+
+    def test_a_piped_value_is_read_without_asking(self):
+        harness = self._harness()
+        rc, _, err, events = _run_prompted(
+            ['DB_PASSWORD'], harness, tty=False, piped='from-pipe\n'
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(events, [])
+        self.assertIn('Warning: DB_PASSWORD is already a secret', err)
+        harness.backend.set_variable.assert_called_once_with(
+            'preview',
+            'DB_PASSWORD',
+            'from-pipe',
+            sensitive=True,
+            comment=None,
+            scope=None,
+        )
+
+    def test_ci_mode_on_a_tty_refuses_before_warning_or_prompting(self):
+        harness = self._harness()
+        rc, _, err, events = _run_prompted(['DB_PASSWORD'], harness, ci=True)
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertEqual(events, [])
+        harness.backend.set_variable.assert_not_called()
+        self.assertIn(
+            'Cannot confirm replacing the secret value of DB_PASSWORD', err
+        )
+        self.assertIn('var set DB_PASSWORD --secret', err)
+        self.assertNotIn('Warning:', err)
+
+    def test_secret_flag_replaces_without_asking_and_says_it_updated(self):
+        for flag in (['--secret'], ['--type', 'SENSITIVE']):
+            with self.subTest(flag):
+                harness = self._harness()
+                rc, out, err, events = _run_prompted(
+                    ['DB_PASSWORD', *flag], harness
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual([name for name, _ in events], ['getpass'])
+                self.assertNotIn('Warning:', err)
+                self.assertEqual(
+                    out,
+                    '\u2713 Updated secret DB_PASSWORD in preview '
+                    'environment\n',
+                )
+
+    def test_secret_flag_on_a_new_key_still_says_set(self):
+        harness = _SetHarness()
+        _, out, _, _ = _run_prompted(['DB_PASSWORD', '--secret'], harness)
+        self.assertEqual(
+            out, '\u2713 Set DB_PASSWORD in preview environment\n'
+        )
+
+    def test_a_plain_variable_is_still_overwritten_with_a_value(self):
+        harness = _SetHarness(existing_variables=[_plain('NODE_ENV')])
+        rc, out, _, events = _run_prompted(['NODE_ENV', 'production'], harness)
+        self.assertEqual(rc, 0)
+        self.assertEqual(events, [])
+        harness.backend.set_variable.assert_called_once_with(
+            'preview',
+            'NODE_ENV',
+            'production',
+            sensitive=False,
+            comment=None,
+            scope=None,
+        )
+        self.assertEqual(out, '\u2713 Set NODE_ENV in preview environment\n')
+
+    def test_a_plain_variable_without_a_value_still_needs_one(self):
+        harness = _SetHarness(existing_variables=[_plain('NODE_ENV')])
+        rc, _, err, events = _run_prompted(['NODE_ENV'], harness)
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertEqual(events, [])
+        self.assertEqual(
+            err, 'A value is required when --secret is not set.\n'
+        )
+
+    def test_a_failed_lookup_stops_the_command_before_anything_happens(self):
+        def fail_in_production(env, key):
+            if env == 'production':
+                raise AmplifyError('throttled')
+            return _secret(key)
+
+        def on_enter(harness):
+            harness.backend.get_variable.side_effect = fail_in_production
+
+        harness = self._harness()
+        rc, _, err, events = _run_prompted(
+            ['DB_PASSWORD', '-e', 'preview', '-e', 'production'],
+            harness,
+            on_enter=on_enter,
+        )
+        self.assertEqual(rc, GENERAL_ERROR_RC)
+        self.assertIn('throttled', err)
+        self.assertEqual(events, [])
+        harness.backend.set_variable.assert_not_called()
+
+    def test_a_bad_key_fails_before_the_lookup(self):
+        harness = self._harness()
+        rc, _, _, _ = _run_prompted(['1BAD'], harness)
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        harness.backend.get_variable.assert_not_called()
+
+    def test_a_value_is_refused_only_where_the_key_is_a_secret(self):
+        harness = self._harness(
+            existing_variables=[],
+            existing_by_env={'preview': [_secret('DB_PASSWORD')]},
+        )
+        rc, out, _, events = _run_prompted(
+            ['DB_PASSWORD', 'v', '-e', 'preview', '-e', 'production'],
+            harness,
+        )
+        self.assertNotEqual(rc, 0)
+        self.assertEqual(events, [])
+        harness.backend.set_variable.assert_called_once_with(
+            'production',
+            'DB_PASSWORD',
+            'v',
+            sensitive=False,
+            comment=None,
+            scope=None,
+        )
+        lines = out.splitlines()
+        self.assertTrue(
+            lines[0].startswith(
+                '\u2717 preview: DB_PASSWORD is a secret in preview.'
+            ),
+            lines,
+        )
+        self.assertEqual(lines[1], '\u2713 production')
+
+    def test_no_value_replaces_only_where_the_key_is_a_secret(self):
+        harness = self._harness(
+            existing_variables=[],
+            existing_by_env={'preview': [_secret('DB_PASSWORD')]},
+        )
+        rc, out, err, events = _run_prompted(
+            ['DB_PASSWORD', '-e', 'preview', '-e', 'production'],
+            harness,
+        )
+        self.assertNotEqual(rc, 0)
+        # One question and one hidden prompt, for the one secret.
+        self.assertEqual([name for name, _ in events], ['input', 'getpass'])
+        self.assertIn('is already a secret in preview.', err)
+        harness.backend.set_variable.assert_called_once_with(
+            'preview',
+            'DB_PASSWORD',
+            'rotated',
+            sensitive=True,
+            comment=None,
+            scope=None,
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                '\u2713 preview',
+                '\u2717 production: A value is required when --secret '
+                'is not set.',
+            ],
+        )
+
+    def test_a_secret_in_every_environment_is_confirmed_once(self):
+        harness = self._harness()
+        rc, _, err, events = _run_prompted(
+            ['DB_PASSWORD', '-e', 'preview', '-e', 'production'],
+            harness,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual([name for name, _ in events], ['input', 'getpass'])
+        self.assertIn('is already a secret in preview and production.', err)
+        self.assertEqual(harness.backend.set_variable.call_count, 2)
 
 
 if __name__ == '__main__':

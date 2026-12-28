@@ -42,10 +42,12 @@ import getpass
 import sys
 
 from awscli.customizations.amplifygen3.prompts import (
+    confirm_deletion,
     interactive_menu,
     numeric_menu,
     reject_prompt_in_ci,
 )
+from awscli.customizations.amplifygen3.var.backend_refs import _join
 
 
 def secret_prompt(key, *, pipe_command=None):
@@ -89,6 +91,49 @@ def secret_prompt(key, *, pipe_command=None):
     if value.endswith('\n'):
         return value[:-1]
     return value
+
+
+def confirm_secret_replacement(key, environments):
+    """Warn that the stored secret value of ``key`` is about to be
+    replaced, and ask the user to confirm.
+
+    For a command that replaces a secret the user did not explicitly
+    ask to replace with ``--secret``: ``var set KEY`` with no value
+    against a variable that is already a secret. The old value cannot
+    be read back, so the user is told before the new one is read.
+    ``environments`` names where ``key`` is a secret.
+
+    * stdin is a TTY: CI mode is refused first (nobody is there to
+      answer), then the warning and a ``y/N`` question go to stderr.
+      Only ``y`` / ``yes`` confirm, as in :func:`confirm_deletion`.
+    * stdin is a pipe: the pipe carries the new value, so there is no
+      separate answer to read. The warning is still written and the
+      call confirms, the same way ``--secret`` reads a piped value
+      without asking.
+
+    Returns ``True`` to go on and ``False`` when the user declines.
+    ``KeyboardInterrupt`` propagates to the standard envelope.
+    """
+    interactive = sys.stdin.isatty()
+    if interactive:
+        reject_prompt_in_ci(
+            f'Cannot confirm replacing the secret value of {key} in CI '
+            'mode.',
+            hint=(
+                'Pipe the new value on stdin into '
+                f"'aws amplifygen3 var set {key} --secret' instead."
+            ),
+        )
+    sys.stderr.write(
+        f'Warning: {key} is already a secret in {_join(environments)}. '
+        'Its current value will be replaced and cannot be recovered.\n'
+    )
+    if not interactive:
+        return True
+    return confirm_deletion(
+        f'Replace the secret value of {key}?',
+        skip=False,
+    )
 
 
 def select_secret_keys(all_keys, preselected=None, *, interactive=True):

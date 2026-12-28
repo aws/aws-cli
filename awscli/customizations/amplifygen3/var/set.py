@@ -36,6 +36,23 @@ Stores a single ``(key, value)`` pair in the target environment via
   the wire. ``None`` causes the field to be omitted from the
   request body.
 
+A variable that is already a secret is never turned into plain text
+by this command. Each target environment is read before anything is
+prompted for or written (a failed read stops the command), and the
+outcome is decided per environment:
+
+* ``--secret`` / ``--type SENSITIVE`` -- the secret is replaced as
+  before, and the confirmation says it was updated.
+* no value and no type flag -- :func:`confirm_secret_replacement`
+  warns that the current value will be replaced and asks ``y/N`` (a
+  piped value skips the question), then the new value is read as
+  ``--secret`` reads one. An environment where ``key`` is not a
+  secret still needs a value and fails.
+* a value without ``--secret``, or ``--type PLAINTEXT`` -- refused
+  for that environment, naming the ``--secret`` form and the
+  unset-then-set route to a plain variable. Other environments are
+  written as usual.
+
 Variables whose Key matches an integration-contributed Key are
 always rejected -- they are owned by the integration and cannot be
 overridden through ``amplifygen3 var set``. The integration-collision
@@ -67,7 +84,10 @@ from awscli.customizations.amplifygen3.var.collisions import (
     detect_integration_collisions,
     raise_collision_error,
 )
-from awscli.customizations.amplifygen3.var.prompts import secret_prompt
+from awscli.customizations.amplifygen3.var.prompts import (
+    confirm_secret_replacement,
+    secret_prompt,
+)
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     MultiEnvOutcome,
@@ -81,8 +101,45 @@ from awscli.customizations.amplifygen3.var.utils import (
     app_arg_table_entry,
     resolve_region,
     resolve_target_envs,
+    validate_key,
     validate_key_and_value,
 )
+
+
+def _target_flags(env, parsed_args):
+    """The flags that point a suggested command at the same app and env."""
+    app = getattr(parsed_args, 'app', None)
+    app_flag = f' --app {app}' if app else ''
+    return f'{app_flag} --env {env}'
+
+
+def _unset_and_set_again(key, env, parsed_args):
+    flags = _target_flags(env, parsed_args)
+    return (
+        f"unset it and set it again: 'aws amplifygen3 var unset {key}"
+        f"{flags}', then 'aws amplifygen3 var set {key} <value>{flags}'."
+    )
+
+
+def _value_over_secret_message(key, env, parsed_args):
+    """Why a value without --secret is refused for an existing secret."""
+    flags = _target_flags(env, parsed_args)
+    return (
+        f'{key} is a secret in {env}. To change its value, leave the value '
+        'out and pass --secret, which reads the new value from a hidden '
+        f"prompt: 'aws amplifygen3 var set {key} --secret{flags}'. To make "
+        f'it a plain variable instead, '
+        f'{_unset_and_set_again(key, env, parsed_args)}'
+    )
+
+
+def _plain_over_secret_message(key, env, parsed_args):
+    """Why --type PLAINTEXT is refused for an existing secret."""
+    return (
+        f'{key} is a secret in {env}, and --type PLAINTEXT would store its '
+        'value as plain text. To make it a plain variable, '
+        f'{_unset_and_set_again(key, env, parsed_args)}'
+    )
 
 
 class VarSetCommand(AmplifyBaseCommand):
@@ -93,6 +150,15 @@ class VarSetCommand(AmplifyBaseCommand):
         'then read from a hidden prompt, or from standard input when '
         'piped, so it never appears in your shell history. Repeat -e to '
         'set the variable in several environments at once.\n'
+        '\n'
+        'A variable that is already a secret stays a secret. To replace '
+        'its value, leave the value out: the command warns that the '
+        'current value will be replaced, asks you to confirm, and reads '
+        'the new value as --secret does (with a piped value it does not '
+        'ask). Passing a value without --secret, or --type PLAINTEXT, '
+        'for a secret fails instead; to make it a plain variable, unset '
+        'it and set it again. With several environments, each one is '
+        'checked on its own.\n'
         '\n'
         'A variable with the same name as one provided by an '
         'integration cannot be set, because its value comes from the '
@@ -130,8 +196,9 @@ class VarSetCommand(AmplifyBaseCommand):
             'cli_type_name': 'string',
             'help_text': (
                 'Value of the variable, up to 4096 characters. Leave it '
-                'out with --secret; the value is then read from a '
-                'hidden prompt or from standard input.'
+                'out with --secret, or to replace the value of a '
+                'variable that is already a secret; the value is then '
+                'read from a hidden prompt or from standard input.'
             ),
         },
         {
@@ -153,7 +220,9 @@ class VarSetCommand(AmplifyBaseCommand):
             'required': False,
             'help_text': (
                 "'PLAINTEXT' (the default) or 'SENSITIVE'. 'SENSITIVE' "
-                'is the same as --secret.'
+                "is the same as --secret. 'PLAINTEXT' is refused for a "
+                'variable that is already a secret; unset it and set it '
+                'again instead.'
             ),
         },
         {
@@ -207,46 +276,105 @@ class VarSetCommand(AmplifyBaseCommand):
         # secret prompt appears.
         envs = resolve_target_envs(parsed_args)
         key = parsed_args.key
-        # --type defaults to PLAINTEXT when neither flag is set;
-        # --secret is the same as --type SENSITIVE.
-        # When both flags are present they agree (both -> SENSITIVE).
-        sensitive = parsed_args.secret or (parsed_args.type == 'SENSITIVE')
-        if sensitive:
-            # Reject the combination of a positional value with
-            # --secret / --type SENSITIVE before any prompt, stdin
-            # read, or backend call. This guards against silently
-            # discarding the positional value (which is in the
-            # user's shell history) in favour of a different value
-            # typed at the prompt.
-            if parsed_args.value is not None:
-                raise ValidationError(
-                    'Cannot combine a positional value argument '
-                    'with --secret / --type SENSITIVE. Remove the '
-                    'positional value and re-run; the value will '
-                    'be read from a secure prompt (or from stdin '
-                    'when piped).'
+        # --secret is the same as --type SENSITIVE. When
+        # both flags are present they agree (both -> SENSITIVE).
+        secret_flag = parsed_args.secret or (parsed_args.type == 'SENSITIVE')
+        # An explicit --type PLAINTEXT. It writes the same thing as no
+        # flag at all, but over an existing secret it is refused with
+        # its own message (see ``refusal`` below).
+        plain_flag = parsed_args.type == 'PLAINTEXT' and not secret_flag
+        # Reject the combination of a positional value with --secret /
+        # --type SENSITIVE before any prompt, stdin read, or backend
+        # call. This guards against silently discarding the positional
+        # value (which is in the user's shell history) in favour of a
+        # different value typed at the prompt.
+        if secret_flag and parsed_args.value is not None:
+            raise ValidationError(
+                'Cannot combine a positional value argument '
+                'with --secret / --type SENSITIVE. Remove the '
+                'positional value and re-run; the value will '
+                'be read from a secure prompt (or from stdin '
+                'when piped).'
+            )
+        # Local fast-fail validation against the Smithy shapes. Runs
+        # before any wire call so invalid input never reaches the
+        # backend. A prompted value is validated once it is read.
+        if parsed_args.value is None:
+            validate_key(key)
+        else:
+            validate_key_and_value(key, parsed_args.value)
+        backend = self._make_backend(parsed_globals, parsed_args)
+        # What each environment stores under ``key`` today. Every
+        # environment is read before anything is prompted for or
+        # written, so one that cannot be read stops the command before
+        # anything changes: without the read the command cannot tell
+        # whether it is about to turn a secret into plain text.
+        existing = {env: backend.get_variable(env, key) for env in envs}
+        secret_in = [
+            env
+            for env in envs
+            if existing[env] and existing[env].get('Type') == 'SENSITIVE'
+        ]
+        if parsed_args.value is None and not secret_flag and not secret_in:
+            raise ValidationError(
+                'A value is required when --secret is not set.'
+            )
+        # Neither a value nor a type flag, for a key that is already a
+        # secret: the secret keeps its type and gets a new value, read
+        # the way --secret reads one, after the user confirms.
+        replacing_secret = (
+            parsed_args.value is None and not secret_flag and not plain_flag
+        )
+        sensitive = secret_flag or replacing_secret
+
+        def refusal(env):
+            """The error that keeps ``key`` from being written to ``env``.
+
+            ``None`` when the write can go ahead. Decided per
+            environment, since ``key`` can be a secret in one and plain
+            or absent in another. It reads ``parsed_args.value``, the
+            value given on the command line, never the prompted one.
+            """
+            if secret_flag:
+                return None
+            if env in secret_in:
+                if plain_flag:
+                    return ValidationError(
+                        _plain_over_secret_message(key, env, parsed_args)
+                    )
+                if parsed_args.value is not None:
+                    return ValidationError(
+                        _value_over_secret_message(key, env, parsed_args)
+                    )
+                return None
+            if parsed_args.value is None:
+                return ValidationError(
+                    'A value is required when --secret is not set.'
                 )
+            return None
+
+        if sensitive:
+            if replacing_secret and not confirm_secret_replacement(
+                key,
+                secret_in,
+            ):
+                return self._declined(key, parsed_globals)
             # secret_prompt branches on isatty: hidden TTY prompt
             # or stdin pipe. KeyboardInterrupt / EOFError propagate
             # to the standard envelope.
             value = secret_prompt(key)
+            validate_key_and_value(key, value)
         else:
-            if parsed_args.value is None:
-                raise ValidationError(
-                    'A value is required when --secret is not set.'
-                )
             value = parsed_args.value
-        # Local fast-fail validation against the Smithy shapes. Runs
-        # before any wire call so invalid input never reaches the
-        # backend.
-        validate_key_and_value(key, value)
-        backend = self._make_backend(parsed_globals, parsed_args)
         config = read_config()
         # Environments where a variable the backend settings reference was
         # stored with scope ALL, for the warning once every write is done.
         stored_for_all = []
 
         def write_to(env):
+            error = refusal(env)
+            if error is not None:
+                raise error
             # Collision check sits before set_variable so a rejected
             # write never touches the backend. Integration-contributed
             # Keys are owned by the integration and cannot be
@@ -269,8 +397,7 @@ class VarSetCommand(AmplifyBaseCommand):
                 scope=parsed_args.scope,
             )
             if key in backend_references(config, env) and (
-                self._stored_scope(backend, env, key, parsed_args.scope)
-                == 'ALL'
+                self._stored_scope(existing[env], parsed_args.scope) == 'ALL'
             ):
                 stored_for_all.append(env)
 
@@ -293,9 +420,11 @@ class VarSetCommand(AmplifyBaseCommand):
                 # SENSITIVE value must never reach terminal output or
                 # scrollback, and withholding it unconditionally means
                 # that guarantee does not depend on reading ``sensitive``
-                # correctly here.
+                # correctly here. A secret that already existed says so,
+                # since its earlier value is gone.
+                verb = 'Updated secret' if envs[0] in secret_in else 'Set'
                 sys.stdout.write(
-                    f'{CHECK_MARK} Set {key} in {envs[0]} environment\n'
+                    f'{CHECK_MARK} {verb} {key} in {envs[0]} environment\n'
                 )
                 return 0
             # Multi-environment: attempt every environment even if an
@@ -309,24 +438,41 @@ class VarSetCommand(AmplifyBaseCommand):
             self._warn_stored_for_all(key, stored_for_all, sensitive)
 
     @staticmethod
-    def _stored_scope(backend, env, key, requested):
-        """The scope ``key`` now has in ``env``, or None when it cannot be told.
+    def _stored_scope(existing, requested):
+        """The scope the variable has after the write.
 
-        ``--scope`` is the answer when it was passed. Otherwise a new
-        variable is ``ALL`` and an existing one keeps the scope it had, so
-        the stored variable is read back. A failed read says nothing: the
-        warning is advice and must not turn a successful write into an
-        error.
+        ``--scope`` is the answer when it was passed. Otherwise the
+        service gives a new variable ``ALL`` and leaves an existing one
+        with the scope it had, so ``existing`` (the variable as it was
+        read before the write, or ``None``) answers it without a second
+        read.
         """
         if requested is not None:
             return requested
-        try:
-            stored = backend.get_variable(env, key)
-        except Exception:
-            return None
-        if not stored:
-            return None
-        return stored.get('Scope') or 'ALL'
+        if not existing:
+            return 'ALL'
+        return existing.get('Scope') or 'ALL'
+
+    def _declined(self, key, parsed_globals):
+        """End the command without a write after the user said no.
+
+        Declining is a clean no-op, not an error, as on the ``delete``
+        commands. A structured caller still gets one document.
+        """
+        message = f'{key} was not changed.'
+        if wants_structured_output(parsed_globals):
+            self._display_structured(
+                {
+                    'AppName': self._app_name,
+                    'Key': key,
+                    'Updated': False,
+                    'Message': message,
+                },
+                parsed_globals,
+            )
+        else:
+            sys.stdout.write(f'{message}\n')
+        return 0
 
     @staticmethod
     def _warn_stored_for_all(key, environments, sensitive):

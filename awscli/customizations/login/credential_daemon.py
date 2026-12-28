@@ -80,6 +80,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login import utils as login_utils
 from awscli.customizations.login.backends import (
@@ -253,9 +254,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
 
     def leave(self, profile_name, before=None):
         """Return the ``DaemonLeave`` for a profile moving back to files."""
-        name = credential_daemon_value(
-            profile_name, self.profile_config(profile_name)
-        )
+        name = ProfileView.of(self._session).daemon_value(profile_name)
         # Only the credential_process line for the daemon goes; any other
         # is the customer's.
         remove_workaround = name is not None and (
@@ -282,10 +281,10 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         self._listed = None
         if not self.runs_here():
             return
-        config = self.profile_config(profile_name)
-        if is_sso_profile_without_role(config):
+        view = ProfileView.of(self._session)
+        if is_sso_profile_without_role(view.profile(profile_name)):
             return
-        name = credential_daemon_value(profile_name, config)
+        name = view.daemon_value(profile_name)
         if name is None:
             return
         to_credential_daemon = decision.storage is CredentialLocation.DAEMON
@@ -320,8 +319,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             redirect_port, sign_in_type is not LoginType.CROSS_DEVICE
         ):
             raise redirect_port_refused_error()
-        profile = self.profile_config(profile_name)
-        stored = credential_daemon_value(profile_name, profile)
+        view = ProfileView.of(self._session)
+        profile = view.profile(profile_name)
+        stored = view.daemon_value(profile_name)
         provider = {'type': 'aws_login', 'region': region}
         if remote:
             provider['remote'] = True

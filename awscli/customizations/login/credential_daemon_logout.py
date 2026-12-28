@@ -7,7 +7,6 @@ import os
 import sys
 
 from botocore.credential_daemon.config import (
-    credential_daemon_value,
     is_sso_profile,
     is_sso_profile_without_role,
 )
@@ -39,6 +38,7 @@ from awscli.customizations.credential_daemon.sessions import (
 from awscli.customizations.credential_daemon.storage.profiles import (
     credentials_file_origin,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.login.backends import (
     ALL_SESSIONS,
     SignOutBackend,
@@ -118,11 +118,12 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
 
     def credential_name(self, profile):
         """The credential aws logout signs the profile out of, or None."""
-        config = self.profile_config(profile)
+        view = ProfileView.of(self._session)
+        config = view.profile(profile)
         if is_sso_profile_without_role(config):
             # Tools skip its credential_daemon and use its files session.
             return None
-        name = credential_daemon_value(profile, config)
+        name = view.daemon_value(profile)
         if (
             name is not None
             and is_sso_profile(config)

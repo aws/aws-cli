@@ -99,4 +99,13 @@ def get_credential_daemon_name(profile_name, profile_config):
     return name
 
 
+def credential_name_in_use(profile_name, profile_config):
+    """``get_credential_daemon_name``, except that an SSO profile with no
+    account and no role names none, as the provider reads it."""
+    name = get_credential_daemon_name(profile_name, profile_config)
+    if name is None or is_sso_profile_without_role(profile_config):
+        return None
+    return name
+
+
 DAEMON_SOCKET_ENV_VAR = 'AWS_CREDENTIAL_DAEMON_SOCKET'

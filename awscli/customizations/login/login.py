@@ -36,6 +36,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     StorageContext,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.login.backends import (
     SignInBackend,
     SignInRequest,
@@ -548,9 +549,7 @@ class FilesSignIn(SignInBackend):
         login_session."""
         # Moving back to files: the keys would win over login_session, so
         # they're refused as for any other profile.
-        config = self._session.full_config.get('profiles', {}).get(
-            profile_name, {}
-        )
+        config = ProfileView.of(self._session).profile(profile_name)
         if 'aws_access_key_id' in config:
             raise existing_credentials_error(
                 command, profile_name, 'Access Key'

@@ -24,6 +24,7 @@ from botocore.credential_daemon.codesign import (
 )
 from botocore.credential_daemon.config import (
     credential_daemon_value,
+    credential_name_in_use,
     get_credential_daemon_name,
     is_valid_credential_name,
 )
@@ -419,6 +420,43 @@ class TestGetCredentialDaemonName:
     def test_keys_it_takes_precedence_over_are_allowed(self, key):
         config = {'credential_daemon': 'dev', key: 'value'}
         assert get_credential_daemon_name('dev', config) == 'dev'
+
+
+class TestCredentialNameInUse:
+    def test_profile_without_credential_daemon(self):
+        assert credential_name_in_use('dev', {'region': 'us-west-2'}) is None
+
+    def test_profile_with_credential_daemon(self):
+        config = {'credential_daemon': 'login.dev'}
+        assert credential_name_in_use('dev', config) == 'login.dev'
+
+    @pytest.mark.parametrize(
+        'sso_keys',
+        [{'sso_session': 'acme'}, {'sso_start_url': 'https://acme/start'}],
+        ids=['sso-session', 'legacy-keys'],
+    )
+    def test_sso_profile_without_account_and_role_names_none(self, sso_keys):
+        # The provider skips it, even next to a role_arn it would refuse.
+        config = {
+            'credential_daemon': 'sso.acme',
+            'role_arn': 'value',
+            **sso_keys,
+        }
+        assert credential_name_in_use('ci', config) is None
+
+    def test_sso_profile_with_a_role_names_the_credential(self):
+        config = {
+            'credential_daemon': 'sso.acme',
+            'sso_session': 'acme',
+            'sso_account_id': '111122223333',
+            'sso_role_name': 'Admin',
+        }
+        assert credential_name_in_use('dev', config) == 'sso.acme'
+
+    def test_a_refused_setting_raises(self):
+        config = {'credential_daemon': 'dev', 'role_arn': 'value'}
+        with pytest.raises(InvalidConfigError):
+            credential_name_in_use('dev', config)
 
 
 class TestDefaultSocketPath:

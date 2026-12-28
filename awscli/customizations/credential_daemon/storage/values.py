@@ -229,6 +229,34 @@ def parse_storage(raw, where):
 
 
 @dataclass(frozen=True)
+class StorageSetting:
+    """One storage setting: ``raw`` as read (None when unset), and the
+    ``storage`` it names or the ``refusal`` for a value that names none."""
+
+    raw: object = None
+    storage: CredentialLocation = None
+    refusal: StorageRefusal = None
+
+    def says(self, storage):
+        """Whether the setting names ``storage``."""
+        return self.storage is storage
+
+
+UNSET = StorageSetting()
+
+
+def parse_setting(raw, where):
+    """The ``StorageSetting`` for ``raw`` (``parse_storage``), or
+    ``UNSET`` for None."""
+    if raw is None:
+        return UNSET
+    parsed = parse_storage(raw, where)
+    if isinstance(parsed, StorageRefusal):
+        return StorageSetting(raw, refusal=parsed)
+    return StorageSetting(raw, storage=parsed)
+
+
+@dataclass(frozen=True)
 class WritePlan:
     """The config values a storage answer adds to a command's write."""
 

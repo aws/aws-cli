@@ -6,14 +6,12 @@ import os
 import sys
 from dataclasses import dataclass, field, replace
 
-from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
 )
 from botocore.exceptions import (
-    ConfigNotFound,
     ConfigParseError,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
@@ -38,13 +36,16 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    config_sections,
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
     session_writable,
     sso_group,
     with_new_profile,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
@@ -619,11 +620,9 @@ class SSOStorageFlow:
 def _section_name(path, section):
     # The name as written in the file, so the writer updates that section
     # in place; with several, the last, which botocore reads.
-    try:
-        config = raw_config_parse(path)
-    except ConfigNotFound:
-        config = {}
-    found = config_sections(config, section.kind, section.name)
+    found = ConfigSnapshot({CONFIG_FILE: path}).locate(
+        section.kind, section.name
+    )
     if found:
         return found[-1]
     return _new_header(section)

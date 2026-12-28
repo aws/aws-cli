@@ -37,14 +37,15 @@ from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.lines import keys_where
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
-    config_sections,
-    credential_daemon_name,
     credentials_file_profile,
-    profiles_naming_in_use,
     refuse_shadowed_write,
     session_writable,
     sso_group,
     sso_session_profiles,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     ConfigSection,
@@ -52,6 +53,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     SessionGroup,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.login.credential_daemon import (
     SessionMove,
     _config_file_profile,
@@ -659,25 +661,22 @@ _ONLY_REACHED_BY = (
             'wrapped-token-in-config',
         ),
     ),
-    *(
+    (
+        'profiles_naming',
+        'no profile points at a daemon credential',
         (
-            site,
-            'no profile points at a daemon credential',
-            (
-                'env-keys-and-aws-profile',
-                'env-keys-set',
-                'paths-with-env-var-daemon-setting-in-credentials',
-                'daemon-setting-in-both-files',
-                'daemon-setting-in-config',
-                'daemon-setting-in-credentials',
-                'daemon-setting-in-profile-default-only',
-                'daemon-setting-in-quoted-header',
-                'daemon-setting-in-two-space-header',
-                'daemon-setting-on-sso-profile',
-                'daemon-setting-upper-case-key',
-            ),
-        )
-        for site in ('profiles_naming_in_use', 'profiles_naming')
+            'env-keys-and-aws-profile',
+            'env-keys-set',
+            'paths-with-env-var-daemon-setting-in-credentials',
+            'daemon-setting-in-both-files',
+            'daemon-setting-in-config',
+            'daemon-setting-in-credentials',
+            'daemon-setting-in-profile-default-only',
+            'daemon-setting-in-quoted-header',
+            'daemon-setting-in-two-space-header',
+            'daemon-setting-on-sso-profile',
+            'daemon-setting-upper-case-key',
+        ),
     ),
     (
         'sso_group_members',
@@ -859,9 +858,10 @@ def _profile_names(case):
 def test_config_sections_last_is_the_section_botocore_reads(edge):
     _skip_unreadable(edge, _unreadable(edge))
     raw = botocore_raw(edge.config_path)
+    snapshot = ConfigSnapshot({CONFIG_FILE: edge.config_path})
     with parity(edge.case, 'config_sections') as p:
         for kind, name in edge.case.targets:
-            found = config_sections(raw, KINDS[kind], name)
+            found = snapshot.locate(KINDS[kind], name)
             p.check(
                 'config_sections',
                 name,
@@ -1230,7 +1230,7 @@ def test_login_session_removal_clears_what_botocore_reads(edge):
 
 def _daemon_setting_answer(session, name):
     try:
-        setting = credential_daemon_name(name, session.full_config)
+        setting = ProfileView.of(session).daemon_setting(name)
     except BotoCoreError as e:
         return Failed(e)
     if setting.error is not None:
@@ -1308,7 +1308,9 @@ def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
     session = edge.session()
     profiles = outcome(lambda: session.full_config['profiles'])
     _skip_unreadable(edge, isinstance(profiles, Failed))
-    with parity(edge.case, 'profiles_naming_in_use', 'profiles_naming') as p:
+    # ProfileView.naming has no row: it filters by daemon_setting, which
+    # test_daemon_setting_names_the_credential_botocore_asks_for compares.
+    with parity(edge.case, 'profiles_naming') as p:
         for name in _profile_names(edge.case):
             target = _daemon_setting_answer(session, name)
             if not isinstance(target, str):
@@ -1321,14 +1323,6 @@ def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
                     botocore_resolves(edge.session(profile=other)), edge, other
                 )
                 == target
-            )
-            p.check(
-                'profiles_naming_in_use',
-                name,
-                profiles_naming_in_use(
-                    session.full_config, target, exclude={name}
-                ),
-                botocore,
             )
             p.check(
                 'profiles_naming',

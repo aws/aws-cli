@@ -35,7 +35,7 @@ class LocalBaseCommand(AmplifyBaseCommand):
     Subclasses implement :meth:`_run` and may set:
 
     * ``OUTPUT_OPTIONS`` -- keyword arguments for :class:`Output`
-      (``defer_warnings``, ``grouped``);
+      (``defer_warnings``, ``grouped``, ``colorize``);
     * ``REQUIRES_RUNTIME`` -- check for a working container runtime
       (:func:`require_runtime`) before :meth:`_run`.
     """

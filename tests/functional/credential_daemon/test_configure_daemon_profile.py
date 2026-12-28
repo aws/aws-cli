@@ -583,6 +583,24 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/list') == []
 
+    def test_a_setting_tools_skip_doesnt_keep_it(self, fake, home, capsys):
+        # [profile ci] has only sso_session, so tools skip its
+        # credential_daemon and keys.dev has no other user.
+        write(
+            home,
+            'config',
+            '[profile dev]\ncredential_storage = file\n'
+            + DAEMON_SETTING
+            + '[profile ci]\nsso_session = acme\n'
+            + DAEMON_SETTING
+            + '[sso-session acme]\nsso_start_url = https://acme\n'
+            'sso_region = us-east-1\n',
+        )
+        run = configure(fake, capsys, **new_pair())
+        assert run.err == removal_waits(fake)
+        fake.approve()
+        assert fake.credential('keys.dev') is None
+
     @pytest.mark.fake_only
     def test_an_uninstalled_credential_daemon_keeps_it_and_exits_0(
         self, fake, home, capsys
@@ -1001,6 +1019,35 @@ class TestTakenName:
         assert bootstraps(fake) == []
 
     @pytest.mark.fake_only
+    @pytest.mark.parametrize(
+        'skipped',
+        ['sso_session = acme\n', 'role_arn = arn:aws:iam::1:role/x\n'],
+        ids=['sso-without-role', 'role-arn'],
+    )
+    def test_a_setting_tools_skip_doesnt_take_the_name(
+        self, fake, home, capsys, skipped
+    ):
+        # Tools never read ci's credential_daemon, so it doesn't use
+        # keys.dev, and dev can store there.
+        write(
+            home,
+            'config',
+            '[profile ci]\n'
+            + skipped
+            + DAEMON_SETTING
+            + '[sso-session acme]\nsso_start_url = https://acme\n'
+            'sso_region = us-east-1\n',
+        )
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_pair(),
+        )
+        assert run.rc == 0
+        assert "Profile 'ci' already uses" not in run.err
+        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+
     @pytest.mark.parametrize(
         'kind, tags',
         [(KIND_IAM_USER, None), (KIND_LOGIN, CLI_TAGS)],

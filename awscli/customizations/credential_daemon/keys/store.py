@@ -1,9 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The credential daemon calls that store, replace and remove a profile's access keys."""
-
-import enum
-
 from botocore.exceptions import (
     CredentialDaemonApprovalRequiredError,
     CredentialDaemonError,
@@ -17,7 +13,6 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.model import (
     find_credential_row,
 )
-from awscli.customizations.credential_daemon.names import is_cli_keys_row
 
 # The region for the daemon's STS calls when none is typed or configured.
 DEFAULT_REGION = 'us-east-1'
@@ -137,23 +132,3 @@ class KeysStore:
         mark_created_by_cli(
             self._client, name, done='Replaced the keys', clears=None
         )
-
-
-class Removal(enum.Enum):
-    """What ``remove_cli_keys`` did."""
-
-    REMOVED = 'removed'
-    MISSING = 'missing'
-    KEPT = 'kept'
-
-
-def remove_cli_keys(client, name):
-    """Remove credential ``name`` if it holds access keys the CLI stored."""
-    row = find_credential_row(client.list_credentials(), name)
-    if row is None:
-        return Removal.MISSING
-    if not is_cli_keys_row(row):
-        # The CLI doesn't own it, so it doesn't delete it.
-        return Removal.KEPT
-    client.remove(name)
-    return Removal.REMOVED

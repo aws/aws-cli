@@ -30,7 +30,7 @@ class LogoutCommand(BasicCommand):
         'Clears cached login credentials for the specified profile. If the '
         'profile uses the credential daemon (``credential_daemon``), it '
         'signs the profile\'s session out of the credential daemon '
-        'instead. Every profile that names the same credential is signed '
+        'instead. Every profile that uses the same credential is signed '
         'out with it. With ``--all``, it also signs out every session in '
         'the credential daemon that the CLI created or signed in. Other '
         'tools\' sessions are left alone.'

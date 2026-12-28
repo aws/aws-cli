@@ -9,7 +9,6 @@ import sys
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.exceptions import (
     ConfigParseError,
-    CredentialDaemonApprovalRequiredError,
     CredentialDaemonUnsupportedPlatformError,
 )
 
@@ -43,8 +42,6 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 from awscli.customizations.credential_daemon.keys.store import (
     KeysStore,
     KeysStoreError,
-    Removal,
-    remove_cli_keys,
 )
 from awscli.customizations.credential_daemon.keys.typed import (
     CONFIGURE,
@@ -71,21 +68,20 @@ from awscli.customizations.credential_daemon.messages import (
     keys_left_error,
     keys_move_kept,
     keys_not_removed_error,
-    keys_not_removed_from_daemon,
     keys_not_written_reason,
-    keys_removal_approval,
     keys_token_left_reason,
-    note_copy_left_uninstalled,
     other_case_reason,
     profile_subject,
     raise_if_refused,
     reread_failed_reason,
     still_there_reason,
     two_sections_reason,
-    warn_copy_left_on_unsupported_platform,
 )
-from awscli.customizations.credential_daemon.results import ClearOutcome
-from awscli.customizations.credential_daemon.sessions import profiles_naming
+from awscli.customizations.credential_daemon.release import (
+    Release,
+    Releaser,
+    Wording,
+)
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
@@ -175,7 +171,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """The profile's facts, storage choice and ``keys_action``."""
         names = profile_keys.CredentialNames(
             store.rows,
-            lambda name: profiles_naming(self._session, name, profile_name),
+            lambda name: ProfileView.of(self._session).naming(
+                name, exclude={profile_name}
+            ),
         )
         facts = profile_keys.read(self._session, profile_name, names)
         choice = None
@@ -275,7 +273,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             _print_note(keep.note)
         return 0
 
-    def _move_back(self, facts, name, typed, keys=_NEW_KEYS, moved=None):
+    def _move_back(self, facts, name, typed, keys=_NEW_KEYS):
         # Move only once the credentials file the session reads has the keys.
         why, in_files = _not_in_files(facts, typed, keys)
         if why is None:
@@ -295,9 +293,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
             )
             _print_error(keys_move_kept(facts.profile, name, why, config_file))
             return 1
-        return self._move_to_files(facts, name, moved)
+        return self._move_to_files(facts, name)
 
-    def _move_to_files(self, facts, name, moved=None):
+    def _move_to_files(self, facts, name):
         # The move stands whatever happens to the old copy.
         credentials_file = facts.files[profile_keys.CREDENTIALS_FILE]
         if self._daemon_setting_left(facts):
@@ -311,42 +309,19 @@ class TypedKeys(CredentialDaemonCommandSupport):
         uni_print(
             f'{keys_note(KeysNote.MOVED_TO_FILES, (facts.profile, credentials_file))}\n'
         )
-        # Not the profiles this run already moved off it.
-        moved = [] if moved is None else moved
-        users = tuple(
-            u for u in facts.named_credential_users if u not in moved
-        )
-        moved.append(facts.profile)
-        if users:
-            _print_note((KeysNote.STAYS_FOR_USERS, (name, users)))
-            return 0
-        cleared = self.clear_old_copy(
-            lambda client: remove_cli_keys(client, name)
-        )
         subject = profile_subject(facts.profile)
-        # With no daemon here the move still counts, so there's a way off an uninstalled one.
-        if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
-            warn_copy_left_on_unsupported_platform(
-                subject, credentials_file, name
+        report = Releaser(self._session, client=self.client()).run(
+            Release(
+                name,
+                Wording.KEYS_MOVE_BACK,
+                moved=frozenset({facts.profile}),
+                subject=subject,
+                where=credentials_file,
+                copy_of=f'the keys for {subject}',
             )
-            return 0
-        if cleared.outcome is ClearOutcome.ABSENT:
-            note_copy_left_uninstalled(
-                cleared.socket_path, name, f'the keys for {subject}'
-            )
-            return 0
-        if cleared.outcome is ClearOutcome.FAILED:
-            e = cleared.error
-            if isinstance(e, CredentialDaemonApprovalRequiredError):
-                _print_error(keys_removal_approval(e, name))
-            else:
-                _print_error(keys_not_removed_from_daemon(name, e))
-            return 1
-        if cleared.result is Removal.REMOVED:
-            uni_print(f'{keys_note(KeysNote.REMOVED_FROM_DAEMON, (name,))}\n')
-        elif cleared.result is Removal.KEPT:
-            _print_note((KeysNote.STAYS_NOT_CLI_KEYS, (name,)))
-        return 0
+        )
+        report.print_now()
+        return report.exit_code
 
     def _daemon_setting_left(self, facts):
         try:
@@ -667,7 +642,6 @@ class KeysImport(TypedKeys):
         rows = [row for row in plan.rows if not row.to_daemon]
         ours = any(row.action is not None for row in plan.rows)
         rc = plan.rc
-        moved = []
         for index, row in enumerate(rows):
             try:
                 write(row.credential)
@@ -684,12 +658,12 @@ class KeysImport(TypedKeys):
             if isinstance(row.action, KeepFiles):
                 _print_note(row.action.note)
             elif isinstance(row.action, ToFiles):
-                rc = max(rc, self._move_row(row, moved))
+                rc = max(rc, self._move_row(row))
         return rc
 
-    def _move_row(self, row, moved):
+    def _move_row(self, row):
         return self._move_back(
-            row.facts, row.action.name, row.typed, _CSV_KEYS, moved
+            row.facts, row.action.name, row.typed, _CSV_KEYS
         )
 
     def _row(self, store, prefix, credential):

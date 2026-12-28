@@ -88,16 +88,6 @@ def profiles_using_session_file(session, session_id, profile_name):
     )
 
 
-def profiles_naming(session, name, profile_name):
-    """The other profiles whose ``credential_daemon`` is ``name``, sorted."""
-    # Sees only the config file the CLI loaded.
-    return sorted(
-        other
-        for other, config in ProfileView.of(session).profiles.items()
-        if other != profile_name and config.get(CREDENTIAL_DAEMON_KEY) == name
-    )
-
-
 def has_session(row):
     # Anything not already signed out is cleared: an expired session may still
     # hold a refresh token. Rows this CLI can't read are skipped.

@@ -23,19 +23,21 @@ from awscli.customizations.credential_daemon.messages import (
     quoted_names,
     required_progress_text,
     use_files_hint,
-    uses_phrase,
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
-    is_logout_unsupported,
 )
 from awscli.customizations.credential_daemon.names import (
     created_by_cli,
     is_cli_sso_row,
 )
-from awscli.customizations.credential_daemon.results import ClearOutcome
-from awscli.customizations.credential_daemon.storage import lines
+from awscli.customizations.credential_daemon.release import (
+    Release,
+    Releaser,
+    ReleaseStep,
+    Wording,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     is_role_pair,
     profile_config,
@@ -44,7 +46,6 @@ from awscli.customizations.credential_daemon.storage.values import (
     ConfigSection,
     ConfigSectionKind,
 )
-from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.utils import (
     OpenBrowserHandler,
@@ -335,97 +336,33 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             yield (config.get('sso_account_id'), config.get('sso_role_name'))
 
 
-class SignOutReplaced(CredentialDaemonCommandSupport):
+class SignOutReplaced(ReleaseStep):
     """Signs out the credential a profile named before a sign-in replaced it."""
 
     def __init__(self, session, profile, old_name, client=None):
-        super().__init__(session, client=client)
-        self._profile = profile
-        self._old_name = old_name
-        self.lines = []
-        self.notes = []
-
-    def release(self):
-        name = self._old_name
-        others = self._others_using()
-        if others:
-            # Only a credential no other profile uses is signed out.
-            self.notes.append(
-                f'Kept credential {_quoted(name)} in the '
-                f'{CREDENTIAL_DAEMON}, because {uses_phrase(others)}.'
-            )
-            return 0
-        seen = {}
-        cleared = self.clear_old_copy(
-            lambda client: _sign_out_replaced(client, name, seen)
+        super().__init__(
+            Releaser(session, client=client),
+            Release(
+                old_name,
+                Wording.SSO_REPLACED,
+                moved=frozenset({profile}),
+                profile=profile,
+            ),
         )
-        if cleared.outcome is ClearOutcome.NOT_FOUND:
-            # Already gone: nothing to say.
-            return 0
-        if cleared.outcome in (
-            ClearOutcome.UNSUPPORTED_PLATFORM,
-            ClearOutcome.ABSENT,
-        ):
-            # The daemon stopped after the sign-in; the note names the
-            # credential to sign out later.
-            self.notes.append(
-                f"Profile '{self._shown()}' no longer uses credential "
-                f"{_quoted(name)}, but it wasn't signed out: the "
-                f"{CREDENTIAL_DAEMON} isn't running."
-            )
-            return 0
-        if cleared.outcome is ClearOutcome.FAILED:
-            e = cleared.error
-            if is_logout_unsupported(e):
-                # Access keys have no sign-in to clear, so they stay.
-                self.notes.append(
-                    f'Kept credential {_quoted(name)} in the '
-                    f"{CREDENTIAL_DAEMON}: it isn't a sign-in, and the CLI "
-                    "doesn't remove it."
-                )
-                return 0
-            # aws logout --all reaches only credentials the CLI tagged.
-            row = seen.get('row')
-            hint = ''
-            if row is not None and created_by_cli(row):
-                hint = self.logout_all_hint(e)
-            self.notes.append(
-                f"Profile '{self._shown()}' no longer uses credential "
-                f"{_quoted(name)}, but it wasn't signed out: "
-                f'{end_sentence(strip_control_characters(str(e)))}{hint}'
-            )
-            return 1
-        result = cleared.result
-        if isinstance(result, _KeptSsoSession):
-            # aws sso logout signs out SSO sessions.
-            tail = ''
-            if result.tagged:
-                tail = ' aws sso logout signs it out.'
-            self.notes.append(
-                f'Kept credential {_quoted(name)} in the '
-                f"{CREDENTIAL_DAEMON}: it's another SSO session.{tail}"
-            )
-            return 0
-        if result.signed_out:
-            self.lines.append(
-                lines.signed_out_before_line(self._profile, name)
-            )
-        # Else it was signed out already: nothing to say.
-        return 0
 
     def write_failed_note(self, written):
         """A note for when the config write failed after ``written``, or None."""
         if (
-            ConfigSection(ConfigSectionKind.PROFILE, self._profile)
+            ConfigSection(ConfigSectionKind.PROFILE, self._release.profile)
             not in written
         ):
             # The profile still names it, so the next sign-in replaces it.
             return None
-        if self._others_using():
+        if self._releaser.users(self._release):
             return None
         try:
             row = find_credential_row(
-                self.client().list_credentials(), self._old_name
+                self._releaser.client().list_credentials(), self._release.name
             )
         except CredentialDaemonError:
             row = _UNKNOWN_ROW
@@ -436,41 +373,16 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
             # Gone, or kept anyway: another SSO session, or access keys.
             return None
         note = (
-            f'Credential {_quoted(self._old_name)} is still in the '
+            f'Credential {_quoted(self._release.name)} is still in the '
             f'{CREDENTIAL_DAEMON} and no profile uses it.'
         )
         if row is not _UNKNOWN_ROW and created_by_cli(row):
             note += " To sign it out, run 'aws logout --all'."
         return note
 
-    def _others_using(self):
-        return ProfileView.of(self._session).naming(
-            self._old_name, exclude={self._profile}
-        )
-
-    def _shown(self):
-        return strip_control_characters(self._profile)
-
-
-class _KeptSsoSession:
-    """What ``_sign_out_replaced`` returns for an SSO session it keeps."""
-
-    def __init__(self, tagged):
-        self.tagged = tagged
-
 
 # What write_failed_note has when the credential daemon couldn't list.
 _UNKNOWN_ROW = object()
-
-
-def _sign_out_replaced(client, name, seen):
-    # Skips an SSO session, which aws sso logout signs out. ``seen['row']``
-    # gets the row found.
-    row = find_credential_row(client.list_credentials(), name)
-    seen['row'] = row
-    if row is not None and is_cli_sso_row(row):
-        return _KeptSsoSession(created_by_cli(row))
-    return client.logout(name)
 
 
 def _quoted(name):

@@ -52,7 +52,6 @@ from awscli.customizations.credential_daemon.secure_credentials.eligibility impo
     KeysMove,
     Outcome,
 )
-from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
@@ -71,6 +70,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     StorageDecisionSource,
     StorageQuestionKind,
 )
+from awscli.customizations.credential_daemon.storage.view import ProfileView
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
@@ -215,7 +215,9 @@ class KeysSecureCredentials(TypedKeys):
     def _plan_row(self, store, row):
         names = profile_keys.CredentialNames(
             store.rows,
-            lambda name: profiles_naming(self._session, name, row.profile),
+            lambda name: ProfileView.of(self._session).naming(
+                name, exclude={row.profile}
+            ),
         )
         facts = dataclasses.replace(row.facts, names=names)
         listed = eligibility.check_listed(facts)

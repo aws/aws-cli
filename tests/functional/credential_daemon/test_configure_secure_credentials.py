@@ -1517,7 +1517,7 @@ class TestDaemon:
         assert len(fake.approval_requests()) == 1
         assert (
             '  keys.ci is already in the credential daemon, and no profile '
-            'names it; it will be replaced, and the keys in it now are '
+            'uses it; it will be replaced, and the keys in it now are '
             'discarded (the credential daemon may ask you to approve).\n'
         ) in run.out
         assert run.err.rstrip().endswith(
@@ -1545,7 +1545,7 @@ class TestDaemon:
         run = secure_credentials(capsys, '--yes')
         assert (
             '  keys.ci is already in the credential daemon, and no profile '
-            'names it; it will be replaced'
+            'uses it; it will be replaced'
         ) in run.out
         # Same settings and user: neither credential daemon asks.
         assert run.rc == 0
@@ -2341,6 +2341,24 @@ class TestAll:
         assert read(home, 'config').count('keys.ci2') == 1
         assert fake.credential('keys.ci2') is None
         assert f'[ci2]\n{CI2_PAIR}' in read(home, 'credentials')
+
+    def test_a_setting_tools_skip_doesnt_hold_the_name(
+        self, fake, home, capsys
+    ):
+        # Tools never read other's credential_daemon (an SSO profile with
+        # no account and no role), so keys.ci2 is free.
+        two_profiles(
+            home,
+            '[profile other]\nsso_session = acme\n'
+            'credential_daemon = keys.ci2\n'
+            '[sso-session acme]\nsso_start_url = https://acme\n'
+            'sso_region = us-east-1\n',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert 'already uses' not in run.err
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert fake.credential('keys.ci2') is not None
 
     def test_profiles_to_fix_come_first(self, fake, home, capsys, monkeypatch):
         two_profiles(

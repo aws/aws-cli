@@ -296,7 +296,8 @@ class TestConfigChangeRestart(unittest.TestCase):
         self.assertEqual(error["kind"], "network_create_failed")
         self.assertIn("non-overlapping IPv4 address pool", error["message"])
         self.assertIn("previous config", error["message"])
-        self.assertIn("docker network prune", error["resolution"])
+        self.assertNotIn("prune", error["resolution"])
+        self.assertIn("default-address-pools", error["resolution"])
         self.assertEqual(
             self._checks(fake), [], "a check container ran with no network"
         )

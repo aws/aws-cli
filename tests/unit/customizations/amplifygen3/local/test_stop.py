@@ -244,7 +244,8 @@ class TestStopOnFinch(unittest.TestCase):
             'amplify_demo', 'amplify_demo_net', (3000, 5432, 54323)
         )
         self._stop(finch).assert_called_once()
-        self.assertIn('amplify_demo_net', finch.networks)
+        # Restored so the container could stop, then removed with it.
+        self.assertNotIn('amplify_demo_net', finch.networks)
         self.assertEqual(finch.leaked, set())
         self.assertTrue(all(finch.port_free(p) for p in (3000, 5432, 54323)))
 
@@ -292,9 +293,6 @@ class TestStopOnFinchInItsVM(unittest.TestCase):
             patch.dict(_runtime.os.environ, {}, clear=True),
             patch.object(
                 _runtime.shutil, "which", return_value="/usr/bin/docker"
-            ),
-            patch.object(
-                stop_mod, "ports_outlive_containers", return_value=late
             ),
             patch.object(stop_mod, "port_free", side_effect=finch.port_free),
             patch.object(
@@ -363,8 +361,9 @@ class TestStopOnFinchInItsVM(unittest.TestCase):
             all(self.finch.port_free(p) for p in self.PORTS + (1025, 8025))
         )
         self.assertEqual(self.finch.containers, {})
-        # The network stays for the next `run`, as Docker's `stop` leaves it.
-        self.assertIn(f"{self.STACK}_net", self.finch.networks)
+        # The network goes with them; the next `run` creates it again.
+        self.assertNotIn(f"{self.STACK}_net", self.finch.networks)
+        self.assertEqual(self.finch.leaked, set())
 
     def test_the_stopped_stack_is_stopped_before_it_is_removed(self):
         # Postgres gets its clean shutdown; its last lines are in the saved output.
@@ -460,14 +459,17 @@ class TestStopOnFinchInItsVM(unittest.TestCase):
         self.finch.containers[self.STACK]["output"] = "the container's own\n"
         self.assertEqual(self._logs(), "the container's own\n")
 
-    def test_docker_and_linux_finch_keep_the_stopped_container(self):
-        # Their `stop` frees the ports itself; `logs` reads the stopped container.
+    def test_docker_and_linux_finch_remove_the_stopped_stack_and_its_network(self):
+        # A stopped stack holds no network, so stopped projects do not use up the
+        # runtime's address pools (Docker's defaults hold about 30 networks).
         self.finch.stop_keeps_forward = False
         warn, success = self._stop(late=False)
         success.assert_called_once()
-        self.assertEqual(self.finch.containers[self.STACK]["state"], "exited")
-        self.assertNotIn(["docker", "logs", self.STACK], self.finch.calls)
-        self.assertFalse(
+        self.assertNotIn(self.STACK, self.finch.containers)
+        self.assertNotIn(f"{self.STACK}_mailpit", self.finch.containers)
+        self.assertNotIn(f"{self.STACK}_net", self.finch.networks)
+        self.assertIn(f"{self.STACK}_data", self.finch.volumes)
+        self.assertTrue(
             self._call(_shared.stopped_logs_path, self.STACK).exists()
         )
 

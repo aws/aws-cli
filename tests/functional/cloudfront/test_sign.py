@@ -962,9 +962,7 @@ class TestSignSigningFailures(BaseSigningCommandTest):
     def test_sign_cookies_signing_failure(self):
         for signing_error in self.signing_errors:
             with self.subTest(error=type(signing_error).__name__):
-                with mock.patch.object(
-                    RSA, 'sign', side_effect=signing_error
-                ):
+                with mock.patch.object(RSA, 'sign', side_effect=signing_error):
                     _, stderr, _ = self.sign_cookies(
                         '--resource', 'http://example.com/hi', expected_rc=255
                     )

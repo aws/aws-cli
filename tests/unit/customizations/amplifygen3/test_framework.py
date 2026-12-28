@@ -3005,7 +3005,11 @@ class TestInstallAdapterPackageResolvesTheProgram(unittest.TestCase):
             )
         self.assertEqual(
             run.call_args.args[0],
-            [r'C:\nodejs\npm.cmd', 'install', '@aws-amplifygen3/adapter-astro'],
+            [
+                r'C:\nodejs\npm.cmd',
+                'install',
+                '@aws-amplifygen3/adapter-astro',
+            ],
         )
 
 

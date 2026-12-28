@@ -879,36 +879,34 @@ MONITORING_CONFIGURATION_SCHEMA = {
                 "Enabled": {
                     "type": "boolean",
                     "description": "Specifies if CloudWatch logging is enabled.",
-                    "required": True
+                    "required": True,
                 },
                 "LogGroupName": {
                     "type": "string",
-                    "description": "The name of the CloudWatch log group where logs are published."
+                    "description": "The name of the CloudWatch log group where logs are published.",
                 },
                 "LogStreamNamePrefix": {
                     "type": "string",
-                    "description": "The prefix of the log stream name."
+                    "description": "The prefix of the log stream name.",
                 },
                 "EncryptionKeyArn": {
                     "type": "string",
-                    "description": "The ARN of the encryption key used to encrypt the logs."
+                    "description": "The ARN of the encryption key used to encrypt the logs.",
                 },
                 "LogTypes": {
                     "type": "map",
                     "key": {
                         "type": "string",
-                        "description": "Log type category"
+                        "description": "Log type category",
                     },
                     "value": {
                         "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "description": "File names (STDOUT or STDERR) for the log type"
+                        "items": {"type": "string"},
+                        "description": "File names (STDOUT or STDERR) for the log type",
                     },
-                    "description": "A map of log types to file names for publishing logs to the standard output or standard error streams for CloudWatch. Valid log types include STEP_LOGS, SPARK_DRIVER, and SPARK_EXECUTOR. Valid file names for each type include STDOUT and STDERR."
-                }
-            }
+                    "description": "A map of log types to file names for publishing logs to the standard output or standard error streams for CloudWatch. Valid log types include STEP_LOGS, SPARK_DRIVER, and SPARK_EXECUTOR. Valid file names for each type include STDOUT and STDERR.",
+                },
+            },
         },
         "S3LoggingConfiguration": {
             "type": "object",
@@ -918,15 +916,15 @@ MONITORING_CONFIGURATION_SCHEMA = {
                     "type": "map",
                     "key": {
                         "type": "string",
-                        "description": "Log type category"
+                        "description": "Log type category",
                     },
                     "value": {
                         "type": "string",
-                        "description": "Upload policy for the log type"
+                        "description": "Upload policy for the log type",
                     },
-                    "description": "A map of log types to their upload policies. Valid log types include system-logs, application-logs, and persistent-ui-logs. Valid upload policies include emr-managed, on-customer-s3only, and disabled."
+                    "description": "A map of log types to their upload policies. Valid log types include system-logs, application-logs, and persistent-ui-logs. Valid upload policies include emr-managed, on-customer-s3only, and disabled.",
                 }
-            }
-        }
-    }
+            },
+        },
+    },
 }

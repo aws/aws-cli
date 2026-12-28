@@ -221,7 +221,8 @@ class TestCLIDocumentEventHandler(unittest.TestCase):
         doc_handler = CLIDocumentEventHandler(help_cmd)
         doc_handler.doc_breadcrumbs(help_cmd)
         self.assertEqual(
-            help_cmd.doc.getvalue().decode('utf-8'), '[ :ref:`aws <cli:aws>` ]\n\n'
+            help_cmd.doc.getvalue().decode('utf-8'),
+            '[ :ref:`aws <cli:aws>` ]\n\n',
         )
 
     def test_breadcrumbs_service_command_html(self):
@@ -237,7 +238,8 @@ class TestCLIDocumentEventHandler(unittest.TestCase):
         doc_handler = CLIDocumentEventHandler(help_cmd)
         doc_handler.doc_breadcrumbs(help_cmd)
         self.assertEqual(
-            help_cmd.doc.getvalue().decode('utf-8'), '[ :ref:`aws <cli:aws>` ]\n\n'
+            help_cmd.doc.getvalue().decode('utf-8'),
+            '[ :ref:`aws <cli:aws>` ]\n\n',
         )
 
     def test_breadcrumbs_operation_command_html(self):
@@ -254,7 +256,7 @@ class TestCLIDocumentEventHandler(unittest.TestCase):
         doc_handler.doc_breadcrumbs(help_cmd)
         self.assertEqual(
             help_cmd.doc.getvalue().decode('utf-8'),
-            '[ :ref:`aws <cli:aws>` . :ref:`ec2 <cli:aws ec2>` ]\n\n'
+            '[ :ref:`aws <cli:aws>` . :ref:`ec2 <cli:aws ec2>` ]\n\n',
         )
 
     def test_breadcrumbs_wait_command_html(self):
@@ -274,7 +276,7 @@ class TestCLIDocumentEventHandler(unittest.TestCase):
             (
                 '[ :ref:`aws <cli:aws>` . :ref:`s3api <cli:aws s3api>`'
                 ' . :ref:`wait <cli:aws s3api wait>` ]\n\n'
-            )
+            ),
         )
 
     def test_documents_json_header_shape(self):
@@ -546,8 +548,12 @@ class TestCLIDocumentEventHandler(unittest.TestCase):
 
     def test_meta_description_operation_command_html(self):
         help_cmd = ServiceHelpCommand(
-            self.session, self.obj, self.command_table, self.arg_table,
-            self.name, 'ec2.run-instances'
+            self.session,
+            self.obj,
+            self.command_table,
+            self.arg_table,
+            self.name,
+            'ec2.run-instances',
         )
         help_cmd.doc.target = 'html'
         doc_handler = OperationDocumentEventHandler(help_cmd)
@@ -559,15 +565,22 @@ class TestCLIDocumentEventHandler(unittest.TestCase):
 
     def test_meta_description_service_html(self):
         help_cmd = ServiceHelpCommand(
-            self.session, self.obj, self.command_table, self.arg_table,
-            self.name, 'ec2'
+            self.session,
+            self.obj,
+            self.command_table,
+            self.arg_table,
+            self.name,
+            'ec2',
         )
         help_cmd.doc.target = 'html'
         doc_handler = ServiceDocumentEventHandler(help_cmd)
         doc_handler.doc_meta_description(help_cmd)
 
         meta_description = help_cmd.doc.getvalue().decode('utf-8')
-        self.assertIn(".. meta::\n   :description: Learn about the AWS CLI ", meta_description)
+        self.assertIn(
+            ".. meta::\n   :description: Learn about the AWS CLI ",
+            meta_description,
+        )
         self.assertIn(' ec2 commands', meta_description)
 
 

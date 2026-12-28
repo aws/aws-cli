@@ -36,7 +36,7 @@ class TestDisableS3ExpressAuth:
             yield mock_dt
 
     def test_disable_s3_express_auth_enabled(
-            self, patched_session, mock_datetime
+        self, patched_session, mock_datetime
     ):
         config = Config(s3={'disable_s3_express_session_auth': True})
         s3_client = patched_session.create_client(
@@ -52,7 +52,7 @@ class TestDisableS3ExpressAuth:
         assert len(stubber.requests) == 1
 
     def test_disable_s3_express_auth_enabled_env_var(
-            self, patched_session, mock_datetime
+        self, patched_session, mock_datetime
     ):
         env = {'AWS_S3_DISABLE_EXPRESS_SESSION_AUTH': 'true'}
         with mock.patch.dict(os.environ, env):
@@ -68,7 +68,7 @@ class TestDisableS3ExpressAuth:
             assert len(stubber.requests) == 1
 
     def test_disable_s3_express_auth_enabled_shared_config(
-            self, patched_session, mock_datetime
+        self, patched_session, mock_datetime
     ):
         with temporary_file('w') as f:
             f.write('[default]\n')
@@ -88,7 +88,7 @@ class TestDisableS3ExpressAuth:
                 assert len(stubber.requests) == 1
 
     def test_disable_s3_express_auth_disabled(
-            self, patched_session, mock_datetime
+        self, patched_session, mock_datetime
     ):
         config = Config(s3={'disable_s3_express_session_auth': False})
         s3_client = patched_session.create_client(

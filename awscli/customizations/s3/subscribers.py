@@ -327,9 +327,7 @@ class CopyPropsSubscriberFactory:
             'source_client': fileinfo.source_client,
         }
         if not self._cli_params.get('dir_op'):
-            kwargs['head_object_response'] = (
-                fileinfo.associated_response_data
-            )
+            kwargs['head_object_response'] = fileinfo.associated_response_data
         return SetAnnotationsSubscriber(**kwargs)
 
 
@@ -515,7 +513,11 @@ class SetAnnotationsSubscriber(OnDoneFilteredSubscriber):
     _ANNOTATIONS_CONTEXT_KEY = 'CopySourceAnnotations'
 
     def __init__(
-        self, client, transfer_config, cli_params, source_client,
+        self,
+        client,
+        transfer_config,
+        cli_params,
+        source_client,
         head_object_response=None,
     ):
         self._client = client

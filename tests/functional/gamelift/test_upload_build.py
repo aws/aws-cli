@@ -267,12 +267,12 @@ class TestUploadBuild(BaseAWSCommandParamsTest):
 
     def test_upload_build_with_tags_param(self):
         self.files.create_file('tmpfile', 'Some contents')
-        
+
         expected_tags = [
             {'Key': 'Key1', 'Value': 'Value1'},
-            {'Key': 'Key2', 'Value': 'Value2'}
+            {'Key': 'Key2', 'Value': 'Value2'},
         ]
-        
+
         cmdline = self.prefix
         cmdline += ' --name mybuild --build-version myversion'
         cmdline += ' --build-root %s' % self.files.rootdir
@@ -282,14 +282,15 @@ class TestUploadBuild(BaseAWSCommandParamsTest):
 
         self.parsed_responses = [
             {'Build': {'BuildId': 'myid'}},
-            {'StorageLocation': {
-                'Bucket': 'mybucket',
-                'Key': 'mykey'},
+            {
+                'StorageLocation': {'Bucket': 'mybucket', 'Key': 'mykey'},
                 'UploadCredentials': {
                     'AccessKeyId': 'myaccesskey',
                     'SecretAccessKey': 'mysecretkey',
-                    'SessionToken': 'mytoken'}},
-            {}
+                    'SessionToken': 'mytoken',
+                },
+            },
+            {},
         ]
 
         stdout, stderr, rc = self.run_cmd(cmdline, expected_rc=0)
@@ -299,25 +300,25 @@ class TestUploadBuild(BaseAWSCommandParamsTest):
         self.assertEqual(self.operations_called[0][0].name, 'CreateBuild')
         self.assertEqual(
             self.operations_called[0][1],
-            {'Name': 'mybuild', 'Version': 'myversion',
-             'Tags': expected_tags}
+            {'Name': 'mybuild', 'Version': 'myversion', 'Tags': expected_tags},
         )
 
         # Second the credentials are requested.
         self.assertEqual(
-            self.operations_called[1][0].name, 'RequestUploadCredentials')
-        self.assertEqual(
-            self.operations_called[1][1], {'BuildId': 'myid'})
+            self.operations_called[1][0].name, 'RequestUploadCredentials'
+        )
+        self.assertEqual(self.operations_called[1][1], {'BuildId': 'myid'})
 
         # The build is then uploaded to S3.
         self.assertEqual(self.operations_called[2][0].name, 'PutObject')
         self.assertEqual(
             self.operations_called[2][1],
-            {'Body': mock.ANY, 'Bucket': 'mybucket', 'Key': 'mykey'}
+            {'Body': mock.ANY, 'Bucket': 'mybucket', 'Key': 'mykey'},
         )
 
         # Check the output of the command.
         self.assertIn(
             'Successfully uploaded %s to AWS GameLift' % self.files.rootdir,
-            stdout)
+            stdout,
+        )
         self.assertIn('Build ID: myid', stdout)

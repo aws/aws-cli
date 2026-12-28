@@ -52,7 +52,7 @@ def valid_token_structure():
             "secretAccessKey": "test-secret-key",
             "sessionToken": "test-session-token",
             "accountId": "012345678901",
-            "expiresAt": "2025-11-10T12:00:00Z"
+            "expiresAt": "2025-11-10T12:00:00Z",
         },
         "tokenType": "Bearer",
         "clientId": "arn:aws:signin:::devtools/test",
@@ -62,7 +62,7 @@ def valid_token_structure():
             "-----BEGIN EC PRIVATE KEY-----\n"
             "test-key\n"
             "-----END EC PRIVATE KEY-----"
-        )
+        ),
     }
 
 
@@ -174,9 +174,7 @@ class TestLogoutCommand:
 
         non_token_json = {
             "someOtherKey": "value",
-            "anotherKey": {
-                "nestedData": "test"
-            }
+            "anotherKey": {"nestedData": "test"},
         }
         non_token_file = login_cache_dir.join("non_token.json")
         non_token_file.write(json.dumps(non_token_json))
@@ -212,9 +210,7 @@ class TestLogoutCommand:
         captured = capsys.readouterr()
         assert "No cached login session tokens found" in captured.out
 
-    def test_logout_all_when_cache_dir_missing(
-        self, session, tmpdir, capsys
-    ):
+    def test_logout_all_when_cache_dir_missing(self, session, tmpdir, capsys):
         non_existent_cache_dir = tmpdir.join("non_existent_cache")
 
         assert not non_existent_cache_dir.exists()
@@ -242,12 +238,12 @@ class TestLogoutCommand:
                 "secretAccessKey": "test-secret-key",
                 "sessionToken": "test-session-token",
                 "accountId": "012345678901",
-                "expiresAt": "2025-11-10T12:00:00Z"
+                "expiresAt": "2025-11-10T12:00:00Z",
             },
             "tokenType": "Bearer",
             "clientId": "arn:aws:signin:::devtools/test",
             "refreshToken": "test-refresh-token",
-            "idToken": "test-id-token"
+            "idToken": "test-id-token",
         }
 
         malformed_token_file = login_cache_dir.join("malformed_token.json")

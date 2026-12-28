@@ -114,6 +114,4 @@ class LoginTokenSweeper(BaseCredentialSweeper):
 
     def _should_delete(self, contents):
         access_token = contents.get('accessToken')
-        return (
-            isinstance(access_token, dict) and 'accessKeyId' in access_token
-        )
+        return isinstance(access_token, dict) and 'accessKeyId' in access_token

@@ -26,9 +26,7 @@ def rename_signin_commands(command_table, **kwargs):
     create-o-auth2-token was released without a rename, so we keep a
     hidden alias for backwards compatibility.
     """
-    alias_command(
-        command_table, 'create-o-auth2-token', 'create-oauth2-token'
-    )
+    alias_command(command_table, 'create-o-auth2-token', 'create-oauth2-token')
     for old_name in (
         'create-o-auth2-token-with-iam',
         'introspect-o-auth2-token-with-iam',

@@ -43,9 +43,7 @@ async def test_operations_used(aws_cli: str) -> None:
         rc == 0
     ), f"stdout={stdout!r} stderr={stderr!r}\n{format_requests(server)}"
     assert len(server.requests) == 1
-    assert_delete_object(
-        server.requests[0], Bucket="bucket", Key="key.txt"
-    )
+    assert_delete_object(server.requests[0], Bucket="bucket", Key="key.txt")
 
 
 @pytest.mark.asyncio

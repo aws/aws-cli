@@ -96,9 +96,7 @@ async def test_default_max_attempts(
 ) -> None:
     async with mock_server() as (server, proxy):
         server.set_default_response(response)
-        _, stderr, rc = await run_cli(
-            aws_cli, args, _default_retry_env(proxy)
-        )
+        _, stderr, rc = await run_cli(aws_cli, args, _default_retry_env(proxy))
 
     assert rc != 0, stderr.decode()
     _assert_attempts(server, stderr, expected_attempts)

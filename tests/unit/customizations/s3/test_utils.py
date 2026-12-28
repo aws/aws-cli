@@ -397,9 +397,7 @@ class TestIsAccountRegionalNamespaceBucket(unittest.TestCase):
         )
 
     def test_matches_short_bucket_name(self):
-        self.assertTrue(
-            is_account_regional_namespace_bucket('xyz-an')
-        )
+        self.assertTrue(is_account_regional_namespace_bucket('xyz-an'))
 
     def test_no_match_express_directory_bucket(self):
         self.assertFalse(
@@ -791,14 +789,18 @@ class TestRequestParamsMapperTagging:
     def test_put_object(self, cli_params):
         request_params = {}
         RequestParamsMapper.map_put_object_params(request_params, cli_params)
-        assert request_params == {'Tagging': 'key1=value1&key2=value%20with%20spaces'}
+        assert request_params == {
+            'Tagging': 'key1=value1&key2=value%20with%20spaces'
+        }
 
     def test_create_multipart_upload(self, cli_params):
         request_params = {}
         RequestParamsMapper.map_create_multipart_upload_params(
             request_params, cli_params
         )
-        assert request_params == {'Tagging': 'key1=value1&key2=value%20with%20spaces'}
+        assert request_params == {
+            'Tagging': 'key1=value1&key2=value%20with%20spaces'
+        }
 
     def test_put_object_no_tags(self):
         request_params = {}

@@ -82,9 +82,7 @@ class VersionRequirement:
 
     def is_valid_plugin_version(self, version):
         """Check whether the reported version string is parseable."""
-        return self._is_valid_version(
-            self._sanitize_plugin_version(version)
-        )
+        return self._is_valid_version(self._sanitize_plugin_version(version))
 
     def _sanitize_plugin_version(self, plugin_version):
         return re.sub(self.WHITESPACE_REGEX, "", plugin_version)
@@ -126,7 +124,8 @@ class StartSessionCaller(CLIOperationCaller):
         if not version_requirement.is_valid_plugin_version(plugin_version):
             logger.debug(
                 'Unable to parse SessionManagerPlugin version %r, skipping '
-                'outdated version warning', plugin_version
+                'outdated version warning',
+                plugin_version,
             )
             return
         if version_requirement.meets_requirement(
@@ -135,8 +134,7 @@ class StartSessionCaller(CLIOperationCaller):
             return
         uni_print(OUTDATED_PLUGIN_VERSION_MESSAGE, sys.stderr)
 
-    def invoke(self, service_name, operation_name, parameters,
-               parsed_globals):
+    def invoke(self, service_name, operation_name, parameters, parsed_globals):
         client = self._session.create_client(
             service_name,
             region_name=parsed_globals.region,

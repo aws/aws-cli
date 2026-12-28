@@ -60,7 +60,9 @@ class ConfigureMFALoginCommand(BasicCommand):
         '[--update-profile profile-to-update] [--duration-seconds seconds] '
         '[--serial-number mfa-serial-number]'
     )
-    EXAMPLES = BasicCommand.FROM_FILE('configure', 'mfa-login', '_examples.rst')
+    EXAMPLES = BasicCommand.FROM_FILE(
+        'configure', 'mfa-login', '_examples.rst'
+    )
     ARG_TABLE = [
         {
             'name': 'update-profile',
@@ -114,11 +116,15 @@ class ConfigureMFALoginCommand(BasicCommand):
 
     def _generate_profile_name_from_mfa(self, mfa_serial):
         """Generate a deterministic profile name from MFA serial/ARN."""
-        if isinstance(mfa_serial, str) and mfa_serial.startswith('arn:aws:iam::'):
+        if isinstance(mfa_serial, str) and mfa_serial.startswith(
+            'arn:aws:iam::'
+        ):
             # Parse ARN: arn:aws:iam::123456789012:mfa/device-name
             parts = mfa_serial.split(':')
             account_id = parts[4]
-            device_name = parts[5].split('/')[-1]  # Get device name after 'mfa/'
+            device_name = parts[5].split('/')[
+                -1
+            ]  # Get device name after 'mfa/'
             return f"{account_id}-{device_name}"
         else:
             # Assume it's just a serial number
@@ -129,7 +135,9 @@ class ConfigureMFALoginCommand(BasicCommand):
         target_profile = parsed_args.update_profile
         if not target_profile:
             if mfa_serial:
-                target_profile = self._generate_profile_name_from_mfa(mfa_serial)
+                target_profile = self._generate_profile_name_from_mfa(
+                    mfa_serial
+                )
             else:
                 target_profile = "session-temp"
             target_profile = self._prompter.get_value(
@@ -147,7 +155,9 @@ class ConfigureMFALoginCommand(BasicCommand):
             return None
         return token_code
 
-    def _call_sts_get_session_token(self, sts_client, duration_seconds, mfa_serial, token_code):
+    def _call_sts_get_session_token(
+        self, sts_client, duration_seconds, mfa_serial, token_code
+    ):
         """Call STS to get temporary credentials."""
         try:
             response = sts_client.get_session_token(
@@ -162,19 +172,26 @@ class ConfigureMFALoginCommand(BasicCommand):
 
     def _resolve_mfa_serial(self, parsed_args, source_config):
         """Resolve MFA serial from args, config, or prompt."""
-        mfa_serial = parsed_args.serial_number or source_config.get('mfa_serial')
+        mfa_serial = parsed_args.serial_number or source_config.get(
+            'mfa_serial'
+        )
         if not mfa_serial:
             mfa_serial = self._prompter.get_credential_value(
                 'None', 'mfa_serial', 'MFA serial number or ARN'
             )
             if not mfa_serial:
-                write_error(sys.stderr, "MFA serial number or MFA device ARN is required")
+                write_error(
+                    sys.stderr,
+                    "MFA serial number or MFA device ARN is required",
+                )
                 return None
         return mfa_serial
 
     def _write_temporary_credentials(self, temp_credentials, target_profile):
         """Write temporary credentials to the credentials file."""
-        credentials_file = os.path.expanduser(self._session.get_config_variable('credentials_file'))
+        credentials_file = os.path.expanduser(
+            self._session.get_config_variable('credentials_file')
+        )
 
         credential_values = {
             '__section__': target_profile,
@@ -209,8 +226,10 @@ class ConfigureMFALoginCommand(BasicCommand):
         # Use the CLI session directly
         credentials = self._session.get_credentials()
         if credentials is None:
-            return self._handle_interactive_prompting(parsed_args, duration_seconds)
-        
+            return self._handle_interactive_prompting(
+                parsed_args, duration_seconds
+            )
+
         source_config = self._session.get_scoped_config()
 
         # Resolve MFA serial number
@@ -241,16 +260,14 @@ class ConfigureMFALoginCommand(BasicCommand):
 
     def _handle_interactive_prompting(self, parsed_args, duration_seconds):
         """Handle the case where no default profile exists, and there is no profile explicitly named as a configuration source"""
-        sys.stdout.write(
-            "Please provide your AWS credentials:\n"
-        )
+        sys.stdout.write("Please provide your AWS credentials:\n")
 
         values = {}
         for config_name, prompt_text in self.VALUES_TO_PROMPT:
             if config_name == 'mfa_serial' and parsed_args.serial_number:
                 values[config_name] = parsed_args.serial_number
                 continue
-                
+
             value = self._prompter.get_credential_value(
                 'None', config_name, prompt_text
             )
@@ -260,7 +277,9 @@ class ConfigureMFALoginCommand(BasicCommand):
             values[config_name] = value
 
         # Get the target profile name
-        target_profile = self._get_target_profile(parsed_args, values['mfa_serial'])
+        target_profile = self._get_target_profile(
+            parsed_args, values['mfa_serial']
+        )
 
         # Create STS client with the provided credentials
         session = botocore.session.Session()
@@ -272,7 +291,10 @@ class ConfigureMFALoginCommand(BasicCommand):
 
         # Call STS to get temporary credentials
         response = self._call_sts_get_session_token(
-            sts_client, duration_seconds, values['mfa_serial'], values['mfa_token']
+            sts_client,
+            duration_seconds,
+            values['mfa_serial'],
+            values['mfa_token'],
         )
         if not response:
             return 1

@@ -44,7 +44,7 @@ def generate_events(session, help_command):
     )
     session.emit(
         'doc-meta-description.%s' % help_command.event_class,
-        help_command=help_command
+        help_command=help_command,
     )
     session.emit(
         'doc-title.%s' % help_command.event_class, help_command=help_command

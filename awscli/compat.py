@@ -384,7 +384,8 @@ def _windows_cmd_shell_quote(s):
     :return: An escaped string
     """
     return ''.join(
-        f'^{character}' if character in _WIN_CMD_CARET_ESCAPE_CHARS
+        f'^{character}'
+        if character in _WIN_CMD_CARET_ESCAPE_CHARS
         else character
         for character in _windows_cmd_argv_quote(s)
     )

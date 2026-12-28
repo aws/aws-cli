@@ -41,6 +41,7 @@ _SESSION_ID_LENGTH = 12
 # database lives on a network filesystem.
 _SESSION_ID_DISABLED_ENV_VAR = 'AWS_CLI_SESSION_ID_DISABLED'
 
+
 def _get_checksum():
     hashlib_params = {"usedforsecurity": False}
     try:

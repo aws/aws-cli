@@ -1435,7 +1435,7 @@ class SSOSessionTest(BaseEnvVar):
                     "botocore.credentials.SharedCredentialProvider.load",
                     return_value=None,
                 ),
-                                patch(
+                patch(
                     "botocore.credentials.EnvProvider.load", return_value=None
                 ),
             ],

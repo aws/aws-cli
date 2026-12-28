@@ -168,14 +168,12 @@ class TestResultSubscribers(unittest.TestCase):
         subscriber = self.get_result_subscriber(DoneResultSubscriber)
         precondition_failed = HTTPClientError(
             request=mock.Mock(),
-            response={
-                'Error': {
-                    'Code': 'PreconditionFailed'
-                }
-            },
+            response={'Error': {'Code': 'PreconditionFailed'}},
             error='PreconditionFailed',
         )
-        precondition_failed_future = self.get_failed_transfer_future(precondition_failed)
+        precondition_failed_future = self.get_failed_transfer_future(
+            precondition_failed
+        )
         precondition_failed_future.meta.call_args.extra_args = {
             'IfNoneMatch': '*'
         }
@@ -184,7 +182,9 @@ class TestResultSubscribers(unittest.TestCase):
         self.assert_result_queue_is_empty()
         self.assertEqual(
             result,
-            SkipFileResult(transfer_type=mock.ANY, src=mock.ANY, dest=mock.ANY)
+            SkipFileResult(
+                transfer_type=mock.ANY, src=mock.ANY, dest=mock.ANY
+            ),
         )
 
     def test_on_done_precondition_failed_without_if_none_match(self):
@@ -213,10 +213,11 @@ class TestResultSubscribers(unittest.TestCase):
             ),
         )
 
-
     def test_on_done_failure_with_none_response(self):
         subscriber = self.get_result_subscriber(DoneResultSubscriber)
-        read_timeout_error = ReadTimeoutError(endpoint_url='https://s3.amazonaws.com')
+        read_timeout_error = ReadTimeoutError(
+            endpoint_url='https://s3.amazonaws.com'
+        )
         failure_future = self.get_failed_transfer_future(read_timeout_error)
         subscriber.on_done(failure_future)
         result = self.get_queued_result()

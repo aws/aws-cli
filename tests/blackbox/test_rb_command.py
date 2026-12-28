@@ -47,9 +47,7 @@ class TestRBCommand:
             )
             assert rc == 0, stderr.decode()
             assert len(server.requests) == 1, format_requests(server)
-            assert_delete_bucket(
-                server.requests[0], Bucket="bucket"
-            )
+            assert_delete_bucket(server.requests[0], Bucket="bucket")
 
     async def test_rb_force_empty_bucket(self, aws_cli):
         async with mock_server() as (server, proxy):
@@ -67,13 +65,9 @@ class TestRBCommand:
             assert rc == 0, stderr.decode()
             assert len(server.requests) == 2, format_requests(server)
             # First: ListObjectsV2
-            assert_list_objects_v2(
-                server.requests[0], Bucket="bucket"
-            )
+            assert_list_objects_v2(server.requests[0], Bucket="bucket")
             # Second: DeleteBucket
-            assert_delete_bucket(
-                server.requests[1], Bucket="bucket"
-            )
+            assert_delete_bucket(server.requests[1], Bucket="bucket")
 
     async def test_rb_force_non_empty_bucket(self, aws_cli):
         async with mock_server() as (server, proxy):
@@ -92,17 +86,13 @@ class TestRBCommand:
             assert rc == 0, stderr.decode()
             assert len(server.requests) == 3, format_requests(server)
             # ListObjectsV2
-            assert_list_objects_v2(
-                server.requests[0], Bucket="bucket"
-            )
+            assert_list_objects_v2(server.requests[0], Bucket="bucket")
             # DeleteObject
             assert_delete_object(
                 server.requests[1], Bucket="bucket", Key="foo"
             )
             # DeleteBucket
-            assert_delete_bucket(
-                server.requests[2], Bucket="bucket"
-            )
+            assert_delete_bucket(server.requests[2], Bucket="bucket")
 
     async def test_rb_failed_rc(self, aws_cli):
         async with mock_server() as (server, proxy):
@@ -125,9 +115,7 @@ class TestRBCommand:
             assert b"remove_bucket failed:" in stderr
             # Should have attempted ListObjectsV2 only (failed there)
             assert len(server.requests) == 1, format_requests(server)
-            assert_list_objects_v2(
-                server.requests[0], Bucket="bucket"
-            )
+            assert_list_objects_v2(server.requests[0], Bucket="bucket")
 
     async def test_nonzero_exit_if_uri_scheme_not_provided(self, aws_cli):
         async with mock_server() as (server, proxy):

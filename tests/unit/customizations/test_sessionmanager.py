@@ -476,12 +476,13 @@ class TestRecommendedMinimumVersionRequirement:
         ],
     )
     def test_is_valid_plugin_version(self, version, expected_result):
-        assert expected_result == \
-            self.version_requirement.is_valid_plugin_version(version)
+        assert (
+            expected_result
+            == self.version_requirement.is_valid_plugin_version(version)
+        )
 
 
 class TestOutdatedPluginVersionWarning(unittest.TestCase):
-
     def setUp(self):
         self.session = mock.Mock(botocore.session.Session)
         self.client = mock.Mock()
@@ -503,27 +504,34 @@ class TestOutdatedPluginVersionWarning(unittest.TestCase):
         }
 
     def _invoke_with_plugin_version(self, plugin_version):
-        with mock.patch(
-            'awscli.customizations.sessionmanager.check_output'
-        ) as mock_check_output, mock.patch(
-            'awscli.customizations.sessionmanager.check_call'
-        ) as mock_check_call, mock.patch(
-            'awscli.customizations.sessionmanager.uni_print'
-        ) as mock_uni_print:
+        with (
+            mock.patch(
+                'awscli.customizations.sessionmanager.check_output'
+            ) as mock_check_output,
+            mock.patch(
+                'awscli.customizations.sessionmanager.check_call'
+            ) as mock_check_call,
+            mock.patch(
+                'awscli.customizations.sessionmanager.uni_print'
+            ) as mock_uni_print,
+        ):
             mock_check_output.return_value = plugin_version
             mock_check_call.return_value = 0
             rc = self.caller.invoke(
-                'ssm', 'StartSession', self.start_session_params,
-                self.parsed_globals
+                'ssm',
+                'StartSession',
+                self.start_session_params,
+                self.parsed_globals,
             )
         return rc, mock_uni_print
 
     def _warning_messages(self, mock_uni_print):
         return [
-            call_args[0][0] for call_args in mock_uni_print.call_args_list
+            call_args[0][0]
+            for call_args in mock_uni_print.call_args_list
             if call_args[0]
-            and call_args[0][0] ==
-            sessionmanager.OUTDATED_PLUGIN_VERSION_MESSAGE
+            and call_args[0][0]
+            == sessionmanager.OUTDATED_PLUGIN_VERSION_MESSAGE
         ]
 
     def test_warns_when_plugin_version_is_below_threshold(self):
@@ -560,18 +568,22 @@ class TestOutdatedPluginVersionWarning(unittest.TestCase):
     def test_outdated_plugin_still_receives_start_session_response(self):
         # An outdated plugin must keep the existing fallback behavior of
         # receiving the response directly rather than via an env var.
-        with mock.patch(
-            'awscli.customizations.sessionmanager.check_output'
-        ) as mock_check_output, mock.patch(
-            'awscli.customizations.sessionmanager.check_call'
-        ) as mock_check_call, mock.patch(
-            'awscli.customizations.sessionmanager.uni_print'
+        with (
+            mock.patch(
+                'awscli.customizations.sessionmanager.check_output'
+            ) as mock_check_output,
+            mock.patch(
+                'awscli.customizations.sessionmanager.check_call'
+            ) as mock_check_call,
+            mock.patch('awscli.customizations.sessionmanager.uni_print'),
         ):
             mock_check_output.return_value = "1.2.0.0\n"
             mock_check_call.return_value = 0
             rc = self.caller.invoke(
-                'ssm', 'StartSession', self.start_session_params,
-                self.parsed_globals
+                'ssm',
+                'StartSession',
+                self.start_session_params,
+                self.parsed_globals,
             )
 
         self.assertEqual(rc, 0)

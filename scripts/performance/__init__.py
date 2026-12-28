@@ -8,6 +8,7 @@ class BaseBenchmarkSuite:
 
     def __init__(self):
         self.name = self.__class__.__name__
+
     def get_test_cases(self, args):
         """
         Returns a list of performance test cases. Each element of the returned

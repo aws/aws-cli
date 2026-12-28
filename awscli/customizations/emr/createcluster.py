@@ -312,8 +312,7 @@ class CreateCluster(Command):
                     )
                 except ValueError:
                     raise ParamValidationError(
-                        'invalid json argument for '
-                        'option --configurations'
+                        'invalid json argument for ' 'option --configurations'
                     )
 
         if (
@@ -595,8 +594,7 @@ class CreateCluster(Command):
                 parsed_args.monitoring_configuration,
             )
             emrutils.validate_s3_logging_configuration(
-                parsed_args.monitoring_configuration,
-                parsed_args.log_uri
+                parsed_args.monitoring_configuration, parsed_args.log_uri
             )
 
         self._validate_required_applications(parsed_args)

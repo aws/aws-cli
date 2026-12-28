@@ -40,7 +40,8 @@ the container (:func:`host_file_command`).
 import os
 import re
 import types
-from typing import NamedTuple, Optional, Sequence
+from collections.abc import Sequence
+from typing import NamedTuple, Optional
 
 from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.exceptions import (

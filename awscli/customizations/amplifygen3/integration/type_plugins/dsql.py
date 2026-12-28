@@ -122,8 +122,8 @@ class DsqlIntegrationPlugin(IntegrationTypePlugin):
         'IDLE. Required.'
     )
 
-    def connect_arg_table(self) -> 'OrderedDict[str, CustomArgument]':
-        arg_table: 'OrderedDict[str, CustomArgument]' = OrderedDict()
+    def connect_arg_table(self) -> OrderedDict[str, CustomArgument]:
+        arg_table: OrderedDict[str, CustomArgument] = OrderedDict()
         arg_table['database-user'] = CustomArgument(
             name='database-user',
             help_text=(

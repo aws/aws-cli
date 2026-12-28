@@ -1,7 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The credential daemon calls that store, replace and remove a profile's access keys."""
-
 from botocore.exceptions import (
     CredentialDaemonApprovalRequiredError,
     CredentialDaemonError,

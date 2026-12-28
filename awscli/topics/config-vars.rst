@@ -533,6 +533,26 @@ These configuration variables control how the AWS CLI retries requests.
           the future.
 
 
+AWS STS
+-------
+
+These configuration variables control how the AWS CLI sends requests to
+AWS Security Token Service (AWS STS), including the AWS STS requests made
+while resolving credentials, such as for assume role and web identity
+profiles.
+
+``sts_disallow_global_endpoint``
+    If set to ``true``, AWS STS requests fail with ``You must specify a
+    region.`` when no AWS Region is configured, instead of being sent to the
+    global endpoint (``sts.amazonaws.com``). This setting has no effect when
+    a Region is configured or when an endpoint URL is specified, for example
+    with ``--endpoint-url``. This can also be set using the
+    ``AWS_STS_DISALLOW_GLOBAL_ENDPOINT`` environment variable. The default
+    value is ``false``, in which case the AWS CLI falls back to the global
+    endpoint and prints a warning. A future version of the AWS CLI will no
+    longer fall back to the global endpoint.
+
+
 Amazon S3
 ---------
 

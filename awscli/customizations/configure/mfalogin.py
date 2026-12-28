@@ -17,7 +17,6 @@ import string
 import sys
 
 # Import botocore at module level to avoid repeated imports
-import botocore.session
 from botocore.exceptions import ClientError, ProfileNotFound
 
 from awscli.compat import compat_input
@@ -262,9 +261,9 @@ class ConfigureMFALoginCommand(BasicCommand):
         # Get the target profile name
         target_profile = self._get_target_profile(parsed_args, values['mfa_serial'])
 
-        # Create STS client with the provided credentials
-        session = botocore.session.Session()
-        sts_client = session.create_client(
+        # Create STS client with the provided credentials. Use the CLI
+        # session so --region, --profile and CLI event handlers apply.
+        sts_client = self._session.create_client(
             'sts',
             aws_access_key_id=values['aws_access_key_id'],
             aws_secret_access_key=values['aws_secret_access_key'],

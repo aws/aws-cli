@@ -323,8 +323,7 @@ class TestValidatePerEnvironment(_Case):
 
     def test_smtp_in_only_some_environments_names_the_others(self):
         out, err = self._validate(
-            '{"env": {"preview": {"backend": {"auth": %s}}, "production": {}}}'
-            % self._SMTP
+            f'{{"env": {{"preview": {{"backend": {{"auth": {self._SMTP}}}}}, "production": {{}}}}}}'
         )
         self.assertTrue(out['UsedByService'])
         self.assertEqual(out['UnusedInEnvironments'], ['production'])
@@ -333,8 +332,7 @@ class TestValidatePerEnvironment(_Case):
 
     def test_smtp_in_every_environment_warns_about_none(self):
         out, err = self._validate(
-            '{"env": {"preview": {"backend": {"auth": %s}}, "production": {"backend": {"auth": %s}}}}'
-            % (self._SMTP, self._SMTP)
+            f'{{"env": {{"preview": {{"backend": {{"auth": {self._SMTP}}}}}, "production": {{"backend": {{"auth": {self._SMTP}}}}}}}}}'
         )
         self.assertTrue(out['UsedByService'])
         self.assertEqual(out['UnusedInEnvironments'], [])
@@ -342,8 +340,7 @@ class TestValidatePerEnvironment(_Case):
 
     def test_smtp_at_the_root_warns_about_none_whatever_env_holds(self):
         out, err = self._validate(
-            '{"backend": {"auth": %s}, "env": {"preview": {}, "production": {}}}'
-            % self._SMTP
+            f'{{"backend": {{"auth": {self._SMTP}}}, "env": {{"preview": {{}}, "production": {{}}}}}}'
         )
         self.assertTrue(out['UsedByService'])
         self.assertEqual(out['UnusedInEnvironments'], [])
@@ -361,8 +358,7 @@ class TestValidatePerEnvironment(_Case):
     def test_the_text_output_says_which_environments(self):
         self._run(TemplatesScaffoldCommand)
         Path('amplify.jsonc').write_text(
-            '{"env": {"preview": {"backend": {"auth": %s}}, "production": {}}}'
-            % self._SMTP
+            f'{{"env": {{"preview": {{"backend": {{"auth": {self._SMTP}}}}}, "production": {{}}}}}}'
         )
         rc, out, err = self._run(TemplatesValidateCommand)
         self.assertEqual(rc, 0)

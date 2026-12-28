@@ -380,7 +380,7 @@ def _format_entry(key, value):
     match."""
     rendered = json.dumps(value, indent=2)
     first, *rest = rendered.split('\n')
-    lines = ['  "%s": %s' % (key, first)]
+    lines = [f'  "{key}": {first}']
     lines += ['  ' + line for line in rest]
     return '\n'.join(lines)
 
@@ -390,7 +390,7 @@ def _comment_entry(key, value, hint):
     line, preceded by a one-line hint. Because the config reader strips
     comments before parsing, a commented block is inert -- it documents the
     config the current ``--type`` disabled without affecting parsing."""
-    out_lines = ['  // %s' % hint]
+    out_lines = [f'  // {hint}']
     for line in _format_entry(key, value).split('\n'):
         out_lines.append(
             '  // ' + line[2:] if line.startswith('  ') else '  // ' + line
@@ -456,7 +456,9 @@ def _render_amplify_jsonc(
 # The top-level blocks init writes as commented-out records and can restore on a
 # re-enable. name/env are always active, so only deploy/backend are recoverable.
 _RECOVERABLE_KEYS = ('deploy', 'backend')
-_COMMENTED_KEY_RE = re.compile(r'^"(%s)"\s*:' % '|'.join(_RECOVERABLE_KEYS))
+_COMMENTED_KEY_RE = re.compile(
+    r'^"({})"\s*:'.format('|'.join(_RECOVERABLE_KEYS))
+)
 
 
 def _brace_delta(text):

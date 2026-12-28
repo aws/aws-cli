@@ -62,7 +62,7 @@ def attach_history_handler(session, parsed_args, **kwargs):
             LOG.debug('Unable to open history database: %s', e)
             sys.stderr.write(
                 'Warning: Unable to record CLI history. '
-                'Check file permissions for %s\n' % history_filename
+                f'Check file permissions for {history_filename}\n'
             )
             return
         writer = DatabaseRecordWriter(connection)

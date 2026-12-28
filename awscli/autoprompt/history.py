@@ -37,7 +37,7 @@ class HistoryDriver(FileHistory):
             return reversed(commands)
         except Exception as e:
             LOG.debug(
-                'Exception on loading prompt history: %s' % e, exc_info=True
+                'Exception on loading prompt history: %s', e, exc_info=True
             )
             return []
 

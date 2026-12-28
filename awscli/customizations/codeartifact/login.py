@@ -203,7 +203,7 @@ class SwiftLogin(BaseLogin):
             except OSError as e:
                 uni_print(
                     'Unable to set file permissions '
-                    'for %s: %s%s' % (netrc_path, e, os.linesep),
+                    f'for {netrc_path}: {e}{os.linesep}',
                     sys.stderr,
                 )
 
@@ -724,7 +724,7 @@ password: {auth_token}'''
             except OSError as e:
                 uni_print(
                     'Unable to set file permissions '
-                    'for %s: %s%s' % (self.pypi_rc_path, e, os.linesep),
+                    f'for {self.pypi_rc_path}: {e}{os.linesep}',
                     sys.stderr,
                 )
 

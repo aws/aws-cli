@@ -60,8 +60,8 @@ def build_applications(region, parsed_applications, ami_version=None):
                 )
             else:
                 raise ParamValidationError(
-                    'AMI version %s is not '
-                    'compatible with HBase.' % ami_version
+                    f'AMI version {ami_version} is not '
+                    'compatible with HBase.'
                 )
         elif app_name == constants.IMPALA:
             ba_list.append(

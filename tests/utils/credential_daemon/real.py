@@ -143,6 +143,7 @@ class RealCredentialDaemon:
         'serve_forever',
         'roles',
         'iam_user_principal',
+        'next_home_region',
     }
 
     def __init__(self, socket_path, harness):

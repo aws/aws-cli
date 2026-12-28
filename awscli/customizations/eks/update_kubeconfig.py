@@ -27,6 +27,7 @@ from awscli.customizations.eks.kubeconfig import (
     KubeconfigWriter,
 )
 from awscli.customizations.eks.ordered_yaml import ordered_yaml_dump
+from awscli.customizations.eks.utils import validate_external_id
 from awscli.customizations.utils import uni_print
 
 LOG = logging.getLogger(__name__)
@@ -80,6 +81,18 @@ class UpdateKubeconfigCommand(BasicCommand):
                 "while assuming an IAM role, "
                 "then you must also assume that role to "
                 "connect to the cluster the first time."
+            ),
+            'required': False,
+        },
+        {
+            'name': 'external-id',
+            'help_text': (
+                "The external ID to use when assuming the role specified by "
+                "``--role-arn`` for cluster authentication. The value is "
+                "saved in the kubeconfig's exec arguments and shown in "
+                "``--dry-run`` and ``--verbose`` output. Using that kubeconfig "
+                "requires an AWS CLI version that supports ``--external-id`` "
+                "with ``eks get-token``."
             ),
             'required': False,
         },
@@ -152,6 +165,8 @@ class UpdateKubeconfigCommand(BasicCommand):
             uni_print("\n")
 
     def _run_main(self, parsed_args, parsed_globals):
+        validate_external_id(parsed_args.external_id, parsed_args.role_arn)
+
         client = EKSClient(
             self._session,
             parsed_args=parsed_args,
@@ -413,6 +428,13 @@ class EKSClient:
         if self._parsed_args.role_arn is not None:
             generated_user["user"]["exec"]["args"].extend(
                 ["--role", self._parsed_args.role_arn]
+            )
+
+        external_id = getattr(self._parsed_args, 'external_id', None)
+        if external_id is not None:
+            # Keep a leading hyphen in the ID from being parsed as an option.
+            generated_user["user"]["exec"]["args"].append(
+                f"--external-id={external_id}"
             )
 
         if self._session.profile:

@@ -369,6 +369,23 @@ class TestEKSClient(unittest.TestCase):
         )
         self._session.create_client.assert_called_once_with("eks")
 
+    def test_get_user_entry_passes_external_id_to_get_token(self):
+        role_arn = "arn:aws:iam::123456789012:role/test-role"
+        external_id = "-example-external-id"
+        client = EKSClient(
+            self._session,
+            parsed_args=Namespace(
+                cluster_name="ExampleCluster",
+                role_arn=role_arn,
+                external_id=external_id,
+            ),
+        )
+        self._correct_user_entry["user"]["exec"]["args"].extend(
+            ["--role", role_arn, f"--external-id={external_id}"]
+        )
+
+        self.assertEqual(client.get_user_entry(), self._correct_user_entry)
+
     def test_get_user_entry_outpost_cluster(self):
         self._mock_client.describe_cluster.return_value = (
             describe_cluster_response_outpost_cluster()

@@ -42,8 +42,12 @@ from datetime import datetime, timezone
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
+from awscli.customizations.amplifygen3.deploy._migration_step import (
+    timespan_seconds,
+)
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     _coerce_to_datetime,
+    format_timestamp,
     zone_label,
 )
 from awscli.customizations.amplifygen3.deploy.deployer import (
@@ -595,21 +599,29 @@ def _render_rollout(status, alias, now=None, snapshot_hint=True):
       omitted when absent), so the block says whose rollout it is.
     * ``Stage`` — ``CurrentStageIndex + 1`` of ``len(Schedule)``.
     * ``Traffic split`` — ``canary: X%  |  stable: Y%`` where
-      ``X = Schedule[CurrentStageIndex].Weight`` and ``Y = 100 - X``.
+      ``X = Schedule[CurrentStageIndex].Weight`` and ``Y = 100 - X``. Once the
+      rollout has ended, ``CurrentStageIndex`` stays at the stage it ended on,
+      so the split is read from the alias ``RoutingConfig`` instead: all
+      traffic on whichever of the two it routes to, also after a later
+      promote or rollback. The line is omitted when it routes to neither.
     * ``Status`` — ``advancing`` while ``Status == IN_PROGRESS``;
       otherwise the terminal status (``COMPLETED`` / ``CANCELLED``). GA has no
       ``PAUSED`` state, so a paused status is never rendered.
     * ``Elapsed`` — ``now - StartedAt`` (omitted when ``StartedAt`` is absent
-      or unparseable).
+      or unparseable). For an ended rollout, the ``StartedAt``-to-``EndedAt``
+      span (:func:`timespan_seconds`), which no longer changes.
+    * ``Ended`` — ``EndedAt``, for an ended rollout only.
     * ``Next advance`` — ``Schedule[CurrentStageIndex + 1].EffectiveAt - now``,
-      shown ONLY when a next stage exists. Rendered as ``in <duration>`` when
-      the next advance is in the future, or ``overdue by <duration>`` when
-      ``EffectiveAt`` is already in the past (the service is overdue to advance
-      the stage) — never a misleading ``in <duration>`` for a past timestamp.
+      shown ONLY while the rollout is in progress and a next stage exists.
+      Rendered as ``in <duration>`` when the next advance is in the future,
+      or ``overdue by <duration>`` when ``EffectiveAt`` is already in the past
+      (the service is overdue to advance the stage) — never a misleading
+      ``in <duration>`` for a past timestamp.
       The product doc's paused-specific suppression rule is a P1 deviation and
       is not applied here.
     * ``As of`` — the instant ``Elapsed`` / ``Next advance`` were computed,
-      rendered ONLY when at least one of them was. Both are derived
+      rendered ONLY when at least one of them was against the clock (never
+      for an ended rollout, whose values are fixed). Both are derived
       client-side from absolute wire timestamps against the local clock, so
       they are frozen the moment they are printed: a block read two minutes
       ago still claims ``in 10m28s`` when the real answer is ``in 8m28s``.
@@ -638,6 +650,9 @@ def _render_rollout(status, alias, now=None, snapshot_hint=True):
     # The compound snapshot is ``GradualRolloutState`` and the scalar enum
     # it carries is ``Status`` (``GradualRolloutStatus``).
     state = status.get('Status', 'UNKNOWN')
+    # The service keeps the last rollout's record, frozen at the stage it
+    # ended on, until the next rollout starts.
+    ended = state in ('COMPLETED', 'CANCELLED')
 
     lines = ['Rollout']
 
@@ -653,9 +668,22 @@ def _render_rollout(status, alias, now=None, snapshot_hint=True):
 
     if total:
         lines.append(f'  Stage:           {index + 1} of {total}')
-        canary = _stage_weight(schedule, index)
-        if canary is not None:
-            stable = 100 - canary
+        if ended:
+            # A promote or rollback routes all traffic in one step and
+            # leaves the record as it was, so the split is the deployment
+            # served.
+            serving = routed_deployment_id((alias or {}).get('RoutingConfig'))
+            if serving and serving == canary_id:
+                split = (100, 0)
+            elif serving and serving == stable_id:
+                split = (0, 100)
+            else:
+                split = None
+        else:
+            canary = _stage_weight(schedule, index)
+            split = None if canary is None else (canary, 100 - canary)
+        if split is not None:
+            canary, stable = split
             lines.append(
                 f'  Traffic split:   canary: {canary}%  |  stable: {stable}%'
             )
@@ -670,13 +698,22 @@ def _render_rollout(status, alias, now=None, snapshot_hint=True):
     clock_derived = False
 
     started = _coerce_to_datetime(status.get('StartedAt'))
-    if started is not None:
+    if ended:
+        # An ended rollout took a fixed time; measuring to now would keep
+        # it growing for as long as the record is kept.
+        elapsed = timespan_seconds(status)
+        if elapsed is not None:
+            lines.append(f'  Elapsed:         {format_duration(elapsed)}')
+        if _utc(status.get('EndedAt')) is not None:
+            ended_at = format_timestamp(status.get('EndedAt'))
+            lines.append(f'  Ended:           {ended_at}')
+    elif started is not None:
         elapsed = (now - _as_utc(started)).total_seconds()
         lines.append(f'  Elapsed:         {format_duration(elapsed)}')
         clock_derived = True
 
     next_index = index + 1
-    if 0 <= next_index < total:
+    if not ended and 0 <= next_index < total:
         effective = _coerce_to_datetime(
             schedule[next_index].get('EffectiveAt')
         )

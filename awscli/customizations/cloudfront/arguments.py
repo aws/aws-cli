@@ -10,14 +10,14 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import random
-import time
+import uuid
 
 from awscli.arguments import CustomArgument
 
 
 def unique_string(prefix='cli'):
-    return '%s-%s-%s' % (prefix, int(time.time()), random.randint(1, 1000000))
+    """Return a unique identifier string prefixed by ``prefix``."""
+    return f'{prefix}-{uuid.uuid4()}'
 
 
 def add_paths_argument(argument_table, **kwargs):

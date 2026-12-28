@@ -49,14 +49,6 @@ from awscli.customizations.amplifygen3.local._config import (
     CONFIG_FILENAME,
     project_name,
 )
-
-# The project's one config file. Its `backend.auth` is the local stack's auth
-# config, as it is the deployed backend's.
-AMPLIFY_CONFIG_FILENAME = "amplify.jsonc"
-
-# Where customer-facing messages say the auth config lives.
-PROJECT_AUTH_CONFIG = "backend.auth in amplify.jsonc"
-
 from awscli.customizations.amplifygen3.local._runtime import (
     container_runtime,
     ports_outlive_containers,
@@ -64,6 +56,13 @@ from awscli.customizations.amplifygen3.local._runtime import (
     runtime_cli,
     runtime_name,
 )
+
+# The project's one config file. Its `backend.auth` is the local stack's auth
+# config, as it is the deployed backend's.
+AMPLIFY_CONFIG_FILENAME = "amplify.jsonc"
+
+# Where customer-facing messages say the auth config lives.
+PROJECT_AUTH_CONFIG = "backend.auth in amplify.jsonc"
 
 # Docker label carrying the fingerprint of the config files a running container
 # was started with. Keyed per file so adding a second config file later does not

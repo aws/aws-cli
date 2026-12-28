@@ -64,10 +64,11 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_NOT_FOUND_RC,
 )
 
-_PATCH_ROOT = 'awscli.customizations.amplifygen3.deploy.get'
 from tests.unit.customizations.amplifygen3.local_tz import (
     utc_local_tz,
 )
+
+_PATCH_ROOT = 'awscli.customizations.amplifygen3.deploy.get'
 
 
 def _make_parsed_args(

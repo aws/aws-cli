@@ -47,6 +47,9 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError as BotocoreClientError
+
 from awscli.argparser import ArgParseException
 
 from awscli.customizations.amplifygen3.app.edit import (
@@ -56,10 +59,18 @@ from awscli.customizations.amplifygen3.app.edit import (
     _SETTABLE_FLAGS,
     EditCommand,
     _collect_update_fields,
+    _generate_select_rows,
+    _is_ci_mode,
+    _prompt_field_value,
     _resolve_git_settings,
+)
+from awscli.customizations.amplifygen3.api import (
+    AmplifyApiClient,
+    git_connect_url,
 )
 from awscli.customizations.amplifygen3.config import (
     AMPLIFY_BUILD_OUTPUT_DIRECTORY,
+    AmplifyConfigWriter,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -67,6 +78,17 @@ from awscli.customizations.amplifygen3.exceptions import (
     GitConnectionError,
     SelectionCancelled,
     ValidationError,
+)
+from awscli.customizations.amplifygen3.exit_codes import (
+    CONFIGURATION_ERROR_RC,
+    GENERAL_ERROR_RC,
+    PARAM_VALIDATION_ERROR_RC,
+    SERVICE_CONFLICT_RC,
+    SERVICE_FAILURE_RC,
+    SERVICE_NOT_AUTHORIZED_RC,
+    SERVICE_NOT_FOUND_RC,
+    SERVICE_THROTTLED_RC,
+    SERVICE_VALIDATION_RC,
 )
 from awscli.customizations.amplifygen3.git import (
     _github_repository,
@@ -1499,13 +1521,6 @@ class TestDisplayPathErrors(_EditFsTestCase):
 # deploy-block, app_name and atomicity tests drive the update path through the simpler ``patch the
 # AmplifyApiClient class`` pattern used by the earlier tests.
 
-from botocore.exceptions import ClientError
-
-from awscli.customizations.amplifygen3.api import (
-    AmplifyApiClient,
-    git_connect_url,
-)
-
 
 def _captured_wire_body(mock_update_app):
     """Return the body (kwargs minus AppName) captured by a
@@ -2395,10 +2410,6 @@ class TestUpdatePathAtomicity(_EditFsTestCase):
 # Error rendering goes to sys.stderr (not stdout); confirmation and
 # display rendering go to sys.stdout.
 
-from botocore.exceptions import ClientError as BotocoreClientError
-
-from awscli.customizations.amplifygen3.config import AmplifyConfigWriter
-
 
 def _service_error(code, message, status=400):
     """Build a botocore ``ClientError`` for the botocore client to raise.
@@ -3070,24 +3081,6 @@ class TestErrorOutputDestination(_EditFsConfigBytesTestCase):
 # keep/set/clear action choice goes through the same patched
 # ``select``; only its "Enter a new value" follow-up reads via
 # ``input_fn``, so that step keeps the stub-based injection tests.
-
-
-from awscli.customizations.amplifygen3.app.edit import (  # noqa: E402
-    _generate_select_rows,
-    _is_ci_mode,
-    _prompt_field_value,
-)
-from awscli.customizations.amplifygen3.exit_codes import (
-    CONFIGURATION_ERROR_RC,
-    GENERAL_ERROR_RC,
-    PARAM_VALIDATION_ERROR_RC,
-    SERVICE_CONFLICT_RC,
-    SERVICE_FAILURE_RC,
-    SERVICE_NOT_AUTHORIZED_RC,
-    SERVICE_NOT_FOUND_RC,
-    SERVICE_THROTTLED_RC,
-    SERVICE_VALIDATION_RC,
-)
 
 
 class _StubInputFn:

@@ -29,7 +29,6 @@ from botocore.exceptions import (
 from botocore.model import OperationNotFoundError
 from botocore.session import Session
 from s3transfer.checksums import FullObjectChecksum
-from s3transfer.constants import GB
 from s3transfer.exceptions import TransferNotDoneError
 from s3transfer.utils import CallArgs, OSUtils
 

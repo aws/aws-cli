@@ -12,8 +12,6 @@
 # language governing permissions and limitations under the License.
 import json
 
-from ruamel.yaml import YAML
-
 from awscli.testutils import BaseAWSCommandParamsTest
 
 

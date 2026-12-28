@@ -17,7 +17,6 @@ from botocore.docs.client import (
     ClientExceptionsDocumenter,
 )
 from botocore.docs.paginator import PaginatorDocumenter
-from botocore.docs.utils import get_official_service_name
 from botocore.docs.waiter import WaiterDocumenter
 from botocore.exceptions import DataNotFoundError
 

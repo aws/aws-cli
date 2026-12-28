@@ -13,7 +13,6 @@
 # language governing permissions and limitations under the License.
 import unittest
 
-import awscli.clidriver
 from awscli.testutils import BaseAWSCommandParamsTest
 
 

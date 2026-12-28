@@ -18,7 +18,6 @@ the real :class:`S3IntegrationPlugin` so the registry tests stay
 insulated from plugin-specific behavior changes.
 """
 
-import io
 import unittest
 
 from awscli.customizations.amplifygen3.exceptions import AmplifyError

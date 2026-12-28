@@ -16,13 +16,11 @@ import io
 import os
 import shutil
 import socket
-import sys
 import tempfile
 
 from botocore.awsrequest import (
     AWSHTTPConnection,
     AWSHTTPSConnection,
-    AWSPreparedRequest,
     AWSRequest,
     AWSResponse,
     HeadersDict,

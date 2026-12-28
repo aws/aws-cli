@@ -13,7 +13,6 @@
 import os
 import re
 import shutil
-import sys
 import tempfile
 
 from botocore.session import get_session

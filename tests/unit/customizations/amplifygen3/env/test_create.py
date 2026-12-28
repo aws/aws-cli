@@ -48,7 +48,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     AuthError,
     ConfigError,
     AmplifyError,
-    AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (

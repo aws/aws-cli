@@ -14,7 +14,7 @@ import io
 import os
 import subprocess
 import unittest
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 from awscli.customizations.amplifygen3.api import (
     git_authorization_redirect_url,

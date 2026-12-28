@@ -1,7 +1,6 @@
 import pytest
 from botocore import model
 from botocore.compat import OrderedDict
-from botocore.exceptions import MissingServiceIdError
 
 from tests import unittest
 

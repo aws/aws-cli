@@ -56,7 +56,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     AuthError,
     AmplifyError,
     AmplifyResourceNotFoundError,
-    ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

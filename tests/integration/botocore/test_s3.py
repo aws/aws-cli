@@ -28,7 +28,6 @@ import pytest
 import urllib3
 from botocore.compat import OrderedDict, zip_longest
 from botocore.config import Config
-from botocore.endpoint import Endpoint
 from botocore.exceptions import ClientError, ConnectionClosedError, WaiterError
 from botocore.httpsession import DEFAULT_CA_BUNDLE
 

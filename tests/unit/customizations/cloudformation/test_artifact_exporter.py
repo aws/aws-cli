@@ -5,9 +5,7 @@ import tempfile
 import zipfile
 from contextlib import closing, contextmanager
 
-import botocore.session
 import pytest
-from botocore.stub import Stubber
 
 from awscli.customizations.cloudformation import exceptions
 from awscli.customizations.cloudformation.artifact_exporter import (
@@ -18,7 +16,6 @@ from awscli.customizations.cloudformation.artifact_exporter import (
     AppSyncResolverRequestTemplateResource,
     AppSyncResolverResponseTemplateResource,
     CloudFormationStackResource,
-    CodeCommitRepositoryS3Resource,
     ElasticBeanstalkApplicationVersion,
     GlueJobCommandScriptLocationResource,
     GraphQLSchemaResource,

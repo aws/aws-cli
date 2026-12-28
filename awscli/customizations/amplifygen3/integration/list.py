@@ -20,7 +20,6 @@ from awscli.customizations.amplifygen3.deploy._timestamps import (
 )
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.arn_utils import parse_environment_arn
-from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.output import (
     UPDATED_HEADER,
     updated_time,

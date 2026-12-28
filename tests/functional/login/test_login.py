@@ -3,7 +3,6 @@
 import base64
 import json
 import os
-import webbrowser
 from argparse import Namespace
 from unittest import mock
 

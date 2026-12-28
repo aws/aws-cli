@@ -28,7 +28,6 @@ from botocore.useragent import UserAgentComponent
 from botocore.utils import ensure_boolean
 
 from awscli.compat import is_windows
-from awscli.utils import add_component_to_user_agent_extra
 
 LOG = logging.getLogger(__name__)
 

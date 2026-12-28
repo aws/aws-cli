@@ -43,7 +43,6 @@ import re
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.exceptions import (
-    AmplifyError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.integration.utils import (

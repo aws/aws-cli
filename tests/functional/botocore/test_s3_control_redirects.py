@@ -15,7 +15,6 @@ from contextlib import contextmanager
 
 import pytest
 from botocore import exceptions
-from botocore.awsrequest import AWSResponse
 from botocore.compat import urlsplit
 from botocore.config import Config
 from botocore.exceptions import (
@@ -25,7 +24,7 @@ from botocore.exceptions import (
 )
 from botocore.session import Session
 
-from tests import BaseSessionTest, ClientHTTPStubber, mock, unittest
+from tests import ClientHTTPStubber, unittest
 
 ACCESSPOINT_ARN_TEST_CASES = [
     # Outpost accesspoint arn test cases

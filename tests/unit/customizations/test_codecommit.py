@@ -13,12 +13,9 @@
 
 from argparse import Namespace
 
-from botocore.auth import SigV4Auth
-from botocore.awsrequest import AWSRequest
 from botocore.credentials import Credentials
 from botocore.session import Session
 
-import awscli
 from awscli.compat import StringIO
 from awscli.customizations.codecommit import (
     CodeCommitCommand,

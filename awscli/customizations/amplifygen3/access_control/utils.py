@@ -26,9 +26,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     ValidationError,
 )
-from awscli.customizations.amplifygen3.integration.utils import (
-    _ShortAliasArgument,
-)
 from awscli.customizations.amplifygen3.output import (
     time_rows,
     write_detail,
@@ -36,8 +33,8 @@ from awscli.customizations.amplifygen3.output import (
 )
 from awscli.customizations.amplifygen3.multi_env import (
     build_repeatable_env_argument,
-    render_multi_env_results,
-    run_multi_env,
+    render_multi_env_results,  # noqa: F401 - re-exported
+    run_multi_env,  # noqa: F401 - re-exported
 )
 from awscli.customizations.amplifygen3.app.utils import resolve_app_name
 from awscli.customizations.amplifygen3.waiter import (

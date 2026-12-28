@@ -13,7 +13,6 @@
 import collections
 import logging
 import os
-import platform
 import shutil
 import tempfile
 

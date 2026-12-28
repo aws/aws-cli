@@ -19,7 +19,7 @@ import sys
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 sys.path.insert(0, os.path.abspath('.'))
 
-import bootstrapdocs
+import bootstrapdocs  # noqa: F401 - imported for side effects
 
 # -- General configuration -----------------------------------------------------
 

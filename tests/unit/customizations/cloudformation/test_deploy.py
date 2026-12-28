@@ -17,7 +17,6 @@ import tempfile
 from awscli.customizations.cloudformation import exceptions
 from awscli.customizations.cloudformation.deploy import DeployCommand
 from awscli.customizations.cloudformation.deployer import Deployer
-from awscli.customizations.cloudformation.yamlhelper import yaml_parse
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.testutils import mock
 from tests.unit.customizations.cloudformation import BaseYAMLTest

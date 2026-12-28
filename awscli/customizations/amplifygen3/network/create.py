@@ -66,9 +66,6 @@ from awscli.customizations.amplifygen3.ci_wait import (
     build_timeout_argument,
     explicit_timeout_seconds,
 )
-from awscli.customizations.amplifygen3.exceptions import (
-    AmplifyError,
-)
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )

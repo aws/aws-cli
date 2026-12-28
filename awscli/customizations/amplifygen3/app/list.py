@@ -18,7 +18,6 @@ from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
 )
-from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.output import (
     UPDATED_HEADER,
     updated_time,

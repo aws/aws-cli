@@ -123,7 +123,6 @@ from awscli.customizations.amplifygen3.local._shared import (
     MAILPIT_UI_PORT,
     _pull_refused,
     _runtime_error,
-    _secret_ref_regex,
     changed_config_files,
     describe_changed_config,
     check_auth_config,
@@ -131,7 +130,7 @@ from awscli.customizations.amplifygen3.local._shared import (
     config_check_name,
     config_fingerprint,
     config_labels,
-    PORT_RELEASE_WAIT_SECONDS,
+    PORT_RELEASE_WAIT_SECONDS,  # noqa: F401 - re-exported for tests
     await_port_release,
     container_exists,
     container_running,

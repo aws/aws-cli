@@ -16,14 +16,12 @@ import os
 import re
 import shutil
 import stat
-import sys
 import tempfile
 from argparse import Namespace
 from socket import timeout
 
 from awscli.customizations.codedeploy.install import Install
 from awscli.customizations.codedeploy.systems import (
-    RHEL,
     System,
     Ubuntu,
     Windows,

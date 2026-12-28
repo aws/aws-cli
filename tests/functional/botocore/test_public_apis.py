@@ -14,7 +14,6 @@ from collections import defaultdict
 
 import pytest
 from botocore import xform_name
-from botocore.exceptions import NoCredentialsError
 from botocore.session import Session
 
 from tests import ClientHTTPStubber, mock

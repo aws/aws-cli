@@ -23,7 +23,6 @@ from functools import partial
 from awscli import arguments
 from awscli.argprocess import detect_shape_structure
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.customizations.utils import validate_mutually_exclusive_handler
 
 LOG = logging.getLogger(__name__)
 # This sentinel object is used to distinguish when

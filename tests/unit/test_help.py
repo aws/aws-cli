@@ -24,12 +24,10 @@ from awscli.help import (
     ExecutableNotFoundError,
     HelpCommand,
     PosixHelpRenderer,
-    PosixPagingHelpRenderer,
     ProviderHelpCommand,
     TopicHelpCommand,
     TopicListerCommand,
     WindowsHelpRenderer,
-    WindowsPagingHelpRenderer,
 )
 from awscli.testutils import FileCreator, mock, skip_if_windows, unittest
 

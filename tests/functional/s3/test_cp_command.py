@@ -28,7 +28,6 @@ from awscli.customizations.s3.factory import MAX_CRT_CONNECT_TIMEOUT_MS
 from awscli.customizations.s3.utils import relative_path
 from awscli.testutils import (
     BaseAWSCommandParamsTest,
-    capture_input,
     mock,
     skip_if_windows,
 )

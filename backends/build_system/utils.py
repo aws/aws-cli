@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import sys
 import venv
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List
 
 from constants import BOOTSTRAP_REQUIREMENTS, IS_WINDOWS, ROOT_DIR
 

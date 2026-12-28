@@ -12,7 +12,6 @@
 # language governing permissions and limitations under the License.
 import io
 import json
-import os
 import unittest
 from unittest.mock import MagicMock, call, patch
 

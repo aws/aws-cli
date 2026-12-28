@@ -15,8 +15,7 @@ import json
 import logging
 import os
 
-from botocore import xform_name
-from botocore.exceptions import NoCredentialsError, WaiterError
+from botocore.exceptions import NoCredentialsError
 
 from awscli.clidriver import CLIOperationCaller
 from awscli.customizations.emr import constants, exceptions

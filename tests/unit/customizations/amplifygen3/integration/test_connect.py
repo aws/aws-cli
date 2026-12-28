@@ -36,7 +36,6 @@ from awscli.customizations.amplifygen3.error_category import SERVICE_ERROR
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyThrottledError,
-    ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

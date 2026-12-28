@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import pytest
 from localstub.handlers import handle_expect_header
-from localstub.server import HTTPResponse
 
 from tests.blackbox.s3_assertions import (
     assert_complete_multipart_upload,

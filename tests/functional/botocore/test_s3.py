@@ -24,7 +24,6 @@ from botocore.exceptions import (
     UnsupportedS3AccesspointConfigurationError,
     UnsupportedS3ConfigurationError,
 )
-from botocore.loaders import Loader
 from dateutil.tz import tzutc
 
 from tests import (

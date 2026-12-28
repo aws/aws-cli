@@ -15,7 +15,7 @@ import io
 
 import botocore
 from botocore import response
-from botocore.awsrequest import AWSRequest, AWSResponse
+from botocore.awsrequest import AWSResponse
 from botocore.exceptions import IncompleteReadError, ReadTimeoutError
 from dateutil.tz import tzutc
 from urllib3.exceptions import ReadTimeoutError as URLLib3ReadTimeoutError

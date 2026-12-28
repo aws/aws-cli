@@ -27,7 +27,7 @@ import botocore
 import pytest
 from awscrt.crypto import EC, ECRawSignature, ECType
 from botocore import xform_name
-from botocore.awsrequest import AWSRequest, AWSResponse, HeadersDict
+from botocore.awsrequest import AWSRequest, HeadersDict
 from botocore.compat import OrderedDict, json
 from botocore.config import Config
 from botocore.endpoint_provider import RuleSetEndpoint
@@ -54,16 +54,14 @@ from botocore.model import (
     ServiceModel,
     ShapeResolver,
 )
-from botocore.regions import EndpointResolver, EndpointRulesetResolver
+from botocore.regions import EndpointRulesetResolver
 from botocore.session import Session
 from botocore.stub import Stubber
 from botocore.utils import (
     ArgumentGenerator,
     ArnParser,
-    BadIMDSRequestError,
     CachedProperty,
     ContainerMetadataFetcher,
-    IMDSFetcher,
     InstanceMetadataFetcher,
     InvalidArnException,
     InvalidRegionError,
@@ -74,7 +72,6 @@ from botocore.utils import (
     SSOTokenFetcher,
     SSOTokenLoader,
     _get_bearer_env_var_name,
-    base64_url_encode_no_padding,
     build_dpop_header,
     calculate_sha256,
     calculate_tree_hash,

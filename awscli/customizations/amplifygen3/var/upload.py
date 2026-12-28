@@ -89,7 +89,6 @@ from awscli.customizations.amplifygen3.app.utils import (
 )
 from awscli.customizations.amplifygen3.exceptions import (
     ConfigError,
-    AmplifyError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.var.backend import VariableBackend

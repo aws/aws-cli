@@ -39,7 +39,6 @@ from awscli.customizations.agenttoolkit import (
 )
 from awscli.customizations.agenttoolkit.add_skill import AddSkillCommand
 from awscli.customizations.agenttoolkit.agents import (
-    AGENT_CONFIGS,
     SKILL_METADATA_FILENAME,
 )
 from awscli.customizations.agenttoolkit.remove_skill import RemoveCommand

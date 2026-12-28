@@ -1,7 +1,5 @@
 import re
 
-import pytest
-
 from awscli.customizations.ecs.expressgateway.managedresource import (
     TERMINAL_RESOURCE_STATUSES,
     ManagedResource,

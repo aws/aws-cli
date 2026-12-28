@@ -13,7 +13,7 @@
 from botocore.awsrequest import AWSResponse
 from botocore.config import Config
 
-from tests import BaseSessionTest, create_session, mock, unittest
+from tests import BaseSessionTest, mock
 
 
 class S3ControlOperationTest(BaseSessionTest):

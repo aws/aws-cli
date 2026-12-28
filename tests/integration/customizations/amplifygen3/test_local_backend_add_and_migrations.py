@@ -33,7 +33,6 @@ Docker required: see ``local_utils.py``; skipped unless
 ``AMPLIFYGEN3_LOCAL_TESTS=1``.
 """
 
-import json
 import shutil
 import tempfile
 from pathlib import Path

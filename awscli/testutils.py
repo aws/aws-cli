@@ -41,13 +41,10 @@ from unittest import mock
 import botocore.loaders
 from botocore.awsrequest import AWSResponse
 from botocore.exceptions import ClientError, WaiterError
-from botocore.session import Session
 from ruamel.yaml import YAML
 
 import awscli.clidriver
-from awscli.clidriver import CLIDriver
 from awscli.compat import BytesIO, StringIO
-from awscli.plugin import load_plugins
 
 _LOADER = botocore.loaders.Loader()
 INTEG_LOG = logging.getLogger('awscli.tests.integration')

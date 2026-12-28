@@ -18,20 +18,16 @@ import tempfile
 
 from botocore.compat import OrderedDict
 
-from awscli.customizations.eks.exceptions import EKSError
 from awscli.customizations.eks.kubeconfig import (
     Kubeconfig,
     KubeconfigAppender,
     KubeconfigCorruptedError,
     KubeconfigError,
-    KubeconfigInaccessableError,
-    KubeconfigLoader,
     KubeconfigValidator,
     KubeconfigWriter,
     _get_new_kubeconfig_content,
 )
 from awscli.customizations.eks.ordered_yaml import ordered_yaml_load
-from awscli.customizations.utils import uni_print
 from awscli.testutils import skip_if_windows, unittest
 from tests.functional.eks.test_util import get_testdata
 

@@ -22,7 +22,6 @@ import re
 import unittest
 from collections import OrderedDict
 from types import SimpleNamespace
-from unittest import mock
 
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,

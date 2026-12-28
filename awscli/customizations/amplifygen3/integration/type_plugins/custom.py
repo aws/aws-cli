@@ -33,7 +33,6 @@ import re
 from collections import OrderedDict
 from typing import (
     Any,
-    Optional,
     TextIO,
     TypedDict,
 )
@@ -230,7 +229,7 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
     def build_resource_configuration_from_user_values(
         self,
         raw_config: CustomRawConfig,
-        current_resource_configuration: Optional[dict[str, Any]] = None,
+        current_resource_configuration: dict[str, Any] | None = None,
     ) -> CustomParsedConfig:
         id_value = raw_config.get('id')
         arn_value = raw_config.get('arn')

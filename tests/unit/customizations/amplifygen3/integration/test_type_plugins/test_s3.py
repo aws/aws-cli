@@ -201,11 +201,10 @@ class TestAcceptedConfigKeysDefault(unittest.TestCase):
             IntegrationTypePlugin,
         )
 
-        FakeRawConfig = TypedDict(
-            'FakeRawConfig',
-            {'id': str, 'arn': str, 'tier': str},
-            total=False,
-        )
+        class FakeRawConfig(TypedDict, total=False):
+            id: str
+            arn: str
+            tier: str
 
         class TypedPlugin(IntegrationTypePlugin):
             type_id = 'aws:typed:thing'

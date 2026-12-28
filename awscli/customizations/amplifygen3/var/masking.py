@@ -66,10 +66,16 @@ def masked_entry(variable):
     may only reference a variable that is both ``BACKEND`` and
     ``SENSITIVE``, and the structured output is the only place a
     caller can check that.
+
+    ``Comment`` is the note ``var set --comment`` stored, exactly as stored.
+    A variable with none has no ``Comment`` key, rather than a null one.
     """
-    return {
+    entry = {
         'Key': variable['Key'],
         'Value': mask_value(variable),
         'Type': variable.get('Type'),
-        'Scope': variable.get('Scope'),
     }
+    if variable.get('Comment'):
+        entry['Comment'] = variable['Comment']
+    entry['Scope'] = variable.get('Scope')
+    return entry

@@ -106,7 +106,13 @@ def parse_dotenv(path):
         )
 
     result = {}
-    for line_no, line in enumerate(text.splitlines(), start=1):
+    # Split on ``\n`` only. ``open()`` has already turned ``\r\n`` and a lone
+    # ``\r`` into ``\n``. ``str.splitlines()`` would also break the line at
+    # U+2028, U+2029, U+0085, ``\v``, ``\f`` and the ``\x1c``-``\x1e`` separators,
+    # which the writer leaves raw inside a quoted value (``\s`` makes it quote
+    # them), so the value would be cut in two and fail as an unclosed quote.
+    # Other dotenv parsers also end a line at a newline only.
+    for line_no, line in enumerate(text.split('\n'), start=1):
         stripped = line.lstrip()
         if not stripped or stripped.startswith('#'):
             continue

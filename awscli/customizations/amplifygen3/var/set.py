@@ -68,6 +68,10 @@ from awscli.customizations.amplifygen3.var.collisions import (
     raise_collision_error,
 )
 from awscli.customizations.amplifygen3.var.prompts import secret_prompt
+from awscli.customizations.amplifygen3.var.public_prefix import (
+    public_prefix,
+    public_secret_warning,
+)
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     MultiEnvOutcome,
@@ -102,7 +106,13 @@ class VarSetCommand(AmplifyBaseCommand):
         'variable as ${env:NAME} (a secret in backend.auth, for example) '
         'and it ends up with scope ALL, the command warns that the build '
         'and the runtime receive it too, and shows the command that sends '
-        'it to the backend only.'
+        'it to the backend only.\n'
+        '\n'
+        'A secret whose name starts with ``VITE_``, ``NEXT_PUBLIC_``, '
+        '``NUXT_PUBLIC_`` or ``PUBLIC_`` also gets a warning when it ends '
+        'up with scope ALL: '
+        'frameworks expose those names to browser code, so the build can '
+        'put the value in your public JavaScript.'
     )
     # ``key`` and ``value`` are positionals; ``value`` is optional
     # (nargs='?') because ``--secret`` / ``--type SENSITIVE`` reads
@@ -245,6 +255,9 @@ class VarSetCommand(AmplifyBaseCommand):
         # Environments where a variable the backend settings reference was
         # stored with scope ALL, for the warning once every write is done.
         stored_for_all = []
+        # Environments where a secret named with a public prefix was stored
+        # with scope ALL, which the build receives.
+        exposed_in = []
 
         def write_to(env):
             # Collision check sits before set_variable so a rejected
@@ -268,11 +281,16 @@ class VarSetCommand(AmplifyBaseCommand):
                 comment=parsed_args.comment,
                 scope=parsed_args.scope,
             )
-            if key in backend_references(config, env) and (
+            referenced = key in backend_references(config, env)
+            exposed = sensitive and public_prefix(key) is not None
+            if (referenced or exposed) and (
                 self._stored_scope(backend, env, key, parsed_args.scope)
                 == 'ALL'
             ):
-                stored_for_all.append(env)
+                if referenced:
+                    stored_for_all.append(env)
+                if exposed:
+                    exposed_in.append(env)
 
         # The warning is about writes that already happened, so it is
         # said even when another environment's write failed and raised.
@@ -307,6 +325,8 @@ class VarSetCommand(AmplifyBaseCommand):
             return run_multi_env(envs, write_to)
         finally:
             self._warn_stored_for_all(key, stored_for_all, sensitive)
+            if exposed_in:
+                sys.stderr.write(public_secret_warning(key))
 
     @staticmethod
     def _stored_scope(backend, env, key, requested):

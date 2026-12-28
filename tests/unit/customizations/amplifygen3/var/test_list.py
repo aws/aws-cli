@@ -980,6 +980,71 @@ class TestStructuredOutput(unittest.TestCase):
         self.assertEqual(json.loads(stdout), 'NODE_ENV')
 
 
+class TestCommentShown(unittest.TestCase):
+    """A comment set with ``var set --comment`` follows the value after ``#``."""
+
+    def _text(self, variables):
+        rc, _, stdout, _ = _run_command([], variables)
+        self.assertEqual(rc, 0)
+        return ''.join(stdout)
+
+    def test_the_comment_follows_the_value(self):
+        text = self._text([dict(_normalized('CMT_VAR', 'VAR_VALUE', 'PLAINTEXT'), Comment='the comment')])
+        self.assertEqual(text, 'CMT_VAR=VAR_VALUE  # the comment\n')
+
+    def test_a_variable_with_no_comment_is_as_before(self):
+        text = self._text([_normalized('A', 'a', 'PLAINTEXT'), dict(_normalized('B', 'b', 'PLAINTEXT'), Comment='')])
+        self.assertEqual(text, 'A=a\nB=b\n')
+
+    def test_the_scope_comes_first_then_the_comment(self):
+        variable = dict(_normalized('B', 'b', 'PLAINTEXT'), Scope='BACKEND', Comment='for auth')
+        self.assertEqual(self._text([variable]), 'B=b  (BACKEND)  # for auth\n')
+
+    def test_a_secret_stays_masked_and_keeps_its_comment(self):
+        variable = dict(_normalized('S', 'x', _SENSITIVE), Comment='rotate in March')
+        self.assertEqual(self._text([variable]), 'S=******  # rotate in March\n')
+
+    def test_a_comment_cannot_start_another_line(self):
+        # `var list > .env` is read as one KEY=VALUE per line: a line break in
+        # a comment must not let it add a variable.
+        hostile = 'harmless\nINJECTED=1\r\nOTHER=2\u2028THIRD=3\u0085FOURTH=4\x00\x1b[31m'
+        text = self._text([dict(_normalized('K', 'v', 'PLAINTEXT'), Comment=hostile)])
+        self.assertEqual(len(text.splitlines()), 1)
+        self.assertTrue(text.startswith('K=v  # harmless INJECTED=1 OTHER=2 THIRD=3 FOURTH=4'))
+        self.assertNotIn('\x1b', text)
+
+    def test_a_comment_of_only_breaks_and_spaces_is_none(self):
+        variable = dict(_normalized('K', 'v', 'PLAINTEXT'), Comment=' \n\t \r\n ')
+        self.assertEqual(self._text([variable]), 'K=v\n')
+
+    def test_one_line_per_variable_whatever_the_comments(self):
+        variables = [
+            dict(_normalized('A', 'a', 'PLAINTEXT'), Comment='x\ny'),
+            dict(_normalized('B', 'b', 'PLAINTEXT'), Comment='z'),
+            _normalized('C', 'c', 'PLAINTEXT'),
+        ]
+        self.assertEqual(self._text(variables).splitlines(), ['A=a  # x y', 'B=b  # z', 'C=c'])
+
+    def test_an_integration_row_keeps_its_own_note(self):
+        rc, _, stdout, _ = _run_command_all(
+            ['--all'], [dict(_normalized('A', 'a', 'PLAINTEXT'), Comment='mine')],
+            integration_variables={'BUCKET': {'Value': 'b', 'Type': 'PLAINTEXT', 'IntegrationName': 'files'}},
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(''.join(stdout).splitlines(), ['A=a  # mine', 'BUCKET=b  # integration: files'])
+
+    def test_json_carries_the_comment_as_stored_and_omits_a_missing_one(self):
+        variables = [
+            dict(_normalized('A', 'a', 'PLAINTEXT'), Comment='line one\nline two'),
+            _normalized('B', 'b', 'PLAINTEXT'),
+        ]
+        rc, out = _run_structured(variables)
+        self.assertEqual(rc, 0)
+        entries = {e['Key']: e for e in json.loads(out)['Variables']}
+        self.assertEqual(entries['A']['Comment'], 'line one\nline two')
+        self.assertNotIn('Comment', entries['B'])
+
+
 if __name__ == '__main__':
     unittest.main()
 

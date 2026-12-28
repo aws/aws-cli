@@ -28,8 +28,17 @@ Semantics are additive merge/upsert keyed by Variable Key, matching
 the wire's ``PutEnvironmentVariables``:
 
 * Keys in the file but not in the env -> added.
-* Keys in both -> replaced (Value and Type updated from the file).
+* Keys in both -> replaced (Value and Type updated from the file),
+  except that a Key already stored as a Secret in the env stays a
+  Secret there: the file's value replaces the stored one, but the
+  selection cannot turn it into plain text. Only unsetting it can.
 * Keys in the env but not in the file -> kept as is.
+
+An empty value (``KEY=``, which ``amplifygen3 var download`` writes
+for every Secret) is accepted only for a Key that is already a Secret
+in every environment that would receive it. That Key is left out of
+the upload, so its stored value is kept. Any other empty value fails
+the command before anything is written.
 
 Integration-contributed Keys (those returned by
 :meth:`VariableBackend.list_integration_variables`) are never
@@ -46,36 +55,37 @@ Pre-flight order is load-bearing for several correctness properties:
 1. ``parse_dotenv`` must succeed and return at least one key --
    otherwise the command aborts before printing anything or
    touching the backend.
-2. Any parsed entry whose value is the empty string is rejected
-   locally. This mirrors the wire's ``EnvVarValue @length(min: 1)``
-   constraint so the most common failure mode -- re-uploading a
-   file produced by ``amplifygen3 var download`` with secret
-   entries (which emits ``KEY=`` for each Secret) -- fails fast
-   with an attributable, key-named error rather than a generic
-   ``BadRequestException`` after a round-trip.
-3. ``--secrets`` is checked against the parsed keys, and a CI-mode
+2. ``--secrets`` is checked against the parsed keys, and a CI-mode
    invocation that omits ``--secrets`` on a non-TTY stdin is
    rejected. Both read only the parsed file and the environment,
    so they run before the backend is touched: neither read below
    happens on those failure paths, and the resulting
    ``PARAM_VALIDATION_ERROR_RC`` is truthful about never having
    called the service.
-4. ``existing_secret_keys`` is fetched from the env so the
-   interactive prompt can pre-select keys that are already stored
-   as Secrets (in any target environment, when there are several).
-5. Integration variables are fetched and any Key in the parsed
-   file that collides with one is dropped from the upload list.
-   The notice is written to stderr before the parsed-key list is
-   printed so the user sees the discrepancy in stream order.
-6. Only after the integration filter has been applied does the
-   command print the parsed key list -- the keys printed here are
-   exactly the keys that will be sent on the wire, giving the user
-   a window to Ctrl-C out before the PUT lands.
+3. Each env's Secret Keys are fetched, per environment, so a Key
+   that is already a Secret stays one where it is, and integration
+   variables are fetched so any Key in the parsed file that collides
+   with one is dropped from that env's upload list.
+4. Empty values are checked against those reads: an empty value for
+   a Key that is not already a Secret in every env that would
+   receive it is rejected, naming the Key and the environments. This
+   mirrors the wire's ``EnvVarValue @length(min: 1)`` constraint with
+   an attributable error rather than a generic
+   ``BadRequestException``, and it runs before any notice, key
+   listing, prompt or write.
+5. The notices go to stderr before the parsed-key list is printed
+   so the user sees the discrepancy in stream order: integration
+   Keys skipped, and Secrets left unchanged by an empty value.
+6. Only then does the command print the parsed key list -- the keys
+   printed here are exactly the keys that will be sent on the wire,
+   giving the user a window to Ctrl-C out before the PUT lands.
 7. Secret selection runs (``--secrets`` short-circuit or
-   interactive prompt), then the resolved variables list is sent
-   in a single ``bulk_upload_variables`` PUT. When the integration
-   filter empties the upload list entirely, the wire call is
-   suppressed (the wire's ``EnvVarInputList`` is ``@length(min: 1)``).
+   interactive prompt) over the Keys that are not already Secrets
+   in every env that receives them; the rest are named on stderr as
+   kept. The resolved variables list is then sent in a single
+   ``bulk_upload_variables`` PUT per env. When the filters empty the
+   upload list entirely, the wire call is suppressed (the wire's
+   ``EnvVarInputList`` is ``@length(min: 1)``).
 """
 
 import sys
@@ -93,6 +103,7 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 from awscli.customizations.amplifygen3.var.backend import VariableBackend
+from awscli.customizations.amplifygen3.var.backend_refs import _join
 from awscli.customizations.amplifygen3.var.collisions import (
     detect_integration_collisions,
 )
@@ -138,6 +149,26 @@ def _skipped_entries(skipped):
     ]
 
 
+def _unchanged_entries(keys):
+    return [{'Key': key} for key in keys]
+
+
+def _secret_summary(variables, existing_secrets):
+    """The bracketed part of the single-environment success line.
+
+    Counts the Secrets uploaded and, when there are any, how many of
+    them replaced the value of a Secret the environment already had,
+    since that value is gone.
+    """
+    secrets = sum(1 for v in variables if v['Type'] == 'SENSITIVE')
+    updated = sum(1 for v in variables if v['Key'] in existing_secrets)
+    summary = f'{secrets} marked as secret'
+    if updated:
+        noun = 'secret' if updated == 1 else 'secrets'
+        summary += f', {updated} {noun} updated'
+    return summary
+
+
 class VarUploadCommand(AmplifyBaseCommand):
     NAME = 'upload'
     DESCRIPTION = (
@@ -145,12 +176,22 @@ class VarUploadCommand(AmplifyBaseCommand):
         'Variables in the file are added, or replace ones with the same '
         'name; variables in the environment that are not in the file '
         'are kept. Variables with the same name as one provided by an '
-        'integration are skipped, and the command lists them. Every '
-        'variable needs a value; the command fails on an empty one.\n'
+        'integration are skipped, and the command lists them.\n'
         '\n'
         'You choose which variables to store as secrets, either in a '
         'prompt or with --secrets. In CI (CI=true), where it cannot '
         'prompt, you must pass --secrets.\n'
+        '\n'
+        'A variable that is already a secret stays a secret, whether or '
+        'not you choose it: the value in the file replaces the stored '
+        'value, and the command says how many secrets it updated. To '
+        'make a secret a plain variable, unset it and set it again.\n'
+        '\n'
+        'Every variable needs a value, with one exception: a secret '
+        'left empty (KEY=, as ``aws amplifygen3 var download`` writes '
+        'secrets) keeps its stored value and is not uploaded. Any other '
+        'empty value makes the command fail before anything is '
+        'written.\n'
         '\n'
         'With several environments, every environment is read before '
         'any is written, so one that cannot be read stops the command '
@@ -185,7 +226,8 @@ class VarUploadCommand(AmplifyBaseCommand):
             'help_text': (
                 'Comma-separated names of the variables to store as '
                 'secrets, for example API_KEY,DB_PASSWORD. Skips the '
-                'prompt. Pass "" to store none of them as secrets.'
+                'prompt. Variables that are already secrets stay secrets '
+                'without being listed. Pass "" to add no new secrets.'
             ),
         },
         {
@@ -229,26 +271,7 @@ class VarUploadCommand(AmplifyBaseCommand):
         parsed = parse_dotenv(parsed_args.file)
         if not parsed:
             raise ConfigError(f'No variables found in {parsed_args.file}.')
-        # Empty values are rejected by the wire (Smithy
-        # ``EnvVarValue @length(min: 1)``). Failing here keeps the
-        # error attributable to the offending key (the most common
-        # cause is re-uploading a file produced by ``amplifygen3 var
-        # download`` whose Secret entries emit ``KEY=``) rather than
-        # surfacing as a generic ``BadRequestException`` after a
-        # round trip. Runs before printing keys and before the
-        # collision check so neither side effect happens on the
-        # failure path.
-        empty_keys = [k for k, v in parsed.items() if v == '']
-        if empty_keys:
-            sample = empty_keys[0]
-            raise ValidationError(
-                f"Variable '{sample}' has an empty value in "
-                f"{parsed_args.file}. The Amplify service rejects "
-                f"empty values; please supply a value (or rerun "
-                f"'aws amplifygen3 var set {sample} --secret' for the "
-                f"original secret)."
-            )
-        # Both remaining pre-flights read only the parsed file and
+        # Both pre-flights read only the parsed file and
         # the environment, so they run before the backend is touched.
         # A request the CLI rejects outright never reaches the
         # service, which is what PARAM_VALIDATION_ERROR_RC asserts,
@@ -286,41 +309,66 @@ class VarUploadCommand(AmplifyBaseCommand):
         backend = self._make_backend(parsed_globals, parsed_args)
         # Every environment is read before any is written, so one
         # that cannot be read stops the command before anything
-        # changes. The reads feed the one secret prompt that covers
-        # every environment: a Key already stored as a Secret in ANY
-        # of them is pre-selected, so a re-upload does not quietly
-        # turn a Secret into plain text. Sensitive entries are
-        # identified by ``Type == 'SENSITIVE'``.
+        # changes. The reads say, per environment, which Keys are
+        # already Secrets there (``Type == 'SENSITIVE'``): those stay
+        # Secrets in that environment whatever the selection says, so
+        # an upload never quietly turns a Secret into plain text.
         #
         # Integration-contributed Keys are never uploaded. Collisions
         # are per environment, because an integration may be
-        # connected to only some of them. The skip notice is emitted
-        # to stderr before printing the (filtered) parsed key list
-        # so the user sees the discrepancy in stream order.
-        existing_secret_keys = set()
+        # connected to only some of them.
+        secrets_by_env = {}
         skipped_by_env = {}
         for env in envs:
-            existing_secret_keys |= {
+            secrets_by_env[env] = {
                 v['Key']
                 for v in backend.list_variables(env)
                 if v.get('Type') == 'SENSITIVE'
             }
-            skipped = detect_integration_collisions(
+            skipped_by_env[env] = detect_integration_collisions(
                 backend.list_integration_variables(env),
                 list(parsed),
             )
-            if skipped:
+
+        def receivers(key):
+            """The environments ``key`` would be uploaded to."""
+            return [env for env in envs if key not in skipped_by_env[env]]
+
+        # The Keys that at least one environment will receive.
+        keys = [k for k in parsed if receivers(k)]
+        # Empty values are rejected by the wire (Smithy ``EnvVarValue
+        # @length(min: 1)``), with one exception made here: ``KEY=`` for
+        # a Key that is already a Secret everywhere it would go. That is
+        # what ``amplifygen3 var download`` writes for a Secret, so the
+        # Key is left out of the upload and keeps its stored value.
+        # Checked before any notice, listing, prompt or write.
+        unchanged = [k for k in keys if parsed[k] == '']
+        self._check_empty_values(
+            unchanged,
+            receivers,
+            secrets_by_env,
+            parsed_args.file,
+        )
+        keys = [k for k in keys if parsed[k] != '']
+        unchanged_by_env = {
+            env: [k for k in unchanged if k not in skipped_by_env[env]]
+            for env in envs
+        }
+        # The notices are emitted to stderr before printing the
+        # (filtered) parsed key list so the user sees the discrepancy
+        # in stream order.
+        for env in envs:
+            if skipped_by_env[env]:
                 self._announce_skipped_collisions(
-                    skipped,
+                    skipped_by_env[env],
                     env=env if len(envs) > 1 else None,
                 )
-            skipped_by_env[env] = skipped
-        # The Keys that at least one environment will receive.
-        keys = [
-            k
-            for k in parsed
-            if any(k not in skipped for skipped in skipped_by_env.values())
-        ]
+        if unchanged:
+            sys.stderr.write(
+                f'Keeping these secrets unchanged -- their value is empty '
+                f'in {parsed_args.file}:\n'
+                + ''.join(f'  {k}\n' for k in unchanged)
+            )
         structured = wants_structured_output(parsed_globals)
         # Every Key that will be sent on the wire is printed before
         # the backend write so the user has a window to Ctrl-C out
@@ -333,19 +381,24 @@ class VarUploadCommand(AmplifyBaseCommand):
             for key in keys:
                 sys.stdout.write(f'  {key}\n')
         if not keys:
-            # Every parsed Key was integration-contributed and
-            # filtered out. The wire's PutEnvironmentVariables
+            # Every parsed Key was integration-contributed or a Secret
+            # left unchanged. The wire's PutEnvironmentVariables
             # rejects an empty list (``@length(min: 1)``), so we
-            # short-circuit here. The skip notice on stderr already
-            # named each dropped Key.
+            # short-circuit here. The notices on stderr already named
+            # each Key left out.
             if not structured:
-                sys.stdout.write('No user-managed variables to upload.\n')
+                sys.stdout.write(
+                    'No variables to upload.\n'
+                    if unchanged
+                    else 'No user-managed variables to upload.\n'
+                )
             elif len(envs) == 1:
                 self._display_upload(
                     envs[0],
                     parsed_args.file,
                     [],
                     skipped_by_env[envs[0]],
+                    unchanged_by_env[envs[0]],
                     parsed_globals,
                 )
             else:
@@ -354,29 +407,63 @@ class VarUploadCommand(AmplifyBaseCommand):
                     [(env, True, None) for env in envs],
                     {env: [] for env in envs},
                     skipped_by_env,
+                    unchanged_by_env,
                     parsed_globals,
                 )
             return 0
+        # A Key that is already a Secret in every environment it goes
+        # to stays one whatever is chosen, so it is not offered. A Key
+        # that is a Secret in only some of them is offered,
+        # pre-selected: choosing it makes it a Secret everywhere.
+        kept_secret = [
+            k
+            for k in keys
+            if all(k in secrets_by_env[env] for env in receivers(k))
+        ]
+        offered = [k for k in keys if k not in kept_secret]
+        if kept_secret:
+            sys.stderr.write(
+                'Already secrets, so they stay secrets: '
+                f'{", ".join(kept_secret)}\n'
+            )
         secret_keys = self._resolve_secret_selection(
             parsed_args.secrets,
-            keys,
-            existing_secret_keys,
+            offered,
+            {
+                k
+                for k in offered
+                if any(k in secrets_by_env[env] for env in receivers(k))
+            },
             interactive=not structured,
         )
+        # Not choosing a Key that is a Secret in some environment
+        # leaves it a Secret there. Say so, since the choice did not
+        # take effect everywhere.
+        for k in offered:
+            still = [env for env in receivers(k) if k in secrets_by_env[env]]
+            if k not in secret_keys and still:
+                sys.stderr.write(
+                    f'{k} stays a secret in {_join(still)}, where it '
+                    'already is one. To make it a plain variable there, '
+                    'unset it and set it again.\n'
+                )
 
         def variables_for(env):
             # Assemble the EnvVarInput list with the resolved
-            # ``Type`` per key. ``Comment`` is omitted (None) for
-            # uploads -- the dotenv format does not carry comments
-            # back to the wire. ``Scope`` is whatever --scope said,
-            # the same for every key for the same reason, and None
-            # when the flag was left out, which keeps each existing
-            # key's stored scope rather than resetting it.
+            # ``Type`` per key: a Secret if it was chosen, or if it
+            # already is one in this environment. ``Comment`` is
+            # omitted (None) for uploads -- the dotenv format does not
+            # carry comments back to the wire. ``Scope`` is whatever
+            # --scope said, the same for every key for the same
+            # reason, and None when the flag was left out, which keeps
+            # each existing key's stored scope rather than resetting
+            # it.
+            secrets_here = secret_keys | secrets_by_env[env]
             return [
                 {
                     'Key': k,
                     'Value': parsed[k],
-                    'Type': 'SENSITIVE' if k in secret_keys else 'PLAINTEXT',
+                    'Type': 'SENSITIVE' if k in secrets_here else 'PLAINTEXT',
                     'Comment': None,
                     'Scope': parsed_args.scope,
                 }
@@ -410,6 +497,7 @@ class VarUploadCommand(AmplifyBaseCommand):
                 outcome.results,
                 uploaded,
                 skipped_by_env,
+                unchanged_by_env,
                 parsed_globals,
             )
             return outcome.finish()
@@ -422,14 +510,36 @@ class VarUploadCommand(AmplifyBaseCommand):
                 parsed_args.file,
                 variables,
                 skipped_by_env[env],
+                unchanged_by_env[env],
                 parsed_globals,
             )
             return 0
         sys.stdout.write(
             f'{CHECK_MARK} Uploaded {len(variables)} variables '
-            f'({len(secret_keys)} marked as secret)\n'
+            f'({_secret_summary(variables, secrets_by_env[env])})\n'
         )
         return 0
+
+    @staticmethod
+    def _check_empty_values(empty_keys, receivers, secrets_by_env, path):
+        """Reject an empty value unless it leaves a Secret unchanged.
+
+        ``empty_keys`` are the Keys whose value is empty in the file.
+        Each must already be a Secret in every environment it would be
+        uploaded to; the first that is not is named, with the
+        environments where it is not a Secret.
+        """
+        for key in empty_keys:
+            plain_in = [
+                env for env in receivers(key) if key not in secrets_by_env[env]
+            ]
+            if plain_in:
+                raise ValidationError(
+                    f"Variable '{key}' has an empty value in {path}, and it "
+                    f'is not a secret in {_join(plain_in)}. Supply a value: '
+                    'an empty value is accepted only for a variable that is '
+                    'already a secret, and keeps its stored value.'
+                )
 
     def _display_upload(
         self,
@@ -437,25 +547,28 @@ class VarUploadCommand(AmplifyBaseCommand):
         path,
         variables,
         skipped,
+        unchanged,
         parsed_globals,
     ):
         """Report the upload as one document.
 
         ``Uploaded`` lists each Key sent with its Type, and ``Skipped``
         each integration-contributed Key left out with the integration
-        that owns it. No values: the text output never shows them
-        either, and a SENSITIVE one must not reach stdout.
+        that owns it. ``Unchanged`` lists the Secrets an empty value
+        left as they were, and is present only when there are any. No
+        values: the text output never shows them either, and a
+        SENSITIVE one must not reach stdout.
         """
-        self._display_structured(
-            {
-                'AppName': self._app_name,
-                'EnvironmentName': env,
-                'File': path,
-                'Uploaded': _uploaded_entries(variables),
-                'Skipped': _skipped_entries(skipped),
-            },
-            parsed_globals,
-        )
+        document = {
+            'AppName': self._app_name,
+            'EnvironmentName': env,
+            'File': path,
+            'Uploaded': _uploaded_entries(variables),
+            'Skipped': _skipped_entries(skipped),
+        }
+        if unchanged:
+            document['Unchanged'] = _unchanged_entries(unchanged)
+        self._display_structured(document, parsed_globals)
 
     def _display_upload_each(
         self,
@@ -463,6 +576,7 @@ class VarUploadCommand(AmplifyBaseCommand):
         results,
         uploaded,
         skipped_by_env,
+        unchanged_by_env,
         parsed_globals,
     ):
         """Report a several-environment upload as one document.
@@ -470,7 +584,8 @@ class VarUploadCommand(AmplifyBaseCommand):
         One ``Environments`` entry per environment, in order, with the
         shared multi-env ``Status`` / ``Error`` fields. ``Uploaded`` is
         only on a ``SUCCEEDED`` entry, since a failed write stored
-        nothing; ``Skipped`` is on every entry.
+        nothing; ``Skipped`` is on every entry, and ``Unchanged`` on
+        every entry that has any.
         """
         entries = multi_env_results_payload(results)
         for entry in entries:
@@ -478,6 +593,8 @@ class VarUploadCommand(AmplifyBaseCommand):
             if entry['Status'] == 'SUCCEEDED':
                 entry['Uploaded'] = _uploaded_entries(uploaded[env])
             entry['Skipped'] = _skipped_entries(skipped_by_env[env])
+            if unchanged_by_env[env]:
+                entry['Unchanged'] = _unchanged_entries(unchanged_by_env[env])
         self._display_structured(
             {
                 'AppName': self._app_name,
@@ -519,28 +636,32 @@ class VarUploadCommand(AmplifyBaseCommand):
     ):
         """Return the set of Keys to mark as Secrets for this upload.
 
+        ``all_keys`` are the Keys the user is offered: those uploaded
+        somewhere, minus the ones that are already Secrets in every
+        environment they go to, which stay Secrets regardless.
+        ``existing_secret_keys`` are the offered Keys that are Secrets
+        in some of their environments.
+
         Two sources, only one runs per invocation:
 
         * ``--secrets``: a comma-separated list parsed into a set.
           It was already validated against the full set of parsed
           Keys by the caller, before the backend was touched, so
-          all that is left here is to intersect with the
-          post-filter Keys: any Key the user listed that was
-          collision-filtered is quietly dropped rather than
-          rejected, so the flag continues to work transparently
-          when some of its Keys would be skipped anyway.
+          all that is left here is to intersect with the offered
+          Keys: any Key the user listed that was collision-filtered,
+          or is already a Secret everywhere, is quietly dropped
+          rather than rejected, so the flag continues to work
+          transparently when some of its Keys need no choice.
         * Interactive prompt: rendered by :func:`select_secret_keys`
-          with ``preselected = existing \u2229 all_keys`` (post-filter)
-          so re-uploading an env keeps its existing Secret entries
-          pre-checked, and the collision-filtered Keys are not
-          preselected (they will not be uploaded). Keys already
-          stored as Secrets but absent from the upload (``existing
-          \\ all_keys``) are not relevant and are dropped from
-          ``preselected``.
+          with ``preselected = existing \u2229 all_keys`` so a Key
+          that is a Secret in some environment starts checked. With
+          nothing to offer, no prompt is shown.
         """
         requested = _parse_secrets_flag(secrets_flag)
         if requested is not None:
             return requested & set(all_keys)
+        if not all_keys:
+            return set()
         # ``preselected`` is the intersection of the env's
         # existing Secret keys with the parsed key set. Keys in
         # ``existing_secret_keys \\ all_keys`` are silently

@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "amplifygen3",
+  "description": "``aws amplifygen3 var upload`` stored a variable that was already a secret as plain text when it was not selected in the prompt or listed in ``--secrets``. A secret now stays a secret in each environment where it is one, and the file's value replaces the stored one. A secret left empty (``KEY=``, as ``var download`` writes secrets) keeps its stored value instead of failing the upload."
+}

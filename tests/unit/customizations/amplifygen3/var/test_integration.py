@@ -425,7 +425,10 @@ class TestVarCommandsReadEveryPage(unittest.TestCase):
         self.assertEqual(sorted(written), sorted(_ALL_KEYS))
         self.assertIn(f'Downloaded {len(_ALL_KEYS)} ', stdout)
 
-    def test_upload_preselects_a_secret_on_the_second_page(self):
+    def test_upload_keeps_a_secret_on_the_second_page(self):
+        # A Key that is already a Secret is not offered in the prompt,
+        # so leaving it out of the offered Keys shows the command saw
+        # the Secret on the second page.
         pages = _two_pages()
         pages[1]['EnvironmentVariables'].append(
             {'Key': 'ZZ_SECRET', 'Type': 'SENSITIVE'},
@@ -437,14 +440,11 @@ class TestVarCommandsReadEveryPage(unittest.TestCase):
             with patch(
                 'awscli.customizations.amplifygen3.var.upload.'
                 'select_secret_keys',
-                return_value={'ZZ_SECRET'},
+                return_value=set(),
             ) as select:
                 rc, _ = self._run(VarUploadCommand, [path], pages)
         self.assertEqual(rc, 0)
-        self.assertEqual(
-            select.call_args.kwargs['preselected'],
-            {'ZZ_SECRET'},
-        )
+        self.assertEqual(select.call_args.args[0], ['K00'])
 
 
 class TestDeleteResourceNotFoundSurface(unittest.TestCase):

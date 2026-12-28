@@ -145,6 +145,7 @@ write_install_json() {
     return 0
   fi
   install_json="$INSTALL_DIST_DIR/aws-cli-data/install.json"
+  mkdir -p "$(dirname "$install_json")"
   cat > "$install_json" <<EOF
 {
   "install_dir": "$ROOT_INSTALL_DIR",

@@ -115,6 +115,14 @@ assert_expected_symlink() {
   assert_expected_installation "$AWS_EXE_VERSION"
 }
 
+@test "creates aws-cli-data when the bundle doesn't have it" {
+  rm -r "$EXE_DIST_DIR/aws-cli-data"
+
+  run_install -i "$INSTALL_DIR" -b "$BIN_DIR"
+  [ "$status" -eq 0 ]
+  assert_expected_installation "$AWS_EXE_VERSION"
+}
+
 @test "using shorthand parameters" {
   run_install -i "$INSTALL_DIR" -b "$BIN_DIR"
   [ "$status" -eq 0 ]

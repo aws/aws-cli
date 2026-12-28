@@ -269,7 +269,7 @@ class TestAdapterConfigStep(_TempApp):
         # inside defineConfig: pasted adjacent, it would not work.
         step = adapter_config_step('astro', app_dir=self._tmpdir)
         lines = [line.strip() for line in step.splitlines()]
-        opened, closed = [i for i, line in enumerate(lines) if line == '```']
+        opened, closed = (i for i, line in enumerate(lines) if line == '```')
         self.assertEqual(
             lines[opened + 1 : closed],
             [

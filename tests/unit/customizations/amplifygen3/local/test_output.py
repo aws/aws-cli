@@ -656,9 +656,9 @@ class TestProgressLinesAreNotResults(unittest.TestCase):
                 "Local backend is running",
                 data={"endpoint": "http://localhost:3001"},
             )
-        progress, result = [
+        progress, result = (
             json.loads(line) for line in stdout.getvalue().splitlines()
-        ]
+        )
         self.assertEqual(
             progress,
             {

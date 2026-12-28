@@ -340,8 +340,6 @@ class SignOutReplaced(ReleaseStep):
     """Signs out the credential a profile named before a sign-in replaced it."""
 
     def __init__(self, session, profile, old_name, client=None):
-        self._profile = profile
-        self._old_name = old_name
         super().__init__(
             Releaser(session, client=client),
             Release(
@@ -355,7 +353,7 @@ class SignOutReplaced(ReleaseStep):
     def write_failed_note(self, written):
         """A note for when the config write failed after ``written``, or None."""
         if (
-            ConfigSection(ConfigSectionKind.PROFILE, self._profile)
+            ConfigSection(ConfigSectionKind.PROFILE, self._release.profile)
             not in written
         ):
             # The profile still names it, so the next sign-in replaces it.
@@ -364,7 +362,7 @@ class SignOutReplaced(ReleaseStep):
             return None
         try:
             row = find_credential_row(
-                self._releaser.client().list_credentials(), self._old_name
+                self._releaser.client().list_credentials(), self._release.name
             )
         except CredentialDaemonError:
             row = _UNKNOWN_ROW
@@ -375,7 +373,7 @@ class SignOutReplaced(ReleaseStep):
             # Gone, or kept anyway: another SSO session, or access keys.
             return None
         note = (
-            f'Credential {_quoted(self._old_name)} is still in the '
+            f'Credential {_quoted(self._release.name)} is still in the '
             f'{CREDENTIAL_DAEMON} and no profile uses it.'
         )
         if row is not _UNKNOWN_ROW and created_by_cli(row):

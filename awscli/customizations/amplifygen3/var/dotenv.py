@@ -89,7 +89,7 @@ def parse_dotenv(path):
     if not os.path.isfile(path):
         raise ConfigError(f"Dotenv file not found: {path}")
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             text = f.read()
     except OSError as exc:
         raise ConfigError(f"Failed to read dotenv file {path}: {exc}")

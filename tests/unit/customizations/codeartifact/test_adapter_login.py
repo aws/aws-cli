@@ -1164,7 +1164,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
             self.auth_token_key, self.auth_token, npmrc_path
         )
         self.assertTrue(os.path.isfile(npmrc_path))
-        with open(npmrc_path, 'r') as f:
+        with open(npmrc_path) as f:
             contents = f.read()
         self.assertEqual(
             contents, '{}={}\n'.format(self.auth_token_key, self.auth_token)
@@ -1188,7 +1188,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.test_subject._write_npmrc_value(
             self.auth_token_key, self.auth_token, self.test_npmrc_path
         )
-        with open(self.test_npmrc_path, 'r') as f:
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertIn('registry=https://example.com/', contents)
         self.assertIn(
@@ -1206,7 +1206,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.test_subject._write_npmrc_value(
             self.auth_token_key, 'new-token', self.test_npmrc_path
         )
-        with open(self.test_npmrc_path, 'r') as f:
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertIn('{}=new-token'.format(self.auth_token_key), contents)
         self.assertNotIn('old-token', contents)
@@ -1222,7 +1222,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.test_subject._write_npmrc_value(
             self.auth_token_key, 'new-token', self.test_npmrc_path
         )
-        with open(self.test_npmrc_path, 'r') as f:
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertIn('//other-host/path/:_authToken=other-token', contents)
         self.assertIn('{}=new-token'.format(self.auth_token_key), contents)
@@ -1247,7 +1247,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.test_subject._write_npmrc_value(
             self.auth_token_key, self.auth_token, self.test_npmrc_path
         )
-        with open(self.test_npmrc_path, 'r') as f:
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         lines = contents.strip().split('\n')
         self.assertEqual(len(lines), 2)
@@ -1281,7 +1281,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.test_subject._write_npmrc_value(
             self.auth_token_key, self.auth_token, npmrc_path
         )
-        with open(npmrc_path, 'r') as f:
+        with open(npmrc_path) as f:
             contents = f.read()
         self.assertEqual(
             contents, '{}={}\n'.format(self.auth_token_key, self.auth_token)
@@ -1312,7 +1312,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
                 self.test_subject._write_npmrc_value(
                     self.auth_token_key, self.auth_token, self.test_npmrc_path
                 )
-        with open(self.test_npmrc_path, 'r') as f:
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertEqual(contents, original_content)
 

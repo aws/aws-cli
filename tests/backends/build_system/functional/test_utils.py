@@ -13,7 +13,6 @@
 import json
 import os
 import sys
-from typing import List
 
 import pytest
 from build_system.utils import (
@@ -244,7 +243,7 @@ class TestUtils:
             ],
         )
 
-    def assert_dir_has_content(self, path: str, expected_files: List[str]):
+    def assert_dir_has_content(self, path: str, expected_files: list[str]):
         assert set(name.lower() for name in expected_files).issubset(
             set(name.lower() for name in os.listdir(path))
         )

@@ -24,7 +24,6 @@ import re
 from collections import OrderedDict
 from typing import (
     Any,
-    Dict,
     Optional,
     TextIO,
     TypedDict,
@@ -176,7 +175,7 @@ class DsqlIntegrationPlugin(IntegrationTypePlugin):
     def build_resource_configuration_from_user_values(
         self,
         raw_config: DsqlRawConfig,
-        current_resource_configuration: Optional[Dict[str, Any]] = None,
+        current_resource_configuration: Optional[dict[str, Any]] = None,
     ) -> DsqlParsedConfig:
         id_value = raw_config.get('id')
         arn_value = raw_config.get('arn')
@@ -228,7 +227,7 @@ class DsqlIntegrationPlugin(IntegrationTypePlugin):
 
     def render_resource_reference(
         self,
-        service_response: Dict[str, Any],
+        service_response: dict[str, Any],
         stream: TextIO,
     ) -> None:
         arn = (

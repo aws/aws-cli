@@ -20,13 +20,13 @@ import shutil
 import subprocess
 import sys
 import venv
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable
 
 from constants import BOOTSTRAP_REQUIREMENTS, IS_WINDOWS, ROOT_DIR
 
 PACKAGE_NAME = re.compile(r"(?P<name>[A-Za-z][A-Za-z0-9_\.\-]+)(?P<rest>.+)")
 CONSTRAINT = re.compile(r"(?P<comparison>[=\<\>]+)(?P<version>.+)")
-COMPARISONS: Dict[str, Callable[[List[int], List[int]], bool]] = {
+COMPARISONS: dict[str, Callable[[list[int], list[int]], bool]] = {
     '==': lambda a, b: a == b,
     '>': lambda a, b: a > b,
     '>=': lambda a, b: a >= b,
@@ -204,7 +204,7 @@ class Utils:
     def isdir(self, path: str) -> bool:
         return os.path.isdir(path)
 
-    def listdir(self, path: str) -> List[str]:
+    def listdir(self, path: str) -> list[str]:
         return os.listdir(path)
 
     def islink(self, path: str) -> bool:
@@ -219,7 +219,7 @@ class Utils:
     def symlink(self, src: str, dst: str):
         os.symlink(src, dst)
 
-    def read_file_lines(self, path: str) -> List[str]:
+    def read_file_lines(self, path: str) -> list[str]:
         return open(path).readlines()
 
     def write_file(self, path: str, content: str):
@@ -236,7 +236,7 @@ class Utils:
         with cd(root):
             return glob.glob(pattern, recursive=recursive)
 
-    def run(self, args: List[str], **kwargs: Dict[str, Any]):
+    def run(self, args: list[str], **kwargs: dict[str, Any]):
         return subprocess.run(args, **kwargs)
 
     def copy_file(self, src: str, dst: str):

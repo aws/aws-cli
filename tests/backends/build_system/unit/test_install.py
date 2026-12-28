@@ -1,5 +1,5 @@
 import os
-from typing import Any, List
+from typing import Any
 
 from build_system.install import Installer, Uninstaller
 
@@ -11,7 +11,7 @@ class FakeUtils(Utils):
     def __init__(self, is_exe: bool, responses: bool = False):
         self._is_exe = is_exe
         self._responses = responses
-        self.calls: List[Any] = []
+        self.calls: list[Any] = []
 
     def isdir(self, path: str) -> bool:
         self.calls.append(("isdir", path))
@@ -35,7 +35,7 @@ class FakeUtils(Utils):
     def rmtree(self, path):
         self.calls.append(("rmtree", path))
 
-    def read_file_lines(self, path: str) -> List[str]:
+    def read_file_lines(self, path: str) -> list[str]:
         self.calls.append(("read_file_lines", path))
         return ["file"]
 

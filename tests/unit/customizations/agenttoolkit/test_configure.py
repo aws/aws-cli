@@ -255,6 +255,27 @@ def test_mcp_already_configured_keeps_existing_region(tmp_path):
     assert data['mcpServers']['aws-mcp'] == existing
 
 
+def test_mcp_unreadable_config_reported_and_others_configured(tmp_path):
+    # One agent's unreadable MCP config must not abort the command or stop
+    # the remaining agents from being configured. Its path and the reason
+    # are reported and the file is left unchanged (#10732).
+    configs = _make_agent_configs(tmp_path, count=2)
+    agent0_config = tmp_path / '.agent-0' / 'mcp.json'
+    agent0_config.write_text('{\n  // theme for the terminal UI\n}\n')
+    rc, stream = _run(configs, yes=True)
+    output = stream.getvalue()
+    # The command completes and the later agent is still configured.
+    agent1_mcp = tmp_path / '.agent-1' / 'mcp.json'
+    assert agent1_mcp.exists()
+    assert 'updated (us-east-1)' in output
+    # The unreadable config is reported with the path and the reason.
+    assert 'MCP config could not be read' in output
+    assert '.agent-0' in output
+    assert 'Expecting property name' in output
+    # The file is left unchanged.
+    assert '//' in agent0_config.read_text()
+
+
 def test_mcp_skipped_on_no(tmp_path):
     configs = _make_agent_configs(tmp_path, count=1)
     _run(configs, yes_no_return=False)

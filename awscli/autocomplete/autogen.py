@@ -288,8 +288,7 @@ class ServerCompletionHeuristic:
     def _all_completions(self, operations):
         for params in operations.values():
             for completions in params.values():
-                for completion in completions['completions']:
-                    yield completion
+                yield from completions['completions']
 
 
 class BasicSingularize:

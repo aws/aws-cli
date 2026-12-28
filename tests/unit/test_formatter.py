@@ -33,8 +33,7 @@ class FakePageIterator(PageIterator):
         self._responses = responses
 
     def __iter__(self):
-        for response in self._responses:
-            yield response
+        yield from self._responses
 
 
 class TestYAMLDumper(unittest.TestCase):

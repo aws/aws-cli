@@ -323,8 +323,7 @@ def _get_all_input_tokens(pagination_config):
     # Get all input tokens including the limit_key
     # if it exists.
     tokens = _get_input_tokens(pagination_config)
-    for token_name in tokens:
-        yield token_name
+    yield from tokens
     if 'limit_key' in pagination_config:
         key_name = pagination_config['limit_key']
         yield key_name

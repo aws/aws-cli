@@ -13,6 +13,7 @@
 
 
 import json
+import unittest
 
 from awscli.testutils import mock
 from tests.unit.customizations.emr import (

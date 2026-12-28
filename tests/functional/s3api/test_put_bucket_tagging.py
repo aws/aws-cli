@@ -13,6 +13,7 @@
 # language governing permissions and limitations under the License.
 import copy
 import re
+import unittest
 
 from awscli.testutils import BaseAWSCommandParamsTest
 

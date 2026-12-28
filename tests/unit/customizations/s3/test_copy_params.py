@@ -15,6 +15,7 @@ import copy
 import os
 import re
 import sys
+import unittest
 
 from awscli.testutils import BaseAWSCommandParamsTest
 

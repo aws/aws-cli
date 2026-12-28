@@ -472,8 +472,8 @@ class TextTranslator(nodes.NodeVisitor):
 
     def visit_image(self, node):
         if 'alt' in node.attributes:
-            self.add_text(_('[image: %s]') % node['alt'])
-        self.add_text(_('[image]'))
+            self.add_text('[image: %s]' % node['alt'])
+        self.add_text('[image]')
         raise nodes.SkipNode
 
     def visit_transition(self, node):

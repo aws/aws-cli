@@ -1,3 +1,5 @@
+import unittest
+
 from awscli.customizations.emr.createcluster import CreateCluster
 from awscli.customizations.emr.exceptions import InvalidBooleanConfigError
 from awscli.customizations.emr.ssh import SSH, Get, Put, Socks

@@ -22,10 +22,14 @@ import botocore.credentials
 import botocore.useragent
 from botocore.context import get_context, start_as_current_context
 from botocore.credentials import (
+    CredentialDaemonFetcher,
     CredentialProvider,
     Credentials,
     DeferredRefreshableCredentials,
     RefreshableCredentials,
+    _DeferredResilientRefreshableCredentials,
+    _ResilientRefreshableCredentials,
+    invalidate_rejected_credentials,
 )
 from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
@@ -322,7 +326,12 @@ def frozen_clock():
         )
 
     with contextlib.ExitStack() as stack:
-        for cls in (RefreshableCredentials, DeferredRefreshableCredentials):
+        for cls in (
+            RefreshableCredentials,
+            DeferredRefreshableCredentials,
+            _ResilientRefreshableCredentials,
+            _DeferredResilientRefreshableCredentials,
+        ):
             stack.enter_context(
                 mock.patch.object(
                     cls.__init__, '__defaults__', frozen(cls.__init__)
@@ -382,11 +391,11 @@ class Resolution:
                 )
             try:
                 credentials = session.get_credentials()
-                frozen = (
-                    None
-                    if credentials is None
-                    else credentials.get_frozen_credentials()
-                )
+                # What the provider returned: an eager provider's first
+                # fetch, without the refresh a first use may start.
+                frozen = getattr(credentials, '_frozen_credentials', None)
+                if frozen is None and credentials is not None:
+                    frozen = credentials.get_frozen_credentials()
             finally:
                 self.features = set(get_context().features)
         return credentials, frozen
@@ -396,13 +405,36 @@ def _has_module(name):
     return importlib.util.find_spec(name) is not None
 
 
-def invalidate(*_):
-    # The Credential Refresh SEP's invalidation: botocore has no way to
-    # mark credentials a service rejected.
-    raise NotImplementedError(
-        'botocore has no credential invalidation until the Credential '
-        'Refresh SEP'
+def invalidate(credentials, access_key):
+    # What the client does when a service replies ExpiredToken.
+    invalidate_rejected_credentials(
+        credentials, 'ExpiredToken', None, access_key
     )
+
+
+@contextlib.contextmanager
+def seeded_first_fetch(access_key):
+    """The first fetch returns cached credentials with ``access_key``
+    without calling the daemon; later fetches call it."""
+    fetch = CredentialDaemonFetcher.fetch_credentials
+    seeded = []
+
+    def fetch_after_the_seed(self):
+        if seeded:
+            return fetch(self)
+        seeded.append(access_key)
+        return {
+            'access_key': access_key,
+            'secret_key': 'seed-secret',
+            'token': 'seed-token',
+            'expiry_time': (NOW + datetime.timedelta(hours=1)).isoformat(),
+            'account_id': None,
+        }
+
+    with mock.patch.object(
+        CredentialDaemonFetcher, 'fetch_credentials', fetch_after_the_seed
+    ):
+        yield
 
 
 def _marks(case):
@@ -415,14 +447,6 @@ def _marks(case):
         ]
     if case['id'] in DIFFERENCES:
         return [pytest.mark.xfail(strict=True, reason=DIFFERENCES[case['id']])]
-    if case.get('requiresCredentialRefresh'):
-        return [
-            pytest.mark.xfail(
-                strict=True,
-                reason='Needs the Credential Refresh SEP, which the CLI '
-                "hasn't adopted",
-            )
-        ]
     return []
 
 
@@ -442,18 +466,23 @@ def test_sep_provider_case(case, short_root, monkeypatch):
 def _check(case, setup):
     outcome = case['outcome']
     resolution = Resolution(case)
-    if outcome['result'] == 'error':
+    if 'invalidatedAccessKeyId' in case:
+        rejected = case['invalidatedAccessKeyId']
+        with seeded_first_fetch(rejected):
+            credentials, seeded = resolution.resolve()
+            assert seeded.access_key == rejected
+            invalidate(credentials, rejected)
+            with frozen_clock(), start_as_current_context():
+                frozen = credentials.get_frozen_credentials()
+        _check_credentials(case, resolution, credentials, frozen)
+    elif outcome['result'] == 'error':
         with pytest.raises(Exception) as e:
-            credentials, _ = resolution.resolve()
-            if 'invalidatedAccessKeyId' in case:
-                invalidate(credentials, case['invalidatedAccessKeyId'])
+            resolution.resolve()
         _check_error(outcome, e.value)
         if outcome.get('terminal'):
             assert not resolution.next_provider.called
     else:
         credentials, frozen = resolution.resolve()
-        if 'invalidatedAccessKeyId' in case:
-            invalidate(credentials, case['invalidatedAccessKeyId'])
         _check_credentials(case, resolution, credentials, frozen)
     _check_requests(case, setup)
     _check_dialed(outcome, setup)

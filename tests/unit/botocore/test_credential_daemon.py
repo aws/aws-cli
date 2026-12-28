@@ -38,6 +38,7 @@ from botocore.credential_daemon.discovery import (
     home_socket_path,
     socket_override,
 )
+from botocore.credential_daemon.text import strip_control_characters
 from botocore.credential_daemon.transport import (
     SocketChecks,
     _Connection,
@@ -96,6 +97,7 @@ from awscli.customizations.credential_daemon.sockets import (
 )
 from tests import mock
 from tests.markers import skip_if_windows
+from tests.utils.credential_daemon.long_socket import listen_at_long_path
 from tests.utils.credential_daemon.skips import (
     skip_if_root,
     skip_unless_linux,
@@ -926,12 +928,15 @@ class TestConnectionErrorsStripThePath:
         self._assert_clean(e.value)
         assert 'a[31mb.sock' in str(e.value)
 
-    def test_path_too_long(self, tmp_path):
-        path = str(tmp_path / (self.BAD + 'x' * 200))
-        with pytest.raises(CredentialDaemonNotRunningError) as e:
-            _Connection.open(path, 1)
+    def test_path_too_long(self, private_dir):
+        with listen_at_long_path(private_dir, 200, self.BAD) as (path, _):
+            with pytest.raises(CredentialDaemonNotRunningError) as e:
+                _Connection.open(path, 1)
         self._assert_clean(e.value)
-        assert 'too long' in str(e.value)
+        assert str(e.value) == (
+            'The credential daemon isn\'t running: the socket path '
+            f'{strip_control_characters(path)} is too long.'
+        )
 
     def _no_socket_file_to_check(self, path):
         # Only the connect is mocked, so there's no socket file to check.
@@ -1518,6 +1523,40 @@ class TestSocketPathCheck:
                 CredentialDaemonClient(checks=off)
             with pytest.raises(ValueError):
                 _Connection.open('/x', 1, checks=off)
+
+    def test_long_link_to_short_socket_is_dialed(self, private_dir):
+        deep = private_dir / ('d' * 60) / ('e' * 40)
+        deep.mkdir(parents=True, mode=0o700)
+        link = deep / ('l' * (145 - len(str(deep)) - 6) + '.sock')
+        assert len(str(link)) == 145
+        target = private_dir / 'd.sock'
+        link.symlink_to(target)
+        with listen(target) as server:
+            _Connection.open(str(link), 1).close()
+            server.setblocking(True)
+            connection, _ = server.accept()
+            connection.close()
+
+    def test_a_name_too_long_to_check_is_untrusted(self, private_dir):
+        path = str(private_dir / ('a' * 300 + '.sock'))
+        with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+            _Connection.open(path, 1)
+        assert str(e.value) == (
+            f'The credential daemon socket {path} isn\'t trusted, so nothing '
+            'was sent to it: it can\'t be checked: File name too long.'
+        )
+
+    def test_short_link_to_long_socket_is_too_long(self, private_dir):
+        link = private_dir / 'l.sock'
+        with listen_at_long_path(private_dir, 145) as (target, server):
+            link.symlink_to(target)
+            with pytest.raises(CredentialDaemonNotRunningError) as e:
+                _Connection.open(str(link), 1)
+            assert_never_connected(server)
+        assert str(e.value) == (
+            'The credential daemon isn\'t running: the socket path '
+            f'{target}, where {link} points, is too long.'
+        )
 
     @pytest.mark.parametrize(
         'case', ['link-loop', 'ordinary-socket', 'socket-in-open-folder']

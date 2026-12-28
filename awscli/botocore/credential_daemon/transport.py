@@ -96,13 +96,8 @@ class _Connection:
         if via_home_socket:
             check_home_socket(path)
         requested = path
-        owner = None
-        if len(os.fsencode(path)) < Host.current().sun_path_size():
-            # The resolved path is the one dialed, so its length is checked
-            # below too.
-            path, owner = check_socket(path)
+        path, owner = check_socket(path)
         if len(os.fsencode(path)) >= Host.current().sun_path_size():
-            # A short link can point at a long target, which is the path dialed.
             too_long = shown
             if path != requested:
                 too_long = (

@@ -18,7 +18,9 @@ Every expected string is Prettier 3.8.3's output (``--parser typescript
 
 import unittest
 
-from awscli.customizations.amplifygen3 import gen_types_format as fmt
+from awscli.customizations.amplifygen3.backend_core import (
+    gen_types_format as fmt,
+)
 
 
 # (rule, unformatted type, what Prettier prints for "export type T = <type>")

@@ -13,7 +13,7 @@
 """``aws amplifygen3 local backend user`` -- the sign-in users of the local stack.
 
 The local twin of ``backend user``: the same ``create``, ``delete``,
-``edit``, ``get`` and ``list`` (:mod:`amplifygen3.user_core`), against the endpoint
+``edit``, ``get`` and ``list`` (:mod:`amplifygen3.backend_core.user_core`), against the endpoint
 ``local run`` recorded in amplify.local.json. The calls are signed with
 placeholder credentials, since the local gateway admits any SigV4-signed
 request as ``service_role``. No AWS call is made and no AWS credentials are
@@ -27,11 +27,10 @@ and exit codes.
 
 from botocore.credentials import Credentials
 
-from awscli.customizations.amplifygen3.auth_admin_core import AuthAdminClient
-from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
-from awscli.customizations.amplifygen3.exceptions import ConfigError
-from awscli.customizations.amplifygen3.local import _config
-from awscli.customizations.amplifygen3.user_core import (
+from awscli.customizations.amplifygen3.backend_core.auth_admin_core import (
+    AuthAdminClient,
+)
+from awscli.customizations.amplifygen3.backend_core.user_core import (
     UserCreate,
     UserDelete,
     UserEdit,
@@ -40,6 +39,9 @@ from awscli.customizations.amplifygen3.user_core import (
     UserTarget,
     user_subcommands,
 )
+from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
+from awscli.customizations.amplifygen3.exceptions import ConfigError
+from awscli.customizations.amplifygen3.local import _config
 
 __all__ = [
     'LocalBackendUserCommand',

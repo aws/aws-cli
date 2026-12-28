@@ -22,10 +22,10 @@ The kernel caps one argv string (Linux ``MAX_ARG_STRLEN``, 128 KiB), so only
 a real ``exec`` shows whether SQL rides argv; a mocked ``subprocess.run``
 cannot. The script answers ``--version`` like psql 16. Otherwise it takes
 the SQL from ``-c`` or, for ``-f -``, decodes it from the
-:func:`amplifygen3.dbexec_core.psql_stdin_script` on its standard input
+:func:`amplifygen3.backend_core.dbexec_core.psql_stdin_script` on its standard input
 (printing the script's ``\\warn`` line to stderr, as psql does), and prints
 one row: the SQL's size in bytes and the total bytes of its argv, as CSV or,
-under :func:`amplifygen3.dbexec_core.result_set_args`, as that format. It also
+under :func:`amplifygen3.backend_core.dbexec_core.result_set_args`, as that format. It also
 records the SQL size in ``received`` beside itself, for callers that discard
 stdout (``backend seed``). ``drops_stdin`` makes it a wrapper that never hands
 psql its standard input. ``forwards_stdin`` makes it a container runtime run
@@ -116,7 +116,7 @@ def write_fake_output_client(directory, output, name='psql'):
 
     As psql it prints one row with one column, ``value``, that holds
     ``output``, in the format its arguments ask for: the
-    :func:`amplifygen3.dbexec_core.result_set_args` format, ``--csv`` (the
+    :func:`amplifygen3.backend_core.dbexec_core.result_set_args` format, ``--csv`` (the
     value quoted, as psql quotes a value that holds a carriage return or a
     newline; ``output`` holds no double quote), or ``-tAq``. Asked for none of
     them, as pg_dump is, it prints ``output`` alone. It ignores every other

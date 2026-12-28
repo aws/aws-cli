@@ -23,14 +23,14 @@ backend's introspection uses, through the local db leaves' target
 are omitted, as in the cloud, and psql runs in the running stack's container.
 The catalog SQL, option validation and emit/write flow are target-agnostic and
 live in
-:mod:`awscli.customizations.amplifygen3.gen_types_catalog` (shared with the
+:mod:`awscli.customizations.amplifygen3.backend_core.gen_types_catalog` (shared with the
 cloud leaf, ``aws amplifygen3 backend gen-types``); the pure
 ``model -> TypeScript`` emitter is
-:mod:`awscli.customizations.amplifygen3.gen_types_core`.
+:mod:`awscli.customizations.amplifygen3.backend_core.gen_types_core`.
 """
 
 from awscli.customizations.amplifygen3.output import json_only
-from awscli.customizations.amplifygen3 import gen_types_catalog
+from awscli.customizations.amplifygen3.backend_core import gen_types_catalog
 from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (

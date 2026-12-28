@@ -29,7 +29,6 @@ from unittest.mock import MagicMock, patch
 from botocore.credentials import Credentials
 from botocore.exceptions import ConnectionClosedError, EndpointConnectionError
 
-from awscli.customizations.amplifygen3.auth_admin_core import AuthAdminClient
 from awscli.customizations.amplifygen3.backend import _db as cloud_db
 from awscli.customizations.amplifygen3.backend import user as cloud_user
 from awscli.customizations.amplifygen3.backend._auth_admin import (
@@ -38,6 +37,9 @@ from awscli.customizations.amplifygen3.backend._auth_admin import (
 from awscli.customizations.amplifygen3.backend.command import BackendCommand
 from awscli.customizations.amplifygen3.backend.user import (
     UserListCommand as CloudUserListCommand,
+)
+from awscli.customizations.amplifygen3.backend_core.auth_admin_core import (
+    AuthAdminClient,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
@@ -53,7 +55,9 @@ from awscli.customizations.amplifygen3.local.backend import (
     LocalBackendCommand,
 )
 from awscli.customizations.amplifygen3.local.db import _leaf as local_db
-from tests.unit.customizations.amplifygen3 import fake_auth_admin_http
+from tests.unit.customizations.amplifygen3.backend_core import (
+    fake_auth_admin_http,
+)
 
 _Response = fake_auth_admin_http.FakeResponse
 _RecordingHttp = fake_auth_admin_http.RecordingHttp
@@ -503,11 +507,11 @@ class TestLocalUserEdit(_ProjectCase):
         renamed = dict(_ROSIE, name='Rosie Q')
         with (
             patch(
-                'awscli.customizations.amplifygen3.user_core.pick_required_option',
+                'awscli.customizations.amplifygen3.backend_core.user_core.pick_required_option',
                 side_effect=lambda title, rows: next(iter(rows.values())),
             ),
             patch(
-                'awscli.customizations.amplifygen3.user_core.select',
+                'awscli.customizations.amplifygen3.backend_core.user_core.select',
                 return_value={'--name: Rosie'},
             ),
             patch('builtins.input', return_value='Rosie Q'),

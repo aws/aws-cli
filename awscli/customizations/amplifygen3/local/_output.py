@@ -20,7 +20,7 @@ On an error this raises :class:`LocalCommandExit` rather than calling
 than exiting the interpreter from inside a subcommand. The shared local
 command base (:mod:`amplifygen3.local._base`) turns it into the exit code and
 the telemetry outcome. The exit code is the error kind's
-(:func:`amplifygen3.error_kinds.exit_code_for_kind`), from the AWS CLI's return
+(:func:`amplifygen3.backend_core.error_kinds.exit_code_for_kind`), from the AWS CLI's return
 codes: 252 for a flag or argument, including a destructive command run without
 ``--yes`` where it cannot ask; 253 for the environment or configuration; 255
 for anything else.
@@ -45,12 +45,12 @@ import json
 import sys
 from typing import Any, Dict, List, Optional
 
-from awscli.customizations.amplifygen3 import dbexec_core
-from awscli.customizations.amplifygen3.error_category import CLI_ERROR
-from awscli.customizations.amplifygen3.error_kinds import (
+from awscli.customizations.amplifygen3.backend_core import dbexec_core
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
     category_for_kind,
     exit_code_for_kind,
 )
+from awscli.customizations.amplifygen3.error_category import CLI_ERROR
 from awscli.customizations.amplifygen3.exceptions import ReportedFailure
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK, CROSS_MARK
 from awscli.customizations.amplifygen3.output import (
@@ -78,7 +78,7 @@ class LocalCommandExit(Exception):
     """Signals a non-zero exit from a local command.
 
     Carries the exit ``code`` the command would otherwise pass to ``sys.exit``
-    (the error kind's, :func:`amplifygen3.error_kinds.exit_code_for_kind`),
+    (the error kind's, :func:`amplifygen3.backend_core.error_kinds.exit_code_for_kind`),
     the ``kind`` and its telemetry ``category``. The shared local command base
     (:mod:`amplifygen3.local._base`) turns it into what
     ``AmplifyBaseCommand`` reports (:meth:`reported`), so the exit code is
@@ -196,11 +196,11 @@ class Output:
             stream.flush()
 
     def render_rows(self, rows: List[Dict[str, Any]], fmt: str):
-        """Render ``db`` result rows (:func:`amplifygen3.db_commands_core._render_rows`).
+        """Render ``db`` result rows (:func:`amplifygen3.backend_core.db_commands_core._render_rows`).
 
         JSON rows are the result document, so ``--query`` and the ``--output``
         format apply to them; the human table is
-        :func:`amplifygen3.dbexec_core.render_rows`'.
+        :func:`amplifygen3.backend_core.dbexec_core.render_rows`'.
         """
         if fmt == "json" and self._formatted:
             self._document(rows)
@@ -368,14 +368,14 @@ class Output:
         exit_code: Optional[int] = None,
     ):
         """Emit a structured error and raise ``LocalCommandExit`` with the
-        kind's exit code (:func:`amplifygen3.error_kinds.exit_code_for_kind`).
+        kind's exit code (:func:`amplifygen3.backend_core.error_kinds.exit_code_for_kind`).
 
         ``data`` is for a command that failed after it made something a caller
         still needs (``local run`` whose migrations failed on a stack it left
         running): it rides beside the error as the payload's ``data``.
 
         ``category`` is who telemetry blames: by default the one ``kind``
-        carries (:func:`amplifygen3.error_kinds.category_for_kind`), passed
+        carries (:func:`amplifygen3.backend_core.error_kinds.category_for_kind`), passed
         only by a call site whose kind covers more than one cause. It is not
         printed. ``exit_code`` is the same for the exit code: a call site that
         knows the cause better than its kind does passes it.

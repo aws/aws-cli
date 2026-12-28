@@ -12,16 +12,19 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 db inspect`` -- cloud ``db inspect``.
 
-Runs the shared ``db inspect`` flow (:mod:`amplifygen3.db_commands_core`) over
+Runs the shared ``db inspect`` flow (:mod:`amplifygen3.backend_core.db_commands_core`) over
 the cloud edges in :mod:`amplifygen3.backend.db._leaf`; only the description
 and the picker for a left-out diagnostic name are leaf-specific.
 """
 
-from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.backend.db._leaf import (
     PSQL_NOTE,
     TARGET_NOTE,
     BackendDbLeaf,
+)
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    dbexec_core,
 )
 from awscli.customizations.amplifygen3.exceptions import ValidationError
 from awscli.customizations.amplifygen3.prompts import (

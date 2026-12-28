@@ -13,9 +13,9 @@
 """``aws amplifygen3 backend user`` -- the sign-in users of a backend branch.
 
 ``create``, ``delete``, ``edit``, ``get`` and ``list``
-(:mod:`amplifygen3.user_core`, shared with
+(:mod:`amplifygen3.backend_core.user_core`, shared with
 ``local backend user``) call the backend's auth admin API
-(:mod:`amplifygen3.auth_admin_core`), SigV4-signed with the caller's
+(:mod:`amplifygen3.backend_core.auth_admin_core`), SigV4-signed with the caller's
 credentials. They target a branch as ``backend publishable-key`` does:
 ``--app``/``--env`` (the environment's one branch) or ``--branch-arn``
 (:mod:`amplifygen3.backend._auth_admin`).
@@ -25,7 +25,6 @@ from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
-from awscli.customizations.amplifygen3.auth_admin_core import AuthAdminClient
 from awscli.customizations.amplifygen3.backend._auth_admin import (
     BRANCH_REFUSAL,
     resolve_backend,
@@ -34,8 +33,10 @@ from awscli.customizations.amplifygen3.backend._auth_admin import (
 from awscli.customizations.amplifygen3.backend.utils import (
     build_branch_arg_table,
 )
-from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
-from awscli.customizations.amplifygen3.user_core import (
+from awscli.customizations.amplifygen3.backend_core.auth_admin_core import (
+    AuthAdminClient,
+)
+from awscli.customizations.amplifygen3.backend_core.user_core import (
     UserCreate,
     UserDelete,
     UserEdit,
@@ -44,6 +45,7 @@ from awscli.customizations.amplifygen3.user_core import (
     UserTarget,
     user_subcommands,
 )
+from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
 from awscli.customizations.amplifygen3.var.utils import resolve_target_env
 
 __all__ = [

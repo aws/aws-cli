@@ -32,7 +32,9 @@ import json
 import urllib.request
 from pathlib import Path
 
-from awscli.customizations.amplifygen3.mgmt_http import request_json
+from awscli.customizations.amplifygen3.backend_core.mgmt_http import (
+    request_json,
+)
 
 
 __all__ = [

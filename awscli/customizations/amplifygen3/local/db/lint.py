@@ -15,17 +15,17 @@
 When the ``plpgsql_check`` extension is installed it lints every plpgsql function in the requested schemas;
 otherwise it falls back to catalog "smell" checks (tables with no primary key,
 foreign keys with no covering index). Row level security checks
-(:func:`amplifygen3.dbexec_core.security_lint_sql`) always run. ``--level`` sets the minimum severity to
+(:func:`amplifygen3.backend_core.dbexec_core.security_lint_sql`) always run. ``--level`` sets the minimum severity to
 report and ``--fail-on`` makes the command exit non-zero when a finding at or
 above that severity is present. The lint SQL, severity ranking, and filtering
-live in :mod:`amplifygen3.dbexec_core`; the psql execution edge in
+live in :mod:`amplifygen3.backend_core.dbexec_core`; the psql execution edge in
 :mod:`amplifygen3.local._db`.
 
 The target-agnostic flow (shared with ``aws amplifygen3 db lint``)
-lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
+lives in :mod:`amplifygen3.backend_core.db_commands_core`; this module is the local edge.
 """
 
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (

@@ -17,7 +17,7 @@ prints its own errors and raises :class:`~amplifygen3.local._output.LocalCommand
 :class:`LocalBaseCommand` builds that ``Output``, runs the leaf's :meth:`_run`,
 and hands an error to :class:`~amplifygen3.base.AmplifyBaseCommand` as a
 ``ReportedFailure`` named ``Local/<kind>``, with the exit code its kind
-carries (:func:`amplifygen3.error_kinds.exit_code_for_kind`). Telemetry records
+carries (:func:`amplifygen3.backend_core.error_kinds.exit_code_for_kind`). Telemetry records
 the command once, as it does for every other Amplify leaf.
 """
 

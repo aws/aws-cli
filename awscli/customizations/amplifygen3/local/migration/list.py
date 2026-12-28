@@ -19,7 +19,7 @@ compared against the local ``migrations/*.sql`` files.
 
 The cloud counterpart is ``aws amplifygen3 migration list``, which
 reads the applied set from an environment's deployment history; the file and
-row logic both share lives in :mod:`amplifygen3.migration_core`.
+row logic both share lives in :mod:`amplifygen3.backend_core.migration_core`.
 
 A row is flagged (``drift``) as the cloud list flags it, in the order the local
 per-file apply compares (file names), and also when an applied file changed
@@ -30,6 +30,15 @@ apply`` compares the same way before it applies anything.
 import sys
 import urllib.error
 
+from awscli.customizations.amplifygen3.backend_core.migration_core import (
+    CHECKSUM_MISMATCH,
+    MISSING_LOCALLY,
+    OUT_OF_ORDER,
+    build_rows,
+    migration_id,
+    newest_applied_id,
+    status_text,
+)
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
 )
@@ -39,15 +48,6 @@ from awscli.customizations.amplifygen3.local.migration.apply import (
     _compute_checksum,
     _get_remote_migrations,
     _read_local_migrations,
-)
-from awscli.customizations.amplifygen3.migration_core import (
-    CHECKSUM_MISMATCH,
-    MISSING_LOCALLY,
-    OUT_OF_ORDER,
-    build_rows,
-    migration_id,
-    newest_applied_id,
-    status_text,
 )
 from awscli.customizations.amplifygen3.output import (
     NextStep,

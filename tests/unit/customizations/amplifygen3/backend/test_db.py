@@ -26,7 +26,6 @@ from unittest.mock import MagicMock, patch
 import jmespath
 
 from awscli.argparser import ArgTableArgParser
-from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.db import _leaf, relay
@@ -62,6 +61,10 @@ from awscli.customizations.amplifygen3.backend.gen_types import (
     BackendGenTypesCommand,
 )
 from awscli.customizations.amplifygen3.backend.seed import BackendSeedCommand
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    dbexec_core,
+)
 from awscli.customizations.amplifygen3.error_category import CUSTOMER_ERROR
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -80,7 +83,7 @@ from awscli.customizations.amplifygen3.local import _image as local_image
 from awscli.customizations.amplifygen3.local import _runtime as local_runtime
 from awscli.customizations.amplifygen3.local.db import _leaf as local_leaf
 from awscli.testutils import skip_if_windows
-from tests.unit.customizations.amplifygen3 import (
+from tests.unit.customizations.amplifygen3.backend_core import (
     fake_pg_client,
     pg_dump_output,
     psql_output,
@@ -542,7 +545,7 @@ class TestCloudTarget(unittest.TestCase):
     # With an image recorded but no runtime answering, a
     # deploy's lint is told of the variable too: deploy takes no --psql.
     def test_a_stopped_runtime_names_the_psql_variable_for_a_deploy(self):
-        from awscli.customizations.amplifygen3 import pg_container
+        from awscli.customizations.amplifygen3.backend_core import pg_container
 
         with (
             patch.dict(
@@ -1035,7 +1038,7 @@ class TestQuery(_LeafCase):
 
 def _runtime_down(program):
     """What resolving ``program`` in the local backend image raises with Docker
-    down (:func:`amplifygen3.pg_container.container_client`)."""
+    down (:func:`amplifygen3.backend_core.pg_container.container_client`)."""
     return ConfigError(
         'Docker is not running or not installed. The deployed database '
         f'commands run {program} in a container.',
@@ -1537,7 +1540,7 @@ class TestColdImagePull(_ImageLeafCase):
 
     def setUp(self):
         super().setUp()
-        from awscli.customizations.amplifygen3 import pg_container
+        from awscli.customizations.amplifygen3.backend_core import pg_container
         from awscli.customizations.amplifygen3.local import run as local_run
 
         self.run_mod = local_run
@@ -1704,7 +1707,7 @@ class TestPullOutputContract(unittest.TestCase):
     ``run.py``'s source: each function the pull can reach, by name."""
 
     def test_the_wrapper_has_every_attribute_the_pull_reads(self):
-        from awscli.customizations.amplifygen3 import pg_container
+        from awscli.customizations.amplifygen3.backend_core import pg_container
         from awscli.customizations.amplifygen3.local import run as local_run
 
         with open(local_run.__file__) as f:
@@ -1757,7 +1760,7 @@ class TestContainerClient(unittest.TestCase):
     _CLIENT = None
 
     def setUp(self):
-        from awscli.customizations.amplifygen3 import pg_container
+        from awscli.customizations.amplifygen3.backend_core import pg_container
 
         self.pg_container = pg_container
         self.client = pg_container.ContainerClient(
@@ -1875,7 +1878,9 @@ class TestContainerClient(unittest.TestCase):
             ({}, 'None'),
         ):
             self.assertEqual(
-                override_read_at_import('pg_container', 'IMAGE_OVERRIDE', env),
+                override_read_at_import(
+                    'backend_core.pg_container', 'IMAGE_OVERRIDE', env
+                ),
                 expected,
             )
 
@@ -2075,7 +2080,8 @@ class TestContainerClient(unittest.TestCase):
                 d, name='docker', forwards_stdin=True
             )
             code = (
-                'from awscli.customizations.amplifygen3 import pg_container\n'
+                'from awscli.customizations.amplifygen3.backend_core '
+                'import pg_container\n'
                 'from awscli.customizations.amplifygen3.backend import _db\n'
                 f'runtime = {runtime!r}\n'
                 f'client = pg_container.ContainerClient(runtime, '
@@ -3196,7 +3202,7 @@ class TestServerCertificateNotVerified(_LeafCase):
                 self.assertIn(named, hint)
 
     def test_the_image_client_names_the_images_trust_store(self):
-        from awscli.customizations.amplifygen3 import pg_container
+        from awscli.customizations.amplifygen3.backend_core import pg_container
 
         for image, source in (
             (_RECORDED_IMAGE, 'the local backend image'),

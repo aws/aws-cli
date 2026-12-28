@@ -19,11 +19,11 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.amplifygen3 import dbexec_core
 from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.command import BackendCommand
 from awscli.customizations.amplifygen3.backend.db import _leaf
 from awscli.customizations.amplifygen3.backend.seed import BackendSeedCommand
+from awscli.customizations.amplifygen3.backend_core import dbexec_core
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
     ConfigError,
@@ -35,7 +35,7 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_NOT_FOUND_RC,
 )
 from awscli.testutils import skip_if_windows
-from tests.unit.customizations.amplifygen3 import fake_pg_client
+from tests.unit.customizations.amplifygen3.backend_core import fake_pg_client
 from tests.unit.customizations.amplifygen3.step_order import step
 
 # The environment's single branch, as ``single_branch_arn`` resolves it.

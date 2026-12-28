@@ -39,8 +39,10 @@ from awscli.customizations.amplifygen3.backend.db.report import (
 from awscli.customizations.amplifygen3.backend.db.token import (
     BackendDbTokenCommand,
 )
+from awscli.customizations.amplifygen3.backend_core.pg_container import (
+    RuntimeHelpMixin,
+)
 from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
-from awscli.customizations.amplifygen3.pg_container import RuntimeHelpMixin
 
 __all__ = ['BackendDbCommand']
 

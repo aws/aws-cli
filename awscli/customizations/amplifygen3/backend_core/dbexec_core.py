@@ -12,14 +12,14 @@
 # language governing permissions and limitations under the License.
 """Endpoint-agnostic core for the ``db`` diagnostics commands (query/lint/dump).
 
-Split like :mod:`amplifygen3.seed_core` and :mod:`amplifygen3.gen_types_core`:
+Split like :mod:`amplifygen3.backend_core.seed_core` and :mod:`amplifygen3.backend_core.gen_types_core`:
 everything here is target-agnostic -- it produces the SQL, the ``pg_dump``
 argument list, and the row rendering that a ``db query``/``db lint``/``db dump``
 command needs, with NO knowledge of how the database is reached. The
 connection/exec edge lives outside this module: ``psql`` in the running
 local stack's container (:mod:`amplifygen3.local._db`) or
 the cloud branch's Postgres relay (:mod:`amplifygen3.backend._db`); the per-leaf
-flows over those edges live in :mod:`amplifygen3.db_commands_core`. Keeping
+flows over those edges live in :mod:`amplifygen3.backend_core.db_commands_core`. Keeping
 this half pure lets the ``local db`` and ``backend db`` leaves share the
 identical lint SQL / dump args / rendering and lets the whole surface be
 unit-tested with no live database.

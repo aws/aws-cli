@@ -15,9 +15,9 @@
 The target-agnostic half of every ``db`` leaf -- argument tables, SQL/file
 resolution, lint severity handling, dump writing, the report's atomic CSV
 staging, and connection-record rendering -- split out like
-:mod:`amplifygen3.seed_core` and :mod:`amplifygen3.gen_types_core`. The SQL,
+:mod:`amplifygen3.backend_core.seed_core` and :mod:`amplifygen3.backend_core.gen_types_core`. The SQL,
 dump args and row rendering themselves live one layer lower in
-:mod:`amplifygen3.dbexec_core`.
+:mod:`amplifygen3.backend_core.dbexec_core`.
 
 Each ``run_*`` flow takes:
 
@@ -52,7 +52,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
-from awscli.customizations.amplifygen3 import dbexec_core
+from awscli.customizations.amplifygen3.backend_core import dbexec_core
 from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.display import strict_stdout
 from awscli.customizations.amplifygen3.error_category import CUSTOMER_ERROR

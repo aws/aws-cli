@@ -21,7 +21,9 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
-from awscli.customizations.amplifygen3.email_templates import TEMPLATE_FLOWS
+from awscli.customizations.amplifygen3.backend_core.email_templates import (
+    TEMPLATE_FLOWS,
+)
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,

@@ -83,7 +83,7 @@ commands.
 
 The ``local`` commands use the same client side codes: each of their
 error kinds exits 252, 253 or 255
-(:func:`~awscli.customizations.amplifygen3.error_kinds.exit_code_for_kind`),
+(:func:`~awscli.customizations.amplifygen3.backend_core.error_kinds.exit_code_for_kind`),
 and a destructive one run without ``--yes`` where it cannot ask exits 252,
 as every other command that needs a confirmation does. A command that runs
 a child process and exits with its code (``local run``'s dev server,

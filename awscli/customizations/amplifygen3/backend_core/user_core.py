@@ -13,13 +13,13 @@
 """Shared ``user`` command flows for ``backend user`` and ``local backend user``.
 
 The target-agnostic half of every ``user`` leaf -- its arguments, checks,
-calls to :class:`amplifygen3.auth_admin_core.AuthAdminClient` and output.
+calls to :class:`amplifygen3.backend_core.auth_admin_core.AuthAdminClient` and output.
 A leaf here is completed by subclassing it with a ``TARGET``, a
 :class:`UserTarget`: the cloud one (:mod:`amplifygen3.backend.user`)
 addresses a branch and signs with the caller's AWS credentials, the local one
 (:mod:`amplifygen3.local.user`) the local stack.
 
-Unlike :mod:`amplifygen3.db_commands_core`, whose local leaves keep the local
+Unlike :mod:`amplifygen3.backend_core.db_commands_core`, whose local leaves keep the local
 ``Output``, both targets here are ``AmplifyBaseCommand`` leaves on purpose:
 the local twin gives the same arguments apart from its target's, the same
 ``--output json`` documents and the same exit codes as the cloud one.
@@ -35,7 +35,7 @@ import sys
 from collections import OrderedDict
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3.auth_admin_core import (
+from awscli.customizations.amplifygen3.backend_core.auth_admin_core import (
     MAX_SEARCH_VALUE_LENGTH,
 )
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand

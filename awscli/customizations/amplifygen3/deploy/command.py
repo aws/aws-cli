@@ -22,7 +22,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from pathlib import Path
 
-from awscli.customizations.amplifygen3 import email_templates
+from awscli.customizations.amplifygen3.backend_core import email_templates
 from awscli.customizations.amplifygen3._progress import (
     format_elapsed,
     progress_enabled,
@@ -144,7 +144,9 @@ from awscli.customizations.amplifygen3.local._auth_config import (
 )
 from awscli.customizations.amplifygen3.log_streamer import LogStreamer
 from awscli.customizations.amplifygen3.logs.logs import LogGroupResolver
-from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
+from awscli.customizations.amplifygen3.backend_core.migration_core import (
+    MIGRATIONS_DIR,
+)
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     IN_PROGRESS_MARK,

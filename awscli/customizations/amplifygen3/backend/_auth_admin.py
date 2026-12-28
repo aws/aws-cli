@@ -15,7 +15,7 @@
 A SigV4 signature from the account that owns the app is ``service_role``: the
 backend verifies it under the signing name ``amplifygen3`` and authorizes
 ``amplifygen3:Connect`` on the branch. The signed calls themselves are
-:mod:`amplifygen3.auth_admin_core`'s, shared with ``local backend user``.
+:mod:`amplifygen3.backend_core.auth_admin_core`'s, shared with ``local backend user``.
 
 Unlike every other cloud command, this one calls the backend itself rather
 than the service: the service has no user operations. It first

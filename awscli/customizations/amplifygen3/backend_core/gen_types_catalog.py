@@ -27,10 +27,10 @@ lives here:
 * the argument table and option validation (:data:`GEN_TYPES_ARGS`,
   :func:`resolve_options`);
 * :func:`generate` -- introspect, emit via
-  :mod:`amplifygen3.gen_types_core`, and write to ``--output-file`` or stdout.
+  :mod:`amplifygen3.backend_core.gen_types_core`, and write to ``--output-file`` or stdout.
 
 ``out`` is the leaf's output sink (``success``/``info``/``error`` and
-``json_mode``), as in :mod:`amplifygen3.db_commands_core`.
+``json_mode``), as in :mod:`amplifygen3.backend_core.db_commands_core`.
 """
 
 import json
@@ -39,7 +39,10 @@ import re
 from pathlib import Path
 from typing import Callable
 
-from awscli.customizations.amplifygen3 import db_commands_core, gen_types_core
+from awscli.customizations.amplifygen3.backend_core import (
+    db_commands_core,
+    gen_types_core,
+)
 from awscli.customizations.amplifygen3.output import NextStep
 
 __all__ = [

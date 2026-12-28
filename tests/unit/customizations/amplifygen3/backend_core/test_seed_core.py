@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3 import seed_core
+from awscli.customizations.amplifygen3.backend_core import seed_core
 
 
 @contextlib.contextmanager

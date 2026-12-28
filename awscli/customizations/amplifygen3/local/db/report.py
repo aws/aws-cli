@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 local db report`` -- run every diagnostic to CSV files.
 
-Runs all of the read-only diagnostics in :data:`amplifygen3.dbexec_core.INSPECT_SQL` against the
+Runs all of the read-only diagnostics in :data:`amplifygen3.backend_core.dbexec_core.INSPECT_SQL` against the
 running local stack and writes one ``<name>.csv`` per diagnostic into
 ``--output-dir``.
 
@@ -24,10 +24,10 @@ user's output directory, and the staging dir is always cleaned up (the
 ``finally``), even when ``out.error`` raises.
 
 The target-agnostic flow (shared with ``aws amplifygen3 db report``)
-lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
+lives in :mod:`amplifygen3.backend_core.db_commands_core`; this module is the local edge.
 """
 
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (

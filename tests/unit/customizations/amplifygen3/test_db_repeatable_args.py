@@ -22,13 +22,13 @@ import unittest
 from unittest.mock import MagicMock
 
 import awscli.customizations.amplifygen3.amplify_command  # noqa: F401 (import order)
-from awscli.customizations.amplifygen3 import db_commands_core
 from awscli.customizations.amplifygen3.backend.db.dump import (
     BackendDbDumpCommand,
 )
 from awscli.customizations.amplifygen3.backend.db.lint import (
     BackendDbLintCommand,
 )
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.local.db.dump import LocalDbDumpCommand
 from awscli.customizations.amplifygen3.local.db.lint import LocalDbLintCommand
 

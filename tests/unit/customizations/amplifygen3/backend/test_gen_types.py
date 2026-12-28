@@ -19,13 +19,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3 import gen_types_catalog
 from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend import gen_types as gen_mod
 from awscli.customizations.amplifygen3.backend.command import BackendCommand
 from awscli.customizations.amplifygen3.backend.gen_types import (
     BackendGenTypesCommand,
 )
+from awscli.customizations.amplifygen3.backend_core import gen_types_catalog
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,

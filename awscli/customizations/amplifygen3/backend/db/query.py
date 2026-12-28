@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 db query`` -- cloud ``db query``.
 
-Runs the shared ``db query`` flow (:mod:`amplifygen3.db_commands_core`) over
+Runs the shared ``db query`` flow (:mod:`amplifygen3.backend_core.db_commands_core`) over
 the cloud edges in :mod:`amplifygen3.backend.db._leaf`; only the description,
 the prompt for SQL left out on a terminal, and the refusal of a file command
 psql in the container cannot run
@@ -23,13 +23,13 @@ image pull and the login) are leaf-specific.
 import functools
 import sys
 
-from awscli.customizations.amplifygen3 import db_commands_core
 from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.db._leaf import (
     PSQL_NOTE,
     TARGET_NOTE,
     BackendDbLeaf,
 )
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.prompts import (
     is_headless,
     prompt_for_required_option,

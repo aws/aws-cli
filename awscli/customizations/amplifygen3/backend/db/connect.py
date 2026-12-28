@@ -19,7 +19,6 @@ itself rather than through the shared leaf flow, since the relay flow also
 prints or saves the connection.
 """
 
-from awscli.customizations.amplifygen3 import db_commands_core
 from awscli.customizations.amplifygen3.backend import psql_signin
 from awscli.customizations.amplifygen3.backend.db._leaf import (
     PSQL_NOTE,
@@ -30,6 +29,7 @@ from awscli.customizations.amplifygen3.backend.db.relay import (
     RelayConnectMixin,
     add_relay_args,
 )
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.exceptions import ValidationError
 
 __all__ = ['BackendDbConnectCommand']

@@ -16,14 +16,14 @@ Runs one of the
 fixed, read-only diagnostic queries (pg_stat_*, pg_locks, pg_class, ...) against
 the running local stack with ``psql --csv`` in its container and renders
 the rows as a table or, in JSON mode, as rows. The diagnostic catalog (the SQL and its
-ordering) lives in :mod:`amplifygen3.dbexec_core` so a future cloud leaf can
+ordering) lives in :mod:`amplifygen3.backend_core.dbexec_core` so a future cloud leaf can
 reuse it verbatim; the psql execution edge is :mod:`amplifygen3.local._db`.
 
 The target-agnostic flow (shared with ``aws amplifygen3 db inspect``)
-lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
+lives in :mod:`amplifygen3.backend_core.db_commands_core`; this module is the local edge.
 """
 
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend_core import db_commands_core
 from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (

@@ -21,7 +21,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
+    exit_code_for_kind,
+)
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
     Output,

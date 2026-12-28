@@ -78,8 +78,12 @@ from awscli.customizations.amplifygen3.output import (
     json_only,
     plural,
 )
-from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
-from awscli.customizations.amplifygen3.email_templates import TEMPLATES_DIRNAME
+from awscli.customizations.amplifygen3.backend_core.migration_core import (
+    MIGRATIONS_DIR,
+)
+from awscli.customizations.amplifygen3.backend_core.email_templates import (
+    TEMPLATES_DIRNAME,
+)
 from awscli.customizations.amplifygen3.local._auth_config import (
     email_sign_in_settings,
 )
@@ -187,7 +191,9 @@ from awscli.customizations.amplifygen3.error_category import (
     CUSTOMER_ERROR,
     SERVICE_ERROR,
 )
-from awscli.customizations.amplifygen3.error_kinds import category_for_kind
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
+    category_for_kind,
+)
 from awscli.customizations.amplifygen3.exceptions import ReportedFailure
 
 __all__ = ['LocalRunCommand']
@@ -891,7 +897,7 @@ def pull_backend_image(args, out):
     the name the local GUI shows for it; and the ``Pulled`` from the registry, or
     None when the image came from the offline record. Every failure is an
     ``out.error``. The cloud ``db`` commands call it too, through
-    :mod:`amplifygen3.pg_container`, to run their Postgres client in this image.
+    :mod:`amplifygen3.backend_core.pg_container`, to run their Postgres client in this image.
     """
     session = getattr(args, "session", None)
     rebuild = getattr(args, "rebuild", False)

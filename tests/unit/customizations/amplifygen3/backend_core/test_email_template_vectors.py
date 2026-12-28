@@ -22,7 +22,7 @@ import json
 import unittest
 from pathlib import Path
 
-from awscli.customizations.amplifygen3.email_templates import (
+from awscli.customizations.amplifygen3.backend_core.email_templates import (
     FLOW_SPECS,
     _referenced_vars,
     _split_subject_directive,

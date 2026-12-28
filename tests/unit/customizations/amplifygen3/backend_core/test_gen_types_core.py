@@ -25,7 +25,9 @@ import os
 import unittest
 from unittest import mock
 
-from awscli.customizations.amplifygen3 import gen_types_core as core
+from awscli.customizations.amplifygen3.backend_core import (
+    gen_types_core as core,
+)
 
 
 # Base-type OIDs referenced by composite attributes / function returns.

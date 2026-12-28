@@ -46,7 +46,7 @@ ALLOWED = {
     'local/_health.py': 1,  # _response
     'local/_shared.py': 1,  # the Mailpit delete
     'local/run.py': 1,  # _poll_stack
-    'mgmt_http.py': 1,  # request_json
+    'backend_core/mgmt_http.py': 1,  # request_json
 }
 
 

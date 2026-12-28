@@ -22,7 +22,7 @@ with an AWS Sign-In token (see :mod:`amplifygen3.backend._db`
 file runs in one transaction.
 
 Shared with ``aws amplifygen3 local backend seed``: the seed file is located and read
-by :mod:`amplifygen3.seed_core`. Only the execution edge differs: local POSTs to the runtime's ``/mgmt/seed``; cloud runs psql over
+by :mod:`amplifygen3.backend_core.seed_core`. Only the execution edge differs: local POSTs to the runtime's ``/mgmt/seed``; cloud runs psql over
 that connection. The backend branch is resolved like the key commands
 (:mod:`amplifygen3.backend.utils`).
 """
@@ -30,7 +30,10 @@ that connection. The backend branch is resolved like the key commands
 import sys
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3 import dbexec_core, seed_core
+from awscli.customizations.amplifygen3.backend_core import (
+    dbexec_core,
+    seed_core,
+)
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.db._leaf import (
@@ -51,7 +54,9 @@ from awscli.customizations.amplifygen3.exceptions import (
 )
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import wants_structured_output
-from awscli.customizations.amplifygen3.pg_container import RuntimeHelpMixin
+from awscli.customizations.amplifygen3.backend_core.pg_container import (
+    RuntimeHelpMixin,
+)
 from awscli.customizations.amplifygen3.var.utils import resolve_target_env
 
 

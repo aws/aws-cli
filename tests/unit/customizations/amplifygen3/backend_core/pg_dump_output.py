@@ -14,7 +14,7 @@
 
 ``WITH_EVENT_TRIGGERS`` is pg_dump 17's plain-format dump of a local stack's
 database, with ``db dump``'s arguments for a dump that names no schema or table
-(:func:`amplifygen3.dbexec_core.build_dump_args`) and ``--restrict-key=fixturekey``.
+(:func:`amplifygen3.backend_core.dbexec_core.build_dump_args`) and ``--restrict-key=fixturekey``.
 Beside the backend's own event triggers, the database held two more, made as
 its superuser for the shapes pg_dump writes: one with a quoted name, disabled
 and commented, and one enabled ALWAYS. Its customer objects hold text that looks like

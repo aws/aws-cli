@@ -20,7 +20,7 @@ via the ``SUBCOMMANDS`` property so the module stays cheap to import.
 These are diagnostics against the running LOCAL stack's Postgres: all but
 ``token`` run ``psql``/``pg_dump`` in the running stack's container (the
 local edge lives in :mod:`amplifygen3.local._db`; the endpoint-agnostic SQL/dump/
-render half in :mod:`amplifygen3.dbexec_core`).
+render half in :mod:`amplifygen3.backend_core.dbexec_core`).
 """
 
 from awscli.customizations.amplifygen3.base import AmplifyGroupCommand

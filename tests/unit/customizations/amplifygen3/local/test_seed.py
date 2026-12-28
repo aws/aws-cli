@@ -20,7 +20,9 @@ import urllib.error
 from email.message import Message
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
+from awscli.customizations.amplifygen3.backend_core.error_kinds import (
+    exit_code_for_kind,
+)
 from awscli.customizations.amplifygen3.local import seed as seed_mod
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,

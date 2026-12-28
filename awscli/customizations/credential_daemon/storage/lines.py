@@ -607,11 +607,11 @@ class KeysNote(enum.Enum):
     MOVED_TO_FILES = 'moved-to-files'
     # args: (name,)
     REMOVED_FROM_DAEMON = 'removed-from-daemon'
-    # args: (name, profiles that still name it)
+    # args: (name, profiles that still use it)
     STAYS_FOR_USERS = 'stays-for-users'
     # args: (name,)
     STAYS_NOT_CLI_KEYS = 'stays-not-cli-keys'
-    # args: (name, other profiles that name it)
+    # args: (name, other profiles that use it)
     SHARED_WITH = 'shared-with'
     # args: (where,)
     KEPT_UNEDITABLE = 'kept-uneditable'
@@ -840,10 +840,10 @@ def secure_section_line(profile, config_file, section):
 
 def secure_replace_line(name):
     """The plan's line when the store replaces keys the CLI stored before
-    that no profile names."""
+    that no profile uses."""
     return (
         f'  {_shown(name)} is already in the {CREDENTIAL_DAEMON}, and no '
-        'profile names it; it will be replaced, and the keys in it now are '
+        'profile uses it; it will be replaced, and the keys in it now are '
         f'discarded (the {CREDENTIAL_DAEMON} may ask you to approve).'
     )
 

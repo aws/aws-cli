@@ -68,7 +68,7 @@ class NamedCredentialKind(enum.Enum):
 
 
 class CredentialNames:
-    """The credential daemon's credentials and the profiles that name them."""
+    """The credential daemon's credentials and the profiles that use them."""
 
     def __init__(self, rows, users):
         self._rows = rows
@@ -79,7 +79,7 @@ class CredentialNames:
         return find_credential_row(self._rows(), name)
 
     def users(self, name):
-        """The other profiles that name ``name``, sorted."""
+        """The other profiles that use ``name``, sorted."""
         return tuple(self._users(name))
 
 
@@ -154,7 +154,7 @@ class KeyFacts:
 
     @property
     def name_users(self):
-        """The other profiles whose ``credential_daemon`` is ``keys_name``."""
+        """The other profiles that use ``keys_name``."""
         return self.names.users(self.keys_name)
 
     @property
@@ -171,7 +171,7 @@ class KeyFacts:
 
     @property
     def named_credential_users(self):
-        """The other profiles that name the same credential."""
+        """The other profiles that use the same credential."""
         return self.names.users(self.daemon_setting.name)
 
     @property

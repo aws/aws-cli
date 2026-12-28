@@ -33,7 +33,6 @@ from awscli.customizations.credential_daemon.keys.typed import (
 from awscli.customizations.credential_daemon.secure_credentials import (
     eligibility,
 )
-from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.lines import keys_where
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
@@ -662,23 +661,6 @@ _ONLY_REACHED_BY = (
         ),
     ),
     (
-        'profiles_naming',
-        'no profile points at a daemon credential',
-        (
-            'env-keys-and-aws-profile',
-            'env-keys-set',
-            'paths-with-env-var-daemon-setting-in-credentials',
-            'daemon-setting-in-both-files',
-            'daemon-setting-in-config',
-            'daemon-setting-in-credentials',
-            'daemon-setting-in-profile-default-only',
-            'daemon-setting-in-quoted-header',
-            'daemon-setting-in-two-space-header',
-            'daemon-setting-on-sso-profile',
-            'daemon-setting-upper-case-key',
-        ),
-    ),
-    (
         'sso_group_members',
         'no profile is in an sso-session or start URL group',
         (
@@ -1301,35 +1283,6 @@ def test_mfa_login_uses_the_daemon_when_botocore_does(edge):
             else:
                 botocore = _botocore_daemon_setting(resolved, edge, name)
             p.check('mfa_login', name, ours, botocore)
-
-
-@edge_params(cases_with(PROFILE))
-def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
-    session = edge.session()
-    profiles = outcome(lambda: session.full_config['profiles'])
-    _skip_unreadable(edge, isinstance(profiles, Failed))
-    # ProfileView.naming has no row: it filters by daemon_setting, which
-    # test_daemon_setting_names_the_credential_botocore_asks_for compares.
-    with parity(edge.case, 'profiles_naming') as p:
-        for name in _profile_names(edge.case):
-            target = _daemon_setting_answer(session, name)
-            if not isinstance(target, str):
-                continue
-            botocore = sorted(
-                other
-                for other in profiles
-                if other != name
-                and _botocore_daemon_setting(
-                    botocore_resolves(edge.session(profile=other)), edge, other
-                )
-                == target
-            )
-            p.check(
-                'profiles_naming',
-                name,
-                profiles_naming(session, target, name),
-                botocore,
-            )
 
 
 # Asked nothing and set to the credential daemon, so only the files

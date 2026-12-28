@@ -217,7 +217,7 @@ def _store(facts, device, removals, key_id=None):
     row = facts.name_row
     users = facts.name_users
     if users:
-        # Another profile names it: a store would switch it to these keys.
+        # Another profile uses it: a store would switch it to these keys.
         return Refuse(
             KeysErrorCode.NAME_IN_USE,
             (name, users, device, row is not None),
@@ -225,7 +225,7 @@ def _store(facts, device, removals, key_id=None):
     if row is None:
         return Store(name, device, removals, key_id)
     if is_cli_keys_row(row):
-        # CLI keys no profile names any more are replaced.
+        # CLI keys no profile uses any more are replaced.
         return Store(name, device, removals, key_id, replaces=True)
     # Anything else is never replaced.
     return Refuse(KeysErrorCode.NAME_IN_USE, (name, (), device, True))
@@ -275,7 +275,7 @@ def _daemon_setting(facts, typed):
                 missing=True,
                 users=facts.named_credential_users,
             )
-        # Other profiles that name it share it on purpose, and get the new keys.
+        # Other profiles that use it share it on purpose, and get the new keys.
         return Replace(name, device, users=facts.named_credential_users)
 
     return _Decide(

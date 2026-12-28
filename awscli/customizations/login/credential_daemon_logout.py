@@ -31,7 +31,6 @@ from awscli.customizations.credential_daemon.model import (
 )
 from awscli.customizations.credential_daemon.names import is_cli_sso_row
 from awscli.customizations.credential_daemon.sessions import (
-    profiles_naming,
     profiles_using_credential_daemon,
     profiles_using_session_file,
 )
@@ -193,7 +192,7 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
                 sys.stderr,
             )
             return True
-        others = profiles_naming(self._session, name, profile)
+        others = ProfileView.of(self._session).naming(name, exclude={profile})
         also = ''
         if others:
             also = f' (also signed out: {quoted_names(others)})'

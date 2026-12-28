@@ -85,7 +85,6 @@ from awscli.customizations.credential_daemon.messages import (
     warn_copy_left_on_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.results import ClearOutcome
-from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
@@ -175,7 +174,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """The profile's facts, storage choice and ``keys_action``."""
         names = profile_keys.CredentialNames(
             store.rows,
-            lambda name: profiles_naming(self._session, name, profile_name),
+            lambda name: ProfileView.of(self._session).naming(
+                name, exclude={profile_name}
+            ),
         )
         facts = profile_keys.read(self._session, profile_name, names)
         choice = None

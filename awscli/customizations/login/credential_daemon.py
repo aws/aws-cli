@@ -67,7 +67,6 @@ from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
     leftover_credential_process,
-    profiles_naming,
     profiles_using_session_file,
     warn_leftover_credential_process,
 )
@@ -487,7 +486,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         else:
             # The rows don't say who is signed in, so the name stands for it.
             own = stored
-        others = profiles_naming(self._session, name, profile_name)
+        others = ProfileView.of(self._session).naming(
+            name, exclude={profile_name}
+        )
         before = find_credential_row(rows, name)
         in_use = before is not None and before.signed_in
         pending = _ByIdentity(
@@ -539,7 +540,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             row.signed_in
             or row.status in (Status.EXPIRED, Status.SIGN_IN_REQUIRED)
         )
-        others = profiles_naming(self._session, name, profile_name)
+        others = ProfileView.of(self._session).naming(
+            name, exclude={profile_name}
+        )
         result = self._bootstrap(profile_name, provider, name=name)
         mark_created_by_cli(client, name)
         shown = result_principal(result) or strip_control_characters(name)
@@ -764,7 +767,9 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
 
     def _clear_from_credential_daemon(self, profile_name, name):
         cache_dir = display_path(get_login_token_cache_directory())
-        users = profiles_naming(self._session, name, profile_name)
+        users = ProfileView.of(self._session).naming(
+            name, exclude={profile_name}
+        )
         if users:
             uni_print(
                 f'Signed in to profile \'{profile_name}\' with a session '

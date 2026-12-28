@@ -320,8 +320,13 @@ async def test_the_macos_executable_links_only_system_libraries(
         text=True,
         check=True,
     ).stdout
-    for line in listing.splitlines()[1:]:
-        library = line.split()[0]
+    # A universal binary lists each arch under its own unindented
+    # "<path> (architecture <arch>):" header; only indented lines are libraries.
+    libraries = [
+        line.split()[0] for line in listing.splitlines() if line.startswith("\t")
+    ]
+    assert libraries, listing
+    for library in libraries:
         assert library.startswith(MACOS_SYSTEM_PREFIXES), library
 
 

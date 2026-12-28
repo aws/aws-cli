@@ -353,12 +353,17 @@ class TestMoveToFiles:
 
 @pytest.mark.parametrize(
     'result',
-    [{}, {'identity': None}, {'identity': 'us-east-2'}, None],
+    [{}, {'home_region': None}, {'identity': {'arn': 'x'}}, None, 'x'],
 )
-def test_a_result_with_no_identity_has_no_home_region(result):
+def test_a_result_with_no_home_region_has_none(result):
     assert result_home_region(result) is None
 
 
-def test_the_home_region_comes_from_the_identity():
-    result = {'identity': {'home_region': 'us-east-2'}}
+def test_the_home_region_comes_from_the_result():
+    result = {'identity': {'arn': 'x'}, 'home_region': 'us-east-2'}
     assert result_home_region(result) == 'us-east-2'
+
+
+def test_a_home_region_in_the_identity_is_not_read():
+    result = {'identity': {'home_region': 'us-east-2'}}
+    assert result_home_region(result) is None

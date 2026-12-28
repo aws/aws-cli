@@ -29,7 +29,11 @@ from botocore.credential_daemon.text import (
     _seconds,
     strip_control_characters,
 )
-from botocore.credential_daemon.trust import check_peer, check_socket
+from botocore.credential_daemon.trust import (
+    check_peer,
+    check_socket,
+    shown_socket,
+)
 from botocore.exceptions import (
     CredentialDaemonConnectionLostError,
     CredentialDaemonNotRunningError,
@@ -111,6 +115,7 @@ class _Connection:
                     f'is too long.'
                 )
             )
+        dialed = shown_socket(requested, path)
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.settimeout(timeout)
         try:
@@ -120,7 +125,7 @@ class _Connection:
             raise CredentialDaemonTimeoutError(
                 error_msg=(
                     'The credential daemon didn\'t accept the '
-                    f'connection on {shown} within the '
+                    f'connection on {dialed} within the '
                     f'{_seconds(timeout)} connect timeout. {START_REMEDY}'
                 )
             ) from e
@@ -130,7 +135,7 @@ class _Connection:
             raise CredentialDaemonNotRunningError(
                 error_msg=(
                     'The credential daemon isn\'t running: can\'t connect '
-                    f'to {shown}: {_os_error(e)}. {START_REMEDY}'
+                    f'to {dialed}: {_os_error(e)}. {START_REMEDY}'
                 ),
                 situation=_connect_failed_situation(
                     requested, via_home_socket
@@ -152,7 +157,7 @@ class _Connection:
             path,
             also,
         )
-        return cls(sock, shown)
+        return cls(sock, dialed)
 
     def __enter__(self):
         return self

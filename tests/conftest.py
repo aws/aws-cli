@@ -165,21 +165,20 @@ def ptk_app_session():
 
 @pytest.fixture
 def sock_dir():
-    # A short directory for sockets: pytest's tmp_path can pass sun_path's
-    # limit (104 bytes on macOS, 108 on Linux), and bind() or connect()
-    # then fails with a different error.
+    # Short for sun_path's limit (104 bytes on macOS), and resolved: /tmp is a
+    # link on macOS, and errors name a socket's resolved path too.
     if is_windows:
         pytest.skip('Needs Unix sockets')
     with tempfile.TemporaryDirectory(dir='/tmp', prefix='cd') as path:
-        yield pathlib.Path(path)
+        yield pathlib.Path(os.path.realpath(path))
 
 
 @pytest.fixture
 def private_dir(sock_dir):
-    # sock_dir closed to other users, through any link (/tmp on macOS), as
-    # the credential daemon socket checks want it.
+    # sock_dir closed to other users, as the credential daemon socket checks
+    # want it.
     os.chmod(sock_dir, 0o700)
-    yield pathlib.Path(os.path.realpath(sock_dir))
+    yield sock_dir
     # Tests may close folders inside it; open them so they can be removed.
     for root, dirs, _ in os.walk(sock_dir):
         for name in dirs:

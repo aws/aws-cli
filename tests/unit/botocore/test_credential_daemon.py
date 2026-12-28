@@ -11,6 +11,7 @@ import stat
 import struct
 import sys
 import tempfile
+import time
 
 import botocore.credential_daemon
 import botocore.session
@@ -738,7 +739,7 @@ class TestDefaultSocketPath:
     def test_link_to_a_stale_socket_mentions_link_remove(self, sock_dir):
         # On macOS the per-user socket file stays after an uninstall, so
         # the dial is refused rather than finding nothing.
-        link, _ = self._make_link(sock_dir)
+        link, target = self._make_link(sock_dir)
         for sock in self._sockets:
             sock.close()
         path = default_socket_path(environ=self._env(), platform='linux')
@@ -747,8 +748,8 @@ class TestDefaultSocketPath:
             with cli_advice_added():
                 _Connection.open(path, 1)
         assert str(e.value) == (
-            f'The credential daemon isn\'t running: can\'t connect to {link}: '
-            'Connection refused.'
+            f'The credential daemon isn\'t running: can\'t connect to {link} '
+            f'({os.path.realpath(target)}): Connection refused.'
         )
         assert start_hint(e.value) == (
             f'{START_HINT} If you uninstalled it, remove the link with '
@@ -970,6 +971,79 @@ class TestConnectionErrorsStripThePath:
                 _Connection.open(path, 1)
         self._assert_clean(e.value)
         assert 'denied' in str(e.value)
+
+
+@skip_if_windows
+class TestErrorsNameTheResolvedPath:
+    @pytest.fixture
+    def home_link(self, private_dir):
+        home = private_dir / 'h'
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        target = private_dir / 'sockets' / 'daemon.sock'
+        target.parent.mkdir(mode=0o700)
+        link = home / '.aws' / 'credential-daemon.sock'
+        link.symlink_to(target)
+        path = default_socket_path(
+            environ={'HOME': str(home)}, platform='linux'
+        )
+        assert path == str(link)
+        return path, str(target)
+
+    def test_connect_failure_names_resolved_path(self, home_link):
+        path, target = home_link
+        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale.bind(target)
+        stale.close()
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            _Connection.open(path, 1)
+        assert str(e.value) == (
+            f'The credential daemon isn\'t running: can\'t connect to {path} '
+            f'({target}): Connection refused. {START_REMEDY}'
+        )
+
+    def test_connect_timeout_names_resolved_path(self, home_link):
+        path, target = home_link
+        with (
+            listen(target),
+            mock.patch.object(
+                socket.socket, 'connect', side_effect=socket.timeout
+            ),
+        ):
+            with pytest.raises(CredentialDaemonTimeoutError) as e:
+                _Connection.open(path, 1)
+        assert str(e.value) == (
+            'The credential daemon didn\'t accept the connection on '
+            f'{path} ({target}) within the 1-second connect timeout. '
+            f'{START_REMEDY}'
+        )
+
+    def test_timeout_names_resolved_path(self, home_link):
+        path, target = home_link
+        with listen(target), _Connection.open(path, 1) as connection:
+            with pytest.raises(CredentialDaemonTimeoutError) as e:
+                connection.call(
+                    'credential/get',
+                    {'credential': 'dev'},
+                    None,
+                    deadline=time.monotonic() + 0.05,
+                    call_timeout=0.05,
+                )
+        assert str(e.value) == (
+            f'The credential daemon on {path} ({target}) didn\'t respond '
+            f'within the 0.05-second call timeout. {START_REMEDY}'
+        )
+
+    def test_a_socket_without_links_is_named_once(self, private_dir):
+        path = str(private_dir / 'd.sock')
+        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale.bind(path)
+        stale.close()
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            _Connection.open(path, 1)
+        assert str(e.value) == (
+            f'The credential daemon isn\'t running: can\'t connect to {path}: '
+            f'Connection refused. {START_REMEDY}'
+        )
 
 
 def config_file_session(tmp_path, config):

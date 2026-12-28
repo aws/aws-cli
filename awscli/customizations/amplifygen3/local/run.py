@@ -1484,9 +1484,9 @@ def _first_error_line(container_name):
     except (OSError, subprocess.SubprocessError):
         return ""
     lines = [
-        l.strip()
-        for l in (result.stdout + result.stderr).splitlines()
-        if l.strip()
+        line.strip()
+        for line in (result.stdout + result.stderr).splitlines()
+        if line.strip()
     ]
     for line in lines:
         if AUTH_FATAL_MARKER in line:

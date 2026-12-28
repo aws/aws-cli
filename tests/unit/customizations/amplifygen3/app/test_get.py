@@ -263,7 +263,9 @@ class TestPrintAppDetail(unittest.TestCase):
         # Only the metadata block shares one value column; the Security
         # section and environment table have their own layouts.
         metadata_block = captured.getvalue().partition('\nSecurity\n')[0]
-        kv_lines = [l for l in metadata_block.split('\n') if '  ' in l]
+        kv_lines = [
+            line for line in metadata_block.split('\n') if '  ' in line
+        ]
 
         if kv_lines:
             # All values should start at the same column (rfind the separator)
@@ -735,8 +737,10 @@ class TestGetCommandRunMain(unittest.TestCase):
         self.assertEqual(rc, 0)
         # The URL column should show "-" for this environment
         lines = stdout.split('\n')
-        env_lines = [l for l in lines if 'preview' in l and 'PREVIEW' in l]
-        self.assertTrue(any('-' in l for l in env_lines))
+        env_lines = [
+            line for line in lines if 'preview' in line and 'PREVIEW' in line
+        ]
+        self.assertTrue(any('-' in line for line in env_lines))
 
     def test_json_output_no_stdout_on_error(self):
         api = MagicMock()
@@ -975,12 +979,14 @@ class TestPropertyRendering(unittest.TestCase):
             )
         lines = captured.getvalue().split('\n')
         table_lines = [
-            l for l in lines if 'NAME' in l or 'short' in l or 'very-long' in l
+            line
+            for line in lines
+            if 'NAME' in line or 'short' in line or 'very-long' in line
         ]
         self.assertEqual(len(table_lines), 3)  # header + 2 data rows
         header = table_lines[0]
-        short_row = [l for l in table_lines if 'short' in l][0]
-        long_row = [l for l in table_lines if 'very-long' in l][0]
+        short_row = [row for row in table_lines if 'short' in row][0]
+        long_row = [row for row in table_lines if 'very-long' in row][0]
         # All three columns should start at the same position across all rows
         self.assertEqual(header.index('NAME'), short_row.index('short'))
         self.assertEqual(header.index('NAME'), long_row.index('very-long'))

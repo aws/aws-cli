@@ -490,7 +490,7 @@ class TestStatusReasonRows(unittest.TestCase):
     def test_reason_code_and_reason_follow_the_status(self):
         block = _render_deployment_detail(_FAILED_MIGRATION)
         lines = block.splitlines()
-        status = next(i for i, l in enumerate(lines) if 'Status:' in l)
+        status = next(i for i, line in enumerate(lines) if 'Status:' in line)
         self.assertEqual(
             lines[status + 1].split(),
             ['Reason', 'code:', 'MIGRATION_FAILED'],
@@ -515,7 +515,7 @@ class TestStatusReasonRows(unittest.TestCase):
             StatusReason='npm ERR! code 1\nnpm ERR! path /app',
         )
         lines = _render_deployment_detail(failed).splitlines()
-        reason = next(i for i, l in enumerate(lines) if 'Reason:' in l)
+        reason = next(i for i, line in enumerate(lines) if 'Reason:' in line)
         value_column = lines[reason].index('npm')
         self.assertEqual(lines[reason + 1].index('npm'), value_column)
         self.assertEqual(lines[reason + 1][:value_column].strip(), '')

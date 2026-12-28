@@ -134,9 +134,9 @@ class _Docker:
                     stderr=f'grep: {path}: No such file or directory',
                 )
             hits = [
-                l
-                for l in self.files[path].splitlines(keepends=True)
-                if needle in l
+                line
+                for line in self.files[path].splitlines(keepends=True)
+                if needle in line
             ]
             return subprocess.CompletedProcess(
                 cmd,
@@ -469,7 +469,9 @@ class TestLocalLogs(unittest.TestCase):
             Args(log_type='backend-access', request_id='req-2', follow=True),
             docker,
         )
-        statuses = [json.loads(l)['status_code'] for l in output.splitlines()]
+        statuses = [
+            json.loads(line)['status_code'] for line in output.splitlines()
+        ]
         self.assertEqual(statuses, [404, 200, 503])
         # History comes from the rotated files; the live file is streamed
         # from its first line, so nothing falls between the two.

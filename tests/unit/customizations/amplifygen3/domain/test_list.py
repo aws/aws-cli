@@ -206,13 +206,17 @@ class TestPopulatedTable(unittest.TestCase):
     def test_alias_routing_target_names_the_environment(self):
         rc, out, _, _ = _run()
         line = next(
-            l for l in out.splitlines() if l.startswith('www.acme.com')
+            candidate
+            for candidate in out.splitlines()
+            if candidate.startswith('www.acme.com')
         )
         self.assertIn('production environment', line)
 
     def test_redirect_target_names_status_code_and_bare_host(self):
         rc, out, _, _ = _run()
-        lines = [l for l in out.splitlines() if l.startswith('acme.com')]
+        lines = [
+            line for line in out.splitlines() if line.startswith('acme.com')
+        ]
         self.assertEqual(len(lines), 1)
         self.assertIn('301 redirect to www.acme.com', lines[0])
         # The console renders a bare hostname; the wire carries the scheme.
@@ -285,9 +289,9 @@ class TestDefaultDomains(unittest.TestCase):
     def test_default_rows_are_active_and_target_their_environment(self):
         rc, out, _, _ = _with_defaults(list_result=[])
         line = next(
-            l
-            for l in out.splitlines()
-            if l.startswith('prod.my-app.example.com')
+            candidate
+            for candidate in out.splitlines()
+            if candidate.startswith('prod.my-app.example.com')
         )
         self.assertIn('production', line)
         self.assertIn('Active', line)

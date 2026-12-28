@@ -187,7 +187,9 @@ def get_install_requires():
 def get_flit_core_unmet_exception():
     in_venv = sys.prefix != sys.base_prefix
     with open(BOOTSTRAP_REQUIREMENTS) as f:
-        flit_core_req = [l for l in f.read().split('\n') if 'flit_core' in l]
+        flit_core_req = [
+            line for line in f.read().split('\n') if 'flit_core' in line
+        ]
     return UnmetDependenciesException(
         [('flit_core', None, list(parse_requirements(flit_core_req))[0])],
         in_venv,

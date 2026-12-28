@@ -3163,6 +3163,38 @@ class TestCommands(BaseAWSCommandParamsTest):
         self.assertIn(START_HINT, stderr)
         self.assertFalse(botocore.endpoint.Endpoint.make_request.called)
 
+    def test_json_error_format_has_the_sep_code(self):
+        self.fake.seed('dev')
+        self.fake.fail_next('credential/get', 'REAUTH_REQUIRED')
+        _, stderr, _ = self.run_cmd(
+            'sts get-caller-identity --profile dev --cli-error-format json',
+            expected_rc=255,
+        )
+        self.assertEqual(
+            json.loads(stderr),
+            {
+                'Code': 'REAUTH_REQUIRED',
+                'Message': (
+                    "Session for profile 'dev' has ended. Run aws login "
+                    '--profile dev to sign in again. The credential daemon '
+                    'said: Injected REAUTH_REQUIRED'
+                ),
+            },
+        )
+
+    def test_default_error_format_has_no_sep_code(self):
+        self.fake.seed('dev')
+        self.fake.fail_next('credential/get', 'REAUTH_REQUIRED')
+        _, stderr, _ = self.run_cmd(
+            'sts get-caller-identity --profile dev', expected_rc=255
+        )
+        self.assertEqual(
+            stderr,
+            "\naws: [ERROR]: Session for profile 'dev' has ended. Run aws "
+            'login --profile dev to sign in again. The credential daemon '
+            'said: Injected REAUTH_REQUIRED\n',
+        )
+
     def test_debug_output_of_a_reply_that_isnt_json_has_no_secret(self):
         # The decode error holds the whole reply line, with its secrets.
         # --debug logs the error and its traceback, so nothing it chains to

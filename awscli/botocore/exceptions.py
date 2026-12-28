@@ -839,6 +839,7 @@ class CredentialDaemonError(BotoCoreError):
     """
 
     fmt = '{error_msg}'
+    error_code = None
 
     def __init__(self, **kwargs):
         kwargs.setdefault('code', None)
@@ -871,6 +872,8 @@ class CredentialDaemonConnectionError(CredentialDaemonError):
         or None. The message never depends on it.
     """
 
+    error_code = 'NOT_RUNNING'
+
     def __init__(self, **kwargs):
         kwargs.setdefault('situation', None)
         super().__init__(**kwargs)
@@ -882,6 +885,8 @@ class CredentialDaemonUnsupportedPlatformError(
 ):
     """The credential daemon doesn't run on this platform, such as Windows,
     so the client can't connect to it."""
+
+    error_code = 'UNSUPPORTED_PLATFORM'
 
 
 class CredentialDaemonInvalidConfigError(InvalidConfigError):
@@ -921,6 +926,8 @@ class CredentialDaemonUntrustedSocketError(CredentialDaemonConnectionError):
     daemon being unavailable, but never suggest starting it.
     """
 
+    error_code = 'UNTRUSTED_SOCKET'
+
     def __init__(self, **kwargs):
         kwargs.setdefault('code', 'UNTRUSTED_SOCKET')
         super().__init__(**kwargs)
@@ -935,6 +942,8 @@ class CredentialDaemonProtocolError(CredentialDaemonError):
     reply.
     """
 
+    error_code = 'PROTOCOL_ERROR'
+
     fmt = (
         "The credential daemon sent a reply that can't be used for "
         "'{credential_name}': {problem}."
@@ -946,6 +955,8 @@ class CredentialDaemonConnectionLostError(
 ):
     """The connection broke mid-call (the SEP's PROTOCOL_ERROR)."""
 
+    error_code = 'PROTOCOL_ERROR'
+
 
 class CredentialDaemonUnsupportedMaterialError(
     CredentialDaemonError, RefreshNonRecoverableError
@@ -956,6 +967,8 @@ class CredentialDaemonUnsupportedMaterialError(
     ``material_type`` is shown as passed, so it has its control characters
     removed first.
     """
+
+    error_code = 'UNSUPPORTED_MATERIAL'
 
     fmt = (
         "Material type {material_type} from the credential daemon for "
@@ -972,6 +985,8 @@ class CredentialDaemonReauthRequiredError(
     ``advice`` says what ended and how to sign in again.
     """
 
+    error_code = 'REAUTH_REQUIRED'
+
     fmt = '{advice}{daemon_said}'
 
 
@@ -987,6 +1002,8 @@ class CredentialDaemonCredentialNotFoundError(
     empty.
     """
 
+    error_code = 'CREDENTIAL_NOT_FOUND'
+
     fmt = (
         "The credential daemon has no credential named '{credential_name}'"
         "{credential_origin}. {advice}{daemon_said}"
@@ -999,6 +1016,8 @@ class CredentialDaemonCredentialNotFoundError(
 
 class CredentialDaemonRequestRejectedError(CredentialDaemonError):
     """The daemon refused the request (the SEP's REQUEST_REJECTED)."""
+
+    error_code = 'REQUEST_REJECTED'
 
 
 class CredentialDaemonProviderUnavailableError(

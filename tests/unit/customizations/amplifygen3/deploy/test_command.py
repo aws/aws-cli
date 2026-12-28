@@ -4114,8 +4114,8 @@ class TestFilterFlag(unittest.TestCase):
         )
         # The only app lookup was by the resolved name -- there is no
         # reverse "is apps/web already claimed?" query. This is the gap.
-        for call in ctx.mock_api.get_app.call_args_list:
-            self.assertEqual(call.args[0], _APP)
+        for get_app_call in ctx.mock_api.get_app.call_args_list:
+            self.assertEqual(get_app_call.args[0], _APP)
 
     def test_rejects_combination_with_prebuilt(self):
         """--filter and --prebuilt are mutually exclusive: prebuilt skips

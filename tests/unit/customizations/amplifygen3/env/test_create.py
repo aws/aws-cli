@@ -187,7 +187,7 @@ def _run(
         ) as mock_api_cls,
         patch(
             'awscli.customizations.amplifygen3.env.create.validate_aws_credentials'
-        ) as mock_creds,
+        ),
         patch(
             'awscli.customizations.amplifygen3.env.create._resolve_app_or_exit'
         ) as mock_resolve,

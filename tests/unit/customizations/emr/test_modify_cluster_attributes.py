@@ -61,6 +61,7 @@ class TestModifyClusterAttributes(BaseAWSCommandParamsTest):
             'JobFlowIds': ['j-ABC123456'],
             'KeepJobFlowAliveWhenNoSteps': False,
         }
+        self.assert_params_for_cmd(cmdline, result)
 
     def test_unhealthy_node_replacement(self):
         args = ' --cluster-id j-ABC123456 --unhealthy-node-replacement'

@@ -396,7 +396,7 @@ class _PatchContext:
 class TestHappyPathLocalSource(unittest.TestCase):
     def test_returns_zero_on_success(self):
         cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        with _PatchContext():
             result = cmd._deploy(_make_parsed_args(), _make_parsed_globals())
         self.assertEqual(result, 0)
 
@@ -560,7 +560,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         with _PatchContext(
             config_file_exists=True,
             config_data={'name': _APP, 'env': {'preview': {}}},
-        ) as ctx:
+        ):
             with (
                 patch('sys.stderr', new_callable=StringIO),
                 patch(
@@ -3008,7 +3008,7 @@ class TestKeyboardInterruptHandling(unittest.TestCase):
             ctx.mock_deployer.wait_for_deployment.side_effect = (
                 KeyboardInterrupt
             )
-            with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
+            with patch('sys.stderr', new_callable=StringIO):
                 result = cmd._run_main(
                     _make_parsed_args(), _make_parsed_globals()
                 )

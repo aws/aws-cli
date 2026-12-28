@@ -168,7 +168,7 @@ def get_install_requires():
         raise flit_core_exception
 
     with cd(ROOT_DIR):
-        requires = flit_core.buildapi.get_requires_for_build_wheel()
+        flit_core.buildapi.get_requires_for_build_wheel()
     # Generation of the auto-complete index requires importing from the
     # awscli package and iterating over the commands from the clidriver. In
     # order to be able to do this, it requires all of the CLI's runtime

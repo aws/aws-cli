@@ -127,7 +127,7 @@ class Socks(Command):
 
             key_file = parsed_args.key_pair_file
             sshutils.validate_ssh_with_key_file(key_file)
-            f = tempfile.NamedTemporaryFile(delete=False)
+            tempfile.NamedTemporaryFile(delete=False)
             if emrutils.which('ssh') or emrutils.which('ssh.exe'):
                 ssh_options = _build_ssh_options(parsed_args.ssh_options)
                 command = (

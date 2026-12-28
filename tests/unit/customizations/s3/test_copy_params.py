@@ -47,7 +47,7 @@ class TestGetObject(BaseAWSCommandParamsTest):
         }
 
     def assert_params(self, cmdline, result):
-        foo = self.assert_params_for_cmd(
+        self.assert_params_for_cmd(
             cmdline, result, expected_rc=0, ignore_params=['Body']
         )
 

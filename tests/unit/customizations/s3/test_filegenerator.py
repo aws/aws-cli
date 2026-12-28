@@ -121,7 +121,6 @@ class LocalFileGeneratorTest(unittest.TestCase):
             'dir_op': False,
             'use_src_name': False,
         }
-        params = {'region': 'us-east-1'}
         files = FileGenerator(self.client, '').call(input_local_file)
         result_list = []
         for filename in files:
@@ -152,7 +151,6 @@ class LocalFileGeneratorTest(unittest.TestCase):
             'dir_op': True,
             'use_src_name': True,
         }
-        params = {'region': 'us-east-1'}
         files = FileGenerator(self.client, '').call(input_local_dir)
         result_list = []
         for filename in files:
@@ -230,7 +228,6 @@ class TestIgnoreFilesLocally(unittest.TestCase):
         self.assertFalse(filegenerator.should_ignore_file(path))
 
     def test_no_skip_symlink_dir(self):
-        filename = 'dir'
         path = os.path.join(self.files.rootdir, 'dir/')
         os.mkdir(path)
         sym_path = os.path.join(self.files.rootdir, 'symlink')
@@ -551,7 +548,6 @@ class S3FileGeneratorTest(BaseAWSCommandParamsTest):
             'dir_op': False,
             'use_src_name': False,
         }
-        params = {'region': 'us-east-1'}
         self.parsed_responses = [
             {
                 "ETag": "abcd",
@@ -592,7 +588,6 @@ class S3FileGeneratorTest(BaseAWSCommandParamsTest):
             'dir_op': False,
             'use_src_name': False,
         }
-        params = {'region': 'us-east-1'}
         self.client = mock.Mock()
         self.client.head_object.side_effect = ClientError(
             {'Error': {'Code': '404', 'Message': 'Not Found'}},
@@ -705,7 +700,6 @@ class S3FileGeneratorTest(BaseAWSCommandParamsTest):
             'dir_op': True,
             'use_src_name': True,
         }
-        params = {'region': 'us-east-1'}
         files = FileGenerator(self.client, '').call(input_s3_file)
 
         self.parsed_responses = [

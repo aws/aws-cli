@@ -175,7 +175,6 @@ class TestFlattenCommands(unittest.TestCase):
         }
 
         # Create the flattened argument table
-        cli = mock.Mock()
         flatten = FlattenArguments('my-service', FLATTEN_CONFIG)
         flatten.flatten_args(command, argument_table)
 

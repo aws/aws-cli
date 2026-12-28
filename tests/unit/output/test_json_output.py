@@ -128,7 +128,6 @@ class TestListUsers(BaseAWSCommandParamsTest):
 class TestFormattersHandleClosedPipes(unittest.TestCase):
     def test_fully_buffered_handles_io_error(self):
         args = mock.Mock(query=None)
-        operation = mock.Mock(can_paginate=False)
         response = '{"Foo": "Bar"}'
         fake_closed_stream = mock.Mock(spec=StringIO)
         fake_closed_stream.flush.side_effect = IOError

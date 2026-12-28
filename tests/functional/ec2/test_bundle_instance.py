@@ -15,7 +15,6 @@ import base64
 import datetime
 
 import awscli.customizations.ec2.bundleinstance
-from awscli.compat import StringIO
 from awscli.testutils import BaseAWSCommandParamsTest, mock
 
 
@@ -94,7 +93,6 @@ class TestBundleInstance(BaseAWSCommandParamsTest):
         self.assert_params_for_cmd(args_list, result)
 
     def test_both(self):
-        captured = StringIO()
         json = """{"S3":{"Bucket":"foobar","Prefix":"fiebaz"}}"""
         args = (
             ' --instance-id i-12345678 --owner-akid blah --owner-sak blah --storage %s'

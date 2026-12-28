@@ -147,7 +147,7 @@ class TestDeployCommand(BaseYAMLTest):
     def test_invalid_template_file(self):
         self.parsed_args.template_file = "sometemplate"
         with self.assertRaises(exceptions.InvalidTemplatePathError):
-            result = self.deploy_command._run_main(
+            self.deploy_command._run_main(
                 self.parsed_args, parsed_globals=self.parsed_globals
             )
 
@@ -195,7 +195,7 @@ class TestDeployCommand(BaseYAMLTest):
             open_mock(read_data=template_str),
         ) as open_mock:
             with self.assertRaises(exceptions.DeployBucketRequiredError):
-                result = self.deploy_command._run_main(
+                self.deploy_command._run_main(
                     self.parsed_args, parsed_globals=self.parsed_globals
                 )
 
@@ -233,7 +233,7 @@ class TestDeployCommand(BaseYAMLTest):
             s3UploaderObject = mock.Mock()
             s3UploaderMock.return_value = s3UploaderObject
 
-            result = self.deploy_command._run_main(
+            self.deploy_command._run_main(
                 self.parsed_args, parsed_globals=self.parsed_globals
             )
 
@@ -361,7 +361,6 @@ class TestDeployCommand(BaseYAMLTest):
 
     def test_deploy_raise_exception(self):
         stack_name = "stack_name"
-        changeset_id = "some changeset"
         parameters = ["a", "b"]
         template = "cloudformation template"
         capabilities = ["foo", "bar"]

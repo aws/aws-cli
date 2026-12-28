@@ -235,7 +235,6 @@ class TestLSCommand(BaseS3TransferCommandTest):
         stdout, _, _ = self.run_cmd(
             's3 ls s3://bucket/ --human-readable', expected_rc=0
         )
-        call_args = self.operations_called[0][1]
         # Time is stored in UTC timezone, but the actual time displayed
         # is specific to your tzinfo, so shift the timezone to your local's.
         time_local = parser.parse(time_utc).astimezone(tz.tzlocal())
@@ -289,11 +288,6 @@ class TestLSCommand(BaseS3TransferCommandTest):
         stdout, _, _ = self.run_cmd(
             's3 ls s3://bucket/ --summarize', expected_rc=0
         )
-        call_args = self.operations_called[0][1]
-        # Time is stored in UTC timezone, but the actual time displayed
-        # is specific to your tzinfo, so shift the timezone to your local's.
-        time_local = parser.parse(time_utc).astimezone(tz.tzlocal())
-        time_fmt = time_local.strftime('%Y-%m-%d %H:%M:%S')
         self.assertIn('Total Objects: 6\n', stdout)
         self.assertIn('Total Size: 1127000493261825\n', stdout)
 
@@ -339,11 +333,6 @@ class TestLSCommand(BaseS3TransferCommandTest):
         stdout, _, _ = self.run_cmd(
             's3 ls s3://bucket/ --human-readable --summarize', expected_rc=0
         )
-        call_args = self.operations_called[0][1]
-        # Time is stored in UTC timezone, but the actual time displayed
-        # is specific to your tzinfo, so shift the timezone to your local's.
-        time_local = parser.parse(time_utc).astimezone(tz.tzlocal())
-        time_fmt = time_local.strftime('%Y-%m-%d %H:%M:%S')
         self.assertIn('Total Objects: 6\n', stdout)
         self.assertIn('Total Size: 1.0 PiB\n', stdout)
 

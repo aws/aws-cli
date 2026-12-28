@@ -1708,7 +1708,7 @@ class TestWizardValues(unittest.TestCase):
         e = Exception()
         self.handler.run_step.side_effect = e
         values = self.get_wizard_values({'use_handler': self.handler})
-        value = values['handler_value']
+        values['handler_value']
         self.exception_handler.assert_called_with(e)
 
 

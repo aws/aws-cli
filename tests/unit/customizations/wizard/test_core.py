@@ -546,7 +546,7 @@ class TestPlanner(unittest.TestCase):
         """)
         self.responses['Do you want to use the defaults?'] = 'no'
 
-        parameters = self.planner.plan(loaded['plan'])
+        self.planner.plan(loaded['plan'])
         self.assertEqual(
             self.prompter.recorded_prompts[0][2],
             # The default is No so it should be presented first.

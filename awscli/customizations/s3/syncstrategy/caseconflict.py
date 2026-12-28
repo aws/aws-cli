@@ -51,10 +51,13 @@ class CaseConflictSync(BaseSync):
         should_sync = True
         # Normalize compare key for case sensitivity.
         lower_compare_key = src_file.compare_key.lower()
+        # Check submitted keys before the filesystem call so an in-flight
+        # download isn't missed if it finishes during the call.
+        is_submitted = lower_compare_key in self._submitted
         dest_exists = os.path.exists(src_file.dest)
         if dest_exists:
             self._existing_dest_keys.add(lower_compare_key)
-        if lower_compare_key in self._submitted or dest_exists:
+        if is_submitted or dest_exists:
             handler = getattr(self, f"_handle_{self._on_case_conflict}")
             should_sync = handler(src_file)
         if should_sync:

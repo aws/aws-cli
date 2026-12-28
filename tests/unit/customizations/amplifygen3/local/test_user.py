@@ -756,7 +756,7 @@ class TestLocalBackendUserGroup(unittest.TestCase):
     def test_no_leaf_takes_a_cloud_target(self):
         for name, command in _subcommands(_user_group(self)).items():
             table = command(MagicMock())._build_arg_table()
-            for cloud_arg in ('app', 'env', 'branch-arn'):
+            for cloud_arg in ('app', 'env', 'branch-arn', 'branch-name'):
                 self.assertNotIn(cloud_arg, table, name)
 
     def test_each_leaf_takes_the_cloud_leafs_other_arguments(self):
@@ -766,7 +766,7 @@ class TestLocalBackendUserGroup(unittest.TestCase):
             cloud_args = set(cloud[name](MagicMock())._build_arg_table())
             self.assertEqual(
                 local_args,
-                cloud_args - {'app', 'env', 'branch-arn'},
+                cloud_args - {'app', 'env', 'branch-arn', 'branch-name'},
                 name,
             )
 

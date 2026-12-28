@@ -190,9 +190,12 @@ def _resolve_branch(api, parsed_args):
     others let the user pick one or refuse and list them. ``live`` is
     :func:`_read_live`'s result when resolving needed it, else None: it is
     read once, whoever needs it first. ``chosen``: the user named the branch,
-    with ``--branch-arn`` or by picking it, rather than the live deployment
-    or the environment having only one."""
-    if parsed_args.branch_arn:
+    with ``--branch-arn`` or ``--branch-name`` or by picking it, rather than
+    the live deployment or the environment having only one."""
+    if (
+        parsed_args.branch_arn
+        or getattr(parsed_args, 'branch_name', None) is not None
+    ):
         return (*_resolve_target(api, parsed_args), None, True)
     environment_name = resolve_target_env(parsed_args)
     app_name = _resolve_app_or_exit(parsed_args)
@@ -209,7 +212,9 @@ def _resolve_branch(api, parsed_args):
     # which lets the user pick, or names the branches when it cannot ask. It
     # takes the branches already listed above, so ListBranches is called
     # once.
-    arn = branch_arn_from(branches, app_name, environment_name, pick=True)
+    arn = branch_arn_from(
+        branches, app_name, environment_name, pick=True, by_name=True
+    )
     return arn, target, environment, live, len(branches) > 1
 
 

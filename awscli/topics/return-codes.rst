@@ -101,7 +101,7 @@ For a service error not listed above, ``amplifygen3`` commands return
 ``254``. A command that needs confirmation returns ``252`` when it cannot
 prompt and ``--yes`` was not passed. Commands that run another program exit
 with that program's code: ``local run`` with the dev server's code, and
-``local db connect`` and ``backend db connect`` with the code of ``psql``.
+``local db connect`` and ``db connect`` with the code of ``psql``.
 
 
 To determine the return code of a command, run the following right after

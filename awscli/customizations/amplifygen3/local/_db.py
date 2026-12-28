@@ -193,7 +193,7 @@ def _connection_from(body):
         body.get(k) for k in ("port", "user", "database", "password")
     )
     if not (
-        type(port) is int
+        type(port) is int  # noqa: E721 - exact int check rejects bool
         and 0 < port < 65536
         and all(isinstance(v, str) and v for v in (user, database, password))
     ):
@@ -236,7 +236,12 @@ def _recorded_gateway_port(local):
     except ValueError:  # a port that is not a number
         port = None
     port = port or local.get("port")
-    return port if type(port) is int and 0 < port < 65536 else None
+    return (
+        port
+        if type(port) is int  # noqa: E721 - exact int check rejects bool
+        and 0 < port < 65536
+        else None
+    )
 
 
 def admin_connection(config: dict):

@@ -2,6 +2,24 @@
 CHANGELOG
 =========
 
+2.44.9
+======
+
+* api-change:``agent-registry-control``: Update API parameter public documentation.
+* bugfix:codedeploy: Restrict the directory holding the on-premises instance configuration on Windows, and create it with an explicit mode on Linux, so a local user cannot replace the configuration ``aws deploy install`` writes
+* api-change:``kiro-admin``: Initial release of the Kiro Admin API, which lets administrators subscribe users and groups to Kiro subscription tiers, and manage credit pools and credit usage limits for their organization.
+* api-change:``workspaces``: This release adds support for IAM roles for WorkSpaces. Use the new ModifyWorkspaceIamProperties API to set the IAM role for a WorkSpace or the default role for a directory, and the new IamProperties member to set a role when you create a WorkSpace.
+* enhancement:Python: Upgraded the Python interpreter that is bundled with AWS CLI v2 installers to version ``3.14.11``.
+* bugfix:``sagemaker``: Rename the ``--version`` parameter of the ``aws sagemaker wait image-version-created`` and ``aws sagemaker wait image-version-deleted`` commands to ``--version-number``. The ``--version`` parameter was unusable because it was shadowed by the global ``--version`` option.
+* api-change:``proton``: The proton client has been removed following the deprecation of the service.
+* api-change:``mediaconvert``: This release adds final segment fill for HLS, DASH ISO, and CMAF outputs, border width for Dynamic Multiview, Duration and EndTime settings for motion image overlays, and support for the AS-10 MXF profile.
+* api-change:``lookoutequipment``: The lookoutequipment client has been removed following the deprecation of the service.
+* api-change:``connect``: This release makes AfterContactWorkTimeLimit optional and adds AfterContactWorkMode to AfterContactWorkConfig, letting agents enter after contact work always, never, or on demand per channel. Also adds AgentContactHandlingConfig to UpdateContact and DescribeContact .
+* enhancement:OpenSSL: Update bundled OpenSSL version to ``3.5.10`` for all installers.
+* api-change:``sagemaker``: This release adds t3 instance types for SageMaker inference endpoints.
+* api-change:``medialive``: Adds support for switching set IDs for CMAF ingest Outputs and AC4 Encode.
+
+
 2.44.8
 ======
 

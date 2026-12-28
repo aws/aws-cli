@@ -42,6 +42,7 @@ from awscli.customizations.amplifygen3.backend.user import (
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,
+    SERVICE_FAILURE_RC,
     SERVICE_NOT_AUTHORIZED_RC,
     SERVICE_NOT_FOUND_RC,
     SERVICE_VALIDATION_RC,
@@ -744,6 +745,86 @@ class TestLocalStackDown(_ProjectCase):
         self.assertEqual(rc, SERVICE_NOT_AUTHORIZED_RC)
         self.assertIn('The local stack refused the signed request', err)
         self.assertNotIn('could not verify', err)
+
+
+def _db_refusal():
+    return _Response(
+        503,
+        {
+            'code': 'DATABASE_UNAVAILABLE',
+            'message': 'The database is not taking connections right now.',
+        },
+        headers={'Retry-After': '2'},
+    )
+
+
+class TestLocalDatabaseRefusal(_ProjectCase):
+    """A 503 refusal is waited out on stderr; stdout keeps only the result."""
+
+    def run_leaf(self, *args, **kwargs):
+        with patch(
+            'awscli.customizations.amplifygen3.auth_admin_core.time.sleep'
+        ) as sleep:
+            result = super().run_leaf(*args, **kwargs)
+        self.sleeps = [c.args[0] for c in sleep.call_args_list]
+        return result
+
+    def test_list_waits_then_prints_the_same_json(self):
+        page = _Response(200, {'users': [_ROSIE], 'total': 1})
+        _, direct, _, _ = self.run_leaf('list', _args(), page, output='json')
+        page = _Response(200, {'users': [_ROSIE], 'total': 1})
+        rc, out, err, http = self.run_leaf(
+            'list', _args(), _db_refusal(), page, output='json'
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(out, direct)
+        self.assertEqual(len(http.requests), 2)
+        self.assertEqual(self.sleeps, [2])
+        self.assertEqual(
+            err,
+            "The backend's database is not taking connections "
+            '(DATABASE_UNAVAILABLE); retrying in 2 s.\n',
+        )
+
+    def test_a_refusal_that_outlasts_the_budget_says_what_and_when(self):
+        rc, out, err, _ = self.run_leaf(
+            'list', _args(), *[_db_refusal() for _ in range(16)]
+        )
+        self.assertEqual(rc, SERVICE_FAILURE_RC)
+        self.assertEqual(out, '')
+        self.assertIn(
+            'The backend failed list-users (HTTP 503 DATABASE_UNAVAILABLE): '
+            'The database is not taking connections right now.',
+            err,
+        )
+        self.assertIn('The command retried for 30 s. Retry in 2 s.', err)
+        self.assertEqual(sum(self.sleeps), 30)
+
+    def test_create_already_exists_after_a_retry_names_the_local_get(self):
+        with _stdin('correct-horse-battery'):
+            rc, _, err, _ = self.run_leaf(
+                'create',
+                _args(email='rosie@example.com'),
+                _db_refusal(),
+                _Response(400, {'error': 'user already exists'}),
+            )
+        self.assertEqual(rc, SERVICE_VALIDATION_RC)
+        self.assertIn(
+            'aws amplifygen3 local backend user get --email rosie@example.com',
+            err,
+        )
+        self.assertIn('may have created the user', err)
+
+    def test_create_already_exists_without_a_retry_has_no_such_hint(self):
+        with _stdin('correct-horse-battery'):
+            rc, _, err, _ = self.run_leaf(
+                'create',
+                _args(email='rosie@example.com'),
+                _Response(400, {'error': 'user already exists'}),
+            )
+        self.assertEqual(rc, SERVICE_VALIDATION_RC)
+        self.assertNotIn('may have created the user', err)
+        self.assertEqual(self.sleeps, [])
 
 
 class TestLocalBackendUserGroup(unittest.TestCase):

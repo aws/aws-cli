@@ -21,6 +21,8 @@ credentials. They target a branch as ``backend publishable-key`` does:
 (:mod:`amplifygen3.backend._auth_admin`).
 """
 
+import shlex
+
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
@@ -92,8 +94,21 @@ class _BranchTarget(UserTarget):
             region,
             refusal=BRANCH_REFUSAL,
             signature_refusal=signature_refusal(url),
+            get_user_command=self._get_command(parsed_args),
         )
         return client, label
+
+    def _get_command(self, parsed_args):
+        """``backend user get`` for the branch this command targets."""
+        if parsed_args.branch_arn:
+            words = ['--branch-arn', parsed_args.branch_arn]
+        else:
+            words = ['--env', resolve_target_env(parsed_args)]
+            if parsed_args.app:
+                words = ['--app', parsed_args.app] + words
+        return ' '.join(
+            [f'{self.command} get'] + [shlex.quote(w) for w in words]
+        )
 
 
 BRANCH = _BranchTarget()

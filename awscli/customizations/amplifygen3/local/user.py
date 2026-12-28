@@ -86,6 +86,7 @@ class _LocalStackTarget(UserTarget):
             _config.LOCAL_SIGNING_REGION,
             refusal=_LOCAL_REFUSAL,
             unreachable_hint=_config.LOCAL_STATUS_HINT,
+            get_user_command=f'{self.command} get',
         )
         return client, f'{self.where} at {endpoint}'
 

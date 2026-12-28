@@ -299,6 +299,20 @@ class DeployCommand(BasicCommand):
             ),
         },
         {
+            'name': 'delete-empty-changeset',
+            'required': False,
+            'action': 'store_true',
+            'default': False,
+            'help_text': (
+                'Delete the change set created by this command if it is '
+                'empty. By default, empty change sets are retained. '
+                'This option requires the ``cloudformation:DeleteChangeSet`` '
+                'permission. After successful deletion, the exit code is '
+                'still controlled by ``--fail-on-empty-changeset`` and '
+                '``--no-fail-on-empty-changeset``.'
+            ),
+        },
+        {
             'name': TAGS_CMD,
             'action': 'store',
             'required': False,
@@ -372,6 +386,7 @@ class DeployCommand(BasicCommand):
             tags,
             parsed_args.fail_on_empty_changeset,
             parsed_args.disable_rollback,
+            parsed_args.delete_empty_changeset,
         )
 
     def load_template_file(self, template_file):
@@ -400,6 +415,7 @@ class DeployCommand(BasicCommand):
         tags,
         fail_on_empty_changeset=False,
         disable_rollback=False,
+        delete_empty_changeset=False,
     ):
         try:
             result = deployer.create_and_wait_for_changeset(
@@ -411,6 +427,7 @@ class DeployCommand(BasicCommand):
                 notification_arns=notification_arns,
                 s3_uploader=s3_uploader,
                 tags=tags,
+                delete_empty_changeset=delete_empty_changeset,
             )
         except exceptions.ChangeEmptyError as ex:
             if fail_on_empty_changeset:

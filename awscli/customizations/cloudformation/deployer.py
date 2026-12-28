@@ -197,10 +197,8 @@ class Deployer:
             status = resp["Status"]
             reason = resp["StatusReason"]
 
-            if (
-                status == "FAILED"
-                and "The submitted information didn't contain changes."
-                in reason
+            if status == "FAILED" and (
+                "The submitted information didn't contain changes." in reason
                 or "No updates are to be performed" in reason
             ):
                 raise exceptions.ChangeEmptyError(stack_name=stack_name)
@@ -263,6 +261,7 @@ class Deployer:
         notification_arns,
         s3_uploader,
         tags,
+        delete_empty_changeset=False,
     ):
         result = self.create_changeset(
             stack_name,
@@ -274,6 +273,13 @@ class Deployer:
             s3_uploader,
             tags,
         )
-        self.wait_for_changeset(result.changeset_id, stack_name)
+        try:
+            self.wait_for_changeset(result.changeset_id, stack_name)
+        except exceptions.ChangeEmptyError:
+            if delete_empty_changeset:
+                self._client.delete_change_set(
+                    ChangeSetName=result.changeset_id, StackName=stack_name
+                )
+            raise
 
         return result

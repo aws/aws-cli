@@ -298,7 +298,8 @@ class TestDeployer(BaseYAMLTest):
         self.deployer.has_stack.return_value = False
 
         self.stub_client.add_client_error(
-                'create_change_set', "Something is wrong", "Service is bad")
+            'create_change_set', "Something is wrong", "Service is bad"
+        )
         with self.stub_client:
             with self.assertRaises(botocore.exceptions.ClientError):
                 self.deployer.create_changeset(
@@ -352,7 +353,8 @@ class TestDeployer(BaseYAMLTest):
         changeset_id = "changeset_id"
 
         self.stub_client.add_client_error(
-                'execute_change_set', "Something is wrong", "Service is bad")
+            'execute_change_set', "Something is wrong", "Service is bad"
+        )
         with self.stub_client:
             with self.assertRaises(botocore.exceptions.ClientError):
                 self.deployer.execute_changeset(changeset_id, stack_name)
@@ -433,6 +435,41 @@ class TestDeployer(BaseYAMLTest):
                 tags,
             )
 
+    def test_create_and_wait_for_changeset_deletes_empty_changeset(self):
+        stack_name = "stack_name"
+        changeset_id = "changeset-id"
+        self.deployer.create_changeset = mock.Mock(
+            return_value=ChangeSetResult(changeset_id, "UPDATE")
+        )
+        expected_params = {
+            "ChangeSetName": changeset_id,
+            "StackName": stack_name,
+        }
+        self.stub_client.add_response(
+            'describe_change_set',
+            {
+                "Status": "FAILED",
+                "StatusReason": "No updates are to be performed",
+            },
+            expected_params,
+        )
+        self.stub_client.add_response('delete_change_set', {}, expected_params)
+
+        with self.stub_client:
+            with self.assertRaises(exceptions.ChangeEmptyError):
+                self.deployer.create_and_wait_for_changeset(
+                    stack_name,
+                    "template",
+                    [],
+                    [],
+                    None,
+                    [],
+                    None,
+                    [],
+                    delete_empty_changeset=True,
+                )
+            self.stub_client.assert_no_pending_responses()
+
     def test_wait_for_changeset_no_changes(self):
         stack_name = "stack_name"
         changeset_id = "changeset-id"
@@ -498,6 +535,23 @@ class TestDeployer(BaseYAMLTest):
         mock_client.get_waiter.assert_called_once_with(
             "change_set_create_complete"
         )
+
+    def test_wait_for_changeset_no_changes_requires_failed_status(self):
+        mock_client = mock.Mock()
+        deployer = Deployer(mock_client)
+        mock_client.get_waiter.return_value.wait.side_effect = (
+            botocore.exceptions.WaiterError(
+                name="name",
+                reason="reason",
+                last_response={
+                    "Status": "CREATE_IN_PROGRESS",
+                    "StatusReason": "No updates are to be performed",
+                },
+            )
+        )
+
+        with self.assertRaises(RuntimeError):
+            deployer.wait_for_changeset("changeset-id", "stack_name")
 
     def test_wait_for_changeset_failed_to_create_changeset(self):
         stack_name = "stack_name"

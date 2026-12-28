@@ -3195,6 +3195,18 @@ class TestCommands(BaseAWSCommandParamsTest):
             'said: Injected REAUTH_REQUIRED\n',
         )
 
+    def test_json_error_format_has_invalid_config_for_a_bad_name(self):
+        with open(self.environ['AWS_CONFIG_FILE'], 'w') as f:
+            f.write('[profile dev]\ncredential_daemon = .bad\n')
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        _, stderr, _ = self.run_cmd(
+            'sts get-caller-identity --profile dev --cli-error-format json',
+            expected_rc=255,
+        )
+        self.assertEqual(json.loads(stderr)['Code'], 'INVALID_CONFIG')
+        self.assertEqual(credential_gets(self.fake), [])
+
     def test_debug_output_of_a_reply_that_isnt_json_has_no_secret(self):
         # The decode error holds the whole reply line, with its secrets.
         # --debug logs the error and its traceback, so nothing it chains to

@@ -3554,3 +3554,10 @@ def test_the_sep_code_is_not_the_daemons_code():
     )
     assert error.error_code == 'REQUEST_REJECTED'
     assert error.code == 'SOMETHING_NEW'
+
+
+def test_invalid_config_has_its_sep_code():
+    assert (
+        botocore.exceptions.CredentialDaemonInvalidConfigError.error_code
+        == 'INVALID_CONFIG'
+    )

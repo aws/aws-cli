@@ -17,6 +17,7 @@ import signal
 from botocore.exceptions import (
     ClientError,
     CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     NoCredentialsError,
     NoRegionError,
 )
@@ -362,7 +363,10 @@ class PagerErrorHandler(FilteredExceptionHandler):
 
 
 class CredentialDaemonErrorHandler(FilteredExceptionHandler):
-    EXCEPTIONS_TO_HANDLE = CredentialDaemonError
+    EXCEPTIONS_TO_HANDLE = (
+        CredentialDaemonError,
+        CredentialDaemonInvalidConfigError,
+    )
     RC = GENERAL_ERROR_RC
 
     def _extract_error_info(self, exception):

@@ -883,7 +883,7 @@ SEP_CODED_ERRORS = [
     if isinstance(value, type)
     and issubclass(value, CredentialDaemonError)
     and value.error_code is not None
-]
+] + [botocore.exceptions.CredentialDaemonInvalidConfigError]
 
 
 class TestCredentialDaemonErrorFormatting:

@@ -103,7 +103,7 @@ def _read_stripped(relpath):
     (Python 3.9+).
     """
     path = os.path.join(_REPO_ROOT, relpath)
-    with open(path, 'r', encoding='utf-8') as fh:
+    with open(path, encoding='utf-8') as fh:
         source = fh.read()
     tree = ast.parse(source)
     _strip_docstrings(tree)
@@ -120,7 +120,7 @@ def _extract_function_body(relpath, func_name):
     found at module scope.
     """
     path = os.path.join(_REPO_ROOT, relpath)
-    with open(path, 'r', encoding='utf-8') as fh:
+    with open(path, encoding='utf-8') as fh:
         source = fh.read()
     tree = ast.parse(source)
     for node in tree.body:

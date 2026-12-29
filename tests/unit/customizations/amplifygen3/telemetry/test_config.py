@@ -396,7 +396,7 @@ class TestTelemetryConfigFile(unittest.TestCase):
 
         self.assertTrue(os.path.exists(self._config_path))
 
-        with open(self._config_path, 'r', encoding='utf-8') as f:
+        with open(self._config_path, encoding='utf-8') as f:
             data = json.load(f)
 
         self.assertTrue(data['telemetry_enabled'])
@@ -448,7 +448,7 @@ class TestTelemetryConfigCorruptFile(unittest.TestCase):
         self.assertTrue(len(config.installation_id) > 0)
 
         # File should have been regenerated with valid JSON
-        with open(self._config_path, 'r', encoding='utf-8') as f:
+        with open(self._config_path, encoding='utf-8') as f:
             data = json.load(f)
         self.assertTrue(data['telemetry_enabled'])
         self.assertIn('installation_id', data)

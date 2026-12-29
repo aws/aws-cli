@@ -64,7 +64,7 @@ class _TempfileMixin:
         return path
 
     def _read(self, name):
-        with open(self._path(name), 'r', encoding='utf-8') as f:
+        with open(self._path(name), encoding='utf-8') as f:
             return f.read()
 
 
@@ -542,7 +542,7 @@ class TestWriteDotenvCarriageReturnHandling(_TempfileMixin, unittest.TestCase):
         # On-disk content is read with newline='' so universal
         # newlines doesn't translate anything; the assertion checks
         # the literal bytes the writer emitted.
-        with open(self._path('.env'), 'r', encoding='utf-8', newline='') as f:
+        with open(self._path('.env'), encoding='utf-8', newline='') as f:
             content = f.read()
         self.assertEqual(content, 'A="a\\rb"\n')
         self.assertNotIn('\r', content)

@@ -221,18 +221,15 @@ class DatabaseRecordReader:
 
     def iter_latest_records(self):
         cursor = self._connection.execute(self._GET_LAST_ID_RECORDS)
-        for row in cursor:
-            yield row
+        yield from cursor
 
     def iter_records(self, record_id):
         cursor = self._connection.execute(self._GET_RECORDS_BY_ID, [record_id])
-        for row in cursor:
-            yield row
+        yield from cursor
 
     def iter_all_records(self):
         cursor = self._connection.execute(self._GET_ALL_RECORDS)
-        for row in cursor:
-            yield row
+        yield from cursor
 
 
 class RecordBuilder:

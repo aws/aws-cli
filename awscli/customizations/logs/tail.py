@@ -347,8 +347,7 @@ class NoFollowLogEventsGenerator(BaseLogEventsGenerator):
     def _filter_log_events(self, filter_logs_events_kwargs):
         paginator = self._client.get_paginator('filter_log_events')
         for page in paginator.paginate(**filter_logs_events_kwargs):
-            for log_event in page['events']:
-                yield log_event
+            yield from page['events']
 
 
 class FollowLogEventsGenerator(BaseLogEventsGenerator):
@@ -362,8 +361,7 @@ class FollowLogEventsGenerator(BaseLogEventsGenerator):
 
     def _filter_log_events(self, filter_logs_events_kwargs):
         try:
-            for event in self._do_filter_log_events(filter_logs_events_kwargs):
-                yield event
+            yield from self._do_filter_log_events(filter_logs_events_kwargs)
         except KeyboardInterrupt:
             # The only way to exit from the --follow is to Ctrl-C. So
             # we should exit the iterator rather than having the

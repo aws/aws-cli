@@ -31,11 +31,9 @@ from awscli.customizations.amplifygen3.integration.type_plugins import (
 )
 
 
-S3RawConfig = TypedDict(
-    'S3RawConfig',
-    {'id': str, 'arn': str},
-    total=False,
-)
+class S3RawConfig(TypedDict, total=False):
+    id: str
+    arn: str
 
 
 class S3ResourceConfig(TypedDict):

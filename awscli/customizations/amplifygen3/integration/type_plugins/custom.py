@@ -56,14 +56,9 @@ _CUSTOM_ARN_RE = re.compile(
 )
 
 
-CustomRawConfig = TypedDict(
-    'CustomRawConfig',
-    {
-        'id': str,
-        'arn': str,
-    },
-    total=False,
-)
+class CustomRawConfig(TypedDict, total=False):
+    id: str
+    arn: str
 
 
 class CustomResourceConfig(TypedDict, total=False):

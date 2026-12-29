@@ -34,8 +34,8 @@ SYSTEM_INSTALL = {
 WINDOWS_SYSTEM_DIR = 'C:\\Windows\\System32'
 
 
-def global_args(color='auto'):
-    return Namespace(color=color)
+def global_args(color='auto', verify_ssl=None):
+    return Namespace(color=color, verify_ssl=verify_ssl)
 
 
 def mock_session():
@@ -43,6 +43,8 @@ def mock_session():
     session.user_agent_extra = 'aws-cli'
     # A real session returns None when no plugin overrides an arg value.
     session.emit_first_non_none_response.return_value = None
+    # No ca_bundle in the config file or AWS_CA_BUNDLE.
+    session.get_config_variable.return_value = None
     return session
 
 
@@ -334,6 +336,56 @@ class TestUnixUpdateCommand:
 
         assert '--system' not in cmd
 
+    def _download_session(self, verify_ssl=None, ca_bundle=None):
+        downloader = mock.Mock()
+        command = self._command(USER_INSTALL, downloader=downloader)
+        command._session.get_config_variable.side_effect = lambda name: (
+            ca_bundle if name == 'ca_bundle' else None
+        )
+        command([], global_args(verify_ssl=verify_ssl))
+        return downloader.call_args.kwargs['session']
+
+    def test_download_verifies_with_bundled_certs_by_default(self):
+        session = self._download_session()
+
+        assert session._verify is True
+
+    def test_download_uses_ca_bundle_argument(self):
+        session = self._download_session(verify_ssl='/path/to/ca.pem')
+
+        assert session._verify == '/path/to/ca.pem'
+
+    def test_download_uses_ca_bundle_from_config(self):
+        session = self._download_session(ca_bundle='/config/ca.pem')
+
+        assert session._verify == '/config/ca.pem'
+
+    def test_ca_bundle_argument_overrides_config(self):
+        session = self._download_session(
+            verify_ssl='/path/to/ca.pem', ca_bundle='/config/ca.pem'
+        )
+
+        assert session._verify == '/path/to/ca.pem'
+
+    def test_download_honors_no_verify_ssl(self):
+        session = self._download_session(
+            verify_ssl=False, ca_bundle='/config/ca.pem'
+        )
+
+        assert session._verify is False
+
+    def test_download_uses_proxy_from_environment(self, monkeypatch):
+        for name in ('NO_PROXY', 'no_proxy'):
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv('HTTPS_PROXY', 'http://proxy.example.com:3128')
+
+        session = self._download_session()
+
+        proxy = session._proxy_config.proxy_url_for(
+            UnixUpdateCommand.SCRIPT_URL
+        )
+        assert proxy == 'http://proxy.example.com:3128'
+
     @skip_if_windows
     def test_resolves_symlink_before_checking_install_dir(
         self, monkeypatch, tmp_path
@@ -464,6 +516,15 @@ class TestWindowsUpdateCommand:
         url, dest = downloader.call_args.args
         assert url == WindowsUpdateCommand.SCRIPT_URL
         assert f'-File "{dest}"' in wrapper
+
+    def test_download_uses_ca_bundle(self):
+        downloader = mock.Mock()
+        command = self._command(USER_INSTALL, downloader=downloader)
+
+        command([], global_args(verify_ssl='C:\\certs\\ca.pem'))
+
+        session = downloader.call_args.kwargs['session']
+        assert session._verify == 'C:\\certs\\ca.pem'
 
     def test_wrapper_runs_powershell_without_system(self):
         _, wrapper = self._run(USER_INSTALL)
@@ -813,6 +874,26 @@ class TestUnixVerifyScript:
         assert UnixUpdateCommand.SCRIPT_URL + '.sig' in downloaded
         assert any('--verify' in c.args[0] for c in run.call_args_list)
         runner.assert_called_once()
+
+    def test_signature_download_uses_ca_bundle(self, monkeypatch):
+        monkeypatch.setattr(
+            update_module.shutil, 'which', lambda name: '/usr/bin/gpg'
+        )
+        run = mock.Mock(return_value=mock.Mock(returncode=0, stderr=''))
+        monkeypatch.setattr(update_module.subprocess, 'run', run)
+        downloader = mock.Mock()
+        command = self._command(downloader=downloader)
+
+        command([], global_args(verify_ssl='/path/to/ca.pem'))
+
+        verify = {
+            c.args[0]: c.kwargs['session']._verify
+            for c in downloader.call_args_list
+        }
+        assert verify == {
+            UnixUpdateCommand.SCRIPT_URL: '/path/to/ca.pem',
+            UnixUpdateCommand.SCRIPT_URL + '.sig': '/path/to/ca.pem',
+        }
 
     def test_verification_failure_raises(self, monkeypatch):
         monkeypatch.setattr(

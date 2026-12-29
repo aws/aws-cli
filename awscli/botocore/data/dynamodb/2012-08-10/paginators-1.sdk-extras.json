@@ -1,0 +1,38 @@
+{
+  "version": 1.0,
+  "merge": {
+    "pagination": {
+      "ListBackups": {
+        "input_token": "ExclusiveStartBackupArn",
+        "output_token": "LastEvaluatedBackupArn",
+        "limit_key": "Limit",
+        "result_key": "BackupSummaries"
+      },
+      "ListTagsOfResource": {
+        "input_token": "NextToken",
+        "output_token": "NextToken",
+        "result_key": "Tags"
+      },
+      "Query": {
+        "non_aggregate_keys": [
+          "ConsumedCapacity"
+        ],
+        "result_key": [
+          "Items",
+          "Count",
+          "ScannedCount"
+        ]
+      },
+      "Scan": {
+        "non_aggregate_keys": [
+          "ConsumedCapacity"
+        ],
+        "result_key": [
+          "Items",
+          "Count",
+          "ScannedCount"
+        ]
+      }
+    }
+  }
+}

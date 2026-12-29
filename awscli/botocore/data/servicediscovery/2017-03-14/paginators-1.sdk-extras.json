@@ -1,12 +1,22 @@
- {
-   "version": 1.0,
-   "merge": {
-     "pagination": {
-       "ListInstances": {
-         "non_aggregate_keys": [
-           "ResourceOwner"
-         ]
-       }
-     }
-   }
- }
+{
+  "version": 1.0,
+  "merge": {
+    "pagination": {
+      "ListInstances": {
+        "non_aggregate_keys": [
+          "ResourceOwner"
+        ],
+        "result_key": "Instances"
+      },
+      "ListServices": {
+        "result_key": "Services"
+      },
+      "ListNamespaces": {
+        "result_key": "Namespaces"
+      },
+      "ListOperations": {
+        "result_key": "Operations"
+      }
+    }
+  }
+}

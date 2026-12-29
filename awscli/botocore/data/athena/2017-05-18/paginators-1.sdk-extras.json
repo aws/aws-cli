@@ -1,0 +1,20 @@
+{
+  "version": 1.0,
+  "merge": {
+    "pagination": {
+      "ListNamedQueries": {
+        "result_key": "NamedQueryIds"
+      },
+      "ListQueryExecutions": {
+        "result_key": "QueryExecutionIds"
+      },
+      "GetQueryResults": {
+        "result_key": "ResultSet.Rows",
+        "non_aggregate_keys": [
+          "ResultSet.ResultSetMetadata",
+          "UpdateCount"
+        ]
+      }
+    }
+  }
+}

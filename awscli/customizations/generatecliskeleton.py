@@ -20,6 +20,11 @@ from ruamel.yaml import YAML
 
 from awscli.clidriver import CLIOperationCaller
 from awscli.customizations.arguments import OverrideRequiredArgsArgument
+from awscli.customizations.multiregion.skeleton import (
+    generate_output_skeleton,
+    get_multi_regions_spec,
+    remove_input_tokens,
+)
 from awscli.customizations.utils import get_shape_doc_overview
 from awscli.utils import json_encoder
 
@@ -99,9 +104,13 @@ class GenerateCliSkeletonArgument(OverrideRequiredArgsArgument):
         arg_value = parsed_args.generate_cli_skeleton
         return getattr(
             self, '_generate_%s_skeleton' % arg_value.replace('-', '_')
-        )(call_parameters=call_parameters, parsed_globals=parsed_globals)
+        )(
+            call_parameters=call_parameters,
+            parsed_globals=parsed_globals,
+            multi_regions=get_multi_regions_spec(parsed_args),
+        )
 
-    def _generate_yaml_input_skeleton(self, **kwargs):
+    def _generate_yaml_input_skeleton(self, multi_regions=None, **kwargs):
         input_shape = self._operation_model.input_shape
         yaml = YAML()
         yaml.representer.add_representer(_Bytes, _Bytes.represent)
@@ -109,28 +118,46 @@ class GenerateCliSkeletonArgument(OverrideRequiredArgsArgument):
         if input_shape is not None:
             argument_generator = YAMLArgumentGenerator()
             skeleton = argument_generator.generate_skeleton(input_shape)
+            self._remove_multi_region_input_tokens(skeleton, multi_regions)
         yaml.dump(skeleton, sys.stdout)
         return 0
 
-    def _generate_input_skeleton(self, **kwargs):
+    def _generate_input_skeleton(self, multi_regions=None, **kwargs):
         outfile = sys.stdout
         input_shape = self._operation_model.input_shape
         skeleton = {}
         if input_shape is not None:
             argument_generator = ArgumentGenerator()
             skeleton = argument_generator.generate_skeleton(input_shape)
+            self._remove_multi_region_input_tokens(skeleton, multi_regions)
         json.dump(skeleton, outfile, indent=4, default=json_encoder)
         outfile.write('\n')
         return 0
 
     def _generate_output_skeleton(
-        self, call_parameters, parsed_globals, **kwargs
+        self, call_parameters, parsed_globals, multi_regions=None, **kwargs
     ):
         service_name = self._operation_model.service_model.service_name
         operation_name = self._operation_model.name
-        return StubbedCLIOperationCaller(self._session).invoke(
-            service_name, operation_name, call_parameters, parsed_globals
+        operation_caller = StubbedCLIOperationCaller(self._session)
+        if multi_regions is None:
+            return operation_caller.invoke(
+                service_name, operation_name, call_parameters, parsed_globals
+            )
+        return generate_output_skeleton(
+            self._session,
+            operation_caller,
+            self._operation_model,
+            call_parameters,
+            parsed_globals,
+            multi_regions,
         )
+
+    def _remove_multi_region_input_tokens(self, skeleton, multi_regions):
+        # --multi-regions rejects them: a token resumes only one region.
+        if multi_regions is None:
+            return
+        remove_input_tokens(self._session, self._operation_model, skeleton)
 
 
 class StubbedCLIOperationCaller(CLIOperationCaller):

@@ -41,6 +41,7 @@ from awscli.customizations.login.backends import (
     SignInBackend,
     SignInRequest,
     SignInResult,
+    creates_account,
 )
 from awscli.customizations.login.credential_daemon import (
     DaemonSignIn,
@@ -218,7 +219,9 @@ class LoginCommand(BasicCommand):
         )
         backend = self._sign_in_backend(request)
         backend.check(profile_name, self.NAME)
-        leaving = self._leaving(profile_name, backend)
+        leaving = self._leaving(
+            profile_name, backend, creates_account(request)
+        )
         # Before the browser: what the sign-in's write takes out of the
         # profile, and a new storage answer. The credential's name isn't
         # known yet: a sign-in as someone else gets a new one from the
@@ -256,13 +259,15 @@ class LoginCommand(BasicCommand):
             config_writer=self._config_file_writer,
         )
 
-    def _leaving(self, profile_name, new):
+    def _leaving(self, profile_name, new, new_account):
         """What the profile leaves in the other backend, if its session is
         there now, or None."""
         before = self._credential_daemon.profile_config(profile_name)
         for backend in (self._credential_daemon, self._files):
             if backend is not new and backend.holds(profile_name, before):
-                return backend.leave(profile_name, before)
+                return backend.leave(
+                    profile_name, before, new_account=new_account
+                )
         return None
 
     def _check_ready_before_prompts(
@@ -552,11 +557,15 @@ class FilesSignIn(SignInBackend):
         """Whether the profile names a session file."""
         return before.get('login_session') is not None
 
-    def leave(self, profile_name, before):
+    def leave(self, profile_name, before, *, new_account):
         """What a sign-in into the credential daemon does with the session
         file the profile had, as a ``SessionMove``."""
         return SessionMove(
-            self._session, self._config_writer, profile_name, before
+            self._session,
+            self._config_writer,
+            profile_name,
+            before,
+            new_account=new_account,
         )
 
     def sign_in(self, request):

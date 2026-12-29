@@ -197,7 +197,9 @@ class TestDaemonDownAtSignIn:
 class TestSessionMove:
     def moved(self, tmp_path, config, before):
         session, config_file = make_session(tmp_path, config)
-        move = FilesSignIn(session, None).leave('dev', before)
+        move = FilesSignIn(session, None).leave(
+            'dev', before, new_account=False
+        )
         lines = move.release()
         return move, move, lines, config_file.read_text()
 
@@ -264,7 +266,9 @@ class TestSessionMove:
 class TestMoveToFiles:
     def test_a_profile_not_in_the_daemon_moves_without_asking(self, tmp_path):
         session, _ = make_session(tmp_path, '[profile dev]\nregion = x\n')
-        leaving = DaemonSignIn(session, None, client=mock.Mock()).leave('dev')
+        leaving = DaemonSignIn(session, None, client=mock.Mock()).leave(
+            'dev', new_account=False
+        )
         values = leaving.values_to_clear()
         assert values == {}
 
@@ -278,7 +282,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         values = leaving.values_to_clear()
         assert values == {'credential_daemon': None}
         leaving.release()
@@ -296,7 +302,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         leaving.release()
         assert leaving.exit_code == 1
         assert (
@@ -313,7 +321,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         leaving.release()
         assert not client.logout.called
         assert leaving.exit_code is None
@@ -334,7 +344,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         with mock.patch(
             'botocore.credential_daemon.host.Host.runs_credential_daemon',
             return_value=False,

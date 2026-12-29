@@ -4210,7 +4210,7 @@ class TestSignup:
             assert_cleared(fake, ROOT_NAME)
         assert fake.credential(stored).status != NO_SESSION
 
-    def test_files_chosen_moves_the_profile_out(self, fake, aws_dir, capsys):
+    def test_files_chosen_moves_the_profile_out(self, fake, aws_dir):
         # As aws login with files: credential_daemon goes with the write,
         # so the new account's session is the one used.
         fake.seed(ALICE, kind=KIND_LOGIN)
@@ -4226,9 +4226,6 @@ class TestSignup:
         assert 'credential_daemon' not in config
         assert f'login_session = {OLD_SESSION}' in config
         assert_cleared(fake, ALICE)
-        assert (
-            "Moved this profile's session out of the credential daemon"
-        ) in capsys.readouterr().out
 
     @pytest.mark.fake_only
     @pytest.mark.parametrize('storage', ['', 'credential_storage = file\n'])
@@ -4301,6 +4298,197 @@ class TestSignup:
         assert read_config(aws_dir) == (
             '[profile dev]\ncredential_storage = daemon\n'
         )
+
+
+@pytest.mark.fake_only
+class TestWhatTheOldSessionIsCalled:
+    # Signup signs in to a new account, so the profile's old session is
+    # signed out or replaced, not moved; aws login's texts stay the same.
+    def run(self, fake, command_class, **kwargs):
+        if command_class is SignupCommand:
+            fake.next_principal = ROOT
+            kwargs['parsed_globals'] = NO_REGION
+        with mock.patch(LOGIN_TTY, return_value=True):
+            return login(
+                fake, command_class=command_class, return_rc=True, **kwargs
+            )
+
+    def files_profile(self, fake, aws_dir):
+        fake.seed(ALICE, kind=KIND_LOGIN)
+        write_config(
+            aws_dir,
+            '[profile dev]\ncredential_storage = file\n'
+            f'credential_daemon = {ALICE}\nregion = us-west-2\n',
+        )
+
+    @pytest.mark.parametrize(
+        'command_class, said',
+        [
+            (
+                LoginCommand,
+                "Moved this profile's session out of the credential daemon "
+                'and into {cache}.',
+            ),
+            (
+                SignupCommand,
+                f"Signed out of credential '{ALICE}', which profile 'dev' "
+                'used before.',
+            ),
+        ],
+    )
+    def test_signing_in_with_files(
+        self, fake, aws_dir, capsys, command_class, said
+    ):
+        self.files_profile(fake, aws_dir)
+        fetch, uri, auth = files_sign_in()
+        with fetch, uri, auth:
+            _, _, rc = self.run(fake, command_class)
+        assert not rc
+        assert_cleared(fake, ALICE)
+        out = capsys.readouterr().out
+        assert said.format(cache=aws_dir / 'cache') in out.splitlines()
+
+    @pytest.mark.parametrize(
+        'command_class, said',
+        [
+            (
+                LoginCommand,
+                "Moved this profile's session out of the credential daemon "
+                'and into {cache}.',
+            ),
+            (SignupCommand, None),
+        ],
+    )
+    def test_a_session_already_signed_out(
+        self, fake, aws_dir, capsys, command_class, said
+    ):
+        self.files_profile(fake, aws_dir)
+        fake.credential(ALICE).status = NO_SESSION
+        fetch, uri, auth = files_sign_in()
+        with fetch, uri, auth:
+            _, _, rc = self.run(fake, command_class)
+        assert not rc
+        out = capsys.readouterr().out
+        assert ALICE not in out
+        if said is None:
+            assert 'Moved' not in out
+            assert 'None' not in out.splitlines()
+        else:
+            assert said.format(cache=aws_dir / 'cache') in out.splitlines()
+
+    @pytest.mark.parametrize(
+        'command_class, said',
+        [
+            (
+                LoginCommand,
+                "warning: profile 'dev' moved to {cache}. Its copy in the "
+                f"credential daemon (credential '{ALICE}') can't be cleared "
+                'on this platform; clear it on the machine where the '
+                'credential daemon runs.',
+            ),
+            (
+                SignupCommand,
+                f"warning: profile 'dev' no longer uses credential '{ALICE}', "
+                "but it wasn't signed out: that can't be done on this "
+                'platform. Sign it out on the machine where the credential '
+                'daemon runs.',
+            ),
+        ],
+    )
+    def test_where_the_daemon_doesnt_run(
+        self, fake, aws_dir, capsys, command_class, said
+    ):
+        self.files_profile(fake, aws_dir)
+        fetch, uri, auth = files_sign_in()
+        with (
+            fetch,
+            uri,
+            auth,
+            mock.patch(
+                'botocore.credential_daemon.host.Host.runs_credential_daemon',
+                return_value=False,
+            ),
+        ):
+            _, _, rc = self.run(fake, command_class)
+        assert not rc
+        assert 'credential/logout' not in [m for m, _ in fake.calls]
+        assert capsys.readouterr().err == (
+            f'{said.format(cache=aws_dir / "cache")}\n'
+        )
+
+    @pytest.mark.parametrize(
+        'command_class, said',
+        [
+            (
+                LoginCommand,
+                "Moved this profile's session to {cache}, but the copy in "
+                "the credential daemon wasn't cleared: Not running. It's "
+                f"still there as credential '{ALICE}'.",
+            ),
+            (
+                SignupCommand,
+                f"Profile 'dev' no longer uses credential '{ALICE}', but it "
+                "wasn't signed out: Not running.",
+            ),
+        ],
+    )
+    def test_a_failed_sign_out(
+        self, fake, aws_dir, capsys, command_class, said
+    ):
+        self.files_profile(fake, aws_dir)
+
+        class FailingLogout(CredentialDaemonClient):
+            def logout(self, *args, **kwargs):
+                raise CredentialDaemonNotRunningError(error_msg='Not running.')
+
+        fetch, uri, auth = files_sign_in()
+        with fetch, uri, auth:
+            _, _, rc = self.run(
+                fake, command_class, client_class=FailingLogout
+            )
+        assert rc == 1
+        assert 'credential_daemon' not in read_config(aws_dir)
+        hint = (
+            ' Start the credential daemon, or install it with '
+            "'aws configure credential-daemon install', link its socket "
+            "with 'aws configure credential-daemon link', or set "
+            "AWS_CREDENTIAL_DAEMON_SOCKET. Then run 'aws logout --all' to "
+            'sign it out.'
+        )
+        assert capsys.readouterr().err == (
+            f'{said.format(cache=aws_dir / "cache")}{hint}\n'
+        )
+
+    @pytest.mark.parametrize(
+        'command_class, said',
+        [
+            (LoginCommand, "Moved this profile's session into the"),
+            (
+                SignupCommand,
+                "Replaced this profile's old session with one in the",
+            ),
+        ],
+    )
+    def test_signing_in_with_the_credential_daemon(
+        self, fake, aws_dir, capsys, command_class, said
+    ):
+        write_config(
+            aws_dir,
+            f'[profile dev]\nlogin_session = {OLD_SESSION}\n'
+            'region = us-west-2\n',
+        )
+        cache = aws_dir / 'cache'
+        cache.mkdir()
+        session_file = cache / f'{generate_login_cache_key(OLD_SESSION)}.json'
+        session_file.write_text(json.dumps({'accessToken': {}}))
+        _, _, rc = self.run(
+            fake, command_class, storage_answer=True, replace=True
+        )
+        assert not rc
+        assert not session_file.exists()
+        assert (
+            f'{said} credential daemon and deleted its file in {cache}.'
+        ) in capsys.readouterr().out.splitlines()
 
 
 CREATED = 'Your new account was created.'

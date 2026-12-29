@@ -302,8 +302,8 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             return False
         return credential_daemon_value(profile_name, before) is not None
 
-    def leave(self, profile_name, before=None):
-        """Return the ``DaemonLeave`` for a profile moving back to files."""
+    def leave(self, profile_name, before=None, *, new_account):
+        """Return the ``DaemonLeave`` for a profile signing in with files."""
         name = ProfileView.of(self._session).daemon_value(profile_name)
         # Only the credential_process line for the daemon goes; any other
         # is the customer's.
@@ -321,6 +321,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             name,
             remove_workaround,
             client=self.client(),
+            new_account=new_account,
         )
 
     def refuse_access_keys(
@@ -914,9 +915,19 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
     """What a profile leaves in the credential daemon when it signs in with files."""
 
     def __init__(
-        self, session, profile_name, name, remove_workaround, client=None
+        self,
+        session,
+        profile_name,
+        name,
+        remove_workaround,
+        client=None,
+        *,
+        new_account,
     ):
         super().__init__(session, client=client)
+        self._wording = (
+            Wording.SIGNUP_REPLACED if new_account else Wording.LOGIN_MOVE_BACK
+        )
         self._profile_name = profile_name
         self._leaving = name
         self._remove_workaround = remove_workaround
@@ -956,11 +967,11 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
         return []
 
     def _clear_from_credential_daemon(self, profile_name, name):
-        # A move back signs out; credential/list still shows it, signed out.
+        # Signing out leaves it in credential/list, signed out.
         report = Releaser(self._session, client=self.client()).run(
             Release(
                 name,
-                Wording.LOGIN_MOVE_BACK,
+                self._wording,
                 moved=frozenset({profile_name}),
                 subject=profile_subject(profile_name),
                 where=display_path(get_login_token_cache_directory()),
@@ -975,9 +986,15 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
 class SessionMove(Leaving):
     """What a sign-in into the credential daemon does with the session file."""
 
-    def __init__(self, session, config_writer, profile_name, before):
+    def __init__(
+        self, session, config_writer, profile_name, before, *, new_account
+    ):
         self._session = session
         self._config_writer = config_writer
+        if new_account:
+            self._done = "Replaced this profile's old session with one in the"
+        else:
+            self._done = "Moved this profile's session into the"
         self._profile_name = profile_name
         self._left_on_disk = False
         self._has_login_session = 'login_session' in before
@@ -1069,8 +1086,7 @@ class SessionMove(Leaving):
         if users:
             self._drop_login_session(profile_name)
             return [
-                'Moved this profile\'s session into the '
-                f'{CREDENTIAL_DAEMON}. Kept its '
+                f'{self._done} {CREDENTIAL_DAEMON}. Kept its '
                 f'file in {cache_dir}, because {uses_phrase(users)}.'
             ]
         try:
@@ -1087,16 +1103,14 @@ class SessionMove(Leaving):
                 sys.stderr,
             )
             return [
-                'Moved this profile\'s session into the '
-                f'{CREDENTIAL_DAEMON}. Its file '
+                f'{self._done} {CREDENTIAL_DAEMON}. Its file '
                 f'in {cache_dir} wasn\'t deleted.'
             ]
         self._drop_login_session(profile_name)
         if not deleted:
             return []
         return [
-            'Moved this profile\'s session into the '
-            f'{CREDENTIAL_DAEMON} and deleted '
+            f'{self._done} {CREDENTIAL_DAEMON} and deleted '
             f'its file in {cache_dir}.'
         ]
 

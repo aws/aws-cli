@@ -62,10 +62,9 @@ class SignInBackend:
         the profile's config before the sign-in."""
         return False
 
-    def leave(self, profile_name, before):
-        """What a sign-in into another backend does with the profile's
-        session here, as a ``Leaving``. Called only when ``holds`` is
-        True."""
+    def leave(self, profile_name, before, *, new_account):
+        """The ``Leaving`` for the profile's session here when it signs in
+        elsewhere (``new_account`` for aws signup); only if ``holds``."""
         raise NotImplementedError('leave')
 
     def sign_in(self, request):

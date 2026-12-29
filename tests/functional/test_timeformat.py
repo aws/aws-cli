@@ -45,11 +45,9 @@ class TestCLITimestampParser(BaseCLIWireResponseTest):
         )
         self.driver = create_clidriver()
         self.entry_point = AWSCLIEntryPoint(self.driver)
-        expected_time = (
-            datetime.datetime.fromtimestamp(0)
-            .replace(tzinfo=tzlocal())
-            .isoformat()
-        )
+        expected_time = datetime.datetime.fromtimestamp(
+            0, tz=tzlocal()
+        ).isoformat()
 
         stdout, _, _ = self.run_cmd(self.command)
         json_response = json.loads(stdout)
@@ -72,11 +70,9 @@ class TestCLITimestampParser(BaseCLIWireResponseTest):
     def test_default(self):
         self.driver = create_clidriver()
         self.entry_point = AWSCLIEntryPoint(self.driver)
-        expected_time = (
-            datetime.datetime.fromtimestamp(0)
-            .replace(tzinfo=tzlocal())
-            .isoformat()
-        )
+        expected_time = datetime.datetime.fromtimestamp(
+            0, tz=tzlocal()
+        ).isoformat()
 
         stdout, _, _ = self.run_cmd(self.command)
         json_response = json.loads(stdout)

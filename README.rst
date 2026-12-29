@@ -68,37 +68,6 @@ CLI Releases
 The release notes for the AWS CLI can be found `here <https://github.com/aws/aws-cli/blob/v2/CHANGELOG.rst>`__.
 
 
-------------------
-Command Completion
-------------------
-
-The aws-cli package includes a very useful command completion feature.
-This feature is not automatically installed so you need to configure it manually.
-To enable tab completion for bash either use the built-in command ``complete``::
-
-    $ complete -C aws_completer aws
-
-Or add ``bin/aws_bash_completer`` file under ``/etc/bash_completion.d``,
-``/usr/local/etc/bash_completion.d`` or any other ``bash_completion.d`` location.
-
-For tcsh::
-
-    $ complete aws 'p/*/`aws_completer`/'
-
-You should add this to your startup scripts to enable it for future sessions.
-
-For zsh, run ``bashcompinit`` and ``compinit``, then use the built-in
-``complete`` command::
-
-    $ autoload bashcompinit && bashcompinit
-    $ autoload -Uz compinit && compinit
-    $ complete -C '/usr/local/bin/aws_completer' aws
-
-Replace ``/usr/local/bin/aws_completer`` with the path returned by
-``which aws_completer`` if different. Add these commands to your
-``~/.zshrc`` to enable completion in future sessions.
-
-
 ---------------
 Getting Started
 ---------------

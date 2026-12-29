@@ -267,12 +267,12 @@ class TestUploadBuild(BaseAWSCommandParamsTest):
 
     def test_upload_build_with_tags_param(self):
         self.files.create_file('tmpfile', 'Some contents')
-        
+
         expected_tags = [
             {'Key': 'Key1', 'Value': 'Value1'},
             {'Key': 'Key2', 'Value': 'Value2'}
         ]
-        
+
         cmdline = self.prefix
         cmdline += ' --name mybuild --build-version myversion'
         cmdline += ' --build-root %s' % self.files.rootdir

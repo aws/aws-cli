@@ -83,10 +83,10 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             '123456',  # MFA token
         ]
         self.prompter.get_value.return_value = 'session-test'  # profile name
-        
+
         # Set session to return None credentials to trigger interactive prompting
         self.session.get_credentials.return_value = None
-        
+
         # Mock STS for the interactive prompting path
         sts_client = mock.Mock()
         sts_client.get_session_token.return_value = {
@@ -97,12 +97,12 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
                 'Expiration': datetime.datetime(2023, 5, 19, 18, 6, 10),
             }
         }
-        
+
         with mock.patch('botocore.session.Session') as mock_session_class:
             mock_session_instance = mock.Mock()
             mock_session_instance.create_client.return_value = sts_client
             mock_session_class.return_value = mock_session_instance
-            
+
             with mock.patch(
                 'sys.stdin.isatty', return_value=False
             ):  # Non-interactive
@@ -116,11 +116,11 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
     def test_profile_not_found(self):
         # Set profile to a non-existent profile
         self.parsed_globals.profile = 'nonexistent'
-        
+
         # Mock the session to have no credentials for the nonexistent profile
         self.session.get_credentials.return_value = None
         self.session.get_scoped_config.return_value = {}
-        
+
         # Setup mock responses for interactive prompting since no credentials found
         self.prompter.get_credential_value.side_effect = [
             'AKIAIOSFODNN7EXAMPLE',  # access key
@@ -129,7 +129,7 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             '123456',  # MFA token
         ]
         self.prompter.get_value.return_value = 'session-test'  # profile name
-        
+
         # Mock STS for the interactive prompting path
         sts_client = mock.Mock()
         sts_client.get_session_token.return_value = {
@@ -140,12 +140,12 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
                 'Expiration': datetime.datetime(2023, 5, 19, 18, 6, 10),
             }
         }
-        
+
         with mock.patch('botocore.session.Session') as mock_session_class:
             mock_session_instance = mock.Mock()
             mock_session_instance.create_client.return_value = sts_client
             mock_session_class.return_value = mock_session_instance
-            
+
             with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
                 with mock.patch('sys.stdout'):
                     rc = self.command._run_main(
@@ -325,7 +325,7 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
     def test_missing_default_profile_interactive(self):
         """Test prompting for credentials when no default profile exists in interactive mode."""
         self.parsed_globals.profile = None  # Use default profile
-        
+
         # Set session to return None credentials to trigger interactive prompting
         self.session.get_credentials.return_value = None
 
@@ -349,7 +349,7 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
     def test_missing_default_profile_non_interactive(self):
         """Test error when no default profile exists in non-interactive mode."""
         self.parsed_globals.profile = None  # Use default profile
-        
+
         # Setup mock responses for interactive prompting
         self.prompter.get_credential_value.side_effect = [
             'AKIAIOSFODNN7EXAMPLE',  # access key
@@ -361,7 +361,7 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
 
         # Set session to return None credentials to trigger interactive prompting
         self.session.get_credentials.return_value = None
-        
+
         # Mock STS for the interactive prompting path
         sts_client = mock.Mock()
         sts_client.get_session_token.return_value = {
@@ -372,12 +372,12 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
                 'Expiration': datetime.datetime(2023, 5, 19, 18, 6, 10),
             }
         }
-        
+
         with mock.patch('botocore.session.Session') as mock_session_class:
             mock_session_instance = mock.Mock()
             mock_session_instance.create_client.return_value = sts_client
             mock_session_class.return_value = mock_session_instance
-            
+
             with mock.patch('sys.stdin.isatty', return_value=False):
                 with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
                     with mock.patch('sys.stdout'):

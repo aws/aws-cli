@@ -267,7 +267,7 @@ class TestNonMultipartCopy(BaseCopyTest):
             'Bucket': 'mybucket',
             'Key': 'mykey',
             'CopySource': {
-                'Bucket': 'mysourcebucket', 
+                'Bucket': 'mysourcebucket',
                 'Key': 'mysourcekey',
             },
             "IfNoneMatch": "*"

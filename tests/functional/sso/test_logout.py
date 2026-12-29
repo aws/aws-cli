@@ -13,6 +13,8 @@
 import json
 import os
 
+from botocore.exceptions import ConnectTimeoutError, EndpointConnectionError
+
 from awscli.testutils import mock
 from tests.functional.sso import BaseSSOTest
 
@@ -129,6 +131,38 @@ class TestLogoutCommand(BaseSSOTest):
         token = self.add_cached_token('token.json')
         self.run_cmd('sso logout', expected_rc=0)
         self.assert_file_does_not_exist(token)
+
+    @mock.patch('botocore.session.Session.create_client')
+    def test_logout_deletes_tokens_and_creds_on_endpoint_connection_error(
+        self, create_client_patch
+    ):
+        token = self.add_cached_token('token.json')
+        token2 = self.add_cached_token('token2.json')
+        creds = self.add_cached_aws_credentials('sso-creds.json')
+        create_client_patch.return_value.logout.side_effect = (
+            EndpointConnectionError(
+                endpoint_url='https://portal.sso.us-west-2.amazonaws.com/logout'
+            )
+        )
+        self.run_cmd('sso logout', expected_rc=0)
+        self.assert_file_does_not_exist(token)
+        self.assert_file_does_not_exist(token2)
+        self.assert_file_does_not_exist(creds)
+
+    @mock.patch('botocore.session.Session.create_client')
+    def test_logout_deletes_tokens_and_creds_on_timeout_error(
+        self, create_client_patch
+    ):
+        token = self.add_cached_token('token.json')
+        creds = self.add_cached_aws_credentials('sso-creds.json')
+        create_client_patch.return_value.logout.side_effect = (
+            ConnectTimeoutError(
+                endpoint_url='https://portal.sso.us-west-2.amazonaws.com/logout'
+            )
+        )
+        self.run_cmd('sso logout', expected_rc=0)
+        self.assert_file_does_not_exist(token)
+        self.assert_file_does_not_exist(creds)
 
     @mock.patch('botocore.session.Session.create_client')
     def test_logout_with_custom_ca(self, create_client_patch):

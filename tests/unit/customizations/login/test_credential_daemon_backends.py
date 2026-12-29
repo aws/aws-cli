@@ -1,8 +1,13 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+from argparse import Namespace
+
 import botocore.session
 import pytest
-from botocore.exceptions import CredentialDaemonNotRunningError
+from botocore.exceptions import (
+    CredentialDaemonNotRunningError,
+    CredentialDaemonProtocolError,
+)
 
 from awscli.customizations.credential_daemon.storage.ask import Choice
 from awscli.customizations.credential_daemon.storage.profiles import (
@@ -15,10 +20,16 @@ from awscli.customizations.credential_daemon.storage.values import (
     StorageDecisionSource as DecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
-from awscli.customizations.login.backends import SignInRequest
-from awscli.customizations.login.credential_daemon import DaemonSignIn
+from awscli.customizations.login.backends import (
+    CREATE_ACCOUNT_PROMPT,
+    SignInRequest,
+)
+from awscli.customizations.login.credential_daemon import (
+    CredentialDaemonSignInHandler,
+    DaemonSignIn,
+    result_home_region,
+)
 from awscli.customizations.login.login import FilesSignIn
-from awscli.customizations.login.signup import SignupCommand
 from awscli.customizations.login.utils import LoginType
 from tests import mock
 from tests.markers import skip_if_windows
@@ -65,14 +76,69 @@ class TestFilesSignInCheck:
         FilesSignIn(session, None).check('dev', 'login')
 
 
-class TestSignupStorage:
-    def test_signup_chooses_files_without_asking(self, tmp_path):
+def sign_in_request(
+    prompt=None, sign_in_type=LoginType.SAME_DEVICE, port=None
+):
+    return SignInRequest(
+        profile_name='dev',
+        region='us-east-1',
+        sign_in_type=sign_in_type,
+        is_new_profile=True,
+        parsed_args=Namespace(remote=False, redirect_port=port),
+        parsed_globals=None,
+        authorize_prompt=prompt,
+    )
+
+
+class TestSignupThroughTheDaemon:
+    @pytest.mark.parametrize(
+        'sign_in_type, port, expected',
+        [
+            (LoginType.SAME_DEVICE, None, {}),
+            (LoginType.SAME_DEVICE, 4242, {'callback_port': 4242}),
+            (LoginType.CROSS_DEVICE, None, {'remote': True}),
+        ],
+    )
+    @pytest.mark.parametrize(
+        'prompt, sent', [(None, {}), ('create', {'prompt': 'create'})]
+    )
+    def test_provider_sends_the_authorize_prompt(
+        self, tmp_path, sign_in_type, port, expected, prompt, sent
+    ):
         session, _ = make_session(tmp_path)
-        choice = SignupCommand(session)._choose_storage('dev', None)
-        assert (choice.storage, choice.source) == (
-            CredentialLocation.FILE,
-            DecisionSource.DEFAULT,
+        provider = DaemonSignIn(session, None)._provider(
+            sign_in_request(prompt, sign_in_type, port)
         )
+        assert provider == {
+            'type': 'aws_login',
+            'region': 'us-east-1',
+            **expected,
+            **sent,
+        }
+
+    @pytest.mark.parametrize(
+        'stored, prompt, by_identity',
+        [
+            (None, None, True),
+            ('login.111122223333-role-Admin', None, True),
+            ('custom', None, False),
+            (None, CREATE_ACCOUNT_PROMPT, True),
+            ('login.111122223333-role-Admin', CREATE_ACCOUNT_PROMPT, True),
+            # A new account is another principal than the stored one.
+            ('custom', CREATE_ACCOUNT_PROMPT, True),
+        ],
+    )
+    def test_by_identity(self, stored, prompt, by_identity):
+        request = sign_in_request(prompt)
+        assert DaemonSignIn._by_identity(stored, request) is by_identity
+
+    @pytest.mark.parametrize('command', ['login', 'signup'])
+    def test_remote_error_names_the_command(self, command):
+        handler = CredentialDaemonSignInHandler(remote=True, command=command)
+        with pytest.raises(CredentialDaemonProtocolError) as e:
+            handler({'type': 'authorize_url', 'url': 'https://example.com'})
+        assert f"'aws {command} --remote'" in str(e.value)
+        assert f"run 'aws {command}' without --remote" in str(e.value)
 
 
 class TestCheckReady:
@@ -131,7 +197,9 @@ class TestDaemonDownAtSignIn:
 class TestSessionMove:
     def moved(self, tmp_path, config, before):
         session, config_file = make_session(tmp_path, config)
-        move = FilesSignIn(session, None).leave('dev', before)
+        move = FilesSignIn(session, None).leave(
+            'dev', before, new_account=False
+        )
         lines = move.release()
         return move, move, lines, config_file.read_text()
 
@@ -198,7 +266,9 @@ class TestSessionMove:
 class TestMoveToFiles:
     def test_a_profile_not_in_the_daemon_moves_without_asking(self, tmp_path):
         session, _ = make_session(tmp_path, '[profile dev]\nregion = x\n')
-        leaving = DaemonSignIn(session, None, client=mock.Mock()).leave('dev')
+        leaving = DaemonSignIn(session, None, client=mock.Mock()).leave(
+            'dev', new_account=False
+        )
         values = leaving.values_to_clear()
         assert values == {}
 
@@ -212,7 +282,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         values = leaving.values_to_clear()
         assert values == {'credential_daemon': None}
         leaving.release()
@@ -230,7 +302,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         leaving.release()
         assert leaving.exit_code == 1
         assert (
@@ -247,7 +321,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         leaving.release()
         assert not client.logout.called
         assert leaving.exit_code is None
@@ -268,7 +344,9 @@ class TestMoveToFiles:
             tmp_path,
             '[profile dev]\ncredential_daemon = login.dev\n',
         )
-        leaving = DaemonSignIn(session, None, client=client).leave('dev')
+        leaving = DaemonSignIn(session, None, client=client).leave(
+            'dev', new_account=False
+        )
         with mock.patch(
             'botocore.credential_daemon.host.Host.runs_credential_daemon',
             return_value=False,
@@ -283,3 +361,21 @@ class TestMoveToFiles:
             "can't be cleared on this platform; clear it on the machine "
             'where the credential daemon runs.\n'
         )
+
+
+@pytest.mark.parametrize(
+    'result',
+    [{}, {'home_region': None}, {'identity': {'arn': 'x'}}, None, 'x'],
+)
+def test_a_result_with_no_home_region_has_none(result):
+    assert result_home_region(result) is None
+
+
+def test_the_home_region_comes_from_the_result():
+    result = {'identity': {'arn': 'x'}, 'home_region': 'us-east-2'}
+    assert result_home_region(result) == 'us-east-2'
+
+
+def test_a_home_region_in_the_identity_is_not_read():
+    result = {'identity': {'home_region': 'us-east-2'}}
+    assert result_home_region(result) is None

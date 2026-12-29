@@ -41,6 +41,7 @@ from awscli.customizations.login.backends import (
     SignInBackend,
     SignInRequest,
     SignInResult,
+    creates_account,
 )
 from awscli.customizations.login.credential_daemon import (
     DaemonSignIn,
@@ -68,6 +69,17 @@ from awscli.utils import is_stdin_a_tty
 DEFAULT_REGION_FOR_PROMPT = 'us-east-1'
 
 
+# How aws login and aws signup work with the credential daemon, for their help.
+CREDENTIAL_DAEMON_HELP = (
+    'If the profile uses the credential daemon '
+    '(``credential_storage = daemon``), the credential daemon keeps the '
+    'session and refreshes its credentials instead, and nothing is '
+    'cached on disk. The profile gets ``credential_daemon``, not '
+    '``login_session``, and ``AWS_LOGIN_CACHE_DIRECTORY`` doesn\'t '
+    'apply.'
+)
+
+
 class LoginCommand(BasicCommand):
     NAME = 'login'
     DESCRIPTION = (
@@ -79,15 +91,11 @@ class LoginCommand(BasicCommand):
         'as long as the refresh token is valid.\n\n'
         'You can override the directory where the CLI will store the '
         'temporary credentials with the ``AWS_LOGIN_CACHE_DIRECTORY`` '
-        'environment variable.\n\n'
-        'If the profile uses the credential daemon '
-        '(``credential_storage = daemon``), the credential daemon keeps the '
-        'session and refreshes its credentials instead, and nothing is '
-        'cached on disk. The profile gets ``credential_daemon``, not '
-        '``login_session``, and ``AWS_LOGIN_CACHE_DIRECTORY`` doesn\'t '
-        'apply.'
+        'environment variable.\n\n' + CREDENTIAL_DAEMON_HELP
     )
     EXAMPLES = BasicCommand.FROM_FILE()
+    # Sent as the OIDC prompt parameter on the authorize request.
+    AUTHORIZE_PROMPT = None
     ARG_TABLE = [
         {
             'name': 'remote',
@@ -149,11 +157,11 @@ class LoginCommand(BasicCommand):
         # write leaves no profile behind.
         try:
             profile_region = self._resolve_profile_region(
-                request.profile_name, request.region, result.access_token
+                request.profile_name, request.region, result.home_region
             )
             self._write_profile(request.profile_name, values, profile_region)
-        except BaseException:
-            backend.write_failed(request)
+        except BaseException as e:
+            backend.write_failed(request, e)
             raise
 
         # Also clears what the profile left, at its place in the output.
@@ -207,10 +215,13 @@ class LoginCommand(BasicCommand):
             parsed_args=parsed_args,
             parsed_globals=parsed_globals,
             choice=choice,
+            authorize_prompt=self.AUTHORIZE_PROMPT,
         )
         backend = self._sign_in_backend(request)
         backend.check(profile_name, self.NAME)
-        leaving = self._leaving(profile_name, backend)
+        leaving = self._leaving(
+            profile_name, backend, creates_account(request)
+        )
         # Before the browser: what the sign-in's write takes out of the
         # profile, and a new storage answer. The credential's name isn't
         # known yet: a sign-in as someone else gets a new one from the
@@ -248,13 +259,15 @@ class LoginCommand(BasicCommand):
             config_writer=self._config_file_writer,
         )
 
-    def _leaving(self, profile_name, new):
+    def _leaving(self, profile_name, new, new_account):
         """What the profile leaves in the other backend, if its session is
         there now, or None."""
         before = self._credential_daemon.profile_config(profile_name)
         for backend in (self._credential_daemon, self._files):
             if backend is not new and backend.holds(profile_name, before):
-                return backend.leave(profile_name, before)
+                return backend.leave(
+                    profile_name, before, new_account=new_account
+                )
         return None
 
     def _check_ready_before_prompts(
@@ -412,8 +425,7 @@ class LoginCommand(BasicCommand):
 
         return new_region if new_region else DEFAULT_REGION_FOR_PROMPT
 
-    def _resolve_profile_region(self, profile_name, region, access_token):
-        home_region = self._get_home_region(access_token)
+    def _resolve_profile_region(self, profile_name, region, home_region):
         if self._prompted_for_region:
             # The customer picked this before we knew the home region.
             if self._should_use_home_region(profile_name, region, home_region):
@@ -447,17 +459,6 @@ class LoginCommand(BasicCommand):
     def _get_profile_region(self, profile_name):
         profile = self._session.full_config['profiles'].get(profile_name, {})
         return profile.get('region')
-
-    @staticmethod
-    def _get_home_region(access_token):
-        if access_token is None:
-            # The credential daemon keeps the ID token, so there's no home
-            # region to read.
-            return None
-        # Sign-In only includes this for accounts that have a home region.
-        return decode_id_token_payload(access_token['idToken']).get(
-            'aws_home_region'
-        )
 
     def _should_use_home_region(self, profile_name, region, home_region):
         if not home_region or home_region == region:
@@ -533,14 +534,11 @@ class FilesSignIn(SignInBackend):
         self,
         session,
         token_loader,
-        authorize_prompt=None,
         storage=None,
         config_writer=None,
     ):
         self._session = session
         self._token_loader = token_loader
-        # Sent as the OIDC prompt parameter on the authorize request.
-        self._authorize_prompt = authorize_prompt
         self._config_writer = config_writer or ConfigFileWriter()
         self._storage = storage or CredentialStorage(session)
 
@@ -559,11 +557,15 @@ class FilesSignIn(SignInBackend):
         """Whether the profile names a session file."""
         return before.get('login_session') is not None
 
-    def leave(self, profile_name, before):
+    def leave(self, profile_name, before, *, new_account):
         """What a sign-in into the credential daemon does with the session
         file the profile had, as a ``SessionMove``."""
         return SessionMove(
-            self._session, self._config_writer, profile_name, before
+            self._session,
+            self._config_writer,
+            profile_name,
+            before,
+            new_account=new_account,
         )
 
     def sign_in(self, request):
@@ -596,14 +598,14 @@ class FilesSignIn(SignInBackend):
                     open_browser=open_browser_with_original_ld_path
                 ),
                 private_key=private_key,
-                prompt=self._authorize_prompt,
+                prompt=request.authorize_prompt,
             )
         else:  # Cross-Device
             token_fetcher = CrossDeviceLoginTokenFetcher(
                 client=client,
                 on_pending_authorization=PrintOnlyHandler(),
                 private_key=private_key,
-                prompt=self._authorize_prompt,
+                prompt=request.authorize_prompt,
             )
 
         # Execute the browser flow, and the initial call to the token endpoint
@@ -633,7 +635,7 @@ class FilesSignIn(SignInBackend):
             ok=True,
             exit_code=None,
             profile_values=values,
-            access_token=access_token,
+            home_region=_home_region(access_token),
         )
 
     def after_write(self, request, result):
@@ -695,3 +697,10 @@ class FilesSignIn(SignInBackend):
             scoped_config=self._session.get_scoped_config(),
             client_name='signin',
         ).provide()
+
+
+def _home_region(access_token):
+    # Sign-In only includes this for accounts that have a home region.
+    return decode_id_token_payload(access_token['idToken']).get(
+        'aws_home_region'
+    )

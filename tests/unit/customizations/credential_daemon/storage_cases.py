@@ -732,8 +732,15 @@ T2_CASES = [
     ),
     Case(
         'T2-9a',
-        Inputs(command=SIGNUP, daemon=RUNNING),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
+        Inputs(command=SIGNUP, daemon=RUNNING, answer=True),
+        Expected(
+            storage=DAEMON,
+            source=NEW_ANSWER,
+            question=SESSION_QUESTION,
+            stderr=PREVIEW_LINE,
+            daemon_called=True,
+        ),
+        note='Signup decides as aws login does (T2-14).',
     ),
     Case(
         'T2-10',
@@ -1281,11 +1288,8 @@ T3_CASES = [
             command=SIGNUP,
             daemon=RUNNING,
         ),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note=(
-            'Not refused: today signup uses files with no message on any '
-            'profile, and never reads the settings.'
-        ),
+        Expected(storage=DAEMON, source=PROFILE, daemon_called=True),
+        note='As aws login: credential_daemon means daemon (T1 row 8).',
     ),
     Case(
         'T3-X6',
@@ -1294,8 +1298,8 @@ T3_CASES = [
             command=SIGNUP,
             daemon=RUNNING,
         ),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note='As X5.',
+        Expected(storage=DAEMON, source=SAVED, daemon_called=False),
+        note='As aws login: the saved answer.',
     ),
     Case(
         'T3-X6a',
@@ -1304,8 +1308,8 @@ T3_CASES = [
             command=SIGNUP,
             daemon=RUNNING,
         ),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note='As X5.',
+        Expected(storage=DAEMON, source=ENV, daemon_called=False),
+        note='As aws login: the variable.',
     ),
     Case(
         'T3-X5a',
@@ -1314,8 +1318,8 @@ T3_CASES = [
             command=SIGNUP,
             daemon=RUNNING,
         ),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note='Signup never reads the variable, so an invalid one is fine.',
+        Expected(refusal=invalid_env('keychain'), exit_code=CONFIG_ERROR),
+        note='As aws login (T1-4).',
     ),
     Case(
         'T3-X5b',
@@ -1324,8 +1328,8 @@ T3_CASES = [
             command=SIGNUP,
             daemon=RUNNING,
         ),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note='Signup never reads the setting, so an invalid one is fine.',
+        Expected(refusal=invalid_setting('bogus'), exit_code=CONFIG_ERROR),
+        note='As aws login.',
     ),
     Case(
         'T3-X5c',
@@ -1335,8 +1339,8 @@ T3_CASES = [
             command=SIGNUP,
             daemon=RUNNING,
         ),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note='Not refused as T1 row 1 would: signup reads nothing.',
+        Expected(refusal=sso_without_role_refusal(), exit_code=CONFIG_ERROR),
+        note='As aws login (T1-1).',
     ),
     Case(
         'T3-X7',
@@ -1667,8 +1671,9 @@ T5_CASES = [
     Case(
         'T5-7',
         Inputs(storage=FILE, source=DEFAULT, command=SIGNUP),
-        Expected(),
-        note="Signup keeps its session in a file by design: no hint.",
+        Expected(stderr=SESSION_HINT),
+        note='Signup can use the credential daemon, so it prints the hint '
+        'as aws login does (T5-1).',
     ),
 ]
 

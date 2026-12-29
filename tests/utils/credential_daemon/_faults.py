@@ -37,6 +37,12 @@ class FaultsMixin:
         with self._lock:
             self._auth_code_failure = reason
 
+    def fail_after_sign_in(self, code, message):
+        """Refuse the next aws login bootstrap after its sign-in, as
+        credsd's seal of the token or commit can."""
+        with self._lock:
+            self._after_sign_in_failure = (code, message)
+
     def refuse_caller_identity(self, message):
         """Make STS refuse the next aws login sign-in after its URL."""
         with self._lock:

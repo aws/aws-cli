@@ -15,7 +15,6 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageDecision,
     StorageTarget,
     decide,
-    files_without_setting,
 )
 from awscli.customizations.credential_daemon.storage.setting import (
     env_raw,
@@ -166,13 +165,6 @@ class TestDecide:
         assert decision.saved == parse_setting(
             saved_raw, 'credential_storage in profile "dev"'
         )
-
-    def test_files_without_setting_keeps_both_settings_parsed(self):
-        decision = files_without_setting(
-            target(env_raw='daemon', saved_raw='daemon')
-        )
-        assert decision.env.says(CredentialLocation.DAEMON)
-        assert decision.saved.says(CredentialLocation.DAEMON)
 
     def test_the_saved_value_names_where_it_is(self):
         decision = decide(target(saved_raw='x'))

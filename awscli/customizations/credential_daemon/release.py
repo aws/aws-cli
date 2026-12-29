@@ -84,6 +84,8 @@ class Wording(enum.Enum):
 
     # aws login signing a profile in with files.
     LOGIN_MOVE_BACK = 'login-move-back'
+    # aws signup signing a profile in to a new account with files.
+    SIGNUP_REPLACED = 'signup-replaced'
     # An SSO sign-in with files.
     SSO_MOVE_OUT = 'sso-move-out'
     # An SSO sign-in that pointed a profile at the group's credential.
@@ -246,7 +248,64 @@ def _kept(expect, row):
 _LOGIN_SESSION = "this profile's session"
 
 
+@dataclass(frozen=True)
+class _FilesTexts:
+    """What a sign-in with files says about the credential it left."""
+
+    cleared: object
+    failed: object
+    unsupported_platform: object
+
+
 def _login_report(releaser, release, released):
+    return _files_sign_in_report(releaser, release, released, _LOGIN_TEXTS)
+
+
+def _signup_report(releaser, release, released):
+    return _files_sign_in_report(releaser, release, released, _SIGNUP_TEXTS)
+
+
+def _login_cleared(release, cleared):
+    return moved_out_message(_LOGIN_SESSION, release.where)
+
+
+def _login_not_cleared(release, error, hint):
+    return copy_not_cleared_message(
+        _LOGIN_SESSION, release.where, error, release.name, hint
+    )
+
+
+def _login_unsupported_platform(release):
+    return copy_left_on_unsupported_platform(
+        release.subject, release.where, release.name
+    )
+
+
+def _signup_cleared(release, cleared):
+    if not cleared.result.signed_out:
+        return None
+    return signed_out_before_line(release.profile, release.name)
+
+
+def _signup_unsupported_platform(release):
+    return (
+        f"warning: profile '{strip_control_characters(release.profile)}' "
+        f'no longer uses credential {quoted_names([release.name])}, but it '
+        "wasn't signed out: that can't be done on this platform. Sign it "
+        f'out on the machine where the {CREDENTIAL_DAEMON} runs.'
+    )
+
+
+def _not_signed_out(release, error, hint):
+    return (
+        f"Profile '{strip_control_characters(release.profile)}' no longer "
+        f'uses credential {quoted_names([release.name])}, but it '
+        f"wasn't signed out: "
+        f'{end_sentence(strip_control_characters(str(error)))}{hint}'
+    )
+
+
+def _files_sign_in_report(releaser, release, released, texts):
     report = Report()
     profile = release.profile
     name = release.name
@@ -260,11 +319,7 @@ def _login_report(releaser, release, released):
     cleared = released.cleared
     if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
         # Clearing can never work here, so it's a warning, not a failure.
-        report.err.append(
-            copy_left_on_unsupported_platform(
-                release.subject, release.where, name
-            )
-        )
+        report.err.append(texts.unsupported_platform(release))
         return report
     if cleared.outcome is ClearOutcome.ABSENT:
         # No credential daemon, such as after an uninstall: the sign-in
@@ -285,17 +340,21 @@ def _login_report(releaser, release, released):
             return report
         report.exit_code = 1
         report.err.append(
-            copy_not_cleared_message(
-                _LOGIN_SESSION,
-                release.where,
-                e,
-                name,
-                releaser.logout_all_hint(e),
-            )
+            texts.failed(release, e, releaser.logout_all_hint(e))
         )
         return report
-    report.out.append(moved_out_message(_LOGIN_SESSION, release.where))
+    said = texts.cleared(release, cleared)
+    if said is not None:
+        report.out.append(said)
     return report
+
+
+_LOGIN_TEXTS = _FilesTexts(
+    _login_cleared, _login_not_cleared, _login_unsupported_platform
+)
+_SIGNUP_TEXTS = _FilesTexts(
+    _signup_cleared, _not_signed_out, _signup_unsupported_platform
+)
 
 
 def _sso_kept_line(release, why):
@@ -411,11 +470,7 @@ def _sso_replaced_report(releaser, release, released):
         hint = ''
         if released.row is not None and created_by_cli(released.row):
             hint = releaser.logout_all_hint(e)
-        report.notes.append(
-            f"Profile '{shown}' no longer uses credential {name}, but it "
-            f"wasn't signed out: "
-            f'{end_sentence(strip_control_characters(str(e)))}{hint}'
-        )
+        report.notes.append(_not_signed_out(release, e, hint))
         report.exit_code = 1
         return report
     if cleared.result.signed_out:
@@ -466,6 +521,7 @@ def _keys_report(releaser, release, released):
 
 _KINDS = {
     Wording.LOGIN_MOVE_BACK: (Action.SIGN_OUT, Expect.ANY),
+    Wording.SIGNUP_REPLACED: (Action.SIGN_OUT, Expect.ANY),
     Wording.SSO_MOVE_OUT: (Action.SIGN_OUT, Expect.SSO_SESSION),
     Wording.SSO_REPLACED: (Action.SIGN_OUT, Expect.NOT_SSO_SESSION),
     Wording.KEYS_MOVE_BACK: (Action.REMOVE, Expect.CLI_KEYS),
@@ -473,6 +529,7 @@ _KINDS = {
 
 _REPORTS = {
     Wording.LOGIN_MOVE_BACK: _login_report,
+    Wording.SIGNUP_REPLACED: _signup_report,
     Wording.SSO_MOVE_OUT: _sso_move_out_report,
     Wording.SSO_REPLACED: _sso_replaced_report,
     Wording.KEYS_MOVE_BACK: _keys_report,

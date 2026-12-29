@@ -14,7 +14,7 @@ For Windows, use the following command. ::
     aws ec2 create-ipam-scope ^
         --ipam-id ipam-08440e7a3acde3908 ^
         --description "Example description" ^
-        --tag-specifications ResourceType=ipam-scope,Tags=[{Key=Name,Value="Example name value"}]
+        --tag-specifications 'ResourceType=ipam-scope,Tags=[{Key=Name,Value="Example name value"}]'
 
 Output::
 

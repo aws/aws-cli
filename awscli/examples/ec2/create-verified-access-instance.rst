@@ -3,7 +3,7 @@
 The following ``create-verified-access-instance`` example creates a Verified Access instance with a Name tag. ::
 
     aws ec2 create-verified-access-instance \
-        --tag-specifications ResourceType=verified-access-instance,Tags=[{Key=Name,Value=my-va-instance}]
+        --tag-specifications 'ResourceType=verified-access-instance,Tags=[{Key=Name,Value=my-va-instance}]'
 
 Output::
 

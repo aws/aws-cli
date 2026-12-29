@@ -14,7 +14,7 @@ For Windows, use the following command. ::
     aws ec2 create-ipam ^
         --description "Example description" ^
         --operating-regions "RegionName=us-east-2" "RegionName=us-west-1" ^
-        --tag-specifications ResourceType=ipam,Tags=[{Key=Name,Value=ExampleIPAM}]
+        --tag-specifications 'ResourceType=ipam,Tags=[{Key=Name,Value=ExampleIPAM}]'
 
 Output::
 

@@ -4,7 +4,7 @@ The following ``create-verified-access-group`` example creates a Verified Access
 
     aws ec2 create-verified-access-group \
         --verified-access-instance-id vai-0ce000c0b7643abea \
-        --tag-specifications ResourceType=verified-access-group,Tags=[{Key=Name,Value=my-va-group}]
+        --tag-specifications 'ResourceType=verified-access-group,Tags=[{Key=Name,Value=my-va-group}]'
 
 
 Output::

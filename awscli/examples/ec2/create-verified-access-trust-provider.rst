@@ -6,7 +6,7 @@ The following ``create-verified-access-trust-provider`` example sets up a Verifi
         --trust-provider-type user \
         --user-trust-provider-type iam-identity-center \
         --policy-reference-name idc \
-        --tag-specifications ResourceType=verified-access-trust-provider,Tags=[{Key=Name,Value=my-va-trust-provider}]
+        --tag-specifications 'ResourceType=verified-access-trust-provider,Tags=[{Key=Name,Value=my-va-trust-provider}]'
 
 Output::
 

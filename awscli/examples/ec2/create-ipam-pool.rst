@@ -24,7 +24,7 @@ For Windows, use the following command. ::
         --allocation-max-netmask-length 26 ^
         --allocation-default-netmask-length 24 ^
         --allocation-resource-tags "Key=Environment,Value=Preprod" ^
-        --tag-specifications ResourceType=ipam-pool,Tags=[{Key=Name,Value="Preprod pool"}]
+        --tag-specifications 'ResourceType=ipam-pool,Tags=[{Key=Name,Value="Preprod pool"}]'
 
 Output::
 

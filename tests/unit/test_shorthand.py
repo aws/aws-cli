@@ -281,11 +281,10 @@ class TestShorthandParserParamFile:
         )
         assert result == {'Foo': ['a', f1_contents, f2_contents]}
 
-    def test_paramfile_does_not_exist_error(self, capsys):
-        with pytest.raises(awscli.paramfile.ResourceLoadingError):
+    def test_paramfile_does_not_exist_error(self):
+        with pytest.raises(awscli.paramfile.ResourceLoadingError) as e:
             shorthand.ShorthandParser().parse('Foo@=file://fakefile.txt')
-            captured = capsys.readouterr()
-            assert "No such file or directory: 'fakefile.txt" in captured.err
+        assert "No such file or directory: 'fakefile.txt" in str(e.value)
 
 
 class TestModelVisitor(unittest.TestCase):

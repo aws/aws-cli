@@ -218,9 +218,9 @@ class TestGetGameSessionLogCommand(unittest.TestCase):
         with self.assertRaises(ClientError):
             self.file_creator.create_file('tmpfile', 'Some contents')
             self.cmd(self.args, self.global_args)
-            tempfile_path = self.upload_file_mock.call_args[0][0]
-            # Make sure the temporary file is removed.
-            self.assertFalse(os.path.exists(tempfile_path))
+        tempfile_path = self.upload_file_mock.call_args[0][0]
+        # Make sure the temporary file is removed.
+        self.assertFalse(os.path.exists(tempfile_path))
 
     def test_upload_build_when_server_sdk_version_is_provided(self):
         server_sdk_version = '4.0.2'

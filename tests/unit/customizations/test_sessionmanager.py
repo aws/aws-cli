@@ -116,27 +116,25 @@ class TestSessionManager(unittest.TestCase):
                 self.parsed_globals,
             )
 
-            self.client.start_session.assert_called_with(
-                **start_session_params
-            )
-            self.client.terminate_session.assert_called_with(
-                **terminate_session_params
-            )
+        self.client.start_session.assert_called_with(**start_session_params)
+        self.client.terminate_session.assert_called_with(
+            **terminate_session_params
+        )
 
-            mock_check_call_list = mock_check_call.call_args[0][0]
-            mock_check_call_list[1] = json.loads(mock_check_call_list[1])
-            self.assertEqual(
-                mock_check_call_list,
-                [
-                    'session-manager-plugin',
-                    start_session_response,
-                    self.region,
-                    'StartSession',
-                    self.parsed_globals.profile,
-                    json.dumps(start_session_params),
-                    self.endpoint_url,
-                ],
-            )
+        mock_check_call_list = mock_check_call.call_args[0][0]
+        mock_check_call_list[1] = json.loads(mock_check_call_list[1])
+        self.assertEqual(
+            mock_check_call_list,
+            [
+                'session-manager-plugin',
+                start_session_response,
+                self.region,
+                'StartSession',
+                self.parsed_globals.profile,
+                json.dumps(start_session_params),
+                self.endpoint_url,
+            ],
+        )
 
     @mock.patch('awscli.customizations.sessionmanager.check_call')
     @mock.patch("awscli.customizations.sessionmanager.check_output")

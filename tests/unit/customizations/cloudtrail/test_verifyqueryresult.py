@@ -89,7 +89,9 @@ class TestSignFileProvider(unittest.TestCase):
 
             provider.provide_sign_file()
 
-            self.assertTrue("Unable to load sign file" in context)
+        self.assertIn(
+            "Unable to load result_sign.json file", str(context.exception)
+        )
 
     def test_get_sign_file_from_local_success(self):
         current_dir = os.path.dirname(os.path.realpath(__file__))
@@ -144,7 +146,7 @@ class TestExportFilesHashValidator(unittest.TestCase):
 
             validator.validate_export_files(sign_file)
 
-            self.assertTrue("wrong hash value" in context)
+        self.assertIn("inconsistent hash value", str(context.exception))
 
     def test_traverse_from_local_no_export_file(self):
         sign_file = copy.deepcopy(SAMPLE_SIGNING_FILE)
@@ -157,7 +159,9 @@ class TestExportFilesHashValidator(unittest.TestCase):
 
             validator.validate_export_files(sign_file)
 
-            self.assertTrue("No export file was found in sign file" in context)
+        self.assertIn(
+            "No export file was found in sign file", str(context.exception)
+        )
 
 
 class TestSha256RSADigestValidator(unittest.TestCase):
@@ -219,4 +223,4 @@ class TestSha256RSADigestValidator(unittest.TestCase):
             validator = Sha256RsaSignatureValidator()
             validator.validate("124", self._sign_file)
 
-            self.assertTrue("unable to load PKCS #1 key" in context)
+        self.assertIn("unable to load PKCS #1 key", str(context.exception))

@@ -1125,19 +1125,12 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
             + relativedelta(minutes=9)
         ).replace(microsecond=0)
         self.endpoint = (
-            'https://{domain}-{domainOwner}.codeartifact.aws.'
-            'a2z.com/{format}/{repository}/'.format(
-                domain=self.domain,
-                domainOwner=self.domain_owner,
-                format=self.package_format,
-                repository=self.repository,
-            )
+            f'https://{self.domain}-{self.domain_owner}.codeartifact.aws.'
+            f'a2z.com/{self.package_format}/{self.repository}/'
         )
 
         repo_uri = urlparse.urlsplit(self.endpoint)
-        self.auth_token_key = '//{}{}:_authToken'.format(
-            repo_uri.netloc, repo_uri.path
-        )
+        self.auth_token_key = f'//{repo_uri.netloc}{repo_uri.path}:_authToken'
 
         self.file_creator = FileCreator()
         self.test_npmrc_path = self.file_creator.full_path('.npmrc')
@@ -1167,7 +1160,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         with open(npmrc_path) as f:
             contents = f.read()
         self.assertEqual(
-            contents, '{}={}\n'.format(self.auth_token_key, self.auth_token)
+            contents, f'{self.auth_token_key}={self.auth_token}\n'
         )
 
     @skip_if_windows("Unix file permissions are not supported on Windows.")
@@ -1191,16 +1184,13 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertIn('registry=https://example.com/', contents)
-        self.assertIn(
-            '{}={}'.format(self.auth_token_key, self.auth_token), contents
-        )
+        self.assertIn(f'{self.auth_token_key}={self.auth_token}', contents)
 
     def test_replaces_existing_key(self):
         self.file_creator.create_file(
             '.npmrc',
-            'registry=https://example.com/\n' '{}=old-token\n'.format(
-                self.auth_token_key
-            )
+            'registry=https://example.com/\n'
+            f'{self.auth_token_key}=old-token\n'
             + '//host/path/:always-auth=true\n',
         )
         self.test_subject._write_npmrc_value(
@@ -1208,7 +1198,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         )
         with open(self.test_npmrc_path) as f:
             contents = f.read()
-        self.assertIn('{}=new-token'.format(self.auth_token_key), contents)
+        self.assertIn(f'{self.auth_token_key}=new-token', contents)
         self.assertNotIn('old-token', contents)
         self.assertIn('registry=https://example.com/', contents)
         self.assertIn('//host/path/:always-auth=true', contents)
@@ -1217,7 +1207,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.file_creator.create_file(
             '.npmrc',
             '//other-host/path/:_authToken=other-token\n'
-            '{}=old-token\n'.format(self.auth_token_key),
+            f'{self.auth_token_key}=old-token\n',
         )
         self.test_subject._write_npmrc_value(
             self.auth_token_key, 'new-token', self.test_npmrc_path
@@ -1225,7 +1215,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertIn('//other-host/path/:_authToken=other-token', contents)
-        self.assertIn('{}=new-token'.format(self.auth_token_key), contents)
+        self.assertIn(f'{self.auth_token_key}=new-token', contents)
         self.assertNotIn('old-token', contents)
 
     @skip_if_windows("Unix file permissions are not supported on Windows.")
@@ -1252,9 +1242,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         lines = contents.strip().split('\n')
         self.assertEqual(len(lines), 2)
         self.assertEqual(lines[0], 'registry=https://example.com/')
-        self.assertEqual(
-            lines[1], '{}={}'.format(self.auth_token_key, self.auth_token)
-        )
+        self.assertEqual(lines[1], f'{self.auth_token_key}={self.auth_token}')
 
     @mock.patch.object(NpmLogin, 'get_npmrc_path')
     def test_token_not_passed_to_subprocess(self, mock_path):
@@ -1284,7 +1272,7 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         with open(npmrc_path) as f:
             contents = f.read()
         self.assertEqual(
-            contents, '{}={}\n'.format(self.auth_token_key, self.auth_token)
+            contents, f'{self.auth_token_key}={self.auth_token}\n'
         )
 
     def test_get_npmrc_path_respects_env_var(self):

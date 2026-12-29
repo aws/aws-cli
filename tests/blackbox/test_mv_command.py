@@ -75,6 +75,7 @@ class TestMvCommand:
             )
 
         assert rc == 252
+        assert not server.requests
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_cant_mv_object_with_implied_name(self, aws_cli, tmp_path):
@@ -91,6 +92,7 @@ class TestMvCommand:
             )
 
         assert rc == 252
+        assert not server.requests
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_dryrun_move(self, aws_cli, tmp_path):
@@ -1222,6 +1224,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_cant_mv_object_onto_itself_access_point_arn_as_source(
@@ -1246,6 +1249,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_cant_mv_object_onto_itself_access_point_arn_with_env_var(
@@ -1271,6 +1275,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_cant_mv_object_onto_itself_access_point_arn_base_key(
@@ -1295,6 +1300,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_cant_mv_object_onto_itself_access_point_arn_base_prefix(
@@ -1319,6 +1325,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_cant_mv_object_onto_itself_access_point_alias(
@@ -1349,6 +1356,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 2
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_cant_mv_object_onto_itself_outpost_access_point_arn(
@@ -1373,6 +1381,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_outpost_access_point_alias_raises_error(
@@ -1397,6 +1406,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert not server.requests
         assert b"Can't resolve underlying bucket name" in stderr
 
     async def test_cant_mv_object_onto_itself_mrap_arn(
@@ -1428,6 +1438,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert b"Cannot mv a file onto itself" in stderr
 
     async def test_get_mrap_buckets_raises_if_alias_not_found(
@@ -1459,6 +1470,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 252
+        assert len(server.requests) == 1
         assert (
             b"Couldn't find multi-region access point with alias foobar.mrap"
             in stderr
@@ -1769,6 +1781,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 0, stderr.decode()
+        assert len(server.requests) == 3
         assert b"warning: Provided s3 paths may resolve" in stderr
 
     async def test_raises_warning_if_validation_not_set_source(
@@ -1799,6 +1812,7 @@ class TestMvCommandWithValidateSameS3Paths:
             )
 
         assert rc == 0, stderr.decode()
+        assert len(server.requests) == 3
         assert b"warning: Provided s3 paths may resolve" in stderr
 
 
@@ -1858,6 +1872,7 @@ class TestMvRecursiveCaseConflict:
             )
 
         assert rc == 0, stderr.decode()
+        assert server.requests
         assert "warning: Downloading bucket/A.txt" in stderr.decode()
 
     async def test_skip_with_case_conflicts_in_s3(self, aws_cli, tmp_path):
@@ -1904,6 +1919,7 @@ class TestMvRecursiveCaseConflict:
             )
 
         assert rc == 0, stderr.decode()
+        assert len(server.requests) == 3
         assert "warning: Skipping bucket/a.txt" in stderr.decode()
 
     @pytest.mark.skipif(
@@ -1950,6 +1966,7 @@ class TestMvRecursiveCaseConflict:
             )
 
         assert rc == 0, stderr.decode()
+        assert server.requests
 
 
 @pytest.mark.asyncio
@@ -1976,6 +1993,7 @@ class TestS3ExpressMvRecursive:
             )
 
         assert rc == 252
+        assert not server.requests
         assert b"`error` is not a valid value" in stderr
 
     async def test_s3_express_skip_raises_exception(self, aws_cli, tmp_path):
@@ -2000,4 +2018,5 @@ class TestS3ExpressMvRecursive:
             )
 
         assert rc == 252
+        assert not server.requests
         assert b"`skip` is not a valid value" in stderr

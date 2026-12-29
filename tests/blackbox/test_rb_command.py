@@ -112,6 +112,7 @@ class TestRBCommand:
                 aws_cli, ["s3", "rb", "s3://bucket"], env
             )
             assert rc == 1
+            assert len(server.requests) == 1
             assert b"remove_bucket failed:" in stderr
 
     async def test_rb_force_with_failed_rm(self, aws_cli):

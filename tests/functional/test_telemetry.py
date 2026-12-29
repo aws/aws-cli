@@ -346,6 +346,7 @@ def test_register_session_id_event_injects_sid_on_before_create_client():
         'before-create-client', handler
     )
 
+
 def test_is_telemetry_disabled():
     assert is_telemetry_disabled({'AWS_CLI_SESSION_ID_DISABLED': 'true'})
     assert not is_telemetry_disabled({'AWS_CLI_SESSION_ID_DISABLED': 'false'})

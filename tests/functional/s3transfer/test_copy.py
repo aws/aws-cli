@@ -267,10 +267,10 @@ class TestNonMultipartCopy(BaseCopyTest):
             'Bucket': 'mybucket',
             'Key': 'mykey',
             'CopySource': {
-                'Bucket': 'mysourcebucket', 
+                'Bucket': 'mysourcebucket',
                 'Key': 'mysourcekey',
             },
-            "IfNoneMatch": "*"
+            "IfNoneMatch": "*",
         }
 
         self.add_head_object_response(expected_params=expected_head_params)

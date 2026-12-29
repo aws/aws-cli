@@ -484,7 +484,9 @@ class ServiceDocumentEventHandler(CLIDocumentEventHandler):
         doc = help_command.doc
         reference = help_command.event_class.replace('.', ' ')
         doc.writeln(".. meta::")
-        doc.writeln(f"   :description: Learn about the AWS CLI {AWS_CLI_VERSION} {reference} commands.")
+        doc.writeln(
+            f"   :description: Learn about the AWS CLI {AWS_CLI_VERSION} {reference} commands."
+        )
         doc.writeln("")
 
 
@@ -698,8 +700,11 @@ class OperationDocumentEventHandler(CLIDocumentEventHandler):
         doc = help_command.doc
         reference = help_command.event_class.replace('.', ' ')
         doc.writeln(".. meta::")
-        doc.writeln(f"   :description: Use the AWS CLI {AWS_CLI_VERSION} to run the {reference} command.")
+        doc.writeln(
+            f"   :description: Use the AWS CLI {AWS_CLI_VERSION} to run the {reference} command."
+        )
         doc.writeln("")
+
 
 class TopicListerDocumentEventHandler(CLIDocumentEventHandler):
     DESCRIPTION = (

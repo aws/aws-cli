@@ -899,11 +899,15 @@ class TestSetAnnotationsSubscriber(BaseCopyPropsSubscriberTest):
         ]
         self.paginator.paginate.return_value = pages
         from botocore.response import StreamingBody
+
         self.source_client.get_object_annotation.side_effect = [
-            {'AnnotationPayload': StreamingBody(
-                io.BytesIO(f'payload-{n}'.encode()),
-                len(f'payload-{n}'),
-            )} for n in names
+            {
+                'AnnotationPayload': StreamingBody(
+                    io.BytesIO(f'payload-{n}'.encode()),
+                    len(f'payload-{n}'),
+                )
+            }
+            for n in names
         ]
 
     def get_completed_future(self, size):

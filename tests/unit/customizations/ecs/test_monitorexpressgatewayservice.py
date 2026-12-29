@@ -12,7 +12,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from awscli.customizations.ecs.expressgateway.display_strategy import (
-    InteractiveDisplayStrategy
+    InteractiveDisplayStrategy,
 )
 from awscli.customizations.ecs.exceptions import MonitoringError
 from awscli.customizations.ecs.monitorexpressgatewayservice import (

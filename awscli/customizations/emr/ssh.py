@@ -50,9 +50,15 @@ def _supports_accept_new():
     """Check if OpenSSH supports StrictHostKeyChecking=accept-new."""
     try:
         result = subprocess.run(
-            ['ssh', '-G', '-o', 'StrictHostKeyChecking=accept-new',
-             'localhost'],
-            capture_output=True, text=True,
+            [
+                'ssh',
+                '-G',
+                '-o',
+                'StrictHostKeyChecking=accept-new',
+                'localhost',
+            ],
+            capture_output=True,
+            text=True,
         )
         return result.returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -124,19 +130,31 @@ class Socks(Command):
             f = tempfile.NamedTemporaryFile(delete=False)
             if emrutils.which('ssh') or emrutils.which('ssh.exe'):
                 ssh_options = _build_ssh_options(parsed_args.ssh_options)
-                command = ['ssh'] + ssh_options + [
-                    '-o', 'ServerAliveInterval=10',
-                    '-ND', '8157',
-                    '-i', parsed_args.key_pair_file,
-                    constants.SSH_USER + '@' + master_dns,
-                ]
+                command = (
+                    ['ssh']
+                    + ssh_options
+                    + [
+                        '-o',
+                        'ServerAliveInterval=10',
+                        '-ND',
+                        '8157',
+                        '-i',
+                        parsed_args.key_pair_file,
+                        constants.SSH_USER + '@' + master_dns,
+                    ]
+                )
             else:
                 if parsed_args.ssh_options:
                     sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
                 command = [
-                    'putty', '-ssh', '-i', parsed_args.key_pair_file,
+                    'putty',
+                    '-ssh',
+                    '-i',
+                    parsed_args.key_pair_file,
                     constants.SSH_USER + '@' + master_dns,
-                    '-N', '-D', '8157',
+                    '-N',
+                    '-D',
+                    '8157',
                 ]
 
             print(' '.join(command))
@@ -183,20 +201,30 @@ class SSH(Command):
         f = tempfile.NamedTemporaryFile(delete=False)
         if emrutils.which('ssh') or emrutils.which('ssh.exe'):
             ssh_options = _build_ssh_options(parsed_args.ssh_options)
-            command = ['ssh'] + ssh_options + [
-                '-o', 'ServerAliveInterval=10',
-                '-i', parsed_args.key_pair_file,
-                constants.SSH_USER + '@' + master_dns,
-                '-t',
-            ]
+            command = (
+                ['ssh']
+                + ssh_options
+                + [
+                    '-o',
+                    'ServerAliveInterval=10',
+                    '-i',
+                    parsed_args.key_pair_file,
+                    constants.SSH_USER + '@' + master_dns,
+                    '-t',
+                ]
+            )
             if parsed_args.command:
                 command.append(parsed_args.command)
         else:
             if parsed_args.ssh_options:
                 sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
             command = [
-                'putty', '-ssh', '-i', parsed_args.key_pair_file,
-                constants.SSH_USER + '@' + master_dns, '-t',
+                'putty',
+                '-ssh',
+                '-i',
+                parsed_args.key_pair_file,
+                constants.SSH_USER + '@' + master_dns,
+                '-t',
             ]
             if parsed_args.command:
                 f.write(parsed_args.command)
@@ -251,17 +279,27 @@ class Put(Command):
         sshutils.validate_scp_with_key_file(key_file)
         if emrutils.which('scp') or emrutils.which('scp.exe'):
             ssh_options = _build_ssh_options(parsed_args.ssh_options)
-            command = ['scp', '-r'] + ssh_options + [
-                '-i', parsed_args.key_pair_file,
-                parsed_args.src,
-                constants.SSH_USER + '@' + master_dns,
-            ]
+            command = (
+                ['scp', '-r']
+                + ssh_options
+                + [
+                    '-i',
+                    parsed_args.key_pair_file,
+                    parsed_args.src,
+                    constants.SSH_USER + '@' + master_dns,
+                ]
+            )
         else:
             if parsed_args.ssh_options:
                 sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
             command = [
-                'pscp', '-scp', '-r', '-i', parsed_args.key_pair_file,
-                parsed_args.src, constants.SSH_USER + '@' + master_dns,
+                'pscp',
+                '-scp',
+                '-r',
+                '-i',
+                parsed_args.key_pair_file,
+                parsed_args.src,
+                constants.SSH_USER + '@' + master_dns,
             ]
 
         if parsed_args.dest:
@@ -311,15 +349,28 @@ class Get(Command):
         sshutils.validate_scp_with_key_file(key_file)
         if emrutils.which('scp') or emrutils.which('scp.exe'):
             ssh_options = _build_ssh_options(parsed_args.ssh_options)
-            command = ['scp', '-r'] + ssh_options + [
-                '-i', parsed_args.key_pair_file,
-                constants.SSH_USER + '@' + master_dns + ':' + parsed_args.src,
-            ]
+            command = (
+                ['scp', '-r']
+                + ssh_options
+                + [
+                    '-i',
+                    parsed_args.key_pair_file,
+                    constants.SSH_USER
+                    + '@'
+                    + master_dns
+                    + ':'
+                    + parsed_args.src,
+                ]
+            )
         else:
             if parsed_args.ssh_options:
                 sys.stderr.write(PUTTY_SSH_OPTIONS_MSG)
             command = [
-                'pscp', '-scp', '-r', '-i', parsed_args.key_pair_file,
+                'pscp',
+                '-scp',
+                '-r',
+                '-i',
+                parsed_args.key_pair_file,
                 constants.SSH_USER + '@' + master_dns + ':' + parsed_args.src,
             ]
 

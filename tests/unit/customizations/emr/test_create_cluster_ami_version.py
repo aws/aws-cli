@@ -1193,9 +1193,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     # Steps test cases
     def test_wrong_step_type_error(self):
         cmd = DEFAULT_CMD + '--steps Type=unknown'
-        expected_error_msg = (
-            '\naws: [ERROR]: An error occurred (ParamValidation): The step type unknown is not supported.\n'
-        )
+        expected_error_msg = '\naws: [ERROR]: An error occurred (ParamValidation): The step type unknown is not supported.\n'
         result = self.run_cmd(cmd, 252)
         self.assertEqual(expected_error_msg, result[1])
 
@@ -1412,7 +1410,8 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     def test_empty_step_args(self):
         cmd = DEFAULT_CMD + '--steps Type=Streaming,Args= '
         expect_error_msg = (
-            '\naws: [ERROR]: An error occurred (ParamValidation): The parameter Args cannot ' 'be an empty list.\n'
+            '\naws: [ERROR]: An error occurred (ParamValidation): The parameter Args cannot '
+            'be an empty list.\n'
         )
         result = self.run_cmd(cmd, 252)
         self.assertEqual(expect_error_msg, result[1])

@@ -72,9 +72,7 @@ class TelemetryRecorder:
         self._session_id = str(uuid.uuid4())
         self._ca_bundle = None
 
-    def start(
-        self, command_name: str, session, parsed_globals=None
-    ) -> None:
+    def start(self, command_name: str, session, parsed_globals=None) -> None:
         """Begin measuring a command, unless this invocation is exempt.
 
         Both gates must pass to emit, so their order does not change the

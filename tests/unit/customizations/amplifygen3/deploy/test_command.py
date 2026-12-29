@@ -6205,8 +6205,6 @@ class TestDeployNamesTheAgentSkill(unittest.TestCase):
         json.loads(stdout)
 
 
-
-
 _INJECTED_URL = 'https://abc123.data.amplify.aws'
 _INJECTED_DEPLOYMENT = {
     'DeploymentId': _DEPLOYMENT_ID,
@@ -6382,8 +6380,6 @@ class TestTagFlag(unittest.TestCase):
         self.assertIn("tag 'commit' has a character", str(caught.exception))
         ctx.mock_uploader_cls.assert_not_called()
         ctx.mock_api.create_deployment.assert_not_called()
-
-
 
 
 if __name__ == '__main__':

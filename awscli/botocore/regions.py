@@ -735,7 +735,9 @@ class EndpointRulesetResolver:
                 self._strip_sig_prefix(s['name'].split('#')[-1]): s
                 for s in auth_schemes
             }
-            name = resolve_auth_scheme_preference(prefs, available_ruleset_names)
+            name = resolve_auth_scheme_preference(
+                prefs, available_ruleset_names
+            )
             scheme = auth_schemes_by_auth_type[name]
         else:
             try:

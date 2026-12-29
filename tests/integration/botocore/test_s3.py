@@ -142,7 +142,9 @@ def clear_out_bucket(bucket, region, delete_bucket=False):
                 except WaiterError:
                     continue
         # If all attempts to delete the bucket fail, we still need to raise an error
-        raise RuntimeError(f"Bucket {bucket} still exists after attempted deletion.")
+        raise RuntimeError(
+            f"Bucket {bucket} still exists after attempted deletion."
+        )
 
 
 def teardown_module():

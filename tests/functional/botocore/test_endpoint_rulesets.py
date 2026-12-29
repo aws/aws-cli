@@ -143,7 +143,11 @@ def test_endpoint_provider_parses_ruleset_with_service_id(partitions):
         'version': '1.0',
         'serviceId': 'continuum-dataplane',
         'parameters': {
-            'Region': {'builtIn': 'AWS::Region', 'required': True, 'type': 'String'},
+            'Region': {
+                'builtIn': 'AWS::Region',
+                'required': True,
+                'type': 'String',
+            },
         },
         'rules': [
             {

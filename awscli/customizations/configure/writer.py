@@ -31,13 +31,19 @@ class ConfigFileWriter:
         msg_override=None,
     ):
         if isinstance(value, str) and ('\n' in value or '\r' in value):
-            err_msg = msg_override if msg_override is not None else (
-                f"Invalid {label}: newline "
-                f"characters and carriage returns are not allowed: {value!r}"
+            err_msg = (
+                msg_override
+                if msg_override is not None
+                else (
+                    f"Invalid {label}: newline "
+                    f"characters and carriage returns are not allowed: {value!r}"
+                )
             )
             raise ValueError(err_msg)
 
-    def update_config(self, new_values, config_filename, check_permissions=False):
+    def update_config(
+        self, new_values, config_filename, check_permissions=False
+    ):
         """Update config file with new values.
 
         This method will update a section in a config file with
@@ -70,8 +76,7 @@ class ConfigFileWriter:
         """
         section_name = new_values.pop('__section__', 'default')
         self._validate_no_newlines_or_carriage_returns(
-            section_name,
-            'section name'
+            section_name, 'section name'
         )
         for k, v in new_values.items():
             self._validate_no_newlines_or_carriage_returns(k, 'key')
@@ -85,7 +90,7 @@ class ConfigFileWriter:
                         f"Invalid value for key {k}: "
                         f"newline characters and carriage "
                         f"returns are not allowed."
-                    )
+                    ),
                 )
             else:
                 for sk, sv in v.items():
@@ -99,7 +104,7 @@ class ConfigFileWriter:
                             f"Invalid value for key {k}: "
                             f"newline characters and carriage "
                             f"returns are not allowed."
-                        )
+                        ),
                     )
         if not os.path.isfile(config_filename):
             self._create_file(config_filename)

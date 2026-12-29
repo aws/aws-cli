@@ -33,6 +33,7 @@ def _get_checksum():
         checksum = get_md5(**hashlib_params)
     except botocore.exceptions.MD5UnavailableError:
         import hashlib
+
         checksum = hashlib.sha256(**hashlib_params)
     return checksum
 

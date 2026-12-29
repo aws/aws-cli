@@ -482,7 +482,9 @@ class ResultPrinter(BaseResultHandler):
         if self._has_remaining_progress():
             self._print_progress()
         else:
-            self._clear_progress_if_no_more_expected_transfers(ending_char='\r')
+            self._clear_progress_if_no_more_expected_transfers(
+                ending_char='\r'
+            )
 
     def _should_print_progress_now(self):
         """Check to see if should print progres based on frequency.
@@ -508,7 +510,10 @@ class ResultPrinter(BaseResultHandler):
         remaining_files = self._get_expected_total(
             str(
                 self._result_recorder.expected_files_transferred
-                - (self._result_recorder.files_transferred + self._result_recorder.files_skipped)
+                - (
+                    self._result_recorder.files_transferred
+                    + self._result_recorder.files_skipped
+                )
             )
         )
 
@@ -576,7 +581,10 @@ class ResultPrinter(BaseResultHandler):
     def _has_remaining_progress(self):
         if not self._result_recorder.expected_totals_are_final():
             return True
-        actual = self._result_recorder.files_transferred + self._result_recorder.files_skipped
+        actual = (
+            self._result_recorder.files_transferred
+            + self._result_recorder.files_skipped
+        )
         expected = self._result_recorder.expected_files_transferred
         return actual != expected
 
@@ -586,9 +594,14 @@ class ResultPrinter(BaseResultHandler):
     def _print_to_error_file(self, statement):
         uni_print(statement, self._error_file)
 
-    def _clear_progress_if_no_more_expected_transfers(self, ending_char='\n', **kwargs):
+    def _clear_progress_if_no_more_expected_transfers(
+        self, ending_char='\n', **kwargs
+    ):
         if self._progress_length and not self._has_remaining_progress():
-            uni_print(self._adjust_statement_padding('', ending_char=ending_char), self._out_file)
+            uni_print(
+                self._adjust_statement_padding('', ending_char=ending_char),
+                self._out_file,
+            )
 
 
 class NoProgressResultPrinter(ResultPrinter):

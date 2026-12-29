@@ -28,17 +28,18 @@ def pytest_configure(config):
         )
 
     async def _verify():
-
         async with mock_server() as (server, proxy):
-            server.set_response_sequence([
-                HTTPResponse.raw(
-                    b'<?xml version="1.0" ?>'
-                    b"<Error><Code>AccessDenied</Code>"
-                    b"<Message>Test</Message></Error>",
-                    status=403,
-                    headers={"Content-Type": "application/xml"},
-                ),
-            ])
+            server.set_response_sequence(
+                [
+                    HTTPResponse.raw(
+                        b'<?xml version="1.0" ?>'
+                        b"<Error><Code>AccessDenied</Code>"
+                        b"<Message>Test</Message></Error>",
+                        status=403,
+                        headers={"Content-Type": "application/xml"},
+                    ),
+                ]
+            )
             env = cli_env(proxy)
             await run_cli(command, ["s3", "ls"], env)
             return len(server.requests) > 0

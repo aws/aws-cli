@@ -296,9 +296,9 @@ class TestCPCommand(BaseCPCommandTest):
 
     def test_multipart_upload_with_tags(self):
         full_path = self.files.create_file('foo.txt', 'a' * 10 * (1024**2))
-        cmdline = (
-            '%s %s s3://bucket/key.txt --tags key1 value1'
-            % (self.prefix, full_path)
+        cmdline = '%s %s s3://bucket/key.txt --tags key1 value1' % (
+            self.prefix,
+            full_path,
         )
         self.parsed_responses = [
             {'UploadId': 'foo'},  # CreateMultipartUpload response

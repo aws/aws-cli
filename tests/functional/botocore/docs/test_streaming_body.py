@@ -40,9 +40,7 @@ class TestStreamingBodyDocumentation(BaseDocsFunctionalTest):
                     service, operation
                 )
 
-    def assert_streaming_body_is_properly_documented(
-        self, service, operation
-    ):
+    def assert_streaming_body_is_properly_documented(self, service, operation):
         contents = self.get_client_method_contents(service, operation)
         method_docs = self.get_method_document_block(operation, contents)
         self.assert_contains_line('StreamingBody', method_docs)

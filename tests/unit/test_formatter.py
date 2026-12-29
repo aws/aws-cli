@@ -199,10 +199,9 @@ class TestOffFormatter:
         assert self.output.getvalue() == ''
 
     def test_suppresses_paginated_response(self):
-        response = FakePageIterator([
-            {'Items': ['Item1']},
-            {'Items': ['Item2']}
-        ])
+        response = FakePageIterator(
+            [{'Items': ['Item1']}, {'Items': ['Item2']}]
+        )
         self.formatter('test-command', response, self.output)
         assert self.output.getvalue() == ''
 

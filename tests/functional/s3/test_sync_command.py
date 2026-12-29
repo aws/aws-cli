@@ -55,9 +55,12 @@ class TestSyncCommand(BaseS3TransferCommandTest):
 
     def test_upload_with_tags(self):
         self.files.create_file('foo.txt', 'mycontent')
-        cmdline = '%s %s s3://bucket/ --tags key1 value1 --tags key2 value2' % (
-            self.prefix,
-            self.files.rootdir,
+        cmdline = (
+            '%s %s s3://bucket/ --tags key1 value1 --tags key2 value2'
+            % (
+                self.prefix,
+                self.files.rootdir,
+            )
         )
         self.parsed_responses = [
             {"CommonPrefixes": [], "Contents": []},

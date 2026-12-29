@@ -91,7 +91,9 @@ def _link_to_markdown(doctree, docname, found_docs):
             posixpath.join(posixpath.dirname(docname), unquote(uri.path))
         )[:-5]
         if node.get('internal') or target in found_docs:
-            node['refuri'] = urlunsplit(uri._replace(path=uri.path[:-5] + '.md'))
+            node['refuri'] = urlunsplit(
+                uri._replace(path=uri.path[:-5] + '.md')
+            )
 
 
 def _remove_breadcrumbs(doctree):

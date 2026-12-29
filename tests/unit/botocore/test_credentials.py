@@ -4282,6 +4282,48 @@ class TestContainerProvider(BaseEnvVar):
         self.assertEqual(creds.token, 'token')
         self.assertEqual(creds.method, 'container-role')
 
+    def test_reloads_auth_token_from_file(self):
+        token_file_path = os.path.join(self.tempdir, 'token.jwt')
+        with open(token_file_path, 'w') as token_file:
+            token_file.write('First auth token')
+        environ = {
+            'AWS_CONTAINER_CREDENTIALS_FULL_URI': 'http://localhost/foo',
+            'AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE': token_file_path,
+        }
+        fetcher = self.create_fetcher()
+        timeobj = datetime.now(tzlocal())
+        fetcher.retrieve_full_uri.side_effect = [
+            {
+                "AccessKeyId": "first_key",
+                "SecretAccessKey": "first_secret",
+                "Token": "first_token",
+                # Expiring credentials force a refresh on the next access.
+                "Expiration": (timeobj + timedelta(seconds=1)).isoformat(),
+            },
+            {
+                "AccessKeyId": "second_key",
+                "SecretAccessKey": "second_secret",
+                "Token": "second_token",
+                "Expiration": (timeobj + timedelta(hours=1)).isoformat(),
+            },
+        ]
+        provider = credentials.ContainerProvider(environ, fetcher)
+        creds = provider.load()
+        fetcher.retrieve_full_uri.assert_called_with(
+            'http://localhost/foo',
+            headers={'Authorization': 'First auth token'},
+        )
+
+        with open(token_file_path, 'w') as token_file:
+            token_file.write('Second auth token')
+        frozen = creds.get_frozen_credentials()
+
+        fetcher.retrieve_full_uri.assert_called_with(
+            'http://localhost/foo',
+            headers={'Authorization': 'Second auth token'},
+        )
+        self.assertEqual(frozen.access_key, 'second_key')
+
     def test_throws_error_on_invalid_token_file(self):
         token_file_path = '/some/path/token.jwt'
         environ = {

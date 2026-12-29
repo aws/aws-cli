@@ -3499,9 +3499,10 @@ class TestMovingBack:
         assert not cache.exists() or not os.listdir(cache)
 
     @pytest.mark.fake_only
+    @pytest.mark.parametrize('command_class', [LoginCommand, SignupCommand])
     @pytest.mark.parametrize('kind', [KIND_IAM_USER, KIND_LOGIN])
     def test_an_absent_daemon_moves_back_without_asking_it(
-        self, fake, aws_dir, capsys, kind
+        self, fake, aws_dir, capsys, kind, command_class
     ):
         # No credential daemon at all, such as after an uninstall: nothing
         # there can be dropped, so the profile signs in to files and loses
@@ -3512,7 +3513,9 @@ class TestMovingBack:
         self.write_keys_profile(fake, aws_dir)
         fake.credential('ci').kind = kind
         os.unlink(fake.socket_path)
-        _, _, rc = self.login_ci_as_old_session(fake, return_rc=True)
+        _, _, rc = self.login_ci_as_old_session(
+            fake, return_rc=True, command_class=command_class
+        )
         assert fake.calls == []
         config = read_config(aws_dir)
         assert 'credential_daemon' not in config

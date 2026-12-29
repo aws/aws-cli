@@ -177,9 +177,22 @@ class ConfigFileWriter:
         # There's 2 cases.  Either we're setting a normal scalar value
         # of, we're setting a nested value.
         last_matching_line = section_start_line_num
+        current_option_indent = None
         j = last_matching_line + 1
         while j < len(contents):
             line = contents[j]
+            stripped = line.strip()
+            if not stripped or stripped.startswith(('#', ';')):
+                j += 1
+                continue
+            line_indent = len(line) - len(line.lstrip())
+            if (
+                current_option_indent is not None
+                and line_indent > current_option_indent
+            ):
+                last_matching_line = j
+                j += 1
+                continue
             if self.SECTION_REGEX.search(line) is not None:
                 # We've hit a new section which means the config key is
                 # not in the section.  We need to add it here.
@@ -192,6 +205,7 @@ class ConfigFileWriter:
             match = self.OPTION_REGEX.search(line)
             if match is not None:
                 last_matching_line = j
+                current_option_indent = line_indent
                 key_name = match.group(1).strip()
                 if key_name in new_values:
                     # We've found the line that defines the option name.
@@ -211,7 +225,7 @@ class ConfigFileWriter:
                             j,
                             contents,
                             new_values[key_name],
-                            len(match.group(1)) - len(match.group(1).lstrip()),
+                            line_indent,
                         )
                         return
             j += 1
@@ -242,9 +256,10 @@ class ConfigFileWriter:
                     )
                     contents[i] = new_line
                     del values[key_name]
-            if (
-                starting_indent == current_indent
-                or self.SECTION_REGEX.search(line) is not None
+            line_indent = len(line) - len(line.lstrip())
+            if starting_indent == current_indent or (
+                line_indent <= starting_indent
+                and self.SECTION_REGEX.search(line) is not None
             ):
                 # We've arrived at the starting indent level so we can just
                 # write out all the values now.

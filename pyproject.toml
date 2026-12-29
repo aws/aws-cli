@@ -66,6 +66,9 @@ include = [
 # end of cli sdist tool section
 
 [tool.pytest.ini_options]
+# Fail on unregistered marks so that a typo cannot silently drop a test
+# from -m selection.
+addopts = "--strict-markers"
 # We set error warning filters in order to enforce that particular
 # undesired warnings are not emitted as part of the codebase. If you
 # want to override these filters with pytest's default warning filters
@@ -127,6 +130,9 @@ filterwarnings = [
 markers = [
     "slow: marks tests as slow",
     "validates_models: marks tests as one which validates service models",
+    # Normally registered by pytest-xdist; listed here so runs without the
+    # plugin (-p no:xdist) still pass --strict-markers.
+    "xdist_group: groups tests onto one pytest-xdist worker (set by tests/integration/conftest.py)",
 ]
 
 [tool.black]

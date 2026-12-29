@@ -244,8 +244,18 @@ class TableFormatter(FullyBufferedFormatter):
                 for item in current:
                     if self._scalar_type(item):
                         self.table.add_row([item])
-                    elif all(self._scalar_type(el) for el in item):
+                    elif isinstance(item, list) and all(
+                        self._scalar_type(el) for el in item
+                    ):
                         self.table.add_row(item)
+                    elif isinstance(item, dict):
+                        # A scalar row fixes the width of the current
+                        # section, so a dict needs a section of its own.
+                        self._build_table(
+                            title=title if title is not None else '',
+                            current=item,
+                            indent_level=indent_level + 1,
+                        )
                     else:
                         self._build_table(title=None, current=item)
         if isinstance(current, dict):

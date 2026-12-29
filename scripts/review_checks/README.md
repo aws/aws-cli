@@ -5,8 +5,9 @@ that reviewers gave on real pull requests, so a change can fail fast in CI
 instead of waiting for a reviewer to repeat the same comment. Ruff covers
 generic Python lint; these rules cover what ruff cannot express.
 
-The checker uses only the standard library, runs on Python 3.9 and later
-on Linux, macOS and Windows, and needs `git`.
+The checker uses only the standard library (`yaml-parses` also needs
+`ruamel.yaml`, a CLI dependency), runs on Python 3.9 and later on Linux,
+macOS and Windows, and needs `git`.
 
 ## Running it
 

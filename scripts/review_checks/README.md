@@ -9,6 +9,8 @@ Every rule is enforced on the whole repository, and the repository is kept
 clean: the pull request that adds a rule also fixes every existing
 violation. The checker uses only the standard library and runs on
 Python 3.9 and later, on Linux, macOS and Windows. It needs `git`.
+A rule may lazily import a dependency the CLI already has: `yaml-parses`
+needs `ruamel.yaml`, which installing the CLI provides.
 
 ## Running it
 

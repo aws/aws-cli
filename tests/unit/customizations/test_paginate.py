@@ -295,6 +295,39 @@ class TestShouldEnablePagination(TestPaginateBase):
         # user specified --bar 10
         self.assertFalse(self.parsed_globals.paginate)
 
+    def test_error_names_the_arg_that_turned_pagination_off(self):
+        # --bar is the operation's own paging argument, so pagination is
+        # turned off. The error must say so instead of naming --no-paginate,
+        # which the user did not pass.
+        input_tokens = ['foo', 'bar']
+        self.parsed_globals.paginate = True
+        self.parsed_args.foo = None
+        self.parsed_args.bar = 10
+        self.parsed_args.starting_token = 'token'
+        with self.assertRaises(ParamValidationError) as e:
+            paginate.check_should_enable_pagination(
+                input_tokens, {}, {}, self.parsed_args, self.parsed_globals
+            )
+        message = str(e.exception)
+        self.assertIn('--starting-token along with --bar', message)
+        self.assertNotIn('Cannot specify --no-paginate', message)
+
+    def test_error_names_no_paginate_when_the_user_passed_it(self):
+        input_tokens = ['foo', 'bar']
+        self.parsed_globals.paginate = False
+        self.parsed_args.foo = None
+        self.parsed_args.bar = 10
+        self.parsed_args.starting_token = 'token'
+        with self.assertRaises(ParamValidationError) as e:
+            paginate.check_should_enable_pagination(
+                input_tokens, {}, {}, self.parsed_args, self.parsed_globals
+            )
+        self.assertIn(
+            'Cannot specify --no-paginate along with pagination arguments: '
+            '--starting-token',
+            str(e.exception),
+        )
+
     def test_should_not_enable_pagination_call_parameters(self):
         # Here the user has specified a manual pagination argument,
         # via CLI Input JSON so we should turn pagination off.

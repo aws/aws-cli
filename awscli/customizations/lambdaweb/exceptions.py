@@ -84,5 +84,9 @@ class MalformedPackageJsonError(LambdaWebError):
     """The package.json could not be parsed. File contents are not echoed."""
 
 
-class IamPropagationTimeoutError(LambdaWebError):
+class IAMPropagationTimeoutError(LambdaWebError):
     """The IAM role was not propagated within the expected time."""
+
+
+# Backward-compatible alias for the old spelling.
+IamPropagationTimeoutError = IAMPropagationTimeoutError

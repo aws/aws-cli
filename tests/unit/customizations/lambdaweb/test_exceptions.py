@@ -30,7 +30,7 @@ ALL_SUBCLASS_NAMES = [
     'ActivationTimeoutError',
     'ActivationFailedError',
     'BundleTooLargeError',
-    'IamPropagationTimeoutError',
+    'IAMPropagationTimeoutError',
     'MalformedPackageJsonError',
 ]
 
@@ -48,3 +48,10 @@ def test_message_round_trip(name):
     e = cls(msg)
     assert str(e) == msg
     assert e.args[0] == msg
+
+
+def test_old_iam_propagation_timeout_name_is_alias():
+    assert (
+        exceptions.IamPropagationTimeoutError
+        is exceptions.IAMPropagationTimeoutError
+    )

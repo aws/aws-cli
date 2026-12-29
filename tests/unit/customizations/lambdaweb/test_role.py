@@ -22,7 +22,7 @@ from botocore.stub import Stubber
 from awscli.customizations.lambdaweb import naming, policies
 from awscli.customizations.lambdaweb import role as role_module
 from awscli.customizations.lambdaweb.exceptions import (
-    IamPropagationTimeoutError,
+    IAMPropagationTimeoutError,
     LambdaWebError,
     RoleNotFoundError,
     RoleTrustMismatchError,
@@ -389,7 +389,7 @@ def test_iam_propagation_raises_after_retries():
         )
 
     with mock.patch('time.sleep'):
-        with pytest.raises(IamPropagationTimeoutError) as excinfo:
+        with pytest.raises(IAMPropagationTimeoutError) as excinfo:
             wait_for_iam_propagation(
                 operation,
                 retries=6,
@@ -464,7 +464,7 @@ def test_iam_propagation_does_not_retry_other_validation_exceptions(message):
 
     # Surfaced immediately (no retry loop), and the ClientError -- carrying the
     # service's own message -- is what reaches the caller, NOT the generic
-    # IamPropagationTimeoutError.
+    # IAMPropagationTimeoutError.
     assert call_count['n'] == 1
     assert sleep_mock.call_count == 0
     assert excinfo.value.response['Error']['Message'] == message

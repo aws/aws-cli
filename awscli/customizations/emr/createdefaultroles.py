@@ -232,7 +232,7 @@ class CreateDefaultRoles(Command):
             self._session.create_client('emr', region)
         except botocore.exceptions.UnknownEndpointError:
             if iam_endpoint is None:
-                raise exceptions.UnknownIamEndpointError(region=region)
+                raise exceptions.UnknownIAMEndpointError(region=region)
 
     def _construct_result(
         self,

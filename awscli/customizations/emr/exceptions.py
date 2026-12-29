@@ -123,7 +123,7 @@ class UnknownStepTypeError(EmrError, ParamValidationError):
     fmt = 'The step type {step_type} is not supported.'
 
 
-class UnknownIamEndpointError(EmrError):
+class UnknownIAMEndpointError(EmrError):
     """
     The IAM endpoint is not known for the specified region.
 
@@ -134,6 +134,10 @@ class UnknownIamEndpointError(EmrError):
         'IAM endpoint not known for region: {region}.'
         + ' Specify the iam-endpoint using the --iam-endpoint option.'
     )
+
+
+# Backward-compatible alias for the old spelling.
+UnknownIamEndpointError = UnknownIAMEndpointError
 
 
 class ResolveServicePrincipalError(EmrError):

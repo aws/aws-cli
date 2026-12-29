@@ -30,7 +30,7 @@ from botocore.exceptions import ClientError
 
 from awscli.customizations.lambdaweb import constants, naming, policies
 from awscli.customizations.lambdaweb.exceptions import (
-    IamPropagationTimeoutError,
+    IAMPropagationTimeoutError,
     LambdaWebError,
     RoleNotFoundError,
     RoleTrustMismatchError,
@@ -125,7 +125,7 @@ def wait_for_iam_propagation(
     # the wall-clock time actually waited is (retries - 1) * sleep_seconds,
     # not retries * sleep_seconds. Report the honest elapsed time.
     waited = (retries - 1) * sleep_seconds
-    raise IamPropagationTimeoutError(
+    raise IAMPropagationTimeoutError(
         f"AWS Lambda couldn't assume the AWS IAM role after {waited} seconds. "
         "Verify the role's trust policy, or retry if the role was recently "
         'created.'

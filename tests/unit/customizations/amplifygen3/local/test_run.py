@@ -61,7 +61,7 @@ from tests.unit.customizations.amplifygen3.local.fake_finch import FakeFinch
 from tests.unit.customizations.amplifygen3.local.signature_fixtures import (
     RELEASE_PROFILE,
 )
-from tests.unit.customizations.amplifygen3.local.test_output import _Terminal
+from tests.unit.customizations.amplifygen3.local.test_output import Terminal
 
 
 def _write_backend_auth(text):
@@ -2500,7 +2500,7 @@ class TestRunFrontendFlushesFirst(_ChdirTmp):
 
     def test_the_events_reach_the_file_before_the_dev_server_starts(self):
         self._write("package.json", "{}")
-        file = _Terminal()
+        file = Terminal()
         at_start = {}
 
         def dev_server(argv, **kwargs):

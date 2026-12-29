@@ -31,9 +31,9 @@ from awscli.customizations.amplifygen3.exit_codes import (
     PARAM_VALIDATION_ERROR_RC,
 )
 from tests.unit.customizations.amplifygen3.backend.test_db import (
-    _CONN,
-    _args,
-    _LeafCase,
+    CONN,
+    LeafCase,
+    make_args,
 )
 
 _MODEL = {
@@ -55,7 +55,7 @@ def _gen_args(**kwargs):
         'language': 'typescript',
     }
     defaults.update(kwargs)
-    return _args(**defaults)
+    return make_args(**defaults)
 
 
 class TestWiring(unittest.TestCase):
@@ -85,7 +85,7 @@ class TestWiring(unittest.TestCase):
 
 class TestCloudTargetText(unittest.TestCase):
     def test_run_sql_text_is_tuples_only(self):
-        target = _db.CloudDbTarget(dict(_CONN), psql='psql')
+        target = _db.CloudDbTarget(dict(CONN), psql='psql')
         done = subprocess.CompletedProcess([], 0, stdout=b'[]\n', stderr=b'')
         with patch.object(_db.subprocess, 'run', return_value=done) as run:
             self.assertEqual(target.run_sql_text('select 1'), '[]\n')
@@ -95,7 +95,7 @@ class TestCloudTargetText(unittest.TestCase):
         )
 
 
-class TestGenTypes(_LeafCase):
+class TestGenTypes(LeafCase):
     def setUp(self):
         super().setUp()
         # Without --output-file the command writes types.ts in the current directory.

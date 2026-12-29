@@ -124,9 +124,25 @@ filterwarnings = [
     # https://github.com/pytest-dev/pytest-xdist/issues/825
     'default:The --rsyncdir command line argument and rsyncdirs config variable are deprecated.:DeprecationWarning'
 ]
+# An xfail test that starts passing fails the run, so a fixed bug cannot
+# hide behind its old marker.
+xfail_strict = true
 markers = [
     "slow: marks tests as slow",
     "validates_models: marks tests as one which validates service models",
+    # Adversarial blackbox suites (tests/adversarial). The harness plugin
+    # registers the same markers so `-p tests.adversarial.harness.plugin`
+    # works outside this config too.
+    "adversarial: adversarial blackbox suites",
+    "adv_signature(sig): stable case signature for the ledger",
+    "adv_tiers(*tiers): run only in these --adv-tier values",
+    "adv_input: input mutation suite",
+    "adv_output: output/response suite",
+    "adv_error: error response suite",
+    "adv_network: network fault suite",
+    "adv_env: environment/config suite",
+    "adv_slow: slow adversarial case",
+    "adv_inprocess: in-process (not blackbox) case",
 ]
 
 [tool.black]

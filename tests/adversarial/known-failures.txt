@@ -1,0 +1,604 @@
+# Known adversarial failures.  One entry per line:
+#
+#   <stable-case-signature>  # <hard|contract|harness-gap|flaky>: <reason>
+#
+# Entries only label failures in the terminal summary ("known failing N,
+# NEW failing K, stale ledger entries S"); the tests still FAIL.  Never use
+# xfail/skip for a CLI bug.  Remove an entry when it shows up as stale.
+# See README.md for how signatures are formed.
+
+# --- environment / setup suites (test_env_*.py) ---------------------
+# Each reason names the CLI code responsible (file:line in awscli/).
+# "config error not mapped to rc 253" (~140 entries, one root cause):
+# botocore/awscli raise a configuration problem that is not one of the
+# classes errorhandler.py maps to CONFIGURATION_ERROR_RC, so it exits 255.
+# hard entries leak raw builtin/library exception text (H2/E6/E10), hang,
+# lose output, reach the network or write a secret to disk.
+env/container/auth-token-file-missing  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 2] No such file or directory: '/nonexistent/adv'
+env/container/bad-expiration  # hard: Expiration parsed by dateutil unguarded; its ParserError/TypeError text is the message (awscli/botocore/credentials.py:286 _parse_if_needed)
+env/container/empty-body  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from container-role: Error retrieving metadata: Unable t
+env/container/hang-up  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from container-role: Error retrieving metadata: Received
+env/container/http-404  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from container-role: Error retrieving metadata: Received
+env/container/http-500  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from container-role: Error retrieving metadata: Received
+env/container/json-array  # hard: container credential document indexed with no type/key check: raw TypeError/KeyError text (awscli/botocore/credentials.py:2711-2714)
+env/container/json-null  # hard: container credential document indexed with no type/key check: raw TypeError/KeyError text (awscli/botocore/credentials.py:2711-2714)
+env/container/missing-secret  # hard: container credential document indexed with no type/key check: raw TypeError/KeyError text (awscli/botocore/credentials.py:2711-2714)
+env/container/non-loopback-uri  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unsupported host '192.0.2.1'. Can only retrieve metadata from a loopback address or one of
+env/container/not-json  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from container-role: Error retrieving metadata: Unable t
+env/container/userinfo-uri  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unsupported host '192.0.2.1'. Can only retrieve metadata from a loopback address or one of
+env/credential-process/directory  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 13] Permission denied: '<sandbox>
+env/credential-process/empty-command  # hard: empty credential_process splits to [] and Popen raises IndexError text (awscli/botocore/credentials.py:1613)
+env/credential-process/empty-output  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/expiration-garbage  # hard: Expiration parsed by dateutil unguarded; its ParserError/TypeError text is the message (awscli/botocore/credentials.py:286 _parse_if_needed)
+env/credential-process/expiration-number  # hard: Expiration parsed by dateutil unguarded; its ParserError/TypeError text is the message (awscli/botocore/credentials.py:286 _parse_if_needed)
+env/credential-process/expired  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Credentials were refreshed, but the refreshed credentials are still expired.
+env/credential-process/huge-garbage  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/json-array  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/json-null  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/json-string  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/missing-binary  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 2] No such file or directory: '/nonexistent/adv-proc'
+env/credential-process/missing-secret  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from custom-process: Missing required key in response: '
+env/credential-process/missing-version  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from custom-process: Unsupported version '<Version key n
+env/credential-process/non-utf8  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/nonzero-silent  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from custom-process:
+env/credential-process/nonzero-with-stderr  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from custom-process: adv-boom
+env/credential-process/not-executable  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 13] Permission denied: '<sandbox>
+env/credential-process/not-json  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/reads-stdin  # hard: process output decoded and json.loads()ed with no error/type check, raw builtin text (awscli/botocore/credentials.py:1623-1624)
+env/credential-process/secret-not-string  # hard: non-string SecretAccessKey accepted unchecked (credentials.py:1636); TypeError text from signing (awscli/botocore/auth.py:420)
+env/credential-process/secret-then-fail  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from custom-process:
+env/credential-process/unbalanced-quote  # hard: shlex ValueError 'No closing quotation' unguarded (awscli/botocore/credentials.py:1613)
+env/credential-process/version-2  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from custom-process: Unsupported version '2' for credent
+env/credential-process/version-string  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving credentials from custom-process: Unsupported version '1' for credent
+env/file/cfg/ca-bundle-directory  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:39311/ [Errno 21] Is a directory
+env/file/cfg/ca-bundle-garbage  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:41667/ [X509] PEM lib (_ssl.c:4416)
+env/file/cfg/ca-bundle-missing  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:37773/ [Errno 2] No such file or directory
+env/file/cfg/compression-size-huge  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid value "99999999999" for request_min_compression_size_bytes. Value must be between 
+env/file/cfg/max-attempts-alpha  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/file/cfg/metadata-timeout-alpha  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/file/cfg/region-bad  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'us east 1' doesn't match a supported format.
+env/file/cfg/request-checksum-bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unsupported configuration value for request_checksum_calculation. Expected one of ('when_s
+env/file/cfg/retry-mode-bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid value provided to "mode": "yolo" must be one of: "standard" or "adaptive"
+env/file/cli/binary-format-bogus  # hard: unknown cli_binary_format: bare KeyError 'hex' (awscli/customizations/binaryformat.py:84)
+env/file/cli/history-dir-is-file  # contract: history makedirs is outside the try that downgrades DB errors to a warning, so a side feature aborts the command rc 255 (awscli/customizations/history/__init__.py:56-57)
+env/file/cli/history-stores-no-secrets  # hard: history redaction covers only PEM private keys: X-Amz-Security-Token stored in history.db (awscli/customizations/history/db.py:290, awscli/redaction.py)
+env/file/cli/history-unwritable-home  # contract: history makedirs is outside the try that downgrades DB errors to a warning, so a side feature aborts the command rc 255 (awscli/customizations/history/__init__.py:56-57)
+env/file/cli/output-bogus  # contract: output format validated only after the call; ValueError rc 255 (awscli/formatter.py:394 via clidriver.py:1156)
+env/file/cli/pager-missing-tty  # contract: pager opened lazily when output is written, after the request is sent (awscli/utils.py:91 via clidriver.py:1157)
+env/file/cli/pager-unbalanced-quote-tty  # hard: pager shlex ValueError 'No closing quotation' unguarded, raised only after the request (awscli/compat.py:446)
+env/file/creds/malformed  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/creds/non-utf8  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/creds/partial  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Partial credentials found in shared-credentials-file, missing: aws_secret_access_key
+env/file/ini/bom  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/duplicate-key  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/duplicate-section  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/key-before-section  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/no-equals  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/non-utf8  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/non-utf8-value  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/unclosed-section  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/ini/utf16  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unable to parse config file: <sandbox>
+env/file/plugins/missing-path  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): No module named 'adv_no_such_plugin_module'
+env/file/plugins/no-initialize  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): module 'adv_empty_plugin' has no attribute 'awscli_initialize'
+env/file/plugins/raises-on-import  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): adv plugin import failure
+env/file/profile/endpoint-url-bad  # hard: bare urllib ValueError 'Invalid IPv6 URL' is the whole message, rc 255 (awscli/botocore/utils.py:1223 is_valid_endpoint_url via endpoint.py:403)
+env/file/profile/missing-flag  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (adv-missing) could not be found
+env/file/s3/addressing-style-bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): S3 addressing style sideways is invalid. Valid options are: 'auto', 'virtual', and 'path'
+env/file/s3/bandwidth-garbage  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid rate: fast. The value must be expressed as an integer in terms of bytes per second
+env/file/s3/chunksize-garbage-unit  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid size value: 5xb
+env/file/s3/chunksize-negative  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Value for multipart_chunksize must be a positive integer: -5
+env/file/s3/max-concurrency-alpha  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Value for max_concurrent_requests must be a positive integer: abc
+env/file/s3/notnested  # hard: flat 's3' value: .get() on a str, AttributeError text (awscli/botocore/client.py:659 _is_s3_dualstack_mode)
+env/file/s3/notnested-s3api  # hard: flat 's3' value: .get() on a str, AttributeError text (awscli/botocore/client.py:659 _is_s3_dualstack_mode)
+env/file/s3/transfer-client-bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid value: "warp" for configuration option: "preferred_transfer_client". Supported val
+env/file/s3/unindented-subkey  # hard: flat 's3' value: .get() on a str, AttributeError text (awscli/botocore/client.py:659 _is_s3_dualstack_mode)
+env/file/services/bad-endpoint  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid endpoint: not a url
+env/file/services/missing-section  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The profile is configured to use the services section but the "adv-nope" services configur
+env/file/services/not-nested  # hard: flat value in a [services] section: .get() on a str (awscli/botocore/configprovider.py:886-888)
+env/imds/v1-disabled-no-token  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error retrieving metadata: Unable to retrieve token for use in IMDSv2 call and IMDSv1 has 
+env/network/body/json/flip-first  # hard: non-UTF-8 JSON body decoded without handling: raw UnicodeDecodeError, XML protocols say "Unable to parse" (awscli/botocore/parsers.py:776)
+env/network/body/json/flip-12  # hard: a 200 JSON body that is not valid JSON is parsed as {"message": body} and the call succeeds: rc 0, nothing printed, data silently lost (awscli/botocore/parsers.py:777-783)
+env/network/proxy/url/ftp-scheme  # hard: _fix_proxy_url prepends http:// to any value: resolves host 'socks5'/'ftp'; a path-only value has no host so the CLI goes DIRECT to sts (awscli/botocore/httpsession.py:258-264)
+env/network/proxy/url/path-only  # hard: _fix_proxy_url prepends http:// to any value: resolves host 'socks5'/'ftp'; a path-only value has no host so the CLI goes DIRECT to sts (awscli/botocore/httpsession.py:258-264)
+env/network/proxy/url/socks5-scheme  # hard: _fix_proxy_url prepends http:// to any value: resolves host 'socks5'/'ftp'; a path-only value has no host so the CLI goes DIRECT to sts (awscli/botocore/httpsession.py:258-264)
+env/network/status/200-captive-portal  # hard: HTML 200 reply: query parser KeyError on the missing result wrapper (awscli/botocore/parsers.py:632)
+env/network/timeout-arg/connect-alpha  # hard: bare int() of --cli-*-timeout leaks ValueError text, rc 255 not 252 (awscli/customizations/globalargs.py:121)
+env/network/timeout-arg/read-alpha  # hard: bare int() of --cli-*-timeout leaks ValueError text, rc 255 not 252 (awscli/customizations/globalargs.py:121)
+env/network/timeout-arg/read-float  # hard: bare int() of --cli-*-timeout leaks ValueError text, rc 255 not 252 (awscli/customizations/globalargs.py:121)
+env/network/timeout-arg/read-huge  # hard: bare int() of --cli-*-timeout leaks ValueError text, rc 255 not 252 (awscli/customizations/globalargs.py:121)
+env/precedence/ca-bundle/flag  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:41923/ [Errno 2] No such file or directory
+env/process/argv-bytes/json-param  # hard: surrogate-escaped argv bytes reach the serializer: codec error text rc 255, not a 252 rejection (awscli/botocore/validate.py:387)
+env/process/argv-bytes/operation-param  # hard: surrogate-escaped argv bytes reach the serializer: codec error text rc 255, not a 252 rejection (awscli/botocore/validate.py:387)
+env/process/locale/latin1/json  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/locale/latin1/text  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/locale/output-encoding-ascii/json  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/locale/output-encoding-ascii/text  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/locale/pythonioencoding-ascii/json  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/locale/pythonioencoding-ascii/text  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/locale/pythonutf8-off-c/json  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/locale/pythonutf8-off-c/text  # hard: strict stdout text writer: UnicodeEncodeError text rc 255 under a non-UTF-8 output encoding (awscli/compat.py:243 errors='strict')
+env/process/pager/aws-pager-missing  # contract: pager opened lazily when output is written, after the request is sent (awscli/utils.py:91 via clidriver.py:1157)
+env/process/pager/pager-is-directory  # hard: exec of the pager fails with PermissionError, which the broken-pipe "except OSError: pass" swallows: rc 0, output lost (awscli/utils.py:91-93, 443)
+env/process/pager/pager-missing  # contract: pager opened lazily when output is written, after the request is sent (awscli/utils.py:91 via clidriver.py:1157)
+env/process/pager/pager-unbalanced-quote  # hard: pager shlex ValueError 'No closing quotation' unguarded, raised only after the request (awscli/compat.py:446)
+env/process/pager/pager-whitespace  # hard: whitespace-only pager shlex-splits to [] and Popen raises IndexError text (awscli/compat.py:446)
+env/process/signal/sigint/s3-download  # contract: s3 result recorder wraps KeyboardInterrupt as ErrorResult('') and swallows it: 'fatal error: ' rc 1, not 130 (awscli/customizations/s3/results.py:713-722)
+env/process/signal/sigint/s3-upload  # contract: s3 result recorder wraps KeyboardInterrupt as ErrorResult('') and swallows it: 'fatal error: ' rc 1, not 130 (awscli/customizations/s3/results.py:713-722)
+env/process/stdio/sigpipe/json  # hard: stdout write/flush errors not handled: interpreter flush at exit fails, rc 120 plus 'Exception ignored' noise (awscli/clidriver.py:116)
+env/process/stdio/sigpipe/table  # hard: stdout write/flush errors not handled: interpreter flush at exit fails, rc 120 plus 'Exception ignored' noise (awscli/clidriver.py:116)
+env/process/stdio/sigpipe/text  # hard: stdout write/flush errors not handled: interpreter flush at exit fails, rc 120 plus 'Exception ignored' noise (awscli/clidriver.py:116)
+env/process/stdio/sigpipe/yaml  # hard: stdout write/flush errors not handled: interpreter flush at exit fails, rc 120 plus 'Exception ignored' noise (awscli/clidriver.py:116)
+env/process/stdio/stderr-closed/client-error  # contract: with stderr closed the error handler fails on sys.stderr None, so every failure exits 1 (awscli/clidriver.py:616 get_stderr_text_writer)
+env/process/stdio/stderr-closed/param-error  # contract: with stderr closed the error handler fails on sys.stderr None, so every failure exits 1 (awscli/clidriver.py:616 get_stderr_text_writer)
+env/process/stdio/stderr-closed/region-error  # contract: with stderr closed the error handler fails on sys.stderr None, so every failure exits 1 (awscli/clidriver.py:616 get_stderr_text_writer)
+env/process/stdio/stdout-closed  # hard: sys.stdout is None with stdout closed: AttributeError text (awscli/compat.py:243 get_stdout_text_writer)
+env/process/stdio/stdout-dev-full  # hard: stdout write/flush errors not handled: interpreter flush at exit fails, rc 120 plus 'Exception ignored' noise (awscli/clidriver.py:116)
+env/role-chain/assume-role-no-credentials  # hard: AssumeRole reply without Credentials: bare KeyError 'Credentials' as the message (awscli/botocore/credentials.py:1255)
+env/role-chain/credential-source-bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The credential source "Teleport" referenced in profile "a" is not valid.
+env/role-chain/empty-source  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The source_profile "" referenced in the profile "a" does not exist.
+env/role-chain/long-loop  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Infinite loop in credential configuration detected. Attempting to load from profile p0 whi
+env/role-chain/loop  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Infinite loop in credential configuration detected. Attempting to load from profile a whic
+env/role-chain/missing-source  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The source_profile "adv-nope" referenced in the profile "a" does not exist.
+env/role-chain/no-source-at-all  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Partial credentials found in assume-role, missing: source_profile or credential_source
+env/role-chain/self-loop-no-keys  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Infinite loop in credential configuration detected. Attempting to load from profile a whic
+env/role-chain/source-and-credential-source  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The profile "a" contains both source_profile and credential_source.
+env/role-chain/web-identity-missing-file  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 2] No such file or directory: '/nonexistent/adv-token'
+env/sso/conflicting-start-url  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The value for sso_start_url is inconsistent between profile (https://other.invalid/start) 
+env/sso/legacy-no-cached-token  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start does not exist
+env/sso/legacy-token-not-json  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start is invalid
+env/sso/legacy-without-region  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The profile "a" is configured to use SSO but is missing required configuration: sso_region
+env/sso/missing-account-id  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The profile "a" is configured to use SSO but is missing required configuration: sso_accoun
+env/sso/missing-session-section  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The specified sso-session does not exist: "nope"
+env/sso/no-cached-token  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for s does not exist
+env/sso/session-without-start-url  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The profile "a" is configured to use SSO but is missing required configuration: sso_start_
+env/sso/token-array  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start is invalid
+env/sso/token-bad-expiry  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start is invalid
+env/sso/token-empty  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start is invalid
+env/sso/token-expired-no-refresh  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error when retrieving token from sso: Token has expired and refresh failed
+env/sso/token-missing-access-token  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start is invalid
+env/sso/token-non-utf8  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start is invalid
+env/sso/token-not-json  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Error loading SSO Token: Token for https://adv.awsapps.com/start is invalid
+env/var/AWS_ACCOUNT_ID_ENDPOINT_MODE/bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The configured value 'bogus-adv-value' for 'account_id_endpoint_mode' is invalid. Valid va
+env/var/AWS_CA_BUNDLE/directory  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:35005/ [Errno 21] Is a directory
+env/var/AWS_CA_BUNDLE/fifo  # contract: AWS_CA_BUNDLE FIFO opened with no regular-file check: blocks forever (awscli/botocore/httpsession.py:382 _setup_ssl_cert); config/credentials FIFOs are skipped (awscli/botocore/configloader.py:144)
+env/var/AWS_CA_BUNDLE/missing  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:46479/ [Errno 2] No such file or directory
+env/var/AWS_CA_BUNDLE/unreadable  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:34777/ [Errno 13] Permission denied
+env/var/AWS_CLI_FILE_ENCODING/bogus  # hard: AWS_CLI_FILE_ENCODING passed to open() unvalidated: raw codec/LookupError text (awscli/compat.py:224 compat_open)
+env/var/AWS_CLI_FILE_ENCODING/nonutf8  # hard: AWS_CLI_FILE_ENCODING passed to open() unvalidated: raw codec/LookupError text (awscli/compat.py:224 compat_open)
+env/var/AWS_CLI_OUTPUT_ENCODING/bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unknown codec `bogus-adv-value` specified for AWS_CLI_OUTPUT_ENCODING.
+env/var/AWS_CLI_OUTPUT_ENCODING/nonutf8  # hard: traceback without --debug: the error path reconfigures stdout with the undecodable encoding outside any try (awscli/compat.py:172 via clidriver.py:251)
+env/var/AWS_CONTAINER_AUTHORIZATION_TOKEN/unicode  # hard: auth token sent as a header with no latin-1 check: codec error text (awscli/botocore/credentials.py:2687-2690)
+env/var/AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE/directory  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 21] Is a directory: '<sandbox>
+env/var/AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE/fifo  # contract: AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE FIFO opened with no regular-file check: blocks forever (awscli/botocore/credentials.py:2684); config/credentials FIFOs are skipped (awscli/botocore/configloader.py:144)
+env/var/AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE/nonutf8-content  # hard: token file read with no decode guard: UnicodeDecodeError text (awscli/botocore/credentials.py:2684-2685)
+env/var/AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE/unreadable  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 13] Permission denied: '<sandbox>
+env/var/AWS_CONTAINER_CREDENTIALS_FULL_URI/badipv6  # hard: bare urllib ValueError 'Invalid IPv6 URL' is the whole message, rc 255 (awscli/botocore/utils.py:1223 is_valid_endpoint_url via endpoint.py:403)
+env/var/AWS_CONTAINER_CREDENTIALS_FULL_URI/ftp  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): An HTTP Client raised an unhandled exception: Not supported URL scheme ftp
+env/var/AWS_CONTAINER_CREDENTIALS_FULL_URI/notaurl  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unsupported host 'None'. Can only retrieve metadata from a loopback address or one of thes
+env/var/AWS_CONTAINER_CREDENTIALS_RELATIVE_URI/empty  # hard: empty RELATIVE_URI counts as set ('in environ'), overrides FULL_URI and connects to 169.254.170.2 (awscli/botocore/credentials.py:2660,2724)
+env/var/AWS_CREDENTIAL_EXPIRATION/expired  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Credentials were refreshed, but the refreshed credentials are still expired.
+env/var/AWS_CREDENTIAL_EXPIRATION/notadate  # hard: Expiration parsed by dateutil unguarded; its ParserError/TypeError text is the message (awscli/botocore/credentials.py:286 _parse_if_needed)
+env/var/AWS_CREDENTIAL_FILE/directory  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The specified config file (<sandbox> could not be found.
+env/var/AWS_CREDENTIAL_FILE/fifo  # contract: AWS_CREDENTIAL_FILE FIFO opened with no regular-file check: blocks forever (awscli/botocore/utils.py:775 parse_key_val_file); config/credentials FIFOs are skipped (awscli/botocore/configloader.py:144)
+env/var/AWS_CREDENTIAL_FILE/nonutf8-content  # hard: credential file read with no decode guard: UnicodeDecodeError text (awscli/botocore/utils.py:775)
+env/var/AWS_CREDENTIAL_FILE/unreadable  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The specified config file (<sandbox> could not be found.
+env/var/AWS_DEFAULT_OUTPUT/bogus  # contract: output format validated only after the call; ValueError rc 255 (awscli/formatter.py:394 via clidriver.py:1156)
+env/var/AWS_DEFAULT_PROFILE/crlf  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (adv x-adv-injected: 1) could not be found
+env/var/AWS_DEFAULT_PROFILE/missing  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (adv-no-such-profile) could not be found
+env/var/AWS_DEFAULT_PROFILE/unicode  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (ünïcödé-☃-\u200b-\u202e) could not be found
+env/var/AWS_DEFAULT_REGION/bad  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'us east!1' doesn't match a supported format.
+env/var/AWS_DEFAULT_REGION/crlf  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'adv x-adv-injected: 1' doesn't match a supported format.
+env/var/AWS_DEFAULT_REGION/empty  # contract: empty region counts as set and builds https://sts..amazonaws.com, rc 255 (awscli/botocore/configprovider.py:695, session.py:970 checks only None)
+env/var/AWS_DEFAULT_REGION/host-inject  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'adv.invalidno.' doesn't match a supported format.
+env/var/AWS_DEFAULT_REGION/huge  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+env/var/AWS_DEFAULT_REGION/nonutf8  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'adv\\udcff\\udcfe' doesn't match a supported format.
+env/var/AWS_DEFAULT_REGION/space  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name ' \t ' doesn't match a supported format.
+env/var/AWS_DEFAULT_REGION/traversal  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'us-east-1/../x' doesn't match a supported format.
+env/var/AWS_DEFAULT_REGION/unicode  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'ünïcödé-☃-\u200b-\u202e' doesn't match a supported format.
+env/var/AWS_EC2_METADATA_SERVICE_ENDPOINT/badipv6  # hard: bare urllib ValueError 'Invalid IPv6 URL' is the whole message, rc 255 (awscli/botocore/utils.py:1223 is_valid_endpoint_url via endpoint.py:403)
+env/var/AWS_EC2_METADATA_SERVICE_ENDPOINT/ftp  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): An HTTP Client raised an unhandled exception: Not supported URL scheme ftp
+env/var/AWS_EC2_METADATA_SERVICE_ENDPOINT/notaurl  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid endpoint EC2 Instance Metadata endpoint: not a url
+env/var/AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE/bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid EC2 Instance Metadata endpoint mode: bogus-adv-value Valid endpoint modes (case-in
+env/var/AWS_ENDPOINT_DISCOVERY_ENABLED/bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unsupported configuration value for endpoint_discovery_enabled. Expected one of ("true", "
+env/var/AWS_ENDPOINT_URL/badipv6  # hard: bare urllib ValueError 'Invalid IPv6 URL' is the whole message, rc 255 (awscli/botocore/utils.py:1223 is_valid_endpoint_url via endpoint.py:403)
+env/var/AWS_ENDPOINT_URL/ftp  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): An HTTP Client raised an unhandled exception: Not supported URL scheme ftp
+env/var/AWS_ENDPOINT_URL/notaurl  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid endpoint: not a url
+env/var/AWS_ENDPOINT_URL_STS/badipv6  # hard: bare urllib ValueError 'Invalid IPv6 URL' is the whole message, rc 255 (awscli/botocore/utils.py:1223 is_valid_endpoint_url via endpoint.py:403)
+env/var/AWS_ENDPOINT_URL_STS/ftp  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): An HTTP Client raised an unhandled exception: Not supported URL scheme ftp
+env/var/AWS_ENDPOINT_URL_STS/notaurl  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid endpoint: not a url
+env/var/AWS_MAX_ATTEMPTS/alpha  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/crlf  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/digits  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/empty  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/float  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/huge  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/nonutf8  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/space  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_MAX_ATTEMPTS/unicode  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/alpha  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/crlf  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/digits  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/empty  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/float  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/huge  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/nonutf8  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/space  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_NUM_ATTEMPTS/unicode  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/alpha  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/crlf  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/digits  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/empty  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/float  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/huge  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/nonutf8  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/space  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_METADATA_SERVICE_TIMEOUT/unicode  # hard: bare int() of the setting leaks ValueError text, rc 255 (awscli/botocore/configprovider.py:614 _convert_type)
+env/var/AWS_PROFILE/crlf  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (adv x-adv-injected: 1) could not be found
+env/var/AWS_PROFILE/huge  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+env/var/AWS_PROFILE/missing  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (adv-no-such-profile) could not be found
+env/var/AWS_PROFILE/nonutf8  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (adv\\udcff\\udcfe) could not be found
+env/var/AWS_PROFILE/space  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile ( \t ) could not be found
+env/var/AWS_PROFILE/unicode  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): The config profile (ünïcödé-☃-\u200b-\u202e) could not be found
+env/var/AWS_REGION/bad  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'us east!1' doesn't match a supported format.
+env/var/AWS_REGION/crlf  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'adv x-adv-injected: 1' doesn't match a supported format.
+env/var/AWS_REGION/empty  # contract: empty region counts as set and builds https://sts..amazonaws.com, rc 255 (awscli/botocore/configprovider.py:695, session.py:970 checks only None)
+env/var/AWS_REGION/host-inject  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'adv.invalidno.' doesn't match a supported format.
+env/var/AWS_REGION/space  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name ' \t ' doesn't match a supported format.
+env/var/AWS_REGION/traversal  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Provided region_name 'us-east-1/../x' doesn't match a supported format.
+env/var/AWS_REQUEST_CHECKSUM_CALCULATION/bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unsupported configuration value for request_checksum_calculation. Expected one of ('when_s
+env/var/AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES/alpha  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid value "abc" for request_min_compression_size_bytes. Value must be an integer. Rece
+env/var/AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES/digits  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid value "999999999999999999999999999999999999999999999999999999999999999999999999999
+env/var/AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES/float  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid value "1.5" for request_min_compression_size_bytes. Value must be an integer. Rece
+env/var/AWS_RESPONSE_CHECKSUM_VALIDATION/bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Unsupported configuration value for response_checksum_validation. Expected one of ('when_s
+env/var/AWS_RETRY_MODE/bogus  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Invalid value provided to "mode": "bogus-adv-value" must be one of: "standard" or "adaptiv
+env/var/AWS_ROLE_SESSION_NAME/nonutf8  # hard: surrogate-escaped session name reaches the HTTP layer: codec error text (awscli/botocore/httpsession.py:506)
+env/var/AWS_SECRET_ACCESS_KEY/empty  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): Partial credentials found in env, missing: AWS_SECRET_ACCESS_KEY
+env/var/AWS_SECRET_ACCESS_KEY/nonutf8  # hard: surrogate-escaped secret encoded during SigV4 signing: codec error text (awscli/botocore/auth.py:420)
+env/var/AWS_SECURITY_TOKEN/nonutf8  # hard: non-UTF-8 token becomes an email Header object: 'Header' has no attribute 'split' (awscli/botocore/auth.py:323)
+env/var/AWS_SESSION_TOKEN/nonutf8  # hard: non-UTF-8 token becomes an email Header object: 'Header' has no attribute 'split' (awscli/botocore/auth.py:323)
+env/var/AWS_WEB_IDENTITY_TOKEN_FILE/directory  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 21] Is a directory: '<sandbox>
+env/var/AWS_WEB_IDENTITY_TOKEN_FILE/empty-file  # contract: empty token sent to STS: ParamValidation rc 252 on a parameter the user never passed (awscli/botocore/utils.py:3302-3303)
+env/var/AWS_WEB_IDENTITY_TOKEN_FILE/fifo  # contract: AWS_WEB_IDENTITY_TOKEN_FILE FIFO opened with no regular-file check: blocks forever (awscli/botocore/utils.py:3302); config/credentials FIFOs are skipped (awscli/botocore/configloader.py:144)
+env/var/AWS_WEB_IDENTITY_TOKEN_FILE/missing  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 2] No such file or directory: '<sandbox>
+env/var/AWS_WEB_IDENTITY_TOKEN_FILE/nonutf8-content  # hard: token file read with no decode guard: UnicodeDecodeError text (awscli/botocore/utils.py:3302-3303)
+env/var/AWS_WEB_IDENTITY_TOKEN_FILE/unreadable  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): [Errno 13] Permission denied: '<sandbox>
+env/var/KUBERNETES_EXEC_INFO/wrongtype  # hard: non-object exec info: .get() on a list, AttributeError text (awscli/customizations/eks/get_token.py:204)
+env/var/REQUESTS_CA_BUNDLE/directory  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:38931/ [Errno 21] Is a directory
+env/var/REQUESTS_CA_BUNDLE/fifo  # contract: REQUESTS_CA_BUNDLE FIFO opened with no regular-file check: blocks forever (awscli/botocore/httpsession.py:382 _setup_ssl_cert); config/credentials FIFOs are skipped (awscli/botocore/configloader.py:144)
+env/var/REQUESTS_CA_BUNDLE/unreadable  # contract: config error not mapped to rc 253: falls to GeneralExceptionHandler rc 255 (awscli/errorhandler.py:391; only the classes at errorhandler.py:316-350 give 253): SSL validation failed for https://127.0.0.1:42395/ [Errno 13] Permission denied
+env/imds/creds-bad-expiration  # hard: dateutil error text unguarded (awscli/botocore/credentials.py:286 _parse_if_needed): Unknown string format: eventually
+
+# --- response suites (test_response_*.py) -------------------------
+# Codes R1-R32 are response-suite findings (see response_support.py).
+# "bare KeyError" = stderr is just aws: [ERROR]: '<Key>'.
+# Triaged: every entry was reproduced with the real aws binary in the
+# hermetic sandbox; the file:line is the CLI code responsible.  Value
+# signatures label lists/maps by element type (list-of-string vs
+# list-of-structure fail differently).
+response/body-int/reserved-concurrency-alpha  # hard: non-numeric text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:1342)
+response/credentials/container/access-key-int/export  # contract: configure export-credentials emits a non-string AccessKeyId unchanged (awscli/customizations/configure/exportcreds.py:143)
+response/credentials/container/invalid-utf8/call  # hard: container credentials body not UTF-8: UnicodeDecodeError leaks (awscli/botocore/utils.py:3082)
+response/credentials/container/invalid-utf8/export  # hard: container credentials body not UTF-8: UnicodeDecodeError leaks (awscli/botocore/utils.py:3082)
+response/credentials/container/json-null/call  # hard: container credentials JSON null: 'NoneType' not subscriptable leaks (awscli/botocore/credentials.py:2712)
+response/credentials/container/json-null/export  # hard: container credentials JSON null: 'NoneType' not subscriptable leaks (awscli/botocore/credentials.py:2712)
+response/credentials/container/missing-keys/call  # hard: container credentials missing AccessKeyId: bare KeyError (awscli/botocore/credentials.py:2712)
+response/credentials/imds/creds-access-key-int/export  # contract: configure export-credentials emits a non-string AccessKeyId unchanged (awscli/customizations/configure/exportcreds.py:143)
+response/credentials/imds/creds-json-null/call  # hard: IMDS credentials JSON null: "'NoneType' is not a container" TypeError leaks (awscli/botocore/utils.py:691)
+response/credentials/imds/creds-json-null/export  # hard: IMDS credentials JSON null: "'NoneType' is not a container" TypeError leaks (awscli/botocore/utils.py:691)
+response/credentials/process/access-key-int/export  # contract: configure export-credentials emits a non-string AccessKeyId unchanged (awscli/customizations/configure/exportcreds.py:143)
+response/credentials/process/empty-output/call  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/process/empty-output/export  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/process/invalid-utf8/call  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/process/invalid-utf8/export  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/process/json-list/call  # hard: credential_process output not an object: .get() AttributeError leaks (awscli/botocore/credentials.py:1624)
+response/credentials/process/json-list/export  # hard: credential_process output not an object: .get() AttributeError leaks (awscli/botocore/credentials.py:1624)
+response/credentials/process/json-null/call  # hard: credential_process output not an object: .get() AttributeError leaks (awscli/botocore/credentials.py:1624)
+response/credentials/process/json-null/export  # hard: credential_process output not an object: .get() AttributeError leaks (awscli/botocore/credentials.py:1624)
+response/credentials/process/not-json/call  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/process/not-json/export  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/process/trailing-garbage/call  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/process/trailing-garbage/export  # hard: credential_process stdout decoded/json.loads unguarded: JSONDecodeError/UnicodeDecodeError leaks (awscli/botocore/credentials.py:1623)
+response/credentials/refresh/expired-token-page-2  # contract: ExpiredToken is retried (retries/standard.py:575) but credential_process creds are plain RefreshableCredentials, never invalidated: retry reuses the rejected key (awscli/botocore/credentials.py:309, 1596)
+response/credentials/sso-oidc/pending-forever-past-device-expiry  # hard: device-code poll loop has no client-side deadline (relies on ExpiredTokenException), hangs past expiresIn (awscli/botocore/utils.py:3548-3558)
+response/credentials/sso-oidc/token-missing-expires-in  # hard: CreateToken without expiresIn: bare KeyError (awscli/botocore/utils.py:3574)
+response/credentials/sso/access-key-missing/call  # hard: roleCredentials without accessKeyId: bare KeyError (awscli/botocore/credentials.py:2935)
+response/credentials/sso/access-key-missing/export  # hard: roleCredentials without accessKeyId: bare KeyError (awscli/botocore/credentials.py:2935)
+response/credentials/sso/role-credentials-missing/call  # hard: GetRoleCredentials without roleCredentials: bare KeyError (awscli/botocore/credentials.py:2930)
+response/credentials/sso/role-credentials-missing/export  # hard: GetRoleCredentials without roleCredentials: bare KeyError (awscli/botocore/credentials.py:2930)
+response/credentials/sso/role-credentials-null/call  # hard: GetRoleCredentials without roleCredentials: bare KeyError (awscli/botocore/credentials.py:2930)
+response/credentials/sso/role-credentials-null/export  # hard: GetRoleCredentials without roleCredentials: bare KeyError (awscli/botocore/credentials.py:2930)
+response/credentials/sts-assume-role/empty-access-key  # contract: empty STS AccessKeyId accepted; the service call is signed with Credential=/..., rc 0 (awscli/botocore/credentials.py:1026 _validate_credential_data checks presence only)
+response/credentials/sts-assume-role/missing-credentials  # hard: STS response without Credentials: bare KeyError (awscli/botocore/credentials.py:1359)
+response/credentials/sts-assume-role/missing-expiration  # hard: STS Credentials missing SecretAccessKey/Expiration: bare KeyError (awscli/botocore/credentials.py:1256-1259)
+response/credentials/sts-assume-role/missing-secret  # hard: STS Credentials missing SecretAccessKey/Expiration: bare KeyError (awscli/botocore/credentials.py:1256-1259)
+response/credentials/sts-web-identity/empty-access-key  # contract: empty STS AccessKeyId accepted; the service call is signed with Credential=/..., rc 0 (awscli/botocore/credentials.py:1026 _validate_credential_data checks presence only)
+response/credentials/sts-web-identity/missing-credentials  # hard: STS response without Credentials: bare KeyError (awscli/botocore/credentials.py:1359)
+response/credentials/sts-web-identity/missing-expiration  # hard: STS Credentials missing SecretAccessKey/Expiration: bare KeyError (awscli/botocore/credentials.py:1256-1259)
+response/credentials/sts-web-identity/missing-secret  # hard: STS Credentials missing SecretAccessKey/Expiration: bare KeyError (awscli/botocore/credentials.py:1256-1259)
+response/custom/cloudformation-deploy/describe-error  # hard: change set description without Status/StatusReason: bare KeyError (awscli/customizations/cloudformation/deployer.py:197-198)
+response/custom/cloudformation-deploy/failed-without-reason  # hard: change set description without Status/StatusReason: bare KeyError (awscli/customizations/cloudformation/deployer.py:197-198)
+response/custom/ecr-get-login-password/empty-list  # hard: empty authorizationData: IndexError leaks (awscli/customizations/ecr.py:42)
+response/custom/ecr-get-login-password/missing-token  # hard: missing or non-UTF-8 authorizationToken: KeyError/UnicodeDecodeError leaks (awscli/customizations/ecr.py:43, ecr_public.py:43)
+response/custom/ecr-get-login-password/non-utf8  # hard: missing or non-UTF-8 authorizationToken: KeyError/UnicodeDecodeError leaks (awscli/customizations/ecr.py:43, ecr_public.py:43)
+response/custom/ecr-public-get-login-password/empty-list  # hard: missing authorizationData: bare KeyError (awscli/customizations/ecr_public.py:42)
+response/custom/ecr-public-get-login-password/missing-token  # hard: missing or non-UTF-8 authorizationToken: KeyError/UnicodeDecodeError leaks (awscli/customizations/ecr.py:43, ecr_public.py:43)
+response/custom/ecr-public-get-login-password/non-utf8  # hard: missing or non-UTF-8 authorizationToken: KeyError/UnicodeDecodeError leaks (awscli/customizations/ecr.py:43, ecr_public.py:43)
+response/document/ec2/error-errors-empty  # hard: empty <Errors/>: None merged into dict, TypeError leaks (awscli/botocore/parsers.py:604)
+response/document/ec2/error-text-only  # hard: <Error> holding only text: Error is a str, .get() AttributeError leaks (awscli/botocore/endpoint.py:337)
+response/document/json/error-body-list  # hard: non-object JSON error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:739)
+response/document/json/error-body-null  # hard: non-object JSON error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:739)
+response/document/json/error-body-string  # hard: non-object JSON error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:739)
+response/document/json/error-invalid-utf8-400  # hard: invalid UTF-8 body: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/document/json/error-type-int  # hard: __type not a string: "':' in code" TypeError leaks (awscli/botocore/parsers.py:759)
+response/document/json/huge-int-extra  # contract: unparseable JSON 200 body (incl. >4300-digit int) becomes {'message': body}, rc 0 with empty output (awscli/botocore/parsers.py:778-783)
+response/document/json/invalid-json-garbage  # contract: unparseable JSON 200 body (incl. >4300-digit int) becomes {'message': body}, rc 0 with empty output (awscli/botocore/parsers.py:778-783)
+response/document/json/invalid-json-truncated  # contract: unparseable JSON 200 body (incl. >4300-digit int) becomes {'message': body}, rc 0 with empty output (awscli/botocore/parsers.py:778-783)
+response/document/json/invalid-utf8  # hard: invalid UTF-8 body: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/document/json/top-level-list  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/json/top-level-null  # hard: JSON null success body: AttributeError leaks (awscli/botocore/parsers.py:769)
+response/document/json/top-level-number  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/json/top-level-string  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/json/top-level-true  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/query/error-200-shaped  # hard: 200 body without <OpResult> wrapper: bare KeyError leaks (awscli/botocore/parsers.py:632)
+response/document/query/error-text-only  # hard: <Error> holding only text: Error is a str, .get() AttributeError leaks (awscli/botocore/endpoint.py:337)
+response/document/query/missing-result-wrapper  # hard: 200 body without <OpResult> wrapper: bare KeyError leaks (awscli/botocore/parsers.py:632)
+response/document/rest-json/error-body-list  # hard: non-object JSON error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:739)
+response/document/rest-json/error-body-null  # hard: non-object JSON error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:739)
+response/document/rest-json/error-body-string  # hard: non-object JSON error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:739)
+response/document/rest-json/error-invalid-utf8-400  # hard: invalid UTF-8 body: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/document/rest-json/error-type-int  # hard: __type not a string: "':' in code" TypeError leaks (awscli/botocore/parsers.py:759)
+response/document/rest-json/huge-int-extra  # contract: unparseable JSON 200 body (incl. >4300-digit int) becomes {'message': body}, rc 0 with empty output (awscli/botocore/parsers.py:778-783)
+response/document/rest-json/invalid-json-garbage  # contract: unparseable JSON 200 body (incl. >4300-digit int) becomes {'message': body}, rc 0 with empty output (awscli/botocore/parsers.py:778-783)
+response/document/rest-json/invalid-json-truncated  # contract: unparseable JSON 200 body (incl. >4300-digit int) becomes {'message': body}, rc 0 with empty output (awscli/botocore/parsers.py:778-783)
+response/document/rest-json/invalid-utf8  # hard: invalid UTF-8 body: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/document/rest-json/top-level-list  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/rest-json/top-level-null  # hard: JSON null rest-json body: TypeError not iterable leaks (awscli/botocore/parsers.py:1180)
+response/document/rest-json/top-level-number  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/rest-json/top-level-string  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/rest-json/top-level-true  # hard: non-object JSON success body: .get() on it, AttributeError leaks (awscli/botocore/parsers.py:699)
+response/document/rest-xml/error-text-only  # hard: <Error> holding only text: Error is a str, .get() AttributeError leaks (awscli/botocore/endpoint.py:337)
+response/document/smithy-rpc-v2-cbor/array-as-map-key  # hard: CBOR array as map key: 'unhashable type' TypeError leaks (awscli/botocore/parsers.py:899)
+response/document/smithy-rpc-v2-cbor/deep-nesting  # hard: CBOR decoder recursion has no depth limit, RecursionError leaks (awscli/botocore/parsers.py:809)
+response/document/smithy-rpc-v2-cbor/empty-200  # hard: non-map (or empty) CBOR success body: .get() AttributeError leaks (awscli/botocore/parsers.py:1292)
+response/document/smithy-rpc-v2-cbor/error-body-array  # hard: non-map (or empty) CBOR error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:1366)
+response/document/smithy-rpc-v2-cbor/error-body-text  # hard: non-map (or empty) CBOR error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:1366)
+response/document/smithy-rpc-v2-cbor/error-empty-400  # hard: non-map (or empty) CBOR error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:1366)
+response/document/smithy-rpc-v2-cbor/error-empty-403  # hard: non-map (or empty) CBOR error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:1366)
+response/document/smithy-rpc-v2-cbor/error-empty-404  # hard: non-map (or empty) CBOR error body: body.get() AttributeError, 4xx never a ClientError (awscli/botocore/parsers.py:1366)
+response/document/smithy-rpc-v2-cbor/error-type-int  # hard: CBOR __type not a string: TypeError leaks (awscli/botocore/parsers.py:1379)
+response/document/smithy-rpc-v2-cbor/invalid-utf8-key  # hard: invalid UTF-8 CBOR text string: UnicodeDecodeError leaks (awscli/botocore/parsers.py:869)
+response/document/smithy-rpc-v2-cbor/invalid-utf8-text  # hard: invalid UTF-8 CBOR text string: UnicodeDecodeError leaks (awscli/botocore/parsers.py:869)
+response/document/smithy-rpc-v2-cbor/top-level-array  # hard: non-map (or empty) CBOR success body: .get() AttributeError leaks (awscli/botocore/parsers.py:1292)
+response/document/smithy-rpc-v2-cbor/top-level-scalar  # hard: non-map (or empty) CBOR success body: .get() AttributeError leaks (awscli/botocore/parsers.py:1292)
+response/endpoint-discovery/dynamodb/empty  # hard: empty discovered Address gives URL 'https://', NoneType.split AttributeError leaks (awscli/botocore/discovery.py:256, auth.py:323)
+response/endpoint-discovery/dynamodb/path-and-query  # contract: discovered Address is used unvalidated ('https://' + Address); userinfo/path/scheme accepted (awscli/botocore/discovery.py:255-258)
+response/endpoint-discovery/dynamodb/scheme-included  # contract: discovered Address is used unvalidated ('https://' + Address); userinfo/path/scheme accepted (awscli/botocore/discovery.py:255-258)
+response/endpoint-discovery/dynamodb/userinfo  # contract: discovered Address is used unvalidated ('https://' + Address); userinfo/path/scheme accepted (awscli/botocore/discovery.py:255-258)
+response/endpoint-discovery/dynamodb/very-long-label  # hard: over-long Address label: idna "codec can't encode" text leaks (awscli/botocore/discovery.py:256, httpsession.py:522)
+response/endpoint-discovery/timestream-write/empty  # hard: empty discovered Address gives URL 'https://', NoneType.split AttributeError leaks (awscli/botocore/discovery.py:256, auth.py:323)
+response/endpoint-discovery/timestream-write/missing-address  # hard: discovered endpoint without Address: bare KeyError (awscli/botocore/discovery.py:179)
+response/endpoint-discovery/timestream-write/path-and-query  # contract: discovered Address is used unvalidated ('https://' + Address); userinfo/path/scheme accepted (awscli/botocore/discovery.py:255-258)
+response/endpoint-discovery/timestream-write/scheme-included  # contract: discovered Address is used unvalidated ('https://' + Address); userinfo/path/scheme accepted (awscli/botocore/discovery.py:255-258)
+response/endpoint-discovery/timestream-write/userinfo  # contract: discovered Address is used unvalidated ('https://' + Address); userinfo/path/scheme accepted (awscli/botocore/discovery.py:255-258)
+response/endpoint-discovery/timestream-write/very-long-label  # hard: over-long Address label: idna "codec can't encode" text leaks (awscli/botocore/discovery.py:256, httpsession.py:522)
+response/fault/json/byte-flip-1  # hard: flipped byte makes invalid UTF-8: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/fault/json/byte-flip-high-bit  # hard: flipped byte makes invalid UTF-8: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/fault/rest-json/byte-flip-1  # hard: flipped byte makes invalid UTF-8: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/fault/rest-json/byte-flip-high-bit  # hard: flipped byte makes invalid UTF-8: UnicodeDecodeError leaks (awscli/botocore/parsers.py:776)
+response/fault/smithy-rpc-v2-cbor/byte-flip-1  # hard: flipped byte makes invalid UTF-8 CBOR text: UnicodeDecodeError leaks (awscli/botocore/parsers.py:869)
+response/fault/smithy-rpc-v2-cbor/byte-flip-high-bit  # hard: flipped byte makes invalid UTF-8 CBOR text: UnicodeDecodeError leaks (awscli/botocore/parsers.py:869)
+response/header/content-length-alpha  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/header/missing-meta-count-alpha  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/header/parts-count-alpha  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/output/json/nan-infinity  # hard: json.dump default allow_nan prints NaN/Infinity, not RFC 8259 JSON (awscli/formatter.py:101)
+response/output/table/control-chars  # contract: ANSI/terminal escapes from service data written raw on text/table output (awscli/text.py:27, awscli/table.py:156)
+response/output/text/control-chars  # contract: ANSI/terminal escapes from service data written raw on text/table output (awscli/text.py:27, awscli/table.py:156)
+response/pagination/ec2/token-cycle-ABAB  # hard: paginator only rejects a token repeated back-to-back; an A,B,A,B cycle loops until the stub cap (awscli/botocore/paginate.py:318)
+response/pagination/json/odd-token/short-for-input-pattern  # contract: server next-token is fed into the next request and fails param validation: rc 252 after requests were sent (awscli/botocore/validate.py:387)
+response/pagination/json/token-cycle-ABAB  # hard: paginator only rejects a token repeated back-to-back; an A,B,A,B cycle loops until the stub cap (awscli/botocore/paginate.py:318)
+response/pagination/json/token-wrong-type  # contract: server next-token is fed into the next request and fails param validation: rc 252 after requests were sent (awscli/botocore/validate.py:387)
+response/pagination/query/token-cycle-ABAB  # hard: paginator only rejects a token repeated back-to-back; an A,B,A,B cycle loops until the stub cap (awscli/botocore/paginate.py:318)
+response/pagination/rest-json/token-cycle-ABAB  # hard: paginator only rejects a token repeated back-to-back; an A,B,A,B cycle loops until the stub cap (awscli/botocore/paginate.py:318)
+response/pagination/rest-json/token-wrong-type  # contract: server next-token is fed into the next request and fails param validation: rc 252 after requests were sent (awscli/botocore/validate.py:387)
+response/pagination/rest-xml/token-cycle-ABAB  # hard: paginator only rejects a token repeated back-to-back; an A,B,A,B cycle loops until the stub cap (awscli/botocore/paginate.py:318)
+response/pagination/smithy-rpc-v2-cbor/token-cycle-ABAB  # hard: paginator only rejects a token repeated back-to-back; an A,B,A,B cycle loops until the stub cap (awscli/botocore/paginate.py:318)
+response/pagination/smithy-rpc-v2-cbor/token-wrong-type  # contract: server next-token is fed into the next request and fails param validation: rc 252 after requests were sent (awscli/botocore/validate.py:387)
+response/query/json/number-literal  # hard: json.dump default allow_nan prints NaN/Infinity, not RFC 8259 JSON (awscli/formatter.py:101)
+response/query/text/mixed-list-dict-then-scalar  # hard: --output text on a list mixing dicts and scalars: str.items() AttributeError leaks (awscli/text.py:88)
+response/query/text/mixed-list-scalar-then-dict  # hard: --output text on a list mixing dicts and scalars: str.items() AttributeError leaks (awscli/text.py:88)
+response/retry/ec2/status-then-success/504  # contract: 5xx with a non-HTML, non-XML body is not treated as generic: XML parse error, no retry (generic check only <html>/empty, awscli/botocore/parsers.py:303-308)
+response/retry/json/ddb-crc32/mismatch/attempts1  # contract: x-amz-crc32 mismatch only triggers a retry; after the last attempt the corrupt body is accepted, rc 0 (awscli/botocore/retries/special.py:44)
+response/retry/json/ddb-crc32/mismatch/attempts3  # contract: x-amz-crc32 mismatch only triggers a retry; after the last attempt the corrupt body is accepted, rc 0 (awscli/botocore/retries/special.py:44)
+response/retry/json/ddb-crc32/non-integer/attempts2  # hard: non-integer x-amz-crc32: int() ValueError leaks (awscli/botocore/retries/special.py:44)
+response/retry/query/status-then-success/504  # contract: 5xx with a non-HTML, non-XML body is not treated as generic: XML parse error, no retry (generic check only <html>/empty, awscli/botocore/parsers.py:303-308)
+response/retry/smithy-rpc-v2-cbor/status-then-success/429  # contract: 429 HTML body on CBOR: CBOR parse error, not retried as throttling (awscli/botocore/parsers.py:842)
+response/retry/smithy-rpc-v2-cbor/status-then-success/504  # hard: 5xx text body on CBOR: body.get() AttributeError, no retry (awscli/botocore/parsers.py:1366)
+response/s3-transfer/classic/download/empty-200-for-nonempty-object  # contract: empty 200 for a non-empty object: no Content-Range/length check, 0-byte file with rc 0 (awscli/s3transfer/download.py:727)
+response/s3-transfer/classic/download/etag-changes-if-match-ignored  # contract: response ETag never compared with the If-Match ETag; parts of two versions stitched, rc 0 (awscli/s3transfer/download.py:637)
+response/s3-transfer/classic/download/range-ignored-200-full-body  # hard: 200 without Content-Range skips range validation; each full body is written at its part offset, corrupt file with rc 0 (awscli/s3transfer/download.py:727)
+response/s3-transfer/classic/head-length/alpha  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/s3-transfer/classic/head-length/float  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/s3-transfer/classic/head-length/huge  # hard: HEAD Content-Length 1e20: submission loop over ~1e13 parts never ends after the first part fails (awscli/s3transfer/download.py:508)
+response/s3-transfer/classic/traversal/cp/url-encoded  # contract: listed key with NUL is not screened like '..' keys; per-file error prints raw 'embedded null byte', rc 1; no escape (awscli/customizations/s3/s3handler.py:356)
+response/s3-transfer/classic/traversal/sync/url-encoded  # contract: listed key with NUL is not screened like '..' keys; per-file error prints raw 'embedded null byte', rc 1; no escape (awscli/customizations/s3/s3handler.py:356)
+response/s3-transfer/crt/download/empty-200-for-nonempty-object  # contract: crt client accepts a short/mixed-version body with rc 0 (awscli/s3transfer/crt.py, awscrt does not check)
+response/s3-transfer/crt/download/etag-changes-if-match-ignored  # contract: crt client accepts a short/mixed-version body with rc 0 (awscli/s3transfer/crt.py, awscrt does not check)
+response/s3-transfer/crt/head-length/alpha  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/s3-transfer/crt/head-length/float  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/s3-transfer/crt/traversal/cp/url-encoded  # contract: listed key with NUL is not screened like '..' keys; per-file error prints raw 'embedded null byte', rc 1; no escape (awscli/customizations/s3/s3handler.py:356)
+response/s3-transfer/crt/traversal/sync/url-encoded  # contract: listed key with NUL is not screened like '..' keys; per-file error prints raw 'embedded null byte', rc 1; no escape (awscli/customizations/s3/s3handler.py:356)
+response/s3/checksum/default/crc32-wrong  # contract: checksum validated only after the body was streamed; the unverified outfile is left (awscli/customizations/streamingoutputarg.py:114, awscli/botocore/httpchecksum.py:295)
+response/s3/checksum/enabled/crc32-wrong  # contract: checksum validated only after the body was streamed; the unverified outfile is left (awscli/customizations/streamingoutputarg.py:114, awscli/botocore/httpchecksum.py:295)
+response/s3/event-stream/empty-body  # contract: event stream ending early (truncated, no End event, empty) is accepted, rc 0 (awscli/botocore/eventstream.py:586, awscli/customizations/s3events.py:117)
+response/s3/event-stream/missing-end  # contract: event stream ending early (truncated, no End event, empty) is accepted, rc 0 (awscli/botocore/eventstream.py:586, awscli/customizations/s3events.py:117)
+response/s3/event-stream/truncated-last-message  # contract: event stream ending early (truncated, no End event, empty) is accepted, rc 0 (awscli/botocore/eventstream.py:586, awscli/customizations/s3events.py:117)
+response/s3/event-stream/truncated-mid-records  # contract: event stream ending early (truncated, no End event, empty) is accepted, rc 0 (awscli/botocore/eventstream.py:586, awscli/customizations/s3events.py:117)
+response/s3/get-bucket-location/empty-200  # hard: GetBucketLocation body parsed with raw expat, ParseError text leaks (awscli/botocore/handlers.py:547)
+response/s3/get-bucket-location/not-xml  # hard: GetBucketLocation body parsed with raw expat, ParseError text leaks (awscli/botocore/handlers.py:547)
+response/s3/get-bucket-location/unclosed  # hard: GetBucketLocation body parsed with raw expat, ParseError text leaks (awscli/botocore/handlers.py:547)
+response/s3/ls/common-prefix-without-prefix  # hard: s3 ls: CommonPrefixes entry without Prefix, bare KeyError (awscli/customizations/s3/subcommands.py:890)
+response/s3/ls/missing-key  # hard: s3 ls: Contents entry missing a field, bare KeyError (awscli/customizations/s3/subcommands.py:896-901)
+response/s3/ls/missing-last-modified  # hard: s3 ls: Contents entry missing a field, bare KeyError (awscli/customizations/s3/subcommands.py:896-901)
+response/s3/ls/missing-size  # hard: s3 ls: Contents entry missing a field, bare KeyError (awscli/customizations/s3/subcommands.py:896-901)
+response/s3/ls/size-alpha  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/s3/outfile/truncated/drop-before-body  # contract: IncompleteReadError after partial streaming leaves the partial outfile (awscli/customizations/streamingoutputarg.py:114)
+response/s3/outfile/truncated/drop-mid-body  # contract: IncompleteReadError after partial streaming leaves the partial outfile (awscli/customizations/streamingoutputarg.py:114)
+response/s3/redirect/s3-ls/301-no-region  # hard: redirect without x-amz-bucket-region: HeadBucket gets the same redirect and recurses into get_bucket_region until the stub cap (awscli/botocore/utils.py:1826)
+response/s3/redirect/s3-ls/302-captive-portal  # hard: redirect without x-amz-bucket-region: HeadBucket gets the same redirect and recurses into get_bucket_region until the stub cap (awscli/botocore/utils.py:1826)
+response/s3/redirect/s3-ls/307-no-region  # hard: redirect without x-amz-bucket-region: HeadBucket gets the same redirect and recurses into get_bucket_region until the stub cap (awscli/botocore/utils.py:1826)
+response/s3/redirect/s3api/301-no-region  # hard: redirect without x-amz-bucket-region: HeadBucket gets the same redirect and recurses into get_bucket_region until the stub cap (awscli/botocore/utils.py:1826)
+response/s3/redirect/s3api/302-captive-portal  # hard: redirect without x-amz-bucket-region: HeadBucket gets the same redirect and recurses into get_bucket_region until the stub cap (awscli/botocore/utils.py:1826)
+response/s3/redirect/s3api/307-no-region  # hard: redirect without x-amz-bucket-region: HeadBucket gets the same redirect and recurses into get_bucket_region until the stub cap (awscli/botocore/utils.py:1826)
+response/transport/json/close-mid-headers  # contract: urllib3 HeaderParsingError (MissingHeaderBodySeparatorDefect) only logged; the empty body parses as {}, rc 0 (awscli/botocore/parsers.py:774)
+response/transport/json/content-length-smaller  # contract: body cut at the short Content-Length is invalid JSON, silently {'message': body}, rc 0 (awscli/botocore/parsers.py:778-783)
+response/transport/json/deflate-unrequested  # hard: unrequested gzip/deflate body is read raw (httpsession.py:482 decode_content=False), compressed bytes hit UnicodeDecodeError (awscli/botocore/parsers.py:776)
+response/transport/json/gzip-truncated  # hard: unrequested gzip/deflate body is read raw (httpsession.py:482 decode_content=False), compressed bytes hit UnicodeDecodeError (awscli/botocore/parsers.py:776)
+response/transport/json/gzip-unrequested  # hard: unrequested gzip/deflate body is read raw (httpsession.py:482 decode_content=False), compressed bytes hit UnicodeDecodeError (awscli/botocore/parsers.py:776)
+response/value/json/list-of-structure/int  # hard: int for a list: 'not iterable' TypeError leaks (awscli/botocore/parsers.py:349)
+response/value/json/list-of-structure/object  # hard: wrong JSON type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:699)
+response/value/json/list-of-structure/string  # hard: wrong JSON type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:699)
+response/value/json/map-of-string/list  # hard: wrong JSON type for a map: .items() AttributeError leaks (awscli/botocore/parsers.py:710)
+response/value/json/map-of-string/string  # hard: wrong JSON type for a map: .items() AttributeError leaks (awscli/botocore/parsers.py:710)
+response/value/json/structure/string  # hard: wrong JSON type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:699)
+response/value/json/timestamp/bool/iso8601  # contract: bool accepted as epoch seconds (bool is int): true becomes 1970-01-01T00:00:01, rc 0 (awscli/botocore/utils.py:873)
+response/value/json/timestamp/epoch-millis/iso8601  # hard: out-of-range epoch timestamp: datetime ValueError "year must be in 1..9999" leaks (awscli/botocore/utils.py:875)
+response/value/json/timestamp/negative-huge/iso8601  # hard: out-of-range epoch timestamp: datetime ValueError "year must be in 1..9999" leaks (awscli/botocore/utils.py:875)
+response/value/query/integer/empty  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/value/rest-json/double/alpha  # hard: non-numeric text for a double member: float() ValueError leaks (awscli/botocore/parsers.py:1345)
+response/value/rest-json/integer/alpha  # hard: non-numeric text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:1342)
+response/value/rest-json/list-of-string/string  # contract: string for a list of strings is iterated: 'xyz' becomes ['x','y','z'], rc 0 (awscli/botocore/parsers.py:349)
+response/value/rest-json/list-of-structure/string  # hard: wrong JSON type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:699)
+response/value/rest-json/long/alpha  # hard: non-numeric text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:1342)
+response/value/rest-json/map-of-string/list  # hard: wrong JSON type for a map: .items() AttributeError leaks (awscli/botocore/parsers.py:710)
+response/value/rest-json/map-of-string/string  # hard: wrong JSON type for a map: .items() AttributeError leaks (awscli/botocore/parsers.py:710)
+response/value/rest-json/structure/list  # hard: wrong JSON type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:699)
+response/value/rest-json/structure/string  # hard: wrong JSON type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:699)
+response/value/rest-xml/long/bool  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/value/rest-xml/long/float  # hard: non-integer XML/header text for an integer member: int() ValueError leaks (awscli/botocore/parsers.py:577)
+response/value/smithy-rpc-v2-cbor/list-of-structure/int  # hard: int for a list: 'not iterable' TypeError leaks (awscli/botocore/parsers.py:349)
+response/value/smithy-rpc-v2-cbor/list-of-structure/object  # hard: wrong CBOR type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:1292)
+response/value/smithy-rpc-v2-cbor/structure/string  # hard: wrong CBOR type for a structure: .get() AttributeError leaks (awscli/botocore/parsers.py:1292)
+response/waiter/rest-json/configuration-is-list  # hard: waiter response of the wrong shape crashes the parser (AttributeError) instead of "Waiter ... failed" (awscli/botocore/parsers.py:699)
+response/waiter/rest-json/top-level-list  # hard: waiter response of the wrong shape crashes the parser (AttributeError) instead of "Waiter ... failed" (awscli/botocore/parsers.py:699)
+
+# --- input suite (test_input_*.py) -----------------------------------
+# Real CLI bugs found by the adversarial input suite; the tests FAIL.
+# Every entry was reproduced by hand with the venv aws binary in the
+# hermetic sandbox; the trailing (file:line) is the CLI code responsible.
+# "rc 255 not 252": a usage error not mapped to PARAM_VALIDATION_ERROR_RC.
+input/alias/mutually-recursive  # hard: no alias loop detection, RecursionError, rc 255 (awscli/alias.py:363)
+input/alias/self-recursive  # hard: no alias loop detection, RecursionError, rc 255 (awscli/alias.py:363)
+input/argv/non-utf8-under-c-locale  # hard: surrogate in a param reaches the body encoder, UnicodeEncodeError leaks, rc 255 (awscli/botocore/awsrequest.py:408)
+input/cliinput/json-null  # hard: error text leaks Python type repr <class 'NoneType'> (awscli/customizations/cliinput.py:66)
+input/cliinput/yaml-colons  # contract: non-string YAML keys not rejected, client(**params) TypeError, rc 255 (awscli/customizations/cliinput.py:65)
+input/cliinput/yaml-int-key  # contract: non-string YAML keys not rejected, client(**params) TypeError, rc 255 (awscli/customizations/cliinput.py:65)
+input/completion/point-alpha  # hard: int(COMP_POINT) unguarded, traceback (bin/aws_completer:26)
+input/completion/point-float  # hard: int(COMP_POINT) unguarded, traceback (bin/aws_completer:26)
+input/config/config-max-attempts-alpha  # hard: config int conversion not wrapped, leaks ValueError, rc 255 (awscli/botocore/configprovider.py:614)
+input/config/credential-process-empty-output  # hard: credential_process JSONDecodeError leaks, rc 255 (awscli/botocore/credentials.py:1623)
+input/config/credential-process-list-document  # hard: credential_process non-object JSON: AttributeError leaks, rc 255 (awscli/botocore/credentials.py:1624)
+input/config/credential-process-non-json  # hard: credential_process JSONDecodeError leaks, rc 255 (awscli/botocore/credentials.py:1623)
+input/config/history-does-not-store-credentials  # hard: HTTP_REQUEST history record keeps x-amz-security-token (awscli/botocore/endpoint.py:263, awscli/customizations/history/db.py)
+input/config/history-unwritable-home  # contract: history db creation failure aborts the command, rc 255 (awscli/customizations/history/__init__.py:57)
+input/config/s3-not-nested  # hard: scoped_config['s3'] assumed dict, AttributeError, rc 255 (awscli/botocore/client.py:659)
+input/custom-values/cloudformation-deploy-override-novalue  # contract: InvalidParameterOverride not a ParamValidationError, rc 255 (awscli/customizations/cloudformation/deploy.py:519)
+input/custom-values/ddb-put-bad-yaml  # contract: YAML parse error not mapped to usage error, rc 255 (awscli/customizations/dynamodb/subcommands.py:341)
+input/custom-values/emr-create-cluster-instance-count-alpha  # hard: int(InstanceCount) not wrapped, leaks ValueError, rc 255 (awscli/customizations/emr/instancegroupsutils.py:91)
+input/custom-values/logs-tail-since-bogus  # contract: bad --since raises ValueError from parse_timestamp, rc 255 (awscli/customizations/logs/tail.py:279)
+input/custom-values/rds-auth-token-port-alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/custom-values/s3-cp-expected-size-alpha  # hard: int(expected_size) not validated, leaks ValueError, rc 1 (awscli/customizations/s3/s3handler.py:650)
+input/custom-values/s3-ls-page-size-alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/custom-values/s3-presign-expires-alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/custom-values/s3-presign-expires-huge  # contract: ExpiresIn not range-checked (max 604800), unusable URL with rc 0 (awscli/customizations/s3/subcommands.py:1101)
+input/custom-values/s3-presign-expires-negative  # contract: ExpiresIn not range-checked (max 604800), unusable URL with rc 0 (awscli/customizations/s3/subcommands.py:1101)
+input/endpoint/host-label-injection  # contract: EndpointResolutionError for invalid AccountId, rc 255 not 252 (awscli/botocore/endpoint_provider.py:525)
+input/env/default-region-empty-is-unset  # contract: empty region not treated as unset, builds 'sts..amazonaws.com', rc 255 (awscli/botocore/endpoint.py:406)
+input/env/max-attempts-alpha  # hard: config int conversion not wrapped, leaks ValueError, rc 255 (awscli/botocore/configprovider.py:614)
+input/env/metadata-timeout-alpha  # hard: config int conversion not wrapped, leaks ValueError, rc 255 (awscli/botocore/configprovider.py:614)
+input/env/output-xml-checked-before-send  # contract: output format validated only after the request is sent (awscli/formatter.py:394 via awscli/clidriver.py:1156)
+input/env/output-xml-config-checked-before-send  # contract: output format validated only after the request is sent (awscli/formatter.py:394 via awscli/clidriver.py:1156)
+input/globals/connect-timeout-alpha  # hard: timeout int() not wrapped, leaks ValueError, rc 255 (awscli/customizations/globalargs.py:121)
+input/globals/debug-session-token-redacted  # hard: session token logged verbatim in CanonicalRequest; redaction covers only private keys (awscli/botocore/auth.py:437, awscli/redaction.py:98)
+input/globals/empty-positional  # contract: '' lands in the help positional and is ignored as falsy, request sent (awscli/clidriver.py:955)
+input/globals/endpoint-bad-ipv6  # contract: urlparse ValueError not mapped to usage error, rc 255 (awscli/customizations/globalargs.py:71)
+input/globals/endpoint-ftp-scheme  # contract: unsupported --endpoint-url scheme only fails at send time, rc 255 (awscli/botocore/httpsession.py:522)
+input/globals/read-timeout-alpha  # hard: timeout int() not wrapped, leaks ValueError, rc 255 (awscli/customizations/globalargs.py:121)
+input/globals/read-timeout-exponent  # hard: timeout int() not wrapped, leaks ValueError, rc 255 (awscli/customizations/globalargs.py:121)
+input/globals/read-timeout-negative  # contract: negative timeout rejected late by the HTTP session, rc 255 (awscli/botocore/httpsession.py:312)
+input/globals/region-empty  # contract: empty region not treated as unset, builds 'sts..amazonaws.com', rc 255 (awscli/botocore/endpoint.py:406)
+input/globals/region-space  # contract: InvalidRegionError not mapped to usage error, rc 255 (awscli/botocore/utils.py:1251)
+input/help/pager-empty  # hard: empty PAGER: shlex.split('')[0] IndexError, rc 255 (awscli/help.py:201)
+input/interaction/putmetricdata-value-alpha  # hard: Decimal() error leaks "[<class 'decimal.ConversionSyntax'>]", rc 255 (awscli/customizations/putmetricdata.py:151)
+input/interaction/runinstances-count-alpha  # hard: NameError: ParamValidationError used but never imported, rc 255 (awscli/customizations/ec2/addcount.py:104)
+input/json/blob/body/scalar/blob.invalid-base64  # contract: non-validating b64decode silently drops invalid chars and sends the request (awscli/customizations/binaryformat.py:65)
+input/paging/limit-key-in-document-with-page-size  # contract: internal PaginationConfig leaks into the API call and error (awscli/customizations/paginate.py:432)
+input/paging/limit-key-with-page-size  # contract: error names --no-paginate, which the user never gave (awscli/customizations/paginate.py:297)
+input/process/ascii-output-encoding  # hard: UnicodeEncodeError writing text output leaks, rc 255 (awscli/text.py:27)
+input/process/auto-prompt-env-no-tty  # contract: prompt_toolkit EOFError without a tty rendered as an empty error message, rc 255 (awscli/autoprompt/prompttoolkit.py:246)
+input/process/auto-prompt-flag-no-tty  # contract: prompt_toolkit EOFError without a tty rendered as an empty error message, rc 255 (awscli/autoprompt/prompttoolkit.py:246)
+input/process/stderr-closed-error  # contract: error handler writes to a None stderr and dies, rc 1 (awscli/clidriver.py:252)
+input/process/stdout-closed  # hard: stdout None (fd closed) -> AttributeError on flush after the request (awscli/formatter.py:60)
+input/process/stdout-dev-full  # contract: OSError on flush swallowed: output lost but rc 0 (awscli/formatter.py:61)
+input/prompt/configure-set-secret-debug  # hard: argv (incl. the secret) logged verbatim under --debug (awscli/clidriver.py:667)
+input/prompt/mfa-stdin-closed  # contract: MFA prompt EOFError rendered as an empty error message, rc 255 (awscli/botocore/credentials.py:1436)
+input/rest-json/integer/header/scalar/integer.exponent  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/rest-json/integer/header/scalar/integer.hex  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/rest-json/integer/uri/scalar/integer.fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/rest-json/timestamp/querystring/scalar/timestamp.huge-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/rest-xml/integer/body/scalar/integer.huge-digits  # hard: int() of a 5000-digit value leaks the int-string-limit ValueError, rc 255 (awscli/argprocess.py:225)
+input/rest-xml/integer/header/scalar/integer.alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/rest-xml/integer/header/scalar/integer.fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/s3-path/stdin-to-bucket-without-key  # contract: cp - s3://bucket uploads key '-' instead of rejecting (awscli/customizations/s3/subcommands.py:1876)
+input/s3-path/sync-symlink-loop  # contract: followed symlinks have no cycle detection, re-uploads per depth (awscli/customizations/s3/filegenerator.py:193)
+input/skeleton/invalid-int-value  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/skeleton/rest-json/connect-list-user-proficiencies/output  # contract: --generate-cli-skeleton output: Stubber validates placeholder output against min-length constraints, rc 252 (awscli/customizations/generatecliskeleton.py:157)
+input/skeleton/rest-json/macie2-get-allow-list/output  # contract: --generate-cli-skeleton output: Stubber validates placeholder output against min-length constraints, rc 252 (awscli/customizations/generatecliskeleton.py:157)
+input/skeleton/with-endpoint-unreachable  # contract: --generate-cli-skeleton output: Stubber validates placeholder output against min-length constraints, rc 252 (awscli/customizations/generatecliskeleton.py:157)
+input/smithy-rpc-v2-cbor/blob/body/scalar/blob.bad-padding  # contract: InvalidBase64Error is a plain Exception, rc 255 not 252 (awscli/customizations/binaryformat.py:67)
+input/smithy-rpc-v2-cbor/integer/body/scalar/integer.empty  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/blob/embedded-invalid  # contract: non-validating b64decode silently drops invalid chars and sends the request (awscli/customizations/binaryformat.py:65)
+input/values/blob/invalid-chars  # contract: non-validating b64decode silently drops invalid chars and sends the request (awscli/customizations/binaryformat.py:65)
+input/values/blob/missing-padding  # contract: InvalidBase64Error is a plain Exception, rc 255 not 252 (awscli/customizations/binaryformat.py:67)
+input/values/blob/url-safe-alphabet  # contract: InvalidBase64Error is a plain Exception, rc 255 not 252 (awscli/customizations/binaryformat.py:67)
+input/values/integer/cbor/alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/cbor/fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/empty  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/exponent  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/hex  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/huge-digits  # hard: int() of a 5000-digit value leaks the int-string-limit ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/inf  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/ec2/nan  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/empty  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/exponent  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/hex  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/huge-digits  # hard: int() of a 5000-digit value leaks the int-string-limit ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/inf  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/json/nan  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/query/alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/query/fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/rest-json/alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/rest-json/fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/rest-xml/alpha  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/integer/rest-xml/fraction  # hard: int() of user text not wrapped in ParamError, leaks ValueError, rc 255 (awscli/argprocess.py:225)
+input/values/json/deep-nesting  # contract: json.loads stack overflow/RecursionError not caught, rc 255 (awscli/argprocess.py:179)
+input/values/json/lone-surrogate  # hard: surrogate in a param reaches the body encoder, UnicodeEncodeError leaks, rc 255 (awscli/botocore/awsrequest.py:408)
+input/values/nested/shorthand/int-alpha  # hard: shorthand int() not wrapped, leaks ValueError, rc 255 (awscli/shorthand.py:502)
+input/values/nested/shorthand/int-fraction  # hard: shorthand int() not wrapped, leaks ValueError, rc 255 (awscli/shorthand.py:502)
+input/values/paramfile/argv-surrogate  # hard: surrogate in a param reaches the body encoder, UnicodeEncodeError leaks, rc 255 (awscli/botocore/awsrequest.py:408)
+input/values/paramfile/dev-stdin-empty  # hard: empty paramfile value: value.lstrip()[0] IndexError, rc 255 (awscli/argprocess.py:194)
+input/values/paramfile/encoding-bogus  # contract: unknown AWS_CLI_FILE_ENCODING LookupError not mapped, rc 255 (awscli/paramfile.py:89)
+input/values/paramfile/list-plain-text-not-split  # contract: non-JSON file:// text for a list param is iterated per character (awscli/argprocess.py:207)
+input/values/shorthand/deep-nesting  # hard: recursive shorthand parser hits RecursionError, rc 255 (awscli/shorthand.py:308)
+input/values/timestamp/cbor/huge-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/values/timestamp/ec2/exponent-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/values/timestamp/ec2/huge-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/values/timestamp/json/exponent-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/values/timestamp/json/huge-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/values/timestamp/query/huge-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/values/timestamp/rest-xml/huge-epoch  # contract: out-of-range epoch raises RuntimeError "Unable to calculate correct timezone offset", rc 255 not 252 (awscli/botocore/utils.py:933)
+input/rest-xml/timestamp/header/scalar/timestamp.huge-epoch  # contract: out-of-range epoch timestamp ('1e20') raises a timezone-offset error, rc 255 not 252 (awscli/botocore/utils.py parse_timestamp)
+input/skeleton/rest-json/launch-wizard-get-workload/output  # hard: --generate-cli-skeleton output fills every member of a tagged union, then its own validation rejects it, rc 252 (awscli/customizations/generatecliskeleton.py)

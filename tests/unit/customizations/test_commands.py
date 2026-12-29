@@ -19,7 +19,7 @@ from awscli.customizations.commands import (
     BasicHelp,
 )
 from awscli.testutils import BaseAWSCommandParamsTest, mock, unittest
-from tests.unit.test_clidriver import FakeCommand, FakeSession
+from tests.unit.clidriver_fakes import FakeCommand, FakeSession
 
 
 class MockCustomCommand(BasicCommand):

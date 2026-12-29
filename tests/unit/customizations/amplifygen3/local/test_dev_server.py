@@ -23,7 +23,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import textwrap
 import threading
 import time
 import unittest
@@ -31,91 +30,15 @@ from pathlib import Path
 from unittest.mock import mock_open, patch
 
 from awscli.customizations.amplifygen3.local import _dev_server as dev
+from tests.unit.customizations.amplifygen3.local.dev_server_tree import (
+    DevServer,
+    alive,
+    wait_gone,
+)
 
 posix_only = unittest.skipUnless(
     os.name == "posix", "process groups are POSIX"
 )
-
-# A dev server: a leader that spawns two workers and prints every PID it has.
-# Each one ends on SIGINT, as a dev server does on Ctrl-C. Python ignores
-# SIGINT if it starts with SIGINT ignored, as a CI job or a shell's background
-# job can be, so each one sets the handler itself.
-_TREE = textwrap.dedent(
-    """
-    import json, os, signal, subprocess, sys, time
-    signal.signal(signal.SIGINT, signal.default_int_handler)
-    if os.environ.get("IGNORE_TERM"):
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    worker = (
-        "import signal, time; "
-        "signal.signal(signal.SIGINT, signal.default_int_handler); "
-        "time.sleep(120)"
-    )
-    kids = [subprocess.Popen([sys.executable, "-c", worker]) for _ in range(2)]
-    print(json.dumps({"leader": os.getpid(), "workers": [k.pid for k in kids]}), flush=True)
-    time.sleep(120)
-    """
-)
-
-
-def _alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-class DevServer:
-    """A real dev-server-shaped process tree, the way `run` starts one."""
-
-    def __init__(self, ignore_term=False, reaped=True):
-        env = dict(os.environ, IGNORE_TERM="1") if ignore_term else None
-        self.proc = subprocess.Popen(
-            [sys.executable, "-c", _TREE],
-            stdout=subprocess.PIPE,
-            text=True,
-            env=env,
-            **dev.spawn_options(),
-        )
-        pids = json.loads(self.proc.stdout.readline())
-        self.leader = pids["leader"]
-        self.workers = pids["workers"]
-        # `run` is the leader's parent and reaps it as soon as it exits; so does this,
-        # unless `reaped=False`: a test of what `run` does when it is the only parent.
-        self._reaper = None
-        if reaped:
-            self._reaper = threading.Thread(target=self.proc.wait, daemon=True)
-            self._reaper.start()
-
-    @property
-    def everyone(self):
-        return [self.leader] + self.workers
-
-    def anyone_alive(self):
-        return any(_alive(pid) for pid in self.everyone)
-
-    def kill(self):
-        try:
-            os.killpg(self.leader, signal.SIGKILL)
-        except OSError:
-            pass
-        if self._reaper is not None:
-            self._reaper.join(timeout=5)
-        else:
-            try:
-                self.proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                pass
-
-
-def wait_gone(server, seconds=5.0):
-    deadline = time.monotonic() + seconds
-    while server.anyone_alive() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    return not server.anyone_alive()
 
 
 class _Project(unittest.TestCase):
@@ -224,7 +147,7 @@ class TestStopOnlyEndsWhatRunStarted(_Project):
         dev.record(self.dir, worker, 5173)
         result = dev.stop(self.dir)
         self.assertEqual(result.state, dev.STATE_NOT_OURS)
-        self.assertTrue(server.anyone_alive() and _alive(worker))
+        self.assertTrue(server.anyone_alive() and alive(worker))
         self.assertIsNone(dev.read_record(self.dir))
 
     def test_a_process_that_started_at_another_time_is_left_alone(self):
@@ -235,7 +158,7 @@ class TestStopOnlyEndsWhatRunStarted(_Project):
         with patch.object(dev, "process_started", return_value="ticks:200"):
             result = dev.stop(self.dir)
         self.assertEqual(result.state, dev.STATE_NOT_OURS)
-        self.assertTrue(_alive(server.leader))
+        self.assertTrue(alive(server.leader))
 
     def test_the_same_start_time_is_the_same_process(self):
         server = self._server()
@@ -259,7 +182,7 @@ class TestStopOnlyEndsWhatRunStarted(_Project):
         with patch.object(dev.os, "getpgid", side_effect=PermissionError):
             result = dev.stop(self.dir)
         self.assertEqual(result.state, dev.STATE_NOT_OURS)
-        self.assertTrue(_alive(server.leader))
+        self.assertTrue(alive(server.leader))
 
     def test_this_process_is_never_signalled(self):
         dev.record(self.dir, os.getpid(), 5173)

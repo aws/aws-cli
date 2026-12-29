@@ -26,7 +26,7 @@ from urllib3.response import HTTPResponse
 
 from tests import BaseSessionTest, ClientHTTPStubber, mock
 from tests.functional.botocore import create_session
-from tests.functional.botocore.test_useragent import (
+from tests.functional.botocore.useragent_helpers import (
     get_captured_ua_strings,
     parse_registered_feature_ids,
 )

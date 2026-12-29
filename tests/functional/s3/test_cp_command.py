@@ -35,10 +35,10 @@ from tests.functional.s3 import (
     BaseCRTTransferClientTest,
     BaseS3CLIRunnerTest,
     BaseS3TransferCommandTest,
+    CaseConflictTests,
     FakeCRTFuture,
     FakeCRTS3Request,
 )
-from tests.functional.s3.test_sync_command import TestSyncCaseConflict
 
 MB = 1024**2
 
@@ -3856,7 +3856,9 @@ class TestCpWithCRTClient(BaseCRTTransferClientTest):
         )
 
 
-class TestCpRecursiveCaseConflict(TestSyncCaseConflict):
+class TestCpRecursiveCaseConflict(
+    CaseConflictTests, BaseS3TransferCommandTest
+):
     prefix = 's3 cp --recursive '
 
     def test_ignore_by_default(self):

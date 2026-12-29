@@ -61,7 +61,7 @@ from tests.unit.customizations.amplifygen3.local.fake_finch import FakeFinch
 from tests.unit.customizations.amplifygen3.local.signature_fixtures import (
     RELEASE_PROFILE,
 )
-from tests.unit.customizations.amplifygen3.local.test_output import Terminal
+from tests.unit.customizations.amplifygen3.local.terminal import Terminal
 
 
 def _write_backend_auth(text):
@@ -6903,7 +6903,7 @@ class TestMailpitImage(unittest.TestCase):
             )
 
     def test_override_is_read_from_its_variable(self):
-        from tests.unit.customizations.amplifygen3.local.test_db_core import (
+        from tests.unit.customizations.amplifygen3.local.overrides import (
             override_read_at_import,
         )
 

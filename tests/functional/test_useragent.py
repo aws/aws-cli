@@ -15,8 +15,7 @@ import pytest
 from awscli import __version__ as awscli_version
 from awscli.testutils import mock
 from tests import CLIRunner, HTTPResponse
-from tests.functional.botocore.test_useragent import (
-    get_captured_ua_strings,  # noqa: F401 - re-exported to other tests
+from tests.functional.botocore.useragent_helpers import (
     parse_registered_feature_ids,
 )
 from tests.functional.s3 import (

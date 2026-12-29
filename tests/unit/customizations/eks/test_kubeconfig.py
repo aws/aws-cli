@@ -29,7 +29,7 @@ from awscli.customizations.eks.kubeconfig import (
 )
 from awscli.customizations.eks.ordered_yaml import ordered_yaml_load
 from awscli.testutils import skip_if_windows, unittest
-from tests.functional.eks.test_util import get_testdata
+from tests.functional.eks.util import get_testdata
 
 
 class TestKubeconfig(unittest.TestCase):

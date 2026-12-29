@@ -12,21 +12,23 @@
 # language governing permissions and limitations under the License.
 import botocore.crt.auth
 
-from tests.unit.botocore.auth.test_signers import (
-    TestS3SigV4Auth,
-    TestSigV4Presign,
-    TestSigV4Resign,
+from tests.unit.botocore.auth.signer_cases import (
+    BasePresignTest,
+    BaseTestWithFixedDate,
+    S3SigV4AuthCases,
+    SigV4PresignCases,
+    SigV4ResignCases,
 )
 
 
-class TestCrtS3SigV4Auth(TestS3SigV4Auth):
+class TestCrtS3SigV4Auth(S3SigV4AuthCases, BaseTestWithFixedDate):
     # Repeat TestS3SigV4Auth tests, but using CRT signer
     AuthClass = botocore.crt.auth.CrtS3SigV4Auth
 
 
-class TestCrtSigV4Resign(TestSigV4Resign):
+class TestCrtSigV4Resign(SigV4ResignCases, BaseTestWithFixedDate):
     AuthClass = botocore.crt.auth.CrtSigV4Auth
 
 
-class TestCrtSigV4Presign(TestSigV4Presign):
+class TestCrtSigV4Presign(SigV4PresignCases, BasePresignTest):
     AuthClass = botocore.crt.auth.CrtSigV4QueryAuth

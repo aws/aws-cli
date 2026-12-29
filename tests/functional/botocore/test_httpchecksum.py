@@ -17,7 +17,7 @@ from botocore.config import Config
 from botocore.exceptions import FlexibleChecksumError
 
 from tests import ClientHTTPStubber, patch_load_service_model
-from tests.functional.test_useragent import (
+from tests.functional.botocore.useragent_helpers import (
     get_captured_ua_strings,
     parse_registered_feature_ids,
 )

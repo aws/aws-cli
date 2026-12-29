@@ -21,8 +21,8 @@ from tests import requires_crt
 from tests.functional.s3 import (
     BaseCRTTransferClientTest,
     BaseS3TransferCommandTest,
+    CaseConflictTests,
 )
-from tests.functional.s3.test_sync_command import TestSyncCaseConflict
 
 
 class TestMvCommand(BaseS3TransferCommandTest):
@@ -961,7 +961,9 @@ class TestMvCommandWithValidateSameS3Paths(BaseS3TransferCommandTest):
         self.assert_raises_warning(cmdline)
 
 
-class TestMvRecursiveCaseConflict(TestSyncCaseConflict):
+class TestMvRecursiveCaseConflict(
+    CaseConflictTests, BaseS3TransferCommandTest
+):
     prefix = 's3 mv --recursive '
 
     @skip_if_case_sensitive()

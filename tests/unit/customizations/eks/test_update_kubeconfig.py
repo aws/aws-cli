@@ -26,7 +26,7 @@ from awscli.customizations.eks.update_kubeconfig import (
     KubeconfigSelector,
 )
 from awscli.testutils import mock, unittest
-from tests.functional.eks.test_util import (
+from tests.functional.eks.util import (
     describe_cluster_creating_response,
     describe_cluster_deleting_response,
     describe_cluster_no_status_response,

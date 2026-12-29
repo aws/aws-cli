@@ -19,18 +19,18 @@ from botocore.handlers import parse_get_bucket_location
 from awscli.compat import BytesIO
 from awscli.customizations.cloudtrail.validation import (
     DATE_FORMAT,
+    DigestProvider,
     DigestTraverser,
     S3ClientProvider,
     format_display_date,
 )
 from awscli.testutils import BaseAWSCommandParamsTest, mock
-from tests.unit.customizations.cloudtrail.test_validation import (
+from tests.unit.customizations.cloudtrail.helpers import (
     END_DATE,
     START_DATE,
     TEST_ACCOUNT_ID,
     TEST_TRAIL_ARN,
     VALID_TEST_KEY,
-    DigestProvider,
     MockDigestProvider,
     create_scenario,
 )

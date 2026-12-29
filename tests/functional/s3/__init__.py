@@ -22,6 +22,8 @@ from awscli.testutils import (
     FileCreator,
     create_clidriver,
     mock,
+    skip_if_case_sensitive,
+    skip_if_windows,
     temporary_file,
     unittest,
 )
@@ -625,3 +627,114 @@ class IgnoreCRTRequestsSessionStubber(SessionStubber):
             return
         response = self._responses.popleft()
         return response.on_http_request_sent(request)
+
+
+class CaseConflictTests:
+    """``--case-conflict`` tests, mixed into a
+    ``BaseS3TransferCommandTest`` subclass that sets ``prefix``.
+
+    Not a ``TestCase``, so pytest only collects it through the subclasses.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.lower_key = 'a.txt'
+        self.upper_key = 'A.txt'
+
+    @skip_if_case_sensitive()
+    def test_error_with_existing_file(self):
+        self.files.create_file(self.lower_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict error"
+        )
+        self.parsed_responses = [self.list_objects_response([self.upper_key])]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=1)
+        assert f"Failed to download bucket/{self.upper_key}" in stderr
+
+    def test_error_with_case_conflicts_in_s3(self):
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict error"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key, self.lower_key])
+        ]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=1)
+        assert f"Failed to download bucket/{self.lower_key}" in stderr
+
+    @skip_if_case_sensitive()
+    def test_warn_with_existing_file(self):
+        self.files.create_file(self.lower_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict warn"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key]),
+            self.get_object_response(),
+        ]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Downloading bucket/{self.upper_key}" in stderr
+
+    @skip_if_windows("Can't rename to same file")
+    def test_warn_with_case_conflicts_in_s3(self):
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict warn"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key, self.lower_key]),
+            self.get_object_response(),
+            self.get_object_response(),
+        ]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Downloading bucket/{self.lower_key}" in stderr
+
+    @skip_if_case_sensitive()
+    def test_skip_with_existing_file(self):
+        self.files.create_file(self.lower_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict skip"
+        )
+        self.parsed_responses = [self.list_objects_response([self.upper_key])]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Skipping bucket/{self.upper_key}" in stderr
+
+    def test_skip_with_case_conflicts_in_s3(self):
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict skip"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key, self.lower_key]),
+            self.get_object_response(),
+        ]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Skipping bucket/{self.lower_key}" in stderr
+
+    def test_ignore_with_existing_file(self):
+        self.files.create_file(self.lower_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict ignore"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key]),
+            self.get_object_response(),
+        ]
+        self.run_cmd(cmd, expected_rc=0)
+
+    @skip_if_windows("Can't rename to same file")
+    def test_ignore_with_case_conflicts_in_s3(self):
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--case-conflict ignore"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key, self.lower_key]),
+            self.get_object_response(),
+            self.get_object_response(),
+        ]
+        self.run_cmd(cmd, expected_rc=0)

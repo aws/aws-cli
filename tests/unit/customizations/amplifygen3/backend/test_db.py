@@ -85,191 +85,20 @@ from tests.unit.customizations.amplifygen3 import (
     pg_dump_output,
     psql_output,
 )
-from tests.unit.customizations.amplifygen3.local.test_db_core import (
+from tests.unit.customizations.amplifygen3.backend.db_helpers import (
+    ARN,
+    CONN,
+    LeafCase,
+    assert_client_resolved,
+    make_args,
+    make_globals,
+    missing_path_reason,
+    relay_backend,
+)
+from tests.unit.customizations.amplifygen3.local.overrides import (
     override_read_at_import,
 )
 from tests.unit.customizations.amplifygen3.step_order import step
-
-_ARN = (
-    'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app/environment/'
-    'preview/branch/main'
-)
-CONN = {
-    'endpoint': 'db.example.com',
-    'port': '5432',
-    'username': 'u',
-    'database': 'd',
-    'token': 'tok/en+=',
-    'expires_at': '2026-09-29T22:00Z',
-}
-
-
-def _missing_path_reason(path):
-    """The OS's message for a stat of the missing *path*."""
-    try:
-        os.stat(path)
-    except FileNotFoundError as e:
-        return e.strerror
-    raise AssertionError(f'{path} exists')
-
-
-def make_args(**kwargs):
-    args = MagicMock()
-    defaults = {
-        'env': None,
-        'app': None,
-        'config': None,
-        'deployment_id': None,
-        'psql': None,
-        'pg_dump': None,
-        'sql': None,
-        'file': None,
-        'schema': None,
-        'level': None,
-        'fail_on': None,
-        'output_file': None,
-        'data_only': False,
-        'exclude': None,
-        'table': None,
-        'output_dir': None,
-        'name': None,
-        'all_results': False,
-        # The relay flags: off. Every leaf connects through the relay
-        # whatever they say (LeafCase's branch has one).
-        'aws_signin': False,
-        'remote': False,
-        'service': None,
-        'print': False,
-        'branch_arn': None,
-    }
-    defaults.update(kwargs)
-    for k, v in defaults.items():
-        setattr(args, k, v)
-    return args
-
-
-def _globals(output=None):
-    pg = MagicMock()
-    pg.region = 'us-east-1'
-    pg.endpoint_url = None
-    pg.output = output
-    # Amplify errors follow --cli-error-format; pair it with --output here.
-    pg.cli_error_format = output
-    pg.query = None
-    return pg
-
-
-def assert_client_resolved(test, resolve, explicit, session):
-    """``resolve`` (a ``resolve_psql``/``resolve_pg_dump`` mock) ran once with
-    the flag's value, the command's session and its AmplifyOutput: the
-    session pulls the image, the output reports the pull."""
-    resolve.assert_called_once()
-    test.assertEqual(resolve.call_args.args, (explicit,))
-    test.assertEqual(set(resolve.call_args.kwargs), {'session', 'out'})
-    test.assertIs(resolve.call_args.kwargs['session'], session)
-    test.assertIsInstance(resolve.call_args.kwargs['out'], _leaf.AmplifyOutput)
-
-
-def _relay_backend(conn=CONN, status='READY'):
-    """A ``GetBranch`` ``Backend`` whose relay connection is ``conn``'s
-    endpoint, port, user and database."""
-    return {
-        'Status': status,
-        'DatabaseConnection': {
-            'Host': conn['endpoint'],
-            'Port': int(conn['port']),
-            'Username': conn['username'],
-            'DatabaseName': conn['database'],
-        },
-    }
-
-
-class LeafCase(unittest.TestCase):
-    """A branch with a relay connection matching ``CONN``, and a sign-in
-    that mints ``CONN``'s token, so a leaf's login yields exactly
-    ``CONN``. ``self.mint`` is the sign-in."""
-
-    def setUp(self):
-        self.api = MagicMock()
-        self.api.get_branch.return_value = {
-            'BranchArn': _ARN,
-            'Backend': _relay_backend(),
-        }
-        patches = [
-            patch.object(_leaf, 'AmplifyApiClient', return_value=self.api),
-            patch.object(
-                _leaf, 'resolve_target_arn', return_value=(_ARN, 'my-app')
-            ),
-            patch.object(
-                relay,
-                'ensure_signed_in',
-                return_value={
-                    'token': CONN['token'],
-                    'expiresAt': CONN['expires_at'],
-                },
-            ),
-            patch.object(_db, 'resolve_psql', return_value='/usr/bin/psql'),
-            patch.object(
-                _db, 'resolve_pg_dump', return_value='/usr/bin/pg_dump'
-            ),
-            patch('awscli.customizations.amplifygen3.base.TelemetryRecorder'),
-            # db connect asks the relay path first.
-            patch.object(relay, 'AmplifyApiClient', return_value=self.api),
-            patch.object(
-                relay, 'resolve_target_arn', return_value=(_ARN, 'my-app')
-            ),
-            patch.object(relay, 'caller_arn', return_value=None),
-        ]
-        mocks = [p.start() for p in patches]
-        self.addCleanup(patch.stopall)
-        self.resolve_arn, self.mint, self.resolve_psql = mocks[1:4]
-        self.resolve_pg_dump = mocks[4]
-
-    def _record_steps(self, client_error=None, record_caller=False):
-        """Make each step a leaf takes on its way to the database append its
-        name to the returned list (:func:`step_order.step`), and succeed.
-
-        ``client_error(program)``, when given, is what resolving the client
-        raises, such as Docker being down. ``record_caller`` adds db
-        connect's STS call as the step ``caller``.
-        """
-        order = []
-        target = step(order, 'target', (_ARN, 'my-app'))
-        self.resolve_arn.side_effect = target
-        relay.resolve_target_arn.side_effect = target
-        if record_caller:
-            relay.caller_arn.side_effect = step(order, 'caller')
-        self.api.get_branch.side_effect = step(
-            order,
-            'relay',
-            {'BranchArn': _ARN, 'Backend': _relay_backend()},
-        )
-        for resolve, program, path in (
-            (self.resolve_psql, 'psql', '/usr/bin/psql'),
-            (self.resolve_pg_dump, 'pg_dump', '/usr/bin/pg_dump'),
-        ):
-            resolve.side_effect = step(
-                order,
-                'client',
-                path,
-                error=client_error(program) if client_error else None,
-            )
-        self.mint.side_effect = step(
-            order,
-            'mint',
-            {'token': CONN['token'], 'expiresAt': CONN['expires_at']},
-        )
-        return order
-
-    def _run(self, cmd_cls, args, output=None):
-        """Run a leaf; ``output`` is the global --output (None = human)."""
-        session = self.session = MagicMock()
-        session.get_config_variable.return_value = None
-        cmd = cmd_cls(session)
-        out, err = io.StringIO(), io.StringIO()
-        with patch('sys.stdout', out), patch('sys.stderr', err):
-            rc = cmd._run_main(args, _globals(output))
-        return rc, out.getvalue(), err.getvalue()
 
 
 class TestWiring(unittest.TestCase):
@@ -1100,7 +929,7 @@ class TestTargetBeforeTheImage(LeafCase):
         self.resolve_psql.side_effect = _runtime_down('psql')
         self.resolve_pg_dump.side_effect = _runtime_down('pg_dump')
         gone = AmplifyResourceNotFoundError("App with name 'gone' not found")
-        paused = {'BranchArn': _ARN, 'Backend': {'Status': 'PAUSED'}}
+        paused = {'BranchArn': ARN, 'Backend': {'Status': 'PAUSED'}}
         cases = (
             (
                 'no such app',
@@ -1191,7 +1020,7 @@ class TestArgumentsBeforeTheTarget(LeafCase):
             missing = os.path.join(tmp, 'no-such-dir')
             # The OS's own words: "No such file or directory", or on Windows
             # "The system cannot find the file specified".
-            missing_reason = _missing_path_reason(missing)
+            missing_reason = missing_path_reason(missing)
             a_file = os.path.join(tmp, 'a-file')
             Path(a_file).write_text('')
             cases = (
@@ -1412,13 +1241,13 @@ class _ImageLeafCase(unittest.TestCase):
     def setUp(self):
         self.api = MagicMock()
         self.api.get_branch.return_value = {
-            'BranchArn': _ARN,
-            'Backend': _relay_backend(),
+            'BranchArn': ARN,
+            'Backend': relay_backend(),
         }
         for p in (
             patch.object(_leaf, 'AmplifyApiClient', return_value=self.api),
             patch.object(
-                _leaf, 'resolve_target_arn', return_value=(_ARN, 'my-app')
+                _leaf, 'resolve_target_arn', return_value=(ARN, 'my-app')
             ),
             patch.object(
                 relay,
@@ -1453,7 +1282,7 @@ class _ImageLeafCase(unittest.TestCase):
         session.get_config_variable.return_value = None
         out, err = io.StringIO(), io.StringIO()
         with patch('sys.stdout', out), patch('sys.stderr', err):
-            rc = cmd_cls(session)._run_main(args, _globals(output))
+            rc = cmd_cls(session)._run_main(args, make_globals(output))
         return rc, out.getvalue(), err.getvalue()
 
     def _client_argv(self, program):
@@ -1826,7 +1655,7 @@ class TestContainerClient(unittest.TestCase):
     def test_no_recorded_image_pulls_the_one_local_run_starts(self):
         from awscli.customizations.amplifygen3.local import run as local_run
 
-        out = _leaf.AmplifyOutput(_globals(), lambda data: None)
+        out = _leaf.AmplifyOutput(make_globals(), lambda data: None)
         session = MagicMock()
 
         def pull(args, sink):
@@ -1896,7 +1725,7 @@ class TestContainerClient(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         _verify_here(self, tmp.name, verified)
         pulled_ref = _RECORDED_IMAGE.replace('a' * 64, 'b' * 64)
-        out = _leaf.AmplifyOutput(_globals('json'), lambda data: None)
+        out = _leaf.AmplifyOutput(make_globals('json'), lambda data: None)
         with (
             patch.object(
                 self.pg_container.local_db,
@@ -2535,8 +2364,8 @@ class TestDump(LeafCase):
     def _dump_as(self, login, pg_dump_stdout, **args):
         """``db dump``'s output for a relay whose login is ``login``."""
         self.api.get_branch.return_value = {
-            'BranchArn': _ARN,
-            'Backend': _relay_backend({**CONN, 'username': login}),
+            'BranchArn': ARN,
+            'Backend': relay_backend({**CONN, 'username': login}),
         }
         with patch.object(_db, 'run_pg_dump', return_value=pg_dump_stdout):
             rc, out, _ = self._run(BackendDbDumpCommand, make_args(**args))
@@ -2763,7 +2592,7 @@ class TestToken(LeafCase):
     def _run_query(self, args, query, output=None):
         """Run token with the global --query (and --output)."""
         cmd = BackendDbTokenCommand(self.session_with_no_config())
-        parsed_globals = _globals(output)
+        parsed_globals = make_globals(output)
         parsed_globals.query = jmespath.compile(query) if query else None
         out = io.StringIO()
         with patch('sys.stdout', out), patch('sys.stderr', io.StringIO()):
@@ -2827,7 +2656,7 @@ class TestHumanBlock(unittest.TestCase):
     def test_a_progress_line_starts_at_column_0(self):
         out = io.StringIO()
         with patch('sys.stdout', out):
-            _leaf.AmplifyOutput(_globals(), lambda data: None).info(
+            _leaf.AmplifyOutput(make_globals(), lambda data: None).info(
                 'Reading schema public...'
             )
         self.assertEqual(out.getvalue(), 'Reading schema public...\n')
@@ -2835,7 +2664,7 @@ class TestHumanBlock(unittest.TestCase):
     def test_a_result_block_lines_its_values_up_one_list_item_per_line(self):
         out = io.StringIO()
         with patch('sys.stdout', out):
-            _leaf.AmplifyOutput(_globals(), lambda data: None).success(
+            _leaf.AmplifyOutput(make_globals(), lambda data: None).success(
                 'Wrote 2 report file(s) to out',
                 data={
                     'output_dir': 'out',
@@ -2885,7 +2714,7 @@ class TestOpenLogin(unittest.TestCase):
     def setUp(self):
         self.api = MagicMock()
         self.api.get_branch.return_value = {
-            'BranchArn': _ARN,
+            'BranchArn': ARN,
             'Backend': {'Status': 'READY', 'DatabaseConnection': dict(_RELAY)},
         }
         self.mint = MagicMock(
@@ -2896,14 +2725,14 @@ class TestOpenLogin(unittest.TestCase):
         )
 
     def _login(self):
-        return _db.open_login(self.api, _ARN, self.mint)
+        return _db.open_login(self.api, ARN, self.mint)
 
     def _no_relay(self, status):
         """Log in to a branch with no relay connection and ``status``;
         return the error, after checking nothing was minted."""
         backend = {'Status': status} if status else {}
         self.api.get_branch.return_value = {
-            'BranchArn': _ARN,
+            'BranchArn': ARN,
             'Backend': backend,
         }
         self.mint.reset_mock()
@@ -2922,7 +2751,7 @@ class TestOpenLogin(unittest.TestCase):
                 'database': 'br-1234',
                 'token': 'ASOAsignin',
                 'expires_at': '2026-11-07T20:00:00Z',
-                'branch_arn': _ARN,
+                'branch_arn': ARN,
             },
         )
         self.api.get_branch.assert_called_once_with(
@@ -3032,7 +2861,7 @@ _LOGIN_REFUSED = (
 )
 _CONNECT_HINT = (
     'If the relay refused the sign-in, check that your AWS identity is '
-    f'allowed amplifygen3:Connect on {_ARN}.'
+    f'allowed amplifygen3:Connect on {ARN}.'
 )
 
 
@@ -3083,7 +2912,7 @@ class TestRelayRefusedLogin(LeafCase):
                     self.assertEqual(error['Hint'], _CONNECT_HINT)
 
     def test_every_db_leaf_names_the_caller(self):
-        caller = f'arn:aws:sts::{_ARN.split(":")[4]}:assumed-role/Dev/alice'
+        caller = f'arn:aws:sts::{ARN.split(":")[4]}:assumed-role/Dev/alice'
         relay.caller_arn.return_value = caller
         with tempfile.TemporaryDirectory() as d:
             for cmd_cls, args in _every_db_leaf(d):
@@ -3092,7 +2921,7 @@ class TestRelayRefusedLogin(LeafCase):
                     self.assertEqual(
                         error['Hint'],
                         'If the relay refused the sign-in, check that '
-                        f'{caller} is allowed amplifygen3:Connect on {_ARN}.',
+                        f'{caller} is allowed amplifygen3:Connect on {ARN}.',
                     )
 
     def test_a_caller_in_another_account_is_told_so(self):
@@ -3103,7 +2932,7 @@ class TestRelayRefusedLogin(LeafCase):
         self.assertEqual(
             error['Hint'],
             'You are signed in to account 999999999999, but '
-            f'{_ARN} is in account {_ARN.split(":")[4]}.',
+            f'{ARN} is in account {ARN.split(":")[4]}.',
         )
 
     def test_a_session_that_opens_asks_sts_nothing(self):
@@ -3121,7 +2950,7 @@ class TestRelayRefusedLogin(LeafCase):
     def test_the_target_asks_for_the_caller_once(self):
         ask = MagicMock(return_value=None)
         target = _db.CloudDbTarget(
-            {**CONN, 'branch_arn': _ARN},
+            {**CONN, 'branch_arn': ARN},
             caller_arn=ask,
         )
         self.assertEqual(target.login_refused_hint, _CONNECT_HINT)

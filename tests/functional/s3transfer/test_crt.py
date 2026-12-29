@@ -39,7 +39,7 @@ from tests import (
     requires_crt,
     unittest,
 )
-from tests.functional.botocore.test_useragent import (
+from tests.functional.botocore.useragent_helpers import (
     parse_registered_feature_ids,
 )
 

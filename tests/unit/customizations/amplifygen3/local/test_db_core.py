@@ -131,29 +131,6 @@ class TestStackConnection(unittest.TestCase):
             self.assertEqual(raised.exception.kind, "not_initialized")
 
 
-def override_read_at_import(module, attr, env):
-    """``amplifygen3.<module>.<attr>`` as a fresh interpreter imports it under
-    ``env`` (the overrides are read once, at import); ``module`` is dotted
-    below ``amplifygen3``, e.g. ``local._shared``."""
-    package, _, name = (
-        f"awscli.customizations.amplifygen3.{module}".rpartition(".")
-    )
-    clean = {
-        k: v for k, v in os.environ.items() if not k.startswith("AWS_AMPLIFY_")
-    }
-    return subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            f"from {package} import {name}; print({name}.{attr})",
-        ],
-        env={**clean, **env},
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-
-
 _CONN = _db.StackConnection(
     "amplify_demo", "postgresql://amplify_admin@127.0.0.1:5432/amplify", "pw"
 )

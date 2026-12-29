@@ -35,7 +35,7 @@ from awscli.errorhandler import (
     construct_cli_error_handlers_chain,
 )
 from awscli.utils import PagerInitializationException
-from tests.unit.test_clidriver import FakeSession
+from tests.unit.clidriver_fakes import FakeSession
 
 
 class TestClientErrorHandler:

@@ -18,7 +18,7 @@ from botocore.compress import COMPRESSION_MAPPING
 from botocore.config import Config
 
 from tests import ALL_SERVICES, ClientHTTPStubber, patch_load_service_model
-from tests.functional.botocore.test_useragent import (
+from tests.functional.botocore.useragent_helpers import (
     get_captured_ua_strings,
     parse_registered_feature_ids,
 )

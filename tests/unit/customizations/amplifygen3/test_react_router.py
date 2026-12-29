@@ -25,14 +25,16 @@ import tempfile
 import unittest
 from unittest import mock
 
+from awscli.customizations.amplifygen3.deploy.command import DeployCommand
 from awscli.customizations.amplifygen3.framework import (
     get_build_config,
     server_rendering_notice,
     static_output_directory,
 )
-from tests.unit.customizations.amplifygen3.app import test_create
-from tests.unit.customizations.amplifygen3.deploy.test_command import (
-    DeployCommand,
+from tests.unit.customizations.amplifygen3.app.create_helpers import (
+    CreateHappyPath,
+)
+from tests.unit.customizations.amplifygen3.deploy.command_helpers import (
     PatchContext,
     make_command,
     make_parsed_args,
@@ -162,11 +164,8 @@ class TestServerRenderingNotice(_TempApp):
                 )
 
 
-class TestCreateWarns(unittest.TestCase):
+class TestCreateWarns(CreateHappyPath, unittest.TestCase):
     """``create`` writes the notice to stderr, beside its summary."""
-
-    # The create run, with everything but the summary mocked.
-    _run_happy_path = test_create.TestPostCreateMessaging._run_happy_path
 
     def setUp(self):
         self._cwd = os.getcwd()

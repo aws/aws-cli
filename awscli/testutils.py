@@ -651,7 +651,7 @@ class FileCreator:
         filename = self.create_file(filename, contents='')
         chunksize = 8192
         with open(filename, 'wb') as f:
-            for i in range(int(math.ceil(filesize / float(chunksize)))):
+            for _i in range(int(math.ceil(filesize / float(chunksize)))):
                 f.write(b'a' * chunksize)
         return filename
 

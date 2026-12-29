@@ -531,7 +531,7 @@ class TestCp(BaseParameterizedS3ClientTest):
     def test_cleans_up_aborted_uploads(self, files, s3_utils, shared_bucket):
         foo_txt = files.create_file('foo.txt', '')
         with open(foo_txt, 'wb') as f:
-            for i in range(20):
+            for _i in range(20):
                 f.write(b'a' * 1024 * 1024)
         # --quiet is added to make sure too much output is not communicated
         # to the PIPE, causing a deadlock when not consumed.
@@ -632,7 +632,7 @@ class TestCp(BaseParameterizedS3ClientTest):
         num_mb = 200
         foo_txt = files.create_file('foo.txt', '')
         with open(foo_txt, 'wb') as f:
-            for i in range(num_mb):
+            for _i in range(num_mb):
                 f.write(b'a' * 1024 * 1024)
 
         p = aws(
@@ -1600,7 +1600,7 @@ class TestMemoryUtilization(BaseS3IntegrationTest):
         num_mb = 200
         foo_txt = files.create_file('foo.txt', '')
         with open(foo_txt, 'wb') as f:
-            for i in range(num_mb):
+            for _i in range(num_mb):
                 f.write(b'a' * 1024 * 1024)
 
         # The current memory threshold is set at about the peak amount for

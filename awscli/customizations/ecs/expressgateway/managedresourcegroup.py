@@ -236,7 +236,7 @@ class ManagedResourceGroup:
 
         # For each type, if we have both resources with and without identifiers, keep only those with identifiers
         filtered_resources = []
-        for resource_type, resources in type_groups.items():
+        for _resource_type, resources in type_groups.items():
             resources_with_id = [r for r in resources if r.identifier]
             resources_without_id = [r for r in resources if not r.identifier]
 

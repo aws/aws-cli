@@ -616,7 +616,7 @@ class _Cert:
             self.spki = der[spki[1] : spki[3]]
             self.key_curve = self._curve(spki)
             self.extensions = {}
-            for tag, _, evs, eend in fields[6:]:
+            for tag, _, evs, _eend in fields[6:]:
                 if tag != 0xA3:
                     continue
                 _, seq_vs, _, seq_end = _tlv(der, evs)

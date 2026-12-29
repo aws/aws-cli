@@ -1374,7 +1374,7 @@ class TestCRTTransferManager(unittest.TestCase):
         max_request_processes = 128  # the hard coded max processes
         all_concurrent = max_request_processes + 1
         threads = []
-        for i in range(0, all_concurrent):
+        for _i in range(0, all_concurrent):
             thread = submitThread(self.transfer_manager, futures, callargs)
             thread.start()
             threads.append(thread)

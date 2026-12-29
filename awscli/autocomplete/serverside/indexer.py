@@ -51,7 +51,7 @@ class APICallIndexer:
         self._create_tables()
         session = clidriver.session
         loader = session.get_component('data_loader')
-        for key, command in self._iter_all_commands(clidriver):
+        for _key, command in self._iter_all_commands(clidriver):
             self._construct_completion_data(loader, command)
 
     def _iter_all_commands(self, clidriver):

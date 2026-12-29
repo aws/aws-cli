@@ -100,7 +100,7 @@ class JSONStubbedBenchmarkSuite(BaseBenchmarkSuite):
         definitions = json.load(open(args.benchmark_definitions))
 
         def generator(definition):
-            for iteration in range(args.num_iterations):
+            for _iteration in range(args.num_iterations):
                 yield definition
 
         return [generator(definition) for definition in definitions]

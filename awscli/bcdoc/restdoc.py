@@ -227,7 +227,7 @@ class DocumentStructure(ReSTDocument):
                 for refname, link in self.hrefs.items():
                     self.style.link_target_definition(refname, link)
         value = self.getvalue()
-        for name, section in self._structure.items():
+        for _name, section in self._structure.items():
             value += section.flush_structure()
         return value
 

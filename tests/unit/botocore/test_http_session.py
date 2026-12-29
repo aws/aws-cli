@@ -520,7 +520,7 @@ class TestURLLib3Session(unittest.TestCase):
     def test_close_proxied(self):
         proxies = {'https': 'http://proxy.com', 'http': 'http://proxy2.com'}
         session = URLLib3Session(proxies=proxies)
-        for proxy, proxy_url in proxies.items():
+        for proxy, _proxy_url in proxies.items():
             self.request.url = f'{proxy}://example.com/'
             session.send(self.request.prepare())
 

@@ -626,6 +626,16 @@ class AmplifyApiClient:
     resource-specific wording on top.
     """
 
+    # ListRepositories pages searched for one repository. 100 pages of 50
+    # is 5,000 repositories; past that the search stops without an answer
+    # and the service decides.
+    _MAX_REPOSITORY_PAGES = 100
+
+    # Timeouts for presigned PUT uploads when --cli-connect-timeout and
+    # --cli-read-timeout are not passed.
+    _PRESIGNED_CONNECT_TIMEOUT = 10
+    _PRESIGNED_READ_TIMEOUT = 300
+
     def __init__(
         self,
         session,
@@ -1490,11 +1500,6 @@ class AmplifyApiClient:
                 return False
             raise
         return True
-
-    # ListRepositories pages searched for one repository. 100 pages of 50
-    # is 5,000 repositories; past that the search stops without an answer
-    # and the service decides.
-    _MAX_REPOSITORY_PAGES = 100
 
     def find_git_repository(self, provider, owner, repository_path):
         """Return the ListRepositories entry for a repository.
@@ -3106,11 +3111,6 @@ class AmplifyApiClient:
     # ------------------------------------------------------------------
     # Presigned URL upload (not a modeled operation)
     # ------------------------------------------------------------------
-
-    # Timeouts for presigned PUT uploads when --cli-connect-timeout and
-    # --cli-read-timeout are not passed.
-    _PRESIGNED_CONNECT_TIMEOUT = 10
-    _PRESIGNED_READ_TIMEOUT = 300
 
     def _presigned_tls_kwargs(self):
         """TLS pool settings honouring the global TLS verification options.

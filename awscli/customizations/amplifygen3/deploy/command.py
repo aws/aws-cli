@@ -893,6 +893,8 @@ class DeployCommand(AmplifyBaseCommand):
         'environments and their roles are not tagged.'
     )
 
+    INTERRUPT_MESSAGE = 'Deploy interrupted.'
+
     def _build_arg_table(self):
         arg_table = super()._build_arg_table()
         specs = {arg['name']: arg for arg in self.ARG_TABLE}
@@ -909,8 +911,6 @@ class DeployCommand(AmplifyBaseCommand):
             'deployment', note=self._TAG_HELP_NOTE
         )
         return arg_table
-
-    INTERRUPT_MESSAGE = 'Deploy interrupted.'
 
     def _execute(self, parsed_args, parsed_globals):
         # A deploy error shows the deployment ID (once one exists) and the

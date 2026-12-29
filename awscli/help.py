@@ -157,9 +157,6 @@ class BrowserHelpRenderer(HelpRenderer):
 
     """
 
-    def __init__(self, output_stream=sys.stdout):
-        self.output_stream = output_stream
-
     _DEFAULT_DOCUTILS_SETTINGS_OVERRIDES = {
         # The default for line length limit in docutils is 10,000. However,
         # currently in the documentation, it inlines all possible enums in
@@ -170,6 +167,9 @@ class BrowserHelpRenderer(HelpRenderer):
         # enums inline for the JSON syntax snippets.
         'line_length_limit': 50_000
     }
+
+    def __init__(self, output_stream=sys.stdout):
+        self.output_stream = output_stream
 
     def _send_output_to_destination(self, output):
         self._send_output_to_browser(output)

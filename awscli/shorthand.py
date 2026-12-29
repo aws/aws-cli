@@ -144,6 +144,14 @@ class ShorthandParser:
         f'({_ESCAPED_COMMA}|[{_START_WORD}])'
         f'({_ESCAPED_COMMA}|[{_SECOND_FOLLOW_CHARS}])*',
     )
+    # A value that is not inside an explicit list or a hash literal can
+    # also contain "]" and "}" (for example "value=${stageVariables.v}").
+    # There they do not close anything, so they are part of the value.
+    _TOP_LEVEL_VALUE = _NamedRegex(
+        'top level',
+        f'({_ESCAPED_COMMA}|[{_START_WORD}])'
+        f'({_ESCAPED_COMMA}|[{_FIRST_FOLLOW_CHARS}\\]}}])*',
+    )
 
     def __init__(self):
         self._tokens = []
@@ -227,7 +235,7 @@ class ShorthandParser:
         #     ^
         # foo=bar,baz -> ['bar', 'baz']
         #     ^
-        first_value = self._first_value()
+        first_value = self._first_value(top_level=True)
         self._consume_whitespace()
         if self._at_eof() or self._input_value[self._index] != ',':
             return first_value
@@ -269,8 +277,9 @@ class ShorthandParser:
             return first_value
         return csv_list
 
-    def _value(self):
-        result = self._FIRST_VALUE.match(self._input_value[self._index :])
+    def _value(self, top_level=False):
+        regex = self._TOP_LEVEL_VALUE if top_level else self._FIRST_VALUE
+        result = regex.match(self._input_value[self._index :])
         if result is not None:
             consumed = self._consume_matched_regex(result)
             processed = consumed.replace('\\,', ',').rstrip()
@@ -325,13 +334,13 @@ class ShorthandParser:
         self._expect('}')
         return keyvals
 
-    def _first_value(self):
+    def _first_value(self, top_level=False):
         # first-value = value / single-quoted-val / double-quoted-val
         if self._current() == "'":
             return self._single_quoted_value()
         elif self._current() == '"':
             return self._double_quoted_value()
-        return self._value()
+        return self._value(top_level=top_level)
 
     def _single_quoted_value(self):
         # single-quoted-value = %x27 *(val-escaped-single) %x27

@@ -54,6 +54,7 @@ from awscli.customizations.amplifygen3.exceptions import (
 )
 from awscli.customizations.amplifygen3.integration.utils import (
     iter_env_segments,
+    resolve_resource_region,
 )
 from awscli.customizations.amplifygen3.multi_env import (
     build_repeatable_env_argument,
@@ -261,13 +262,6 @@ resolve_resource_region`, the single source of truth for the service's
     call and the region the ``EnvironmentArn`` for integration-variable lookups
     names, so the two always agree.
     """
-    # Imported lazily to avoid any import-ordering coupling between the
-    # var and integration packages -- var/utils.py is imported by every
-    # var leaf command.
-    from awscli.customizations.amplifygen3.integration.utils import (
-        resolve_resource_region,
-    )
-
     return resolve_resource_region(parsed_globals, session)
 
 

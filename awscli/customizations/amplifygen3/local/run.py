@@ -66,13 +66,18 @@ from awscli.customizations.amplifygen3.error_category import (
     SERVICE_ERROR,
 )
 from awscli.customizations.amplifygen3.error_kinds import category_for_kind
-from awscli.customizations.amplifygen3.exceptions import ReportedFailure
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
+    ConfigError,
+    ReportedFailure,
+)
 from awscli.customizations.amplifygen3.framework import (
     DevServer,
     detect_package_manager,
     dev_command_argv,
     dev_script,
     host_is_loopback,
+    is_static_site,
     spawnable_argv,
 )
 from awscli.customizations.amplifygen3.local import _dev_server, _image
@@ -83,6 +88,7 @@ from awscli.customizations.amplifygen3.local._auth_config import (
 )
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._config import (
+    CONFIG_FILENAME,
     GATEWAY_PORT,
     LOCAL_PUBLISHABLE_KEY,
     LOCAL_RESTART_HINT,
@@ -1765,8 +1771,6 @@ def _write_local_config(
     `db_url`: `_db.stack_db_url`'s. `mail_port`: the Mailpit web UI's host port, None
     when the sidecar did not start, which records no mail port or URL: one would
     reach whatever takes that port next."""
-    from awscli.customizations.amplifygen3.local._config import CONFIG_FILENAME
-
     path = Path.cwd() / CONFIG_FILENAME
     doc = json.loads(path.read_text()) if path.exists() else {}
     previous = doc.get("local") if isinstance(doc.get("local"), dict) else {}
@@ -1988,7 +1992,6 @@ def _console_app_name():
     (`app/utils.py` `resolve_app_name`), not the stack's, which ends in its
     checkout's hash. A name `deploy` would refuse is shown as the directory's."""
     from awscli.customizations.amplifygen3.app.utils import resolve_app_name
-    from awscli.customizations.amplifygen3.exceptions import AmplifyError
 
     try:
         name = resolve_app_name(
@@ -2640,7 +2643,6 @@ def _resolve_run_targets(out):
     Returns ``(run_backend, run_frontend)``.
     """
     from awscli.customizations.amplifygen3.config import AmplifyConfigWriter
-    from awscli.customizations.amplifygen3.exceptions import ConfigError
 
     path = Path.cwd() / AMPLIFY_CONFIG_FILENAME
     if not path.exists():
@@ -2733,8 +2735,6 @@ def _loopback_origins(port):
 
 def _recorded_frontend_port(project_dir):
     """The dev-server port amplify.local.json in `project_dir` records, or None."""
-    from awscli.customizations.amplifygen3.local._config import CONFIG_FILENAME
-
     local = _read_json_object(Path(project_dir) / CONFIG_FILENAME).get("local")
     port = local.get(FRONTEND_PORT_KEY) if isinstance(local, dict) else None
     valid = (
@@ -2749,8 +2749,6 @@ def _update_local_section(out, project_dir, update):
     """Apply `update` to the `local` section of amplify.local.json in `project_dir`
     and write the file back, creating it (gitignored) when absent. A file that is
     not a JSON object is left as it is: the dev-server port is then not recorded."""
-    from awscli.customizations.amplifygen3.local._config import CONFIG_FILENAME
-
     path = Path(project_dir) / CONFIG_FILENAME
     if path.exists():
         try:
@@ -2846,8 +2844,6 @@ def forget_frontend_port(out, project_dir):
     """Drop the dev-server port amplify.local.json in `project_dir` records, so the
     next `run` there plans from DEFAULT_FRONTEND_PORT. `local init` calls it when it
     starts a new project: one made where another was must not inherit its port."""
-    from awscli.customizations.amplifygen3.local._config import CONFIG_FILENAME
-
     if not (Path(project_dir) / CONFIG_FILENAME).exists():
         return
     _update_local_section(
@@ -3385,8 +3381,6 @@ def print_links(backend_data, frontend=None, serving=True):
 def _is_static_site():
     """Whether the project in the current directory is a static site, which has
     no dev server to start (``framework.is_static_site``)."""
-    from awscli.customizations.amplifygen3.framework import is_static_site
-
     return is_static_site(str(Path.cwd()))
 
 

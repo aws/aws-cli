@@ -13,6 +13,7 @@
 # language governing permissions and limitations under the License.
 import os
 import re
+import unittest
 
 import awscli.clidriver
 from awscli.compat import StringIO

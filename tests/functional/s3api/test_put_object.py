@@ -14,6 +14,7 @@
 import copy
 import os
 import re
+import unittest
 
 import awscli.clidriver
 from awscli.testutils import BaseAWSCommandParamsTest, FileCreator

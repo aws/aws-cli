@@ -85,7 +85,6 @@ class TestListObjects(BaseAWSCommandParamsTest):
             {'Bucket': 'mybucket', 'MaxKeys': 1, 'EncodingType': 'url'},
         )
         self.assertEqual(len(self.operations_called), 1)
-        self.assertEqual(len(self.operations_called), 1)
         self.assertEqual(self.operations_called[0][0].name, 'ListObjects')
 
     def test_pagination_params_cannot_be_supplied_with_no_paginate(self):

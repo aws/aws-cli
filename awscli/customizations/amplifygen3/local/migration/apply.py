@@ -30,18 +30,17 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3 import db_commands_core
-from awscli.customizations.amplifygen3.mgmt_http import NoAnswer, request_json
 from awscli.customizations.amplifygen3.local import _config, _db
+from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._shared import fold_accents
 from awscli.customizations.amplifygen3.local.db._leaf import LocalDbTarget
+from awscli.customizations.amplifygen3.mgmt_http import NoAnswer, request_json
 from awscli.customizations.amplifygen3.migration_core import (
-    MIGRATIONS_DIR,
     MIGRATION_PATTERN,
+    MIGRATIONS_DIR,
 )
 from awscli.customizations.amplifygen3.output import json_only, plural
-
 
 __all__ = [
     'LocalApplyCommand',

@@ -36,15 +36,15 @@ import sys
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.app.utils import (
     _is_ci_mode,
     validate_aws_credentials,
 )
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.domain.utils import (
     REDIRECT_STATUS_CODE_CHOICES,
-    _build_domain_arg,
     _build_app_config_args,
+    _build_domain_arg,
     _build_status_code_arg,
     _resolve_app_or_exit,
     build_routing,

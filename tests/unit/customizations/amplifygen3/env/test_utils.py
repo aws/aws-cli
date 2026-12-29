@@ -19,15 +19,15 @@ from unittest import mock
 
 from awscli.customizations.amplifygen3.env.utils import (
     BUILT_IN_ENVIRONMENTS,
-    SERVICE_TO_ROLLOUT_PRESET,
     INSTANT_ROLLOUT,
     PREVIEW_ENV,
     PREVIEW_ENV_ALIAS_PREFIX,
     RESERVED_ENVIRONMENT_NAMES,
     ROLLOUT_PRESET_TO_SERVICE,
     ROLLOUT_PRESETS,
-    _build_name_arg_table,
+    SERVICE_TO_ROLLOUT_PRESET,
     _build_app_config_args,
+    _build_name_arg_table,
     _is_preview_env,
     _resolve_app_or_exit,
     render_settings_summary,
@@ -37,8 +37,8 @@ from awscli.customizations.amplifygen3.env.utils import (
     validate_rollout_target,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    ConfigError,
     AmplifyError,
+    ConfigError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (

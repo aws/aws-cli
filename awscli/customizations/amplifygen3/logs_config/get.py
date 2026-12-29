@@ -26,15 +26,16 @@ writes and ``amplifygen3 env get`` partially surfaces for WAF.
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.env.utils import (
-    _build_env_arg_table,
+    SERVICE_TO_FIREWALL_LOG_SCOPE,
     _build_app_config_args,
+    _build_env_arg_table,
     _resolve_app_or_exit,
     validate_environment_name,
-)
-from awscli.customizations.amplifygen3.env.utils import (
-    SERVICE_TO_FIREWALL_LOG_SCOPE,
 )
 from awscli.customizations.amplifygen3.logs.logs import (
     _ACCESS_CWL_PATHS,
@@ -46,9 +47,6 @@ from awscli.customizations.amplifygen3.logs.logs import (
 from awscli.customizations.amplifygen3.output import (
     table_lines,
     wants_structured_output,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
 )
 
 # Firewall (WAF) log delivery configs, read the same way ``env get``

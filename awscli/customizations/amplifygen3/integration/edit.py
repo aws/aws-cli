@@ -46,8 +46,9 @@ import sys
 from collections import OrderedDict
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import _is_ci_mode
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
     SelectionCancelled,
@@ -66,17 +67,15 @@ from awscli.customizations.amplifygen3.integration.env_vars import (
 from awscli.customizations.amplifygen3.integration.type_plugins import (
     REGISTRY,
 )
-from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.integration.utils import (
     EFFECT_UPDATED,
     _ShortAliasArgument,
     print_integration_detail,
     render_redeploy_note,
 )
+from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import wants_structured_output
-from awscli.customizations.amplifygen3.app.utils import _is_ci_mode
 from awscli.customizations.amplifygen3.prompts import select
-
 
 # ---------------------------------------------------------------------
 # `integration edit` helpers

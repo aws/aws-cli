@@ -42,20 +42,20 @@ import sys
 from collections import OrderedDict
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
-from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.network.utils import (
     prompt_for_required_option,
     render_connector_detail,
     render_connector_json,
     validate_connector_name,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
+from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.resource_tags import (
     TAGS_MEMBER,
     build_include_tags_argument,
@@ -63,7 +63,6 @@ from awscli.customizations.amplifygen3.resource_tags import (
     tag_block,
     wants_tags,
 )
-
 
 __all__ = [
     'NetworkGetCommand',

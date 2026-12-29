@@ -31,6 +31,10 @@ from awscli.customizations.amplifygen3.api import (
     AmplifyApiClient,
     check_deployment_environment,
 )
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceConflictError,
@@ -40,10 +44,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
 )
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import wants_structured_output
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    validate_aws_credentials,
-)
 
 _ENVIRONMENT_ALIAS_TYPE = 'ENVIRONMENT'
 

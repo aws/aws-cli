@@ -23,15 +23,11 @@ from awscli.customizations.amplifygen3.error_category import (
     SERVICE_ERROR,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    ConfigError,
     AmplifyError,
     AmplifyResourceNotFoundError,
     AmplifyServiceError,
-)
-from awscli.customizations.amplifygen3.telemetry.error_classifier import (
-    Outcome,
-    classify_outcome,
+    AuthError,
+    ConfigError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
@@ -40,6 +36,10 @@ from awscli.customizations.amplifygen3.exit_codes import (
     IN_PROGRESS_RC,
     PARAM_VALIDATION_ERROR_RC,
     SERVICE_NOT_FOUND_RC,
+)
+from awscli.customizations.amplifygen3.telemetry.error_classifier import (
+    Outcome,
+    classify_outcome,
 )
 
 

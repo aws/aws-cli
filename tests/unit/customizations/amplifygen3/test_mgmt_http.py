@@ -24,7 +24,6 @@ from tests.unit.customizations.amplifygen3.loopback_http import (
     QuietHandler,
 )
 
-
 URL = "http://localhost:3171/mgmt/migrations"
 
 

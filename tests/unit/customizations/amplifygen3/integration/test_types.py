@@ -25,7 +25,6 @@ from awscli.customizations.amplifygen3.integration.types import (
     compute_env_overrides,
 )
 
-
 # Minimal catalog fixture matching the GA shape (one entry, s3).
 _S3_ONLY = [
     {

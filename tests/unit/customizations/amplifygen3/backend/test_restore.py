@@ -22,10 +22,10 @@ import jmespath
 
 from awscli.customizations.amplifygen3.backend import restore as restore_mod
 from awscli.customizations.amplifygen3.backend.restore import (
-    BackendRestoreCommand,
-    BackendRestoreWindowCommand,
     PRODUCTION_BRANCH,
     PRODUCTION_ENVIRONMENT,
+    BackendRestoreCommand,
+    BackendRestoreWindowCommand,
     _print_restore_started,
     _print_window,
     _resolve_production_branch_arn,

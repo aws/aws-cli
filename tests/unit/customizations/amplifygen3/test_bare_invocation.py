@@ -18,8 +18,8 @@ Pins both halves: the help is rendered, and no usage error is raised.
 import unittest
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
+from awscli.customizations.exceptions import ParamValidationError
 
 
 def _parsed_args(subcommand=None):

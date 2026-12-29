@@ -28,12 +28,11 @@ future cloud ``seed`` leaf can reuse it rather than forking this logic.
 import json
 import urllib.error
 
-from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3.output import json_only
 from awscli.customizations.amplifygen3 import seed_core
-from awscli.customizations.amplifygen3.mgmt_http import NoAnswer
 from awscli.customizations.amplifygen3.local import _config
-
+from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
+from awscli.customizations.amplifygen3.mgmt_http import NoAnswer
+from awscli.customizations.amplifygen3.output import json_only
 
 __all__ = ['LocalSeedCommand']
 

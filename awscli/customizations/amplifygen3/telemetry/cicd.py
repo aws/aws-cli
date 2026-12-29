@@ -12,7 +12,6 @@
 # language governing permissions and limitations under the License.
 import os
 
-
 _CICD_ENV_VARS = [
     ("CODEBUILD_BUILD_ID", "CodeBuild"),
     ("GITHUB_ACTIONS", "GitHubActions"),

@@ -28,6 +28,7 @@ from unittest.mock import MagicMock, patch
 
 from awscli.botocore.loaders import create_loader
 from awscli.botocore.model import ServiceModel
+from awscli.customizations.amplifygen3.api import SERVICE_NAME
 from awscli.customizations.amplifygen3.base import _resolve_error_format
 from awscli.customizations.amplifygen3.deploy.authorize import (
     COMMIT_ARG_NAME,
@@ -45,7 +46,6 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_NOT_FOUND_RC,
 )
 from awscli.errorhandler import VALID_ERROR_FORMATS
-from awscli.customizations.amplifygen3.api import SERVICE_NAME
 
 _SHA = 'a' * 40
 _OTHER_SHA = '0123456789abcdef0123456789abcdef01234567'

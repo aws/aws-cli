@@ -17,10 +17,9 @@ import os
 import shlex
 import sys
 import time
+from pathlib import Path
 
 from botocore.exceptions import BotoCoreError, ClientError
-
-from pathlib import Path
 
 from awscli.customizations.amplifygen3 import email_templates
 from awscli.customizations.amplifygen3._progress import (

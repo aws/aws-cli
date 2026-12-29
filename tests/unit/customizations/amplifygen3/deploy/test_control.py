@@ -36,7 +36,6 @@ from unittest.mock import MagicMock, patch
 import jmespath
 
 import awscli
-
 from awscli.customizations.amplifygen3.deploy.control import (
     DeploymentAbortCommand,
 )
@@ -56,7 +55,6 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_NOT_FOUND_RC,
     SERVICE_VALIDATION_RC,
 )
-
 
 _PATCH_ROOT = 'awscli.customizations.amplifygen3.deploy.control'
 _NOTE = TRAFFIC_PROPAGATION_NOTE + '\n'

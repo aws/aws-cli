@@ -35,7 +35,6 @@ import re
 
 from awscli.customizations.amplifygen3.exceptions import ValidationError
 
-
 # Uppercase snake_case starting with a letter. The prefix becomes the
 # start of every deployed key, and the service's EnvironmentVariableKey
 # pattern requires a leading letter, so a leading digit or underscore

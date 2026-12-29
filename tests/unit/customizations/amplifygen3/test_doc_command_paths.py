@@ -35,6 +35,8 @@ from awscli.customizations.amplifygen3.local.command import LocalCommand
 from awscli.customizations.amplifygen3.local.seed import LocalSeedCommand
 from awscli.customizations.amplifygen3.logs.logs import (
     LogsCommand,
+)
+from awscli.customizations.amplifygen3.logs.logs import (
     _get_subcommands as logs_subcommands,
 )
 from awscli.customizations.amplifygen3.logs_config.edit import (

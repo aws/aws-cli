@@ -18,7 +18,6 @@ from awscli.customizations.amplifygen3.telemetry.cicd import (
     detect_execution_environment,
 )
 
-
 # ------------------------------------------------------------------
 # Individual platform detection
 # ------------------------------------------------------------------

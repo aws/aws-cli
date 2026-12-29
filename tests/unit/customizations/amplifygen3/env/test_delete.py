@@ -46,9 +46,9 @@ import jmespath
 
 from awscli.customizations.amplifygen3.env.delete import EnvDeleteCommand
 from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
     AuthError,
     ConfigError,
-    AmplifyError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

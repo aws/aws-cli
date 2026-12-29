@@ -30,25 +30,25 @@ prompt until a wire call finds them.
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
+from awscli.customizations.amplifygen3.domain.utils import (
+    _build_app_config_args,
+    _build_domain_arg,
+    _resolve_app_or_exit,
+    find_redirect_dependents,
+    validate_domain_name,
+)
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     IN_PROGRESS_MARK,
     build_yes_flag_argument,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
 from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.prompts import confirm_deletion
-from awscli.customizations.amplifygen3.domain.utils import (
-    _build_domain_arg,
-    _build_app_config_args,
-    _resolve_app_or_exit,
-    find_redirect_dependents,
-    validate_domain_name,
-)
 
 
 class DomainRemoveCommand(AmplifyBaseCommand):

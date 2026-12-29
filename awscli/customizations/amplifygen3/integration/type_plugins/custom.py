@@ -44,7 +44,6 @@ from awscli.customizations.amplifygen3.integration.type_plugins import (
     detail_line,
 )
 
-
 # Generic AWS ARN shape:
 #   arn:<partition>:<service>:<region>:<account>:<resource>
 # Region and account are optional segments — S3 bucket ARNs

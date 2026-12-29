@@ -3,19 +3,17 @@
 from __future__ import annotations
 
 import pytest
-
 from tests.blackbox.s3_assertions import (
     assert_delete_object,
     assert_list_objects_v2,
 )
-
 from tests.blackbox.utils import (
     cli_env,
     delete_response,
     format_requests,
     list_objects_xml,
-    run_cli,
     mock_server,
+    run_cli,
     setup_responses,
     xml_response,
 )

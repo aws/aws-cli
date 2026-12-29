@@ -51,14 +51,19 @@ from typing import Any, Optional
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     ReportedFailure,
-    ValidationError,
     UnexpectedResponseError,
+    ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
@@ -78,39 +83,33 @@ from awscli.customizations.amplifygen3.integration.types import (
     compute_env_overrides,
     validate_prefix_shape,
 )
-from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
 from awscli.customizations.amplifygen3.integration.utils import (
     EFFECT_PENDING,
-    _ShortAliasArgument,
     _descriptors_for_type,
     _is_resource_conflict,
     _parse_arn_region_account,
+    _ShortAliasArgument,
     _validate_connect_name,
+    full_mode_steps,
     parse_connect_envs_strict,
     render_env_var_summary,
-    full_mode_steps,
     render_full_mode_note,
     render_redeploy_note,
     resolve_resource_region,
-)
-from awscli.customizations.amplifygen3.output import (
-    wants_structured_output,
-    write_structured,
 )
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     CROSS_MARK,
     build_repeatable_env_argument,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    validate_aws_credentials,
+from awscli.customizations.amplifygen3.output import (
+    wants_structured_output,
+    write_structured,
 )
 from awscli.customizations.amplifygen3.resource_tags import (
     build_tags_argument,
     validate_tags,
 )
-
 
 # Message the API layer raises for a service ``ResourceConflictException`` on
 # ``CreateIntegrationConnection``. Matched as a fallback when the cause

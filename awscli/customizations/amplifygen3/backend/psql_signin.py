@@ -30,17 +30,19 @@ import shutil
 import sys
 
 from botocore.config import Config
-from botocore.httpsession import get_cert_path
 from botocore.exceptions import (
     BotoCoreError,
     ClientError,
-    ConnectionError as BotoConnectionError,
     LoginError,
     NoCredentialsError,
     ReadTimeoutError,
     SSOError,
     TokenRetrievalError,
 )
+from botocore.exceptions import (
+    ConnectionError as BotoConnectionError,
+)
+from botocore.httpsession import get_cert_path
 
 from awscli.customizations.amplifygen3.api import configured_region
 from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL

@@ -29,13 +29,13 @@ cloud leaf, ``aws amplifygen3 backend gen-types``); the pure
 :mod:`awscli.customizations.amplifygen3.gen_types_core`.
 """
 
-from awscli.customizations.amplifygen3.output import json_only
 from awscli.customizations.amplifygen3 import gen_types_catalog
-from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (
     RuntimeHelpMixin,
 )
+from awscli.customizations.amplifygen3.local.db._leaf import connect_local
+from awscli.customizations.amplifygen3.output import json_only
 
 __all__ = ['LocalGenTypesCommand']
 

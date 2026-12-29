@@ -26,7 +26,6 @@ from awscli.customizations.amplifygen3.integration.type_plugins.custom import (
     _validate_resource_arn,
 )
 
-
 _SQS_ARN = 'arn:aws:sqs:us-east-1:123456789012:my-app-queue'
 _S3_ARN = 'arn:aws:s3:::my-bucket'
 _IAM_ARN = 'arn:aws:iam::123456789012:role/my-role'

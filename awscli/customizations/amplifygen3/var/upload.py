@@ -80,20 +80,16 @@ Pre-flight order is load-bearing for several correctness properties:
 
 import sys
 
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.app.utils import (
     _is_ci_mode,
     resolve_app_name,
     validate_aws_credentials,
 )
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     ConfigError,
     ValidationError,
-)
-from awscli.customizations.amplifygen3.var.backend import VariableBackend
-from awscli.customizations.amplifygen3.var.collisions import (
-    detect_integration_collisions,
 )
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
@@ -102,11 +98,15 @@ from awscli.customizations.amplifygen3.multi_env import (
     run_multi_env,
 )
 from awscli.customizations.amplifygen3.output import wants_structured_output
+from awscli.customizations.amplifygen3.var.backend import VariableBackend
+from awscli.customizations.amplifygen3.var.collisions import (
+    detect_integration_collisions,
+)
 from awscli.customizations.amplifygen3.var.dotenv import parse_dotenv
 from awscli.customizations.amplifygen3.var.prompts import select_secret_keys
 from awscli.customizations.amplifygen3.var.utils import (
-    multi_env_arg_table_entry,
     app_arg_table_entry,
+    multi_env_arg_table_entry,
     resolve_region,
     resolve_target_envs,
 )

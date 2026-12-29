@@ -33,7 +33,6 @@ from awscli.customizations.amplifygen3.var.set import VarSetCommand
 from awscli.customizations.amplifygen3.var.unset import VarUnsetCommand
 from awscli.customizations.amplifygen3.var.upload import VarUploadCommand
 
-
 __all__ = [
     'VarCommand',
     'VarDownloadCommand',

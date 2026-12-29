@@ -51,7 +51,10 @@ from botocore.exceptions import ClientError
 from botocore.exceptions import ClientError as BotocoreClientError
 
 from awscli.argparser import ArgParseException
-
+from awscli.customizations.amplifygen3.api import (
+    AmplifyApiClient,
+    git_connect_url,
+)
 from awscli.customizations.amplifygen3.app.edit import (
     _BRANCH_FROM_DEFAULT,
     _BRANCH_FROM_FALLBACK,
@@ -63,10 +66,6 @@ from awscli.customizations.amplifygen3.app.edit import (
     _is_ci_mode,
     _prompt_field_value,
     _resolve_git_settings,
-)
-from awscli.customizations.amplifygen3.api import (
-    AmplifyApiClient,
-    git_connect_url,
 )
 from awscli.customizations.amplifygen3.config import (
     AMPLIFY_BUILD_OUTPUT_DIRECTORY,

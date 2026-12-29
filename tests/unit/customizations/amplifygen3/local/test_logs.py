@@ -25,7 +25,6 @@ from awscli.customizations.amplifygen3.local._output import (
 )
 from tests.unit.customizations.amplifygen3.local import runtime_stderr
 
-
 _CONFIG = {'project': {'name': 'demo'}}
 _CONTAINER = 'amplify_demo'
 

@@ -46,6 +46,9 @@ import time
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import (
     AmplifyBaseCommand,
     safe_stderr_write,
@@ -57,18 +60,9 @@ from awscli.customizations.amplifygen3.ci_wait import (
     report_cap_reached,
     resolve_wait_timeout,
 )
-from awscli.customizations.amplifygen3.multi_env import (
-    CHECK_MARK,
-    CROSS_MARK,
-    IN_PROGRESS_MARK,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
-from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.domain.utils import (
-    _build_domain_arg,
     _build_app_config_args,
+    _build_domain_arg,
     _resolve_app_or_exit,
     parse_duration,
     status_to_word,
@@ -88,7 +82,12 @@ from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     IN_PROGRESS_RC,
 )
-
+from awscli.customizations.amplifygen3.multi_env import (
+    CHECK_MARK,
+    CROSS_MARK,
+    IN_PROGRESS_MARK,
+)
+from awscli.customizations.amplifygen3.output import wants_structured_output
 
 # Poll cadence for ``--watch``: start small and back off to a cap.
 _POLL_INITIAL_SECONDS = 2.0

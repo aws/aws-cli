@@ -15,9 +15,9 @@ from datetime import datetime, timedelta, timezone
 
 from awscli.customizations.amplifygen3.exceptions import ValidationError
 from awscli.customizations.amplifygen3.logs.time_parser import (
-    timestamp_to_ms,
     parse_since,
     parse_time_expression,
+    timestamp_to_ms,
     validate_range,
 )
 

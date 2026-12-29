@@ -40,15 +40,14 @@ Options:
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
     write_table,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
-
 
 __all__ = [
     'NetworkListCommand',

@@ -65,6 +65,9 @@ from collections import OrderedDict
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.env.utils import _resolve_app_or_exit
 from awscli.customizations.amplifygen3.exceptions import (
@@ -76,7 +79,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
-from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.network.utils import (
     Stage,
     order_stages,
@@ -84,10 +86,7 @@ from awscli.customizations.amplifygen3.network.utils import (
     prompt_for_required_option,
     stage_wire_params,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
-
+from awscli.customizations.amplifygen3.output import wants_structured_output
 
 __all__ = [
     'NetworkDisconnectCommand',

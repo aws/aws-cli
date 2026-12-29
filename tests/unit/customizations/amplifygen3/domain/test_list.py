@@ -22,9 +22,9 @@ from awscli.customizations.amplifygen3.domain.list import (
     _print_domain_table,
 )
 from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
     AuthError,
     ConfigError,
-    AmplifyError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

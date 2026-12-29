@@ -56,14 +56,14 @@ except ImportError:  # Windows
     termios = None
 
 from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
-from awscli.customizations.amplifygen3.local._dev_server import (
-    forwards_termination,
-)
 from awscli.customizations.amplifygen3.local._config import (
     LOCAL_STATUS_HINT,
     STACK_DB_PORT,
     load_config,
     project_name,
+)
+from awscli.customizations.amplifygen3.local._dev_server import (
+    forwards_termination,
 )
 from awscli.customizations.amplifygen3.local._runtime import (
     UnsupportedRuntimeError,

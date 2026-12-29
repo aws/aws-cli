@@ -19,7 +19,9 @@ import unittest
 from io import StringIO
 from unittest.mock import MagicMock, patch
 
+from awscli.customizations.amplifygen3 import framework as framework_mod
 from awscli.customizations.amplifygen3.framework import (
+    _STATIC_OUTPUT_READERS,
     BUILD_COMMANDS,
     CONFIG_PORT_UNREAD,
     DEFAULT_OUTPUT_DIRECTORY,
@@ -47,20 +49,18 @@ from awscli.customizations.amplifygen3.framework import (
     host_is_loopback,
     install_adapter_package,
     install_framework_adapter,
-    js_server_port,
-    resolve_build_command,
     is_static_site,
+    js_server_port,
     prebuilt_deploy_command,
+    resolve_build_command,
     resolve_build_config,
-    static_site_notice,
     resolve_install_command,
     resolve_output_directory,
+    spawnable_argv,
     static_build_directories,
     static_output_directory,
-    spawnable_argv,
-    _STATIC_OUTPUT_READERS,
+    static_site_notice,
 )
-from awscli.customizations.amplifygen3 import framework as framework_mod
 
 
 class TestDetectFramework(unittest.TestCase):

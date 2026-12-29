@@ -15,27 +15,28 @@ import os
 import re
 import unittest
 
+from botocore.exceptions import ClientError
+
 import awscli
 from awscli import constants as cli_constants
-from botocore.exceptions import ClientError
 from awscli.customizations.amplifygen3 import exceptions as amplify_exceptions
 from awscli.customizations.amplifygen3 import exit_codes
 from awscli.customizations.amplifygen3.api import PermissionModeValidationError
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    ConfigError,
-    GitConnectionError,
-    GitLabConnectionError,
-    NetworkError,
     AmplifyError,
     AmplifyQuotaExceededError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     AmplifyServiceError,
     AmplifyThrottledError,
+    AuthError,
+    ConfigError,
     DeploymentFailedError,
+    GitConnectionError,
+    GitLabConnectionError,
     InternalCLIError,
+    NetworkError,
     OperationFailedError,
     ReportedFailure,
     SelectionCancelled,
@@ -396,10 +397,11 @@ class TestHelpTextNamesLiveCodes(unittest.TestCase):
     def test_delete_confirmation_gate_names_the_yes_flag(self):
         # Deletes are gated by the shared --yes/-y flag; the CI-mode
         # rejection names the flag rather than the numeric code.
+        import inspect
+
         from awscli.customizations.amplifygen3.prompts import (
             confirm_deletion,
         )
-        import inspect
 
         source = inspect.getsource(confirm_deletion)
         # A single combined literal, not two separate 'in' checks: '-y'

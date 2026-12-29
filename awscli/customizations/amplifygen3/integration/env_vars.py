@@ -68,7 +68,6 @@ from awscli.customizations.amplifygen3.integration.types import (
 )
 from awscli.customizations.amplifygen3.var.dotenv import parse_dotenv
 
-
 # Wire field carrying the deployed (prefixed) env-var name.
 DEPLOYED_KEY_FIELD = 'KeyOverride'
 

@@ -27,13 +27,13 @@ from awscli.customizations.amplifygen3.api import (
     resolve_account_id,
 )
 from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
+from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyQuotaExceededError,
     AuthError,
 )
-from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 
 logger = logging.getLogger(__name__)

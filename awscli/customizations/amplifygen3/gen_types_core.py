@@ -39,7 +39,6 @@ from typing import Optional
 
 from awscli.customizations.amplifygen3 import gen_types_format
 
-
 __all__ = [
     'DEFAULT_SCHEMA',
     'VALID_FUNCTION_ARGS_MODE',

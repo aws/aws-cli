@@ -29,11 +29,10 @@ import sys
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
-from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.domain.utils import (
     _build_app_config_args,
     _resolve_app_or_exit,
@@ -42,6 +41,7 @@ from awscli.customizations.amplifygen3.domain.utils import (
     status_to_word,
     strip_protocol,
 )
+from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
     write_table,

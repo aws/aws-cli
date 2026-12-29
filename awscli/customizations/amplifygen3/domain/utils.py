@@ -25,23 +25,22 @@ from urllib.parse import urlsplit
 from botocore.exceptions import BotoCoreError, ClientError
 
 from awscli.arguments import CustomArgument
+from awscli.customizations.amplifygen3.app.utils import resolve_app_name
 from awscli.customizations.amplifygen3.ci_wait import (
     parse_duration as _parse_duration,
 )
-from awscli.customizations.amplifygen3.app.utils import resolve_app_name
+from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.exceptions import (
-    ConfigError,
     AmplifyError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
+    ConfigError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
-from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.output import table_lines
-
 
 # User-facing lowercase choices for ``--dns-type`` mapped to the wire's
 # ``DnsManagementType`` enum.

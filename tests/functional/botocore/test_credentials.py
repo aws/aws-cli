@@ -51,8 +51,8 @@ from dateutil.tz import tzlocal
 
 from tests import (
     BaseEnvVar,
-    ClientHTTPStubber,
     BaseSessionTest,
+    ClientHTTPStubber,
     IntegerRefresher,
     SessionHTTPStubber,
     StubbedSession,

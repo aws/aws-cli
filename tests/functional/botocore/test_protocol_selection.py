@@ -15,6 +15,7 @@ from unittest.mock import patch
 from botocore.parsers import RestJSONParser
 from botocore.session import Session
 from botocore.utils import PRIORITY_ORDERED_SUPPORTED_PROTOCOLS
+
 from tests import ClientHTTPStubber
 from tests.functional.botocore import TEST_MODELS_DIR
 

@@ -53,9 +53,9 @@ from unittest.mock import MagicMock, patch
 
 from awscli.customizations.amplifygen3.cache.purge import PurgeCommand
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
     AmplifyError,
     AmplifyResourceNotFoundError,
+    AuthError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

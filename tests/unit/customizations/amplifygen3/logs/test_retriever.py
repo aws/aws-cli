@@ -14,16 +14,17 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from botocore.exceptions import ClientError, EndpointConnectionError
+
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
     NetworkError,
 )
 from awscli.customizations.amplifygen3.logs.logs import CloudWatchTarget
 from awscli.customizations.amplifygen3.logs.retriever import (
-    CloudWatchLogRetriever,
     _FOLLOW_BASE_INTERVAL,
     _FOLLOW_LATE_WINDOW_MS,
     _FOLLOW_MAX_INTERVAL,
+    CloudWatchLogRetriever,
 )
 
 

@@ -30,8 +30,6 @@ from awscli.botocore.validate import validate_parameters
 from awscli.customizations.amplifygen3 import _progress
 from awscli.customizations.amplifygen3 import framework as framework_mod
 from awscli.customizations.amplifygen3.api import SERVICE_NAME
-from awscli.customizations.amplifygen3.local import init as init_mod
-from awscli.customizations.amplifygen3.local import run as run_mod
 from awscli.customizations.amplifygen3.config import (
     AmplifyConfigWriter,
     _strip_jsonc_comments,
@@ -44,17 +42,19 @@ from awscli.customizations.amplifygen3.framework import (
     get_build_config,
     pnpm_allow_builds_step,
 )
-from awscli.customizations.amplifygen3.local._output import (
-    LocalCommandExit,
-    Output,
-)
 from awscli.customizations.amplifygen3.local import _shared as shared_mod
+from awscli.customizations.amplifygen3.local import init as init_mod
+from awscli.customizations.amplifygen3.local import run as run_mod
 from awscli.customizations.amplifygen3.local._auth_config import (
     APP_NAME_NOT_SET,
     auth_config_problems,
     auth_config_warnings,
     default_auth_config,
     parse_auth_config_text,
+)
+from awscli.customizations.amplifygen3.local._output import (
+    LocalCommandExit,
+    Output,
 )
 
 # The backend block init writes for a new app named "demo".

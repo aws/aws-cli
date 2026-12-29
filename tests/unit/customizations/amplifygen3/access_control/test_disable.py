@@ -12,19 +12,19 @@
 # language governing permissions and limitations under the License.
 """Tests for ``aws amplifygen3 access-control disable``."""
 
-import unittest
 import json
+import unittest
 from io import StringIO
 from unittest.mock import MagicMock, patch
 
 import jmespath
 
+from awscli.customizations.amplifygen3.access_control.disable import (
+    DisableCommand,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyResourceNotFoundError,
-)
-from awscli.customizations.amplifygen3.access_control.disable import (
-    DisableCommand,
 )
 from awscli.customizations.amplifygen3.exit_codes import GENERAL_ERROR_RC
 

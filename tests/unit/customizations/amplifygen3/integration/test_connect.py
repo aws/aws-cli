@@ -32,6 +32,7 @@ from unittest.mock import MagicMock, patch
 
 from botocore.exceptions import ClientError
 
+from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.error_category import SERVICE_ERROR
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -75,7 +76,6 @@ from awscli.customizations.amplifygen3.telemetry.error_classifier import (
     Outcome,
     classify_outcome,
 )
-from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 
 _CONNECT_MODULE = 'awscli.customizations.amplifygen3.integration.connect'
 

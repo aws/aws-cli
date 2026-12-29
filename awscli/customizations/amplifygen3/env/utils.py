@@ -20,6 +20,10 @@ import json
 import re
 from collections import OrderedDict
 
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    stored_git_source,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     ConfigError,
@@ -29,10 +33,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    stored_git_source,
-)
 
 BUILT_IN_ENVIRONMENTS = frozenset({'preview', 'production'})
 

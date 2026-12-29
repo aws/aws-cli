@@ -16,7 +16,6 @@ import logging
 import os
 import re
 import sys
-
 from subprocess import check_call, check_output
 
 from awscli.clidriver import CLIOperationCaller, ServiceOperation

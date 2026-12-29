@@ -22,13 +22,13 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.domain.utils import (
-    DNS_TYPE_CHOICES,
-    REDIRECT_STATUS_CODE_CHOICES,
     _DEFAULT_REDIRECT_STATUS_CODE,
     _DNS_TYPE_TO_ENUM,
     _FAILED_STATUSES,
-    _build_domain_arg,
+    DNS_TYPE_CHOICES,
+    REDIRECT_STATUS_CODE_CHOICES,
     _build_app_config_args,
+    _build_domain_arg,
     _build_status_code_arg,
     _resolve_app_or_exit,
     build_routing,
@@ -38,24 +38,24 @@ from awscli.customizations.amplifygen3.domain.utils import (
     format_status_code_suffix,
     parse_duration,
     parse_env_from_alias_arn,
-    status_code_from_wire,
-    status_code_to_wire,
     poll_for_dns_records,
     redirect_target_host,
     render_dns_records,
     resolve_dns_type,
     resolve_env_alias_arn,
+    status_code_from_wire,
+    status_code_to_wire,
     status_to_word,
     strip_protocol,
-    with_scheme,
     validate_domain_name,
     validate_redirect_target,
+    with_scheme,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    ConfigError,
     AmplifyError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
+    ConfigError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (

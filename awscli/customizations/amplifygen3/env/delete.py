@@ -21,24 +21,19 @@ environment's IAM role afterward if Amplify-managed.
 
 import sys
 
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.exceptions import ValidationError
-from awscli.customizations.amplifygen3.multi_env import (
-    CHECK_MARK,
-    build_yes_flag_argument,
-)
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
-from awscli.customizations.amplifygen3.prompts import confirm_deletion
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.env.utils import (
     BUILT_IN_ENVIRONMENTS,
-    _build_env_arg_table,
     _build_app_config_args,
+    _build_env_arg_table,
     _resolve_app_or_exit,
     validate_environment_name,
 )
+from awscli.customizations.amplifygen3.exceptions import ValidationError
 from awscli.customizations.amplifygen3.iam import (
     delete_iam_role_for_env,
     get_amplify_role_name_for_env,
@@ -46,7 +41,12 @@ from awscli.customizations.amplifygen3.iam import (
 from awscli.customizations.amplifygen3.logs.logs import (
     LOG_GROUP_PREFIX,
 )
+from awscli.customizations.amplifygen3.multi_env import (
+    CHECK_MARK,
+    build_yes_flag_argument,
+)
 from awscli.customizations.amplifygen3.output import wants_structured_output
+from awscli.customizations.amplifygen3.prompts import confirm_deletion
 
 
 class EnvDeleteCommand(AmplifyBaseCommand):

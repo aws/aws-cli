@@ -17,6 +17,7 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
+from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
@@ -30,7 +31,6 @@ from awscli.customizations.amplifygen3.integration import (
 from awscli.customizations.amplifygen3.integration.disconnect import (
     IntegrationDisconnectCommand,
 )
-from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 
 _INTEGRATION_ARN = (
     'arn:aws:amplifygen3:us-west-2:123456789012:'

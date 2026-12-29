@@ -36,7 +36,6 @@ from awscli.customizations.amplifygen3.var.command import (
 )
 from awscli.testutils import BaseAWSHelpOutputTest
 
-
 _LEAF_NAMES = (
     VarDownloadCommand.NAME,
     VarGetCommand.NAME,

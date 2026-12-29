@@ -11,24 +11,24 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import contextlib
-import tempfile
 import io
 import json
 import os
+import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 from datetime import datetime, timezone
 from email.message import Message
 from pathlib import Path
-import unittest.mock
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3.local.migration import (
-    apply as apply_mod,
-)
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
     Output,
+)
+from awscli.customizations.amplifygen3.local.migration import (
+    apply as apply_mod,
 )
 
 

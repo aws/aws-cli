@@ -16,6 +16,14 @@ import sys
 from collections import OrderedDict
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    stored_backend_status,
+    stored_build_config,
+    stored_database_usage,
+    stored_git_source,
+    stored_production_branch,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -38,14 +46,6 @@ from awscli.customizations.amplifygen3.resource_tags import (
     read_tags,
     tag_block,
     wants_tags,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    stored_backend_status,
-    stored_build_config,
-    stored_database_usage,
-    stored_git_source,
-    stored_production_branch,
 )
 
 

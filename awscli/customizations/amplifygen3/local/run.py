@@ -59,49 +59,14 @@ from awscli.customizations.amplifygen3.constants import (
     BACKEND_PUBLISHABLE_KEY_ENV,
     BACKEND_URL_ENV,
 )
-from awscli.customizations.amplifygen3.local._config import (
-    GATEWAY_PORT,
-    LOCAL_PUBLISHABLE_KEY,
-    LOCAL_RESTART_HINT,
-    STACK_DB_PORT,
-    access_next_steps,
-    load_config,
-)
-from awscli.customizations.amplifygen3.local import _health as _health_mod
-from awscli.customizations.amplifygen3.local._db import (
-    STACK_ADMIN_LOGIN,
-    stack_db_url,
-)
-from awscli.customizations.amplifygen3.local.migration import apply as _apply
-from awscli.customizations.amplifygen3.output import (
-    NextStep,
-    json_only,
-    plural,
-)
-from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
 from awscli.customizations.amplifygen3.email_templates import TEMPLATES_DIRNAME
-from awscli.customizations.amplifygen3.local._auth_config import (
-    email_sign_in_settings,
+from awscli.customizations.amplifygen3.error_category import (
+    CLI_ERROR,
+    CUSTOMER_ERROR,
+    SERVICE_ERROR,
 )
-from awscli.customizations.amplifygen3.local import _dev_server
-from awscli.customizations.amplifygen3.local import _image
-from awscli.customizations.amplifygen3.local import _shared as _shared_mod
-from awscli.customizations.amplifygen3.local._registry import (
-    PUBLIC_REGISTRY,
-    NotFound,
-    Registry,
-    RegistryError,
-    https_opener,
-    jittered,
-)
-from awscli.customizations.amplifygen3.local._signature import (
-    Revoked,
-    SignatureError,
-)
-from awscli.customizations.amplifygen3.local._output import (
-    Output,
-)
-from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
+from awscli.customizations.amplifygen3.error_kinds import category_for_kind
+from awscli.customizations.amplifygen3.exceptions import ReportedFailure
 from awscli.customizations.amplifygen3.framework import (
     DevServer,
     detect_package_manager,
@@ -110,84 +75,124 @@ from awscli.customizations.amplifygen3.framework import (
     host_is_loopback,
     spawnable_argv,
 )
+from awscli.customizations.amplifygen3.local import _dev_server, _image
+from awscli.customizations.amplifygen3.local import _health as _health_mod
+from awscli.customizations.amplifygen3.local import _shared as _shared_mod
+from awscli.customizations.amplifygen3.local._auth_config import (
+    email_sign_in_settings,
+)
+from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
+from awscli.customizations.amplifygen3.local._config import (
+    GATEWAY_PORT,
+    LOCAL_PUBLISHABLE_KEY,
+    LOCAL_RESTART_HINT,
+    STACK_DB_PORT,
+    access_next_steps,
+    load_config,
+)
+from awscli.customizations.amplifygen3.local._db import (
+    STACK_ADMIN_LOGIN,
+    stack_db_url,
+)
+from awscli.customizations.amplifygen3.local._output import (
+    Output,
+)
+from awscli.customizations.amplifygen3.local._registry import (
+    PUBLIC_REGISTRY,
+    NotFound,
+    Registry,
+    RegistryError,
+    https_opener,
+    jittered,
+)
+from awscli.customizations.amplifygen3.local._runtime import (
+    NETWORK_CREATE_FAILED,
+    PORT_IN_USE,
+    RUNTIME_RUN_FAILED,
+    ports_outlive_containers,
+    require_runtime_answers,
+    runtime_cli,
+    runtime_name,
+    stale_port_hint,
+)
 from awscli.customizations.amplifygen3.local._shared import (
     CLIENT_SECRETS_ENV_FILENAME,
-    PROJECT_AUTH_CONFIG,
-    project_auth_config,
     FRONTEND_ORIGINS_KEY,
     MAIL_NOT_RUNNING,
-    MAIL_RESTART_STEPS,
     MAIL_PORT_KEY,
+    MAIL_RESTART_STEPS,
     MAIL_URL_KEY,
     MAILPIT_SMTP_PORT,
     MAILPIT_UI_PORT,
+    PAUSED_STATE,
+    PORT_RELEASE_WAIT_SECONDS,  # noqa: F401 - re-exported for tests
+    PROJECT_AUTH_CONFIG,
+    MailpitPortInUse,
+    MailpitStartError,
+    NetworkCreateError,
     _pull_refused,
     _runtime_error,
+    amplify_app_name,
+    await_port_release,
     changed_config_files,
-    describe_changed_config,
     check_auth_config,
     check_client_secrets,
     config_check_name,
     config_fingerprint,
     config_labels,
-    PORT_RELEASE_WAIT_SECONDS,  # noqa: F401 - re-exported for tests
-    await_port_release,
+    container_env,
     container_exists,
     container_running,
+    container_status,
     container_trusted_origins,
+    describe_changed_config,
     ensure_db_password,
     ensure_local_config_gitignored,
+    ensure_mailpit_network,
     ensure_project_scaffold,
+    find_free_port,
     forget_stopped_logs,
-    MailpitPortInUse,
-    MailpitStartError,
-    NetworkCreateError,
+    local_stack_name,
     mail_not_running,
     mail_running,
     mail_status,
     mailpit_container_name,
     mailpit_image,
-    PAUSED_STATE,
-    container_status,
     mailpit_network_name,
-    published_host_port,
-    find_free_port,
-    port_free as _port_free,
-    port_number as _port_number,
-    taken_port as _taken_port,
-    remove_config_check,
-    read_json_object,
-    remove_mailpit,
-    amplify_app_name,
-    container_env,
-    local_stack_name,
-    recorded_stack_name,
-    stack_container_name,
-    ensure_mailpit_network,
     network_create_resolution,
+    project_auth_config,
+    published_host_port,
+    read_json_object,
+    recorded_stack_name,
+    remove_config_check,
+    remove_mailpit,
+    stack_container_name,
     start_mailpit,
     warn_recorded_port_moved,
     warn_undeployable_app_name,
     write_json_object,
 )
-from awscli.customizations.amplifygen3.local._runtime import (
-    NETWORK_CREATE_FAILED,
-    PORT_IN_USE,
-    require_runtime_answers,
-    RUNTIME_RUN_FAILED,
-    runtime_cli,
-    runtime_name,
-    ports_outlive_containers,
-    stale_port_hint,
+from awscli.customizations.amplifygen3.local._shared import (
+    port_free as _port_free,
 )
-from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3.error_category import (
-    CLI_ERROR,
-    CUSTOMER_ERROR,
-    SERVICE_ERROR,
+from awscli.customizations.amplifygen3.local._shared import (
+    port_number as _port_number,
 )
-from awscli.customizations.amplifygen3.error_kinds import category_for_kind
-from awscli.customizations.amplifygen3.exceptions import ReportedFailure
+from awscli.customizations.amplifygen3.local._shared import (
+    taken_port as _taken_port,
+)
+from awscli.customizations.amplifygen3.local._signature import (
+    Revoked,
+    SignatureError,
+)
+from awscli.customizations.amplifygen3.local.migration import apply as _apply
+from awscli.customizations.amplifygen3.migration_core import MIGRATIONS_DIR
+from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
+from awscli.customizations.amplifygen3.output import (
+    NextStep,
+    json_only,
+    plural,
+)
 
 __all__ = ['LocalRunCommand']
 

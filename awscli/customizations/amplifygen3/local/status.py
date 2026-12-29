@@ -16,7 +16,6 @@ Local state only. Remote / cloud backend state is the domain of the endpoint-bac
 """
 
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3.output import NextStep, json_only
 from awscli.customizations.amplifygen3.local._config import (
     LOCAL_PUBLISHABLE_KEY,
     STACK_RESTART_STEPS,
@@ -34,12 +33,14 @@ from awscli.customizations.amplifygen3.local._shared import (
     MAIL_RESTART_STEPS,
     MAIL_RUNNING,
     PAUSED_STATE,
-    container_status as read_container_status,
     mail_status,
     removed_on_stop,
     stack_container_name,
 )
-
+from awscli.customizations.amplifygen3.local._shared import (
+    container_status as read_container_status,
+)
+from awscli.customizations.amplifygen3.output import NextStep, json_only
 
 __all__ = ['LocalStatusCommand']
 

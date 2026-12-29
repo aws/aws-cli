@@ -53,18 +53,21 @@ from botocore.exceptions import BotoCoreError
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.arn_utils import parse_branch_arn
 from awscli.customizations.amplifygen3.backend.utils import (
     build_branch_arg_table,
     resolve_branch_arn,
 )
-from awscli.customizations.amplifygen3.constants import (
-    BACKEND_PUBLISHABLE_KEY_ENV,
-)
 from awscli.customizations.amplifygen3.base import (
     AmplifyBaseCommand,
     AmplifyGroupCommand,
     safe_stderr_write,
+)
+from awscli.customizations.amplifygen3.constants import (
+    BACKEND_PUBLISHABLE_KEY_ENV,
 )
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
@@ -91,10 +94,6 @@ from awscli.customizations.amplifygen3.prompts import (
     require_interactive,
 )
 from awscli.customizations.amplifygen3.var.utils import resolve_target_env
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
-
 
 _ENV_HELP = (
     "Environment whose backend branch holds the key. Defaults to preview. "

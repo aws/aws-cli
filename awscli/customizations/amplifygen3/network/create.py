@@ -60,12 +60,16 @@ from collections import OrderedDict
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3._progress import format_elapsed
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.ci_wait import (
     bounded_watch,
     build_timeout_argument,
     explicit_timeout_seconds,
 )
+from awscli.customizations.amplifygen3.exit_codes import IN_PROGRESS_RC
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
@@ -73,7 +77,6 @@ from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     IN_PROGRESS_MARK,
 )
-from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.network.utils import (
     CONNECTOR_SERVICE_PRINCIPAL,
     precheck_operator_role_for_caller,
@@ -84,16 +87,12 @@ from awscli.customizations.amplifygen3.network.utils import (
     validate_create_inputs,
     wait_for_network_connector_create,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
+from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.resource_tags import (
     build_tags_argument,
     validate_tags,
 )
-from awscli.customizations.amplifygen3.exit_codes import IN_PROGRESS_RC
 from awscli.customizations.amplifygen3.waiter import DEFAULT_TIMEOUT_SECONDS
-
 
 __all__ = [
     'NetworkCreateCommand',

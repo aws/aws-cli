@@ -10,12 +10,12 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
 from awscli.customizations.amplifygen3.app.create import CreateCommand
 from awscli.customizations.amplifygen3.app.delete import DeleteCommand
 from awscli.customizations.amplifygen3.app.edit import EditCommand
 from awscli.customizations.amplifygen3.app.get import GetCommand
 from awscli.customizations.amplifygen3.app.list import ListCommand
+from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
 
 
 class AppCommand(AmplifyGroupCommand):

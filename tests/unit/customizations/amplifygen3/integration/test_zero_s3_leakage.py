@@ -26,7 +26,6 @@ import ast
 import os
 import unittest
 
-
 # Literals forbidden in the command modules (connect.py / edit.py /
 # get.py). Bare ``s3`` and ``bucket`` are NOT in this list because
 # they appear legitimately in import paths like

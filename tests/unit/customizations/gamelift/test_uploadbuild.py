@@ -20,8 +20,8 @@ from botocore.session import get_session
 
 from awscli.compat import StringIO
 from awscli.customizations.gamelift.uploadbuild import (
-    parse_tags,
     UploadBuildCommand,
+    parse_tags,
     validate_directory,
     zip_directory,
 )

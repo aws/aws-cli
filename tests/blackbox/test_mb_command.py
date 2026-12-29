@@ -5,7 +5,6 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 import pytest
-
 from tests.blackbox.s3_assertions import (
     assert_create_bucket,
 )

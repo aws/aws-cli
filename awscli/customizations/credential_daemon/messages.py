@@ -541,20 +541,26 @@ def print_preview_notice():
     print_notice(f'{PREVIEW_NOTICE}\n')
 
 
+def session_in_use_message(profile_name, old):
+    """Say which session a profile is already configured to use."""
+    profile_name = strip_control_characters(profile_name)
+    return (
+        f'Profile {profile_name} is already configured to use session {old}.'
+    )
+
+
 def confirm_session_overwrite(
     profile_name, old, new, is_tty=None, ask=None, notice=print_notice
 ):
     """Ask before a profile signs in as a different identity; with no terminal the answer is no."""
-    profile_name = strip_control_characters(profile_name)
+    in_use = session_in_use_message(profile_name, old)
     if (is_tty or is_stdin_a_tty)():
         return (ask or yes_no_choice)(
-            f'\nProfile {profile_name} is already configured to use session '
-            f'{old}. Do you want to overwrite it to use {new} instead? '
+            f'\n{in_use} Do you want to overwrite it to use {new} instead? '
             f'(y/n): '
         )
     notice(
-        f'\nProfile {profile_name} is already configured to use session '
-        f'{old}. Run \'aws login\' in a terminal to overwrite it to use '
+        f'\n{in_use} Run \'aws login\' in a terminal to overwrite it to use '
         f'{new}.\n'
     )
     return False

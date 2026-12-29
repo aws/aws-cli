@@ -54,6 +54,7 @@ from awscli.customizations.credential_daemon.messages import (
     profile_subject,
     redirect_port_refused_error,
     required_progress_text,
+    session_in_use_message,
     uses_phrase,
     warn_ignored_next_to_daemon,
 )
@@ -627,7 +628,14 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         before = find_credential_row(rows, name)
         in_use = before is not None and before.signed_in
         pending = _ByIdentity(
-            self, profile_name, name, others, own, principal, in_use
+            self,
+            profile_name,
+            name,
+            others,
+            own,
+            principal,
+            in_use,
+            advise_login=not creates_account(request),
         )
         return _Bootstrapped(name, result, others, pending)
 
@@ -762,9 +770,18 @@ class _ByIdentity:
     """Asks before a profile changes identity."""
 
     def __init__(
-        self, sign_in, profile_name, name, others, own, principal, in_use
+        self,
+        sign_in,
+        profile_name,
+        name,
+        others,
+        own,
+        principal,
+        in_use,
+        advise_login,
     ):
         self._sign_in = sign_in
+        self._advise_login = advise_login
         self._profile_name = profile_name
         self._name = name
         self._others = others
@@ -787,8 +804,12 @@ class _ByIdentity:
             return True
         if refused:
             # No terminal: never change who a profile signs in as.
+            if self._advise_login:
+                said = refused[0].strip()
+            else:
+                said = session_in_use_message(profile_name, shown)
             raise ConfigurationError(
-                f'{refused[0].strip()} Profile '
+                f'{said} Profile '
                 f'\'{strip_control_characters(profile_name)}\' '
                 'wasn\'t changed.'
             )

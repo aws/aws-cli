@@ -4403,19 +4403,28 @@ class TestSignupStopsAfterTheAccountIsCreated:
         assert (ACCOUNT_CREATED in capsys.readouterr().err) is noted
         assert f'login_session = {OLD_SESSION}' in read_config(aws_dir)
 
+    @pytest.mark.parametrize(
+        'seeded, line, shown',
+        [
+            (None, f'login_session = {OLD_SESSION}', OLD_SESSION),
+            ('sso-dev', 'credential_daemon = sso-dev', 'sso-dev'),
+        ],
+    )
     def test_an_identity_change_without_a_terminal(
-        self, fake, aws_dir, browser
+        self, fake, aws_dir, browser, seeded, line, shown
     ):
-        write_config(
-            aws_dir,
-            '[profile dev]\ncredential_storage = daemon\n'
-            f'login_session = {OLD_SESSION}\n',
-        )
+        # Only the account-created line says what to run next.
+        if seeded:
+            fake.seed(seeded, kind=KIND_SSO)
+        config = f'[profile dev]\ncredential_storage = daemon\n{line}\n'
+        write_config(aws_dir, config)
         with pytest.raises(ConfigurationError) as e:
             self.run(fake, SignupCommand, tty=False)
-        assert str(e.value).endswith(
+        assert str(e.value) == (
+            f'Profile dev is already configured to use session {shown}. '
             f"Profile 'dev' wasn't changed.\n{ACCOUNT_CREATED}"
         )
+        assert read_config(aws_dir) == config
 
     @pytest.mark.parametrize(
         'command_class, noted', [(SignupCommand, True), (LoginCommand, False)]

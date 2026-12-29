@@ -11,7 +11,10 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import datetime
+import hashlib
+import importlib.util
 
+import botocore.compat
 import pytest
 from botocore.compat import (
     compat_shell_split,
@@ -99,6 +102,26 @@ class TestGetMD5(unittest.TestCase):
         with mock.patch('botocore.compat.MD5_AVAILABLE', False):
             with self.assertRaises(MD5UnavailableError):
                 get_md5()
+
+    def test_available_when_md5_only_allowed_not_for_security(self):
+        # Simulate a FIPS-enabled system, where md5 is only allowed when it
+        # is flagged as not being used for security.
+        real_md5 = hashlib.md5
+
+        def fips_md5(*args, usedforsecurity=True, **kwargs):
+            if usedforsecurity:
+                raise ValueError('unsupported hash type md5')
+            return real_md5(*args, usedforsecurity=usedforsecurity, **kwargs)
+
+        # Execute a separate copy of the module so the availability check
+        # runs again without replacing the botocore.compat module in use.
+        spec = importlib.util.spec_from_file_location(
+            '_md5_probe_compat', botocore.compat.__file__
+        )
+        compat = importlib.util.module_from_spec(spec)
+        with mock.patch('hashlib.md5', fips_md5):
+            spec.loader.exec_module(compat)
+        self.assertTrue(compat.MD5_AVAILABLE)
 
 
 @pytest.fixture

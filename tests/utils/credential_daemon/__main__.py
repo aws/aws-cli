@@ -37,6 +37,11 @@ def main(argv=None):
     )
     serve.add_argument('--signin-delay', type=float, default=1.0)
     serve.add_argument(
+        '--signin-url-scheme',
+        default='https',
+        help="the scheme of aws login's sign-in URLs",
+    )
+    serve.add_argument(
         '--principal',
         default=DEFAULT_PRINCIPAL,
         help='who signs in, until mock/set_principal changes it',
@@ -75,6 +80,7 @@ def _serve(args):
         socket_path=args.socket,
         signin=args.signin,
         signin_delay=args.signin_delay,
+        signin_url_scheme=args.signin_url_scheme,
         auth_timeout=args.auth_timeout,
         credential_lifetime=int(args.credential_minutes * 60),
         session_lifetime=int(args.session_days * 24 * 3600),

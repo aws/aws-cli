@@ -28,9 +28,9 @@ class FakeParsedArgs:
 
 class TestCommandTableRenames(BaseAWSHelpOutputTest):
     def test_rename_command_table(self):
-        handler = lambda command_table, **kwargs: utils.rename_command(
-            command_table, 'ec2', 'fooec2'
-        )
+        def handler(command_table, **kwargs):
+            return utils.rename_command(command_table, 'ec2', 'fooec2')
+
         # Verify that we can rename a top level command.
         self.session.register('building-command-table.main', handler)
         self.driver.main(['fooec2', 'help'])

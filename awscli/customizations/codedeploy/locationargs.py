@@ -134,7 +134,10 @@ class LocationArgument(CustomArgument):
 class S3LocationArgument(LocationArgument):
     def build_revision_location(self, value_dict):
         required = ['bucket', 'key', 'bundleType']
-        valid = lambda k: value_dict.get(k, False)
+
+        def valid(k):
+            return value_dict.get(k, False)
+
         if not all(map(valid, required)):
             raise ParamValidationError(
                 '--s3-location must specify bucket, key and bundleType.'
@@ -157,7 +160,10 @@ class S3LocationArgument(LocationArgument):
 class GitHubLocationArgument(LocationArgument):
     def build_revision_location(self, value_dict):
         required = ['repository', 'commitId']
-        valid = lambda k: value_dict.get(k, False)
+
+        def valid(k):
+            return value_dict.get(k, False)
+
         if not all(map(valid, required)):
             raise ParamValidationError(
                 '--github-location must specify repository and commitId.'

@@ -573,11 +573,11 @@ except ImportError:
             return tuple(m.groups())
 
         # Unknown format... take the first two words
-        l = firstline.strip().split()
-        if l:
-            version = l[0]
-            if len(l) > 1:
-                id = l[1]
+        words = firstline.strip().split()
+        if words:
+            version = words[0]
+            if len(words) > 1:
+                id = words[1]
         return '', version, id
 
     _distributor_id_file_re = re.compile(r"(?:DISTRIB_ID\s*=)\s*(.*)", re.I)

@@ -402,7 +402,9 @@ class TestPrettierLayout(unittest.TestCase):
         # Prettier keeps a line over 80 columns only when it cannot break it.
         ts = core.emit(_model())
         database = ts.split("type DatabaseWithoutInternals")[0]
-        self.assertEqual([l for l in database.splitlines() if len(l) > 80], [])
+        self.assertEqual(
+            [line for line in database.splitlines() if len(line) > 80], []
+        )
 
     def test_a_long_default_schema_breaks_its_type_arguments(self):
         ts = core.emit(_model(), default_schema="a_rather_long_schema_name_x")

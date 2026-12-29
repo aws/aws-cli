@@ -246,8 +246,8 @@ class TestUtils:
         )
 
     def assert_dir_has_content(self, path: str, expected_files: List[str]):
-        assert set(l.lower() for l in expected_files).issubset(
-            set(l.lower() for l in os.listdir(path))
+        assert set(name.lower() for name in expected_files).issubset(
+            set(name.lower() for name in os.listdir(path))
         )
 
 

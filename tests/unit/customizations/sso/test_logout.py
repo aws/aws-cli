@@ -108,11 +108,6 @@ def creds_dir(tmp_path):
     return path
 
 
-@pytest.fixture
-def parsed_globals():
-    return argparse.Namespace(verify_ssl=None)
-
-
 def test_logout_deletes_sso_tokens_and_sso_credentials(
     token_dir, creds_dir, parsed_globals, monkeypatch
 ):

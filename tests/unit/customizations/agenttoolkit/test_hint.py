@@ -17,14 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from awscli.customizations.agenttoolkit import hint, state
-
-
-@pytest.fixture
-def state_file(tmp_path):
-    path = tmp_path / 'agent-toolkit' / 'state.json'
-    with patch.object(state, 'STATE_PATH', str(path)):
-        yield path
+from awscli.customizations.agenttoolkit import hint
 
 
 def _agent(installed_skills=None):

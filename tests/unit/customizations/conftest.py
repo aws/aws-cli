@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import argparse
 import os
 
 import pytest
@@ -55,3 +56,8 @@ def isolated_aws_env(tmp_path, monkeypatch):
         'AWS_SHARED_CREDENTIALS_FILE', str(home / 'credentials')
     )
     return home
+
+
+@pytest.fixture
+def parsed_globals():
+    return argparse.Namespace(verify_ssl=None)

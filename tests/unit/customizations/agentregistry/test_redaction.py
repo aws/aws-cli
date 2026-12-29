@@ -195,15 +195,6 @@ def no_known_secrets():
         yield
 
 
-@pytest.fixture
-def auth_env(monkeypatch):
-    # Set before deleting so monkeypatch restores the original absence even
-    # though the code under test writes these variables itself.
-    for name in (constants.TOKEN_ENV_VAR, 'AWS_AUTH_SCHEME_PREFERENCE'):
-        monkeypatch.setenv(name, 'placeholder')
-        monkeypatch.delenv(name)
-
-
 def test_signed_in_token_is_redacted_from_the_debug_log(
     debug_log, auth_env, no_known_secrets
 ):

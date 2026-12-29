@@ -19,4 +19,3 @@ COPY --from=installer /usr/local/aws-cli/ /usr/local/aws-cli/
 COPY --from=installer /aws-cli-bin/ /usr/local/bin/
 WORKDIR /aws
 ENTRYPOINT ["/usr/local/bin/aws"]
-

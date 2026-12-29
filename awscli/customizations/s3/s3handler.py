@@ -61,6 +61,11 @@ from awscli.customizations.s3.utils import (
 LOGGER = logging.getLogger(__name__)
 
 
+def _lstat(path):
+    # Tests patch this, not os.lstat, which pytest itself relies on.
+    return os.lstat(path)
+
+
 def is_link(path):
     """Whether a path redirects to somewhere else.
 
@@ -75,7 +80,7 @@ def is_link(path):
     if not is_windows:
         return False
     try:
-        return os.lstat(path).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+        return _lstat(path).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
     except OSError:
         return False
 

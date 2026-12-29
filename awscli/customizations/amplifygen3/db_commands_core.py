@@ -104,6 +104,11 @@ def output_file_resolution(path):
     return f"Ensure the parent directory of {path} exists and is writable"
 
 
+def _stat(path):
+    # Tests patch this, not os.stat, which pytest itself relies on.
+    return os.stat(path)
+
+
 def _output_file_refusal(path):
     """Why writing ``path`` as a file would fail, found without writing it,
     or None.
@@ -115,7 +120,7 @@ def _output_file_refusal(path):
     """
     writes = path
     try:
-        if stat.S_ISDIR(os.stat(path).st_mode):
+        if stat.S_ISDIR(_stat(path).st_mode):
             return str(
                 IsADirectoryError(
                     errno.EISDIR, os.strerror(errno.EISDIR), path
@@ -127,7 +132,7 @@ def _output_file_refusal(path):
         # folder is also checked to be one.
         writes = os.path.dirname(os.path.abspath(path))
         try:
-            parent = os.stat(writes)
+            parent = _stat(writes)
         except OSError as e:
             return str(e)
         if not stat.S_ISDIR(parent.st_mode):

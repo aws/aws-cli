@@ -66,6 +66,11 @@ def _require_installed_skill(path, name):
         )
 
 
+def _lstat(path):
+    # Tests patch this, not os.lstat, which pytest itself relies on.
+    return os.lstat(path)
+
+
 def _on_disk_path(path):
     """``path``, with its last part spelled as the file system has it.
 
@@ -76,7 +81,7 @@ def _on_disk_path(path):
     """
     parent, name = os.path.split(path)
     try:
-        info = os.lstat(path)
+        info = _lstat(path)
         if not info.st_ino:
             # No file id to tell two folders apart by, as on some network
             # shares: keep the name as typed.
@@ -93,7 +98,7 @@ def _on_disk_path(path):
                     and entry.name.casefold() == name.casefold()
                     # os.lstat, not entry.stat: on Windows a directory
                     # entry's stat has no file id, so it never matches
-                    and os.path.samestat(os.lstat(entry.path), info)
+                    and os.path.samestat(_lstat(entry.path), info)
                 ):
                     match = entry.path
     except OSError:

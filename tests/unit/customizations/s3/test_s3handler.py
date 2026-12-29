@@ -1386,7 +1386,11 @@ def windows_reparse_tag(tag):
             MOUNT_POINT_TAG,
             create=True,
         ),
-        mock.patch('os.lstat', return_value=mock.Mock(st_reparse_tag=tag)),
+        mock.patch.object(
+            s3handler_module,
+            '_lstat',
+            return_value=mock.Mock(st_reparse_tag=tag),
+        ),
     ):
         yield
 
@@ -1437,7 +1441,7 @@ def test_is_link_for_missing_path():
     with (
         mock.patch('os.path.islink', return_value=False),
         mock.patch.object(s3handler_module, 'is_windows', True),
-        mock.patch('os.lstat', side_effect=OSError()),
+        mock.patch.object(s3handler_module, '_lstat', side_effect=OSError()),
     ):
         assert not s3handler_module.is_link('missing')
 
@@ -1446,7 +1450,7 @@ def test_is_link_does_not_read_reparse_tag_off_windows():
     with (
         mock.patch('os.path.islink', return_value=False),
         mock.patch.object(s3handler_module, 'is_windows', False),
-        mock.patch('os.lstat') as lstat,
+        mock.patch.object(s3handler_module, '_lstat') as lstat,
     ):
         assert not s3handler_module.is_link('path')
         assert not lstat.called

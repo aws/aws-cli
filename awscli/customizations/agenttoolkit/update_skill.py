@@ -235,9 +235,9 @@ class UpdateSkillCommand(BasicCommand):
 
     def _run_main(self, parsed_args, parsed_globals):
         skill_name = parsed_args.skill_name
-        update_all = getattr(parsed_args, 'all', False)
-        agent_filter = getattr(parsed_args, 'agent', None)
-        hook = getattr(parsed_args, 'hook', False)
+        update_all = parsed_args.all
+        agent_filter = parsed_args.agent
+        hook = parsed_args.hook
 
         if hook:
             if skill_name:

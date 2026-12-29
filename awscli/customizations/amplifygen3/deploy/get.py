@@ -678,7 +678,7 @@ class DeploymentGetCommand(AmplifyBaseCommand):
         # for parsed_args (a bare MagicMock) yields a truthy attribute for
         # every name, which would silently send a snapshot read into the watch
         # loop. Only argparse's own store_true value opts in.
-        if getattr(parsed_args, 'watch', False) is not True:
+        if parsed_args.watch is not True:
             return self._snapshot(
                 api,
                 app_name,

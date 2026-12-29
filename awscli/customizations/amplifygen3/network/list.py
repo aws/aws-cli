@@ -198,9 +198,7 @@ class NetworkListCommand(AmplifyBaseCommand):
         connectors = api.list_network_connectors()
 
         # (3) Opt-in attachment counts (N+1 -- only on request).
-        show_attachments = bool(
-            getattr(parsed_args, 'show_attachments', False)
-        )
+        show_attachments = bool(parsed_args.show_attachments)
         if show_attachments:
             connectors = self._with_attachment_counts(api, connectors)
 

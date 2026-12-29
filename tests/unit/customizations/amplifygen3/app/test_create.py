@@ -3398,30 +3398,6 @@ class TestCreateCommandGitBranchFlag(unittest.TestCase):
         roles_mock.assert_not_called()
         api.create_app.assert_not_called()
 
-    def test_create_succeeds_without_git_branch_attribute(self):
-        """Callers that build parsed_args without the attribute still work."""
-        patches = self._git_patches()
-        from awscli.customizations.amplifygen3.app.create import CreateCommand
-
-        args = self._make_parsed_args(git=self._URL)
-        del args.git_branch
-        active = {key: p.start() for key, p in patches.items()}
-        active['AmplifyApiClient'].return_value.get_app.return_value = None
-        try:
-            rc = CreateCommand(MagicMock())._run_main(
-                args,
-                self._make_parsed_globals(),
-            )
-        finally:
-            for p in patches.values():
-                p.stop()
-        self.assertEqual(rc, 0)
-        _, kwargs = active[
-            'AmplifyApiClient'
-        ].return_value.create_app.call_args
-        # No default branch can be read from the bare mock, so main.
-        self.assertEqual(kwargs['production_branch'], 'main')
-
     def test_github_page_url_is_sent_in_the_form_create_app_accepts(self):
         # CreateApp rejects .../tree/main as "not a supported format".
         patches = self._base_patches()

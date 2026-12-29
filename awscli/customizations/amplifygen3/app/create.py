@@ -444,15 +444,9 @@ class CreateCommand(AmplifyBaseCommand):
         # Validate --git-owner and --git-branch here too, alongside the
         # other pure flag checks, so an empty value fails before any IAM
         # role is created rather than after roles are already
-        # provisioned. getattr keeps older callers that build parsed_args
-        # without the attribute working, matching how --git is read in
-        # app/edit.py.
-        git_owner_flag = normalize_git_owner(
-            getattr(parsed_args, 'git_owner', None)
-        )
-        git_branch_flag = normalize_git_branch(
-            getattr(parsed_args, 'git_branch', None)
-        )
+        # provisioned.
+        git_owner_flag = normalize_git_owner(parsed_args.git_owner)
+        git_branch_flag = normalize_git_branch(parsed_args.git_branch)
 
         # Resolve the --filter target (a monorepo app subdirectory). When
         # set, the app's name, config file, framework detection and stored
@@ -803,14 +797,12 @@ class CreateCommand(AmplifyBaseCommand):
         # A build that writes anywhere else needs no adapter: a static app
         # (framework.static_output_directory) deploys the folder its
         # framework writes.
-        # getattr for the same reason --git-owner uses it above: a caller
-        # that builds parsed_args itself, without this flag, keeps working.
         adapter_summary = ''
         if builds_with_adapter(web_config):
             adapter_summary = self._setup_adapter(
                 framework_name,
                 detect_dir,
-                getattr(parsed_args, 'yes', False),
+                parsed_args.yes,
                 framework_version,
             )
         # pnpm refuses to run a dependency's install script unless the

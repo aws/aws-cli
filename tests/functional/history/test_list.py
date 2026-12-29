@@ -46,7 +46,7 @@ class TestListCommand(BaseHistoryCommandParamsTest):
         )
         self.assertEqual('', ensure_text_type(out))
         self.assertEqual(
-            '\naws: [ERROR]: %s\n' % error_message, ensure_text_type(err)
+            f'\naws: [ERROR]: {error_message}\n', ensure_text_type(err)
         )
 
     def test_show_one_call_present(self):

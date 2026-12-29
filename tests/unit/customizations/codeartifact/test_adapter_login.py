@@ -454,9 +454,8 @@ class TestSwiftLogin(unittest.TestCase):
             f.write(existing_content)
         self.test_subject.login()
         mock_stderr.write.assert_any_call(
-            'Unable to set file permissions for %s: '
-            '[Errno 1] Operation not permitted%s'
-            % (self.test_netrc_path, os.linesep)
+            f'Unable to set file permissions for {self.test_netrc_path}: '
+            f'[Errno 1] Operation not permitted{os.linesep}'
         )
 
 
@@ -1644,9 +1643,8 @@ password: JgCXIr5xGG
     ):
         self.test_subject.login()
         mock_stderr.write.assert_any_call(
-            'Unable to set file permissions for %s: '
-            '[Errno 1] Operation not permitted%s'
-            % (self.test_pypi_rc_path, os.linesep)
+            f'Unable to set file permissions for {self.test_pypi_rc_path}: '
+            f'[Errno 1] Operation not permitted{os.linesep}'
         )
 
     def test_login_existing_invalid_pypi_rc_error(self):

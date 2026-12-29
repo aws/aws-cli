@@ -2072,8 +2072,8 @@ class TestRenderAmplifyJsonc(unittest.TestCase):
             self.assertLess(
                 text.index('"deploy"'),
                 text.index('"backend"'),
-                'deploy must precede backend (deploy_active=%s, '
-                'backend_active=%s)' % (deploy_active, backend_active),
+                f'deploy must precede backend (deploy_active={deploy_active}, '
+                f'backend_active={backend_active})',
             )
 
 

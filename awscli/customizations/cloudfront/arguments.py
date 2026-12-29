@@ -17,7 +17,7 @@ from awscli.arguments import CustomArgument
 
 
 def unique_string(prefix='cli'):
-    return '%s-%s-%s' % (prefix, int(time.time()), random.randint(1, 1000000))
+    return f'{prefix}-{int(time.time())}-{random.randint(1, 1000000)}'
 
 
 def add_paths_argument(argument_table, **kwargs):

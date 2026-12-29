@@ -72,9 +72,8 @@ class TestCLIArgument(unittest.TestCase):
         argument = self.create_argument()
         params = {}
         argument.add_to_params(params, 'value')
-        expected_event_name = 'process-cli-arg.%s.%s' % (
-            self.service_name,
-            'sample-operation',
+        expected_event_name = (
+            f'process-cli-arg.{self.service_name}.sample-operation'
         )
         actual_event_name = self.event_emitter.emit.call_args[0][0]
         self.assertEqual(actual_event_name, expected_event_name)

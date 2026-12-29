@@ -77,7 +77,7 @@ class BaseDocsFunctionalTest(unittest.TestCase):
 
     def get_method_document_block(self, operation_name, contents):
         contents = contents.decode('utf-8')
-        start_method_document = '.. py:method:: %s(' % operation_name
+        start_method_document = f'.. py:method:: {operation_name}('
         start_index = contents.find(start_method_document)
         self.assertNotEqual(start_index, -1, 'Method is not found in contents')
         contents = contents[start_index:]
@@ -87,7 +87,7 @@ class BaseDocsFunctionalTest(unittest.TestCase):
 
     def get_parameter_document_block(self, param_name, contents):
         contents = contents.decode('utf-8')
-        start_param_document = '  :type %s:' % param_name
+        start_param_document = f'  :type {param_name}:'
         start_index = contents.find(start_param_document)
         self.assertNotEqual(start_index, -1, 'Param is not found in contents')
         contents = contents[start_index:]

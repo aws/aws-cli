@@ -46,7 +46,7 @@ class TestPutObject(BaseAWSCommandParamsTest):
         cmdline = self.prefix
         cmdline += ' --bucket mybucket'
         cmdline += ' --key mykey'
-        cmdline += ' --body %s' % self.file_path
+        cmdline += f' --body {self.file_path}'
         expected = {'Bucket': 'mybucket', 'Key': 'mykey'}
         self.assert_params_for_cmd(cmdline, expected, ignore_params=['Body'])
         self.assertEqual(self.last_kwargs['Body'].name, self.file_path)
@@ -55,7 +55,7 @@ class TestPutObject(BaseAWSCommandParamsTest):
         cmdline = self.prefix
         cmdline += ' --bucket mybucket'
         cmdline += ' --key mykey'
-        cmdline += ' --body %s' % self.file_path
+        cmdline += f' --body {self.file_path}'
         cmdline += ' --acl public-read'
         cmdline += ' --content-encoding x-gzip'
         cmdline += ' --content-type text/plain'
@@ -91,7 +91,7 @@ class TestPutObject(BaseAWSCommandParamsTest):
         cmdline += ' --bucket mybucket'
         cmdline += ' --key mykey'
         cmdline += ' --sse-customer-algorithm AES256'
-        cmdline += ' --sse-customer-key fileb://%s' % filename
+        cmdline += f' --sse-customer-key fileb://{filename}'
         expected = {
             'Bucket': 'mybucket',
             'Key': 'mykey',

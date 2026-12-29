@@ -540,11 +540,11 @@ class SafeLineBreakEmitter(ruamel.yaml.emitter.Emitter):
                     if ch in self.ESCAPE_REPLACEMENTS:
                         data = '\\' + self.ESCAPE_REPLACEMENTS[ch]
                     elif ch <= '\xff':
-                        data = '\\x%02X' % ord(ch)
+                        data = f'\\x{ord(ch):02X}'
                     elif ch <= '\uffff':
-                        data = '\\u%04X' % ord(ch)
+                        data = f'\\u{ord(ch):04X}'
                     else:
-                        data = '\\U%08X' % ord(ch)
+                        data = f'\\U{ord(ch):08X}'
                     self.column += len(data)
                     if bool(self.encoding):
                         data = data.encode(self.encoding)

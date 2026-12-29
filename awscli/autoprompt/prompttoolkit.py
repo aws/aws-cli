@@ -298,7 +298,8 @@ class PromptToolkitCompleter(Completer):
             )
         except Exception as e:
             LOG.debug(
-                'Exception caught in PromptToolkitCompleter: %s' % e,
+                'Exception caught in PromptToolkitCompleter: %s',
+                e,
                 exc_info=True,
             )
 

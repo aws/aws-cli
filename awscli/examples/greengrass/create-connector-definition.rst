@@ -1,6 +1,6 @@
 **To create a connector definition**
 
-The following ``create-connector-definition`` example example creates a connector definition and an initial connector definition version. The initial version contains one connector. All connectors in a version define values for their parameters. ::
+The following ``create-connector-definition`` example creates a connector definition and an initial connector definition version. The initial version contains one connector. All connectors in a version define values for their parameters. ::
 
     aws greengrass create-connector-definition \
         --name MySNSConnector \

@@ -8,6 +8,6 @@ To specify the KMS key, use the ``key-id`` parameter. This example uses a key ID
         --key-id a1b2c3d4-5678-90ab-cdef-EXAMPLE11111 \
         --tag-keys 'Purpose'
 
-This command produces no output. To view the tags on an AWS KMS KMS key, use the ``list-resource-tags`` command.
+This command produces no output. To view the tags on an AWS KMS key, use the ``list-resource-tags`` command.
 
 For more information about using tags in AWS KMS, see `Tagging keys <https://docs.aws.amazon.com/kms/latest/developerguide/tagging-keys.html>`__ in the *AWS Key Management Service Developer Guide*.

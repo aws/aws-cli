@@ -1,6 +1,6 @@
 **To retrieve a list of monitors**
 
-The following ``list-monitors`` example returns returns all the monitors in the specified account. ::
+The following ``list-monitors`` example returns all the monitors in the specified account. ::
 
     aws networkflowmonitor list-monitors 
 

@@ -26,7 +26,7 @@ With ``ddb select`` you would write::
 
     aws ddb select ProductCatalog --condition 'Price between 500 and 600'
 
-Then the CLI would handle extracting the the numbers to make the final request.
+Then the CLI would handle extracting the numbers to make the final request.
 The CLI can handle extracting any values in this way.
 
 Attribute Name Syntax

@@ -8,7 +8,7 @@ This example specifies a gateway with the id ``sgw-12A3456B`` in account ``12345
     aws storagegateway describe-gateway-information \
         --gateway-arn "arn:aws:storagegateway:us-west-2:123456789012:gateway/sgw-12A3456B"
 
-This command outputs a JSON block that contains metadata about about the gateway such as its name,
+This command outputs a JSON block that contains metadata about the gateway such as its name,
 network interfaces, configured time zone, and the state (whether the gateway is running or not).
 
 Output::

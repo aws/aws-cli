@@ -1,6 +1,6 @@
 **To retrieve information about a specific version of a subscription definition**
 
-The following ``get-subscription-definition-version`` example retrieves retrieves information about the specified version of the specified subscription definition. To retrieve the IDs of all versions of the subscription definition, use the ``list-subscription-definition-versions`` command. To retrieve the ID of the last version added to the subscription definition, use the ``get-subscription-definition`` command and check the ``LatestVersion`` property. ::
+The following ``get-subscription-definition-version`` example retrieves information about the specified version of the specified subscription definition. To retrieve the IDs of all versions of the subscription definition, use the ``list-subscription-definition-versions`` command. To retrieve the ID of the last version added to the subscription definition, use the ``get-subscription-definition`` command and check the ``LatestVersion`` property. ::
 
     aws greengrass get-subscription-definition-version \
         --subscription-definition-id "a1b2c3d4-5678-90ab-cdef-EXAMPLE11111" \

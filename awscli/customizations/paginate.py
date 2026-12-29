@@ -117,7 +117,7 @@ def add_paging_description(help_command, **kwargs):
     # Only include result key information if it is present.
     if paginator_config.get('result_key'):
         queries = paginator_config['result_key']
-        if type(queries) is not list:
+        if not isinstance(queries, list):
             queries = [queries]
         queries = ", ".join([('``%s``' % s) for s in queries])
         help_command.doc.writeln(

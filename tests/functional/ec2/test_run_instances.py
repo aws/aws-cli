@@ -100,7 +100,6 @@ class TestRunInstances(BaseAWSCommandParamsTest):
     def test_secondary_ip_address(self):
         args = ' --image-id ami-foobar --count 1 '
         args += '--secondary-private-ip-addresses 10.0.2.106'
-        args_list = (self.prefix + args).split()
         result = {
             'ImageId': 'ami-foobar',
             'NetworkInterfaces': [

@@ -513,7 +513,7 @@ class TestPutResourceConflictSurface(unittest.TestCase):
                 status=409,
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.put_environment_variables(
                 _APP,
                 'preview',

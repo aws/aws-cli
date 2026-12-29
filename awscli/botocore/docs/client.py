@@ -258,7 +258,6 @@ class ClientExceptionsDocumenter:
         section.style.new_line()
 
     def _exception_class_name(self, shape):
-        cls_name = self._client.__class__.__name__
         return f'{self._client_class_name}.Client.exceptions.{shape.name}'
 
     def _add_exceptions_list(self, section):

@@ -24,7 +24,6 @@ def build_applications(region, parsed_applications, ami_version=None):
         app_name = app_config['Name'].lower()
 
         if app_name == constants.HIVE:
-            hive_version = constants.LATEST
             step_list.append(_build_install_hive_step(region=region))
             args = app_config.get('Args')
             if args is not None:
@@ -38,7 +37,6 @@ def build_applications(region, parsed_applications, ami_version=None):
                         )
                     )
         elif app_name == constants.PIG:
-            pig_version = constants.LATEST
             step_list.append(_build_pig_install_step(region=region))
         elif app_name == constants.GANGLIA:
             ba_list.append(

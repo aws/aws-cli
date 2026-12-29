@@ -1062,7 +1062,7 @@ class TestCPCommand(BaseCPCommandTest):
             {},
         ]
 
-        file_path = self.files.create_file('foo.txt', '')
+        self.files.create_file('foo.txt', '')
         key_path = self.files.create_file('foo.key', '')
         key_contents = (
             b'K\xc9G\xe1\xf9&\xee\xd1\x03\xf3\xd4\x10\x18o9E\xc2\xaeD'

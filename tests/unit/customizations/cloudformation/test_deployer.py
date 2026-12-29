@@ -291,7 +291,6 @@ class TestDeployer(BaseYAMLTest):
         capabilities = ["capabilities"]
         role_arn = "arn:aws:iam::1234567890:role"
         notification_arns = ["arn:aws:sns:region:1234567890:notify"]
-        s3_uploader = None
         tags = [{"Key": "key1", "Value": "val1"}]
 
         self.deployer.has_stack = mock.Mock()
@@ -424,7 +423,7 @@ class TestDeployer(BaseYAMLTest):
         self.deployer.wait_for_changeset.side_effect = RuntimeError
 
         with self.assertRaises(RuntimeError):
-            result = self.deployer.create_and_wait_for_changeset(
+            self.deployer.create_and_wait_for_changeset(
                 stack_name,
                 template,
                 parameters,

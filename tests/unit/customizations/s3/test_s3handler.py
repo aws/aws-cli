@@ -634,14 +634,14 @@ class TestDownloadRequestSubmitter(BaseTransferRequestSubmitterTest):
 
     def test_warn_and_ignore_on_parent_dir_reference(self):
         fileinfo = self.create_file_info('../foo.txt')
-        future = self.transfer_request_submitter.submit(fileinfo)
+        self.transfer_request_submitter.submit(fileinfo)
         warning_result = self.result_queue.get()
         self.assertIsInstance(warning_result, WarningResult)
         self.assert_no_downloads_happened()
 
     def test_warn_and_ignore_with_leading_chars(self):
         fileinfo = self.create_file_info('a/../../foo.txt')
-        future = self.transfer_request_submitter.submit(fileinfo)
+        self.transfer_request_submitter.submit(fileinfo)
         warning_result = self.result_queue.get()
         self.assertIsInstance(warning_result, WarningResult)
         self.assert_no_downloads_happened()
@@ -650,26 +650,26 @@ class TestDownloadRequestSubmitter(BaseTransferRequestSubmitterTest):
         self.cli_params['dryrun'] = True
         # This is fine because it's 'foo.txt'.
         fileinfo = self.create_file_info('a/../foo.txt')
-        future = self.transfer_request_submitter.submit(fileinfo)
+        self.transfer_request_submitter.submit(fileinfo)
         self.assertIsInstance(self.result_queue.get(), DryRunResult)
 
     def test_warn_and_ignore_on_leading_slash_parent_reference(self):
         fileinfo = self.create_file_info('/../foo.txt')
-        future = self.transfer_request_submitter.submit(fileinfo)
+        self.transfer_request_submitter.submit(fileinfo)
         warning_result = self.result_queue.get()
         self.assertIsInstance(warning_result, WarningResult)
         self.assert_no_downloads_happened()
 
     def test_warn_and_ignore_on_leading_slash_stacked_parent_reference(self):
         fileinfo = self.create_file_info('/../../../foo/bar.txt')
-        future = self.transfer_request_submitter.submit(fileinfo)
+        self.transfer_request_submitter.submit(fileinfo)
         warning_result = self.result_queue.get()
         self.assertIsInstance(warning_result, WarningResult)
         self.assert_no_downloads_happened()
 
     def test_warn_and_ignore_on_double_leading_slash_parent_reference(self):
         fileinfo = self.create_file_info('//../foo')
-        future = self.transfer_request_submitter.submit(fileinfo)
+        self.transfer_request_submitter.submit(fileinfo)
         warning_result = self.result_queue.get()
         self.assertIsInstance(warning_result, WarningResult)
         self.assert_no_downloads_happened()

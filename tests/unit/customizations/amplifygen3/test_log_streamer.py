@@ -84,8 +84,6 @@ class TestStreamLoop(unittest.TestCase):
         cw_client.filter_log_events.return_value = {'events': events}
 
         # Stop after the first wait() call so the loop exits cleanly.
-        original_wait = streamer._stop_event.wait
-
         call_count = [0]
 
         def stop_after_first_wait(timeout=None):
@@ -161,7 +159,6 @@ class TestStreamLoop(unittest.TestCase):
 
         # Run two iterations: first with events, second to observe startTime.
         call_count = [0]
-        original_wait = streamer._stop_event.wait
 
         def stop_after_second_wait(timeout=None):
             call_count[0] += 1

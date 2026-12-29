@@ -28,7 +28,7 @@ class TestSyncCommand(BaseS3TransferCommandTest):
     prefix = 's3 sync '
 
     def test_website_redirect_ignore_paramfile(self):
-        full_path = self.files.create_file('foo.txt', 'mycontent')
+        self.files.create_file('foo.txt', 'mycontent')
         cmdline = '%s %s s3://bucket/key.txt --website-redirect %s' % (
             self.prefix,
             self.files.rootdir,
@@ -231,7 +231,7 @@ class TestSyncCommand(BaseS3TransferCommandTest):
         self.assertEqual('', stderr)
 
     def test_warning_on_invalid_timestamp(self):
-        full_path = self.files.create_file('foo.txt', 'mycontent')
+        self.files.create_file('foo.txt', 'mycontent')
 
         cmdline = '%s %s s3://bucket/key.txt' % (
             self.prefix,

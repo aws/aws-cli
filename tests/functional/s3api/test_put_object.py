@@ -50,10 +50,6 @@ class TestPutObject(BaseAWSCommandParamsTest):
         cmdline += ' --bucket mybucket'
         cmdline += ' --key mykey'
         cmdline += ' --body %s' % self.file_path
-        result = {
-            'uri_params': {'Bucket': 'mybucket', 'Key': 'mykey'},
-            'headers': {'Expect': '100-continue'},
-        }
         expected = {'Bucket': 'mybucket', 'Key': 'mykey'}
         self.assert_params_for_cmd(cmdline, expected, ignore_params=['Body'])
         self.assertEqual(self.last_kwargs['Body'].name, self.file_path)

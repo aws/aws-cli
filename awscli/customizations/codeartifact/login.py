@@ -27,9 +27,11 @@ from dateutil.relativedelta import relativedelta
 from dateutil.tz import tzutc
 
 from awscli.compat import get_stderr_encoding, is_macos, is_windows, urlparse
-from awscli.customizations import utils as cli_utils
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.utils import uni_print
+from awscli.customizations.utils import (
+    create_client_from_parsed_globals,
+    uni_print,
+)
 
 
 def get_relative_expiration_time(remaining):
@@ -894,7 +896,7 @@ class CodeArtifactLogin(BasicCommand):
 
         package_format = self.TOOL_MAP[tool]['package_format']
 
-        codeartifact_client = cli_utils.create_client_from_parsed_globals(
+        codeartifact_client = create_client_from_parsed_globals(
             self._session, 'codeartifact', parsed_globals
         )
 

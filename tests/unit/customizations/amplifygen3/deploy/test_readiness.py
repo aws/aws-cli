@@ -23,7 +23,6 @@ import botocore
 from botocore.exceptions import ParamValidationError
 
 from awscli.botocore.httpsession import get_cert_path
-from awscli.customizations.amplifygen3.deploy import readiness
 from awscli.customizations.amplifygen3.deploy.readiness import (
     NOT_SERVING,
     READINESS_POLL_SECONDS,
@@ -31,6 +30,7 @@ from awscli.customizations.amplifygen3.deploy.readiness import (
     READINESS_TIMEOUT_SECONDS,
     REFUSED,
     SERVING,
+    _NoRedirect,
     backend_url,
     migrations_summary,
     opener_for,
@@ -50,7 +50,7 @@ _SITE = 'https://preview-x--my-app.amplify.app'
 # The loopback servers must be reached directly, even if a proxy is set in
 # the environment the module is imported in.
 _OPENER = urllib.request.build_opener(
-    urllib.request.ProxyHandler({}), readiness._NoRedirect
+    urllib.request.ProxyHandler({}), _NoRedirect
 )
 _HEALTH = 'https://abc.backend.example/health'
 

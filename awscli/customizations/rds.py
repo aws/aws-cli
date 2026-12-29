@@ -25,9 +25,8 @@ modify-option-group).
 """
 
 from awscli.clidriver import CLIOperationCaller, ServiceOperation
-from awscli.customizations import utils
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.utils import uni_print
+from awscli.customizations.utils import rename_argument, uni_print
 
 
 def register_rds_modify_split(cli):
@@ -52,16 +51,12 @@ def _add_generate_db_auth_token(command_table, session, **kwargs):
 
 
 def _rename_add_option(argument_table, **kwargs):
-    utils.rename_argument(
-        argument_table, 'options-to-include', new_name='options'
-    )
+    rename_argument(argument_table, 'options-to-include', new_name='options')
     del argument_table['options-to-remove']
 
 
 def _rename_remove_option(argument_table, **kwargs):
-    utils.rename_argument(
-        argument_table, 'options-to-remove', new_name='options'
-    )
+    rename_argument(argument_table, 'options-to-remove', new_name='options')
     del argument_table['options-to-include']
 
 

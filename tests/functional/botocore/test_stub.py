@@ -14,7 +14,6 @@ import botocore
 import botocore.client
 import botocore.config
 import botocore.session
-import botocore.stub as stub
 from botocore.exceptions import (
     ClientError,
     ParamValidationError,
@@ -22,7 +21,7 @@ from botocore.exceptions import (
     StubResponseError,
     UnStubbedResponseError,
 )
-from botocore.stub import Stubber
+from botocore.stub import ANY, Stubber
 
 from tests import unittest
 
@@ -186,7 +185,7 @@ class TestStubber(unittest.TestCase):
 
     def test_any_ignores_param_for_validation(self):
         service_response = {}
-        expected_params = {'Bucket': stub.ANY}
+        expected_params = {'Bucket': ANY}
 
         self.stubber.add_response(
             'list_objects', service_response, expected_params
@@ -204,7 +203,7 @@ class TestStubber(unittest.TestCase):
 
     def test_mixed_any_and_concrete_params(self):
         service_response = {}
-        expected_params = {'Bucket': stub.ANY, 'Key': 'foo.txt'}
+        expected_params = {'Bucket': ANY, 'Key': 'foo.txt'}
 
         self.stubber.add_response(
             'head_object', service_response, expected_params
@@ -226,7 +225,7 @@ class TestStubber(unittest.TestCase):
             'Bucket': 'foo',
             'Key': 'bar.txt',
             'Metadata': {
-                'MyMeta': stub.ANY,
+                'MyMeta': ANY,
             },
         }
 
@@ -259,7 +258,7 @@ class TestStubber(unittest.TestCase):
             )
 
     def test_ANY_repr(self):
-        self.assertEqual(repr(stub.ANY), '<ANY>')
+        self.assertEqual(repr(ANY), '<ANY>')
 
     def test_none_param(self):
         service_response = {}

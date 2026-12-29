@@ -17,8 +17,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
-from awscli.customizations.amplifygen3.backend import migration
 from awscli.customizations.amplifygen3.backend.migration import (
+    MAX_DEPLOYMENTS_SCANNED,
     BackendMigrationCommand,
     BackendMigrationListCommand,
     read_cloud_migration_state,
@@ -360,7 +360,7 @@ class TestReadCloudMigrationState(unittest.TestCase):
         api = _api(
             applier,
             *_init_skipped_then_frontend_only(
-                migration.MAX_DEPLOYMENTS_SCANNED,
+                MAX_DEPLOYMENTS_SCANNED,
             ),
         )
         state = read_cloud_migration_state(api, 'my-app', 'preview')
@@ -371,14 +371,14 @@ class TestReadCloudMigrationState(unittest.TestCase):
         self.assertTrue(state['history_truncated'])
         self.assertEqual(
             api.get_deployment.call_count,
-            migration.MAX_DEPLOYMENTS_SCANNED,
+            MAX_DEPLOYMENTS_SCANNED,
         )
 
     def test_a_history_that_fills_the_window_exactly_is_not_truncated(self):
         # Every deployment is read, so none older can hold the applier.
         api = _api(
             *_init_skipped_then_frontend_only(
-                migration.MAX_DEPLOYMENTS_SCANNED,
+                MAX_DEPLOYMENTS_SCANNED,
             )
         )
         state = read_cloud_migration_state(api, 'my-app', 'preview')
@@ -386,7 +386,7 @@ class TestReadCloudMigrationState(unittest.TestCase):
         self.assertFalse(state['history_truncated'])
         self.assertEqual(
             api.get_deployment.call_count,
-            migration.MAX_DEPLOYMENTS_SCANNED,
+            MAX_DEPLOYMENTS_SCANNED,
         )
 
     def test_in_flight_newer_deployment_is_latest_but_not_the_source(self):
@@ -514,13 +514,13 @@ class TestReadCloudMigrationState(unittest.TestCase):
     def test_scan_is_bounded(self):
         many = [
             _deployment(f'd{i:03d}', f'2026-01-01T00:00:{i % 60:02d}Z')
-            for i in range(migration.MAX_DEPLOYMENTS_SCANNED + 10)
+            for i in range(MAX_DEPLOYMENTS_SCANNED + 10)
         ]
         api = _api(*many)
         read_cloud_migration_state(api, 'my-app', 'preview')
         self.assertEqual(
             api.get_deployment.call_count,
-            migration.MAX_DEPLOYMENTS_SCANNED,
+            MAX_DEPLOYMENTS_SCANNED,
         )
 
 
@@ -708,7 +708,7 @@ class TestBackendMigrationListCommand(unittest.TestCase):
         # none applied init, so no older deployment can hold its applier.
         self._use_api(
             *_init_skipped_then_frontend_only(
-                migration.MAX_DEPLOYMENTS_SCANNED,
+                MAX_DEPLOYMENTS_SCANNED,
             )
         )
         rc, out, _, _ = self._run()
@@ -723,7 +723,7 @@ class TestBackendMigrationListCommand(unittest.TestCase):
     def test_an_undated_migration_older_than_the_scan(self):
         self._use_api(
             *_init_skipped_then_frontend_only(
-                migration.MAX_DEPLOYMENTS_SCANNED + 1,
+                MAX_DEPLOYMENTS_SCANNED + 1,
             )
         )
         rc, out, _, _ = self._run()
@@ -731,7 +731,7 @@ class TestBackendMigrationListCommand(unittest.TestCase):
         self.assertIn(
             'No applied time for 1 migration: the deployment that applied '
             'it is not among the newest '
-            f'{migration.MAX_DEPLOYMENTS_SCANNED} deployments of this '
+            f'{MAX_DEPLOYMENTS_SCANNED} deployments of this '
             'environment.',
             out,
         )

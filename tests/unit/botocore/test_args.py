@@ -13,10 +13,9 @@
 # language governing permissions and limitations under the License.
 import socket
 
-import botocore.config
 import pytest
-from botocore import UNSIGNED, args, exceptions
-from botocore.args import ClientConfigString
+from botocore import UNSIGNED, exceptions
+from botocore.args import ClientArgsCreator, ClientConfigString
 from botocore.client import ClientEndpointBridge
 from botocore.config import Config
 from botocore.configprovider import ConfigValueStore, ConstantProvider
@@ -45,7 +44,7 @@ class TestCreateClientArgs(unittest.TestCase):
             execution_env=None,
             crt_version=None,
         )
-        self.args_create = args.ClientArgsCreator(
+        self.args_create = ClientArgsCreator(
             event_emitter=self.event_emitter,
             user_agent=None,
             response_parser_factory=None,
@@ -182,7 +181,7 @@ class TestCreateClientArgs(unittest.TestCase):
         )
 
     def test_max_pool_from_client_config_forwarded_to_endpoint_creator(self):
-        config = botocore.config.Config(max_pool_connections=20)
+        config = Config(max_pool_connections=20)
         with mock.patch('botocore.args.EndpointCreator') as m:
             self.call_get_client_args(client_config=config)
             self.assert_create_endpoint_call(m, max_pool_connections=20)
@@ -192,7 +191,7 @@ class TestCreateClientArgs(unittest.TestCase):
             'http': 'http://foo.bar:1234',
             'https': 'https://foo.bar:4321',
         }
-        config = botocore.config.Config(proxies=proxies)
+        config = Config(proxies=proxies)
         with mock.patch('botocore.args.EndpointCreator') as m:
             self.call_get_client_args(client_config=config)
             self.assert_create_endpoint_call(m, proxies=proxies)
@@ -242,7 +241,7 @@ class TestCreateClientArgs(unittest.TestCase):
         self.assertEqual(client_args['client_config'].region_name, None)
 
     def test_provide_retry_config(self):
-        config = botocore.config.Config(retries={'max_attempts': 10})
+        config = Config(retries={'max_attempts': 10})
         client_args = self.call_get_client_args(client_config=config)
         self.assertEqual(
             client_args['client_config'].retries['max_attempts'], 10
@@ -668,7 +667,7 @@ class TestEndpointResolverBuiltins(unittest.TestCase):
             execution_env=None,
             crt_version=None,
         )
-        self.args_create = args.ClientArgsCreator(
+        self.args_create = ClientArgsCreator(
             event_emitter=event_emitter,
             user_agent=None,
             response_parser_factory=None,
@@ -942,7 +941,7 @@ def test_auth_scheme_preference_normalization(value, expected):
     config_store = ConfigValueStore()
     config_store.set_config_variable("auth_scheme_preference", value)
 
-    args_creator = args.ClientArgsCreator(
+    args_creator = ClientArgsCreator(
         event_emitter=None,
         user_agent=None,
         response_parser_factory=None,

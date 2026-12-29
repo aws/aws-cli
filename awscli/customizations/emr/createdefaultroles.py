@@ -18,7 +18,7 @@ import botocore.exceptions
 import botocore.session
 from botocore import xform_name
 
-from awscli.customizations.emr import configutils, emrutils, exceptions
+from awscli.customizations.emr import configutils, emrutils
 from awscli.customizations.emr.command import Command
 from awscli.customizations.emr.constants import (
     APPLICATION_AUTOSCALING,
@@ -35,7 +35,10 @@ from awscli.customizations.emr.constants import (
     EMR_ROLE_POLICY_NAME,
     ROLE_ARN_PATTERN,
 )
-from awscli.customizations.emr.exceptions import ResolveServicePrincipalError
+from awscli.customizations.emr.exceptions import (
+    ResolveServicePrincipalError,
+    UnknownIamEndpointError,
+)
 from awscli.customizations.utils import get_policy_arn_suffix
 
 LOG = logging.getLogger(__name__)
@@ -232,7 +235,7 @@ class CreateDefaultRoles(Command):
             self._session.create_client('emr', region)
         except botocore.exceptions.UnknownEndpointError:
             if iam_endpoint is None:
-                raise exceptions.UnknownIamEndpointError(region=region)
+                raise UnknownIamEndpointError(region=region)
 
     def _construct_result(
         self,

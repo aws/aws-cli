@@ -597,6 +597,31 @@ class TestSectionConfigProvider(unittest.TestCase):
             expected_value=None,
         )
 
+    def test_provide_section_config_empty_string_is_ignored(self):
+        # A bare ``s3=`` line with no indented settings below it parses to
+        # an empty string. It must be ignored like any other non-section
+        # value, not returned as the section.
+        self.assert_provides_value(
+            config_file_values={'mysection': ''},
+            section_name='mysection',
+            expected_value=None,
+        )
+
+    def test_provide_section_config_non_dict_value_is_ignored(self):
+        self.assert_provides_value(
+            config_file_values={'mysection': 'not-a-section'},
+            section_name='mysection',
+            expected_value=None,
+        )
+
+    def test_provide_section_config_non_dict_value_keeps_overrides(self):
+        self.assert_provides_value(
+            config_file_values={'mysection': ''},
+            section_name='mysection',
+            override_providers={'override_var': ConstantProvider('override')},
+            expected_value={'override_var': 'override'},
+        )
+
     def test_provide_section_config_with_overrides(self):
         self.assert_provides_value(
             config_file_values={

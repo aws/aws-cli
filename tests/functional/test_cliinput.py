@@ -12,7 +12,11 @@
 # language governing permissions and limitations under the License.
 import os
 
-from awscli.testutils import BaseAWSCommandParamsTest, FileCreator
+from awscli.testutils import (
+    BaseAWSCommandParamsTest,
+    BaseAWSHelpOutputTest,
+    FileCreator,
+)
 from awscli.utils import dump_yaml_to_str
 
 
@@ -24,6 +28,12 @@ class BaseCLIInputArgumentTest(BaseAWSCommandParamsTest):
     def tearDown(self):
         super(BaseCLIInputArgumentTest, self).tearDown()
         self.files.remove_all()
+
+
+class TestCLIInputJSONHelp(BaseAWSHelpOutputTest):
+    def test_help_shows_file_prefix(self):
+        self.driver.main(['s3api', 'head-object', 'help'])
+        self.assert_contains('file://input.json')
 
 
 class TestCLIInputJSON(BaseCLIInputArgumentTest):

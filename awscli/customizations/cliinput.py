@@ -116,7 +116,9 @@ class CliInputJSONArgument(CliInputArgument):
         'name': 'cli-input-json',
         'group_name': 'cli_input',
         'help_text': (
-            'Reads arguments from the JSON string provided. The JSON string '
+            'Reads arguments from the JSON string provided. To read JSON '
+            'from a file, prefix the path with ``file://``, for example '
+            '``--cli-input-json file://input.json``. The JSON string '
             'follows the format provided by ``--generate-cli-skeleton``. If '
             'other arguments are provided on the command line, those values '
             'will override the JSON-provided values. It is not possible to '
@@ -130,7 +132,11 @@ class CliInputJSONArgument(CliInputArgument):
         try:
             return json.loads(arg_value)
         except ValueError:
-            raise ParamError(self.name, "Invalid JSON received.")
+            raise ParamError(
+                self.name,
+                "Invalid JSON received. To load JSON from a file, use "
+                "--cli-input-json file://input.json.",
+            )
 
 
 class CliInputYAMLArgument(CliInputArgument):

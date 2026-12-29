@@ -210,7 +210,7 @@ class ConfigureMFALoginCommand(BasicCommand):
         credentials = self._session.get_credentials()
         if credentials is None:
             return self._handle_interactive_prompting(parsed_args, duration_seconds)
-        
+
         source_config = self._session.get_scoped_config()
 
         # Resolve MFA serial number
@@ -250,7 +250,7 @@ class ConfigureMFALoginCommand(BasicCommand):
             if config_name == 'mfa_serial' and parsed_args.serial_number:
                 values[config_name] = parsed_args.serial_number
                 continue
-                
+
             value = self._prompter.get_credential_value(
                 'None', config_name, prompt_text
             )

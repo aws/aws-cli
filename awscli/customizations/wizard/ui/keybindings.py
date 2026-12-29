@@ -132,7 +132,7 @@ def get_default_keybindings():
         event.app.layout.focus(save_dialogue)
 
     @kb.add(Keys.F4, filter=error_bar_enabled)
-    def show_details(event):
+    def toggle_error_bar(event):
         event.app.error_bar_visible = not event.app.error_bar_visible
 
     return kb

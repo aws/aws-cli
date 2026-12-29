@@ -47,7 +47,7 @@ import sys
 import textwrap
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
@@ -246,11 +246,11 @@ class ConnectOutcome:
 
     action: str
     name: str
-    service_response: Dict[str, Any]
+    service_response: dict[str, Any]
     plugin: Optional[Any] = None
     env_var_spec: Optional[Any] = None
-    env_overrides: Optional[List[Dict[str, str]]] = None
-    results: List[Dict[str, Any]] = field(default_factory=list)
+    env_overrides: Optional[list[dict[str, str]]] = None
+    results: list[dict[str, Any]] = field(default_factory=list)
     #: True when a typed invocation resolved to an integration that
     #: already existed, so nothing was registered. Only the text
     #: renderer reads it -- ``action`` already carries the distinction

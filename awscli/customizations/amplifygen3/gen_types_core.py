@@ -35,7 +35,7 @@ image's psql through the branch's Postgres relay).
 """
 
 import json
-from typing import Dict, List, Optional
+from typing import Optional
 
 from awscli.customizations.amplifygen3 import gen_types_format
 
@@ -93,7 +93,7 @@ def _bool(value) -> str:
 class _Emitter:
     def __init__(
         self,
-        model: Dict,
+        model: dict,
         default_schema: str,
         postgrest_version: Optional[str],
     ):
@@ -132,7 +132,7 @@ class _Emitter:
         self.schema_names = schema_names
 
         # Per-schema buckets, mirroring introspectionBySchema.
-        self.by_schema: Dict[str, Dict[str, list]] = {
+        self.by_schema: dict[str, dict[str, list]] = {
             s["name"]: {
                 "tables": [],
                 "views": [],
@@ -143,10 +143,10 @@ class _Emitter:
             for s in self.schemas
         }
 
-        self.columns_by_table_id: Dict[int, List[dict]] = {}
-        self.tables_names_by_table_id: Dict[int, str] = {}
-        self.types_by_id: Dict[int, dict] = {}
-        self.relation_type_by_ids: Dict[int, dict] = {}
+        self.columns_by_table_id: dict[int, list[dict]] = {}
+        self.tables_names_by_table_id: dict[int, str] = {}
+        self.types_by_id: dict[int, dict] = {}
+        self.relation_type_by_ids: dict[int, dict] = {}
 
         tables_like = list(self.tables) + list(self.views)
         for tl in tables_like:
@@ -169,7 +169,7 @@ class _Emitter:
                     self.by_schema[t["schema"]]["composites"].append(t)
 
         # Relationships grouped by "schema.relation".
-        self.rels_by_relation: Dict[str, List[dict]] = {}
+        self.rels_by_relation: dict[str, list[dict]] = {}
         for r in self.relationships:
             self.rels_by_relation.setdefault(
                 f"{r['schema']}.{r['relation']}", []
@@ -216,7 +216,7 @@ class _Emitter:
 
     # --- helpers ---------------------------------------------------------
 
-    def _get_relationships(self, obj: dict) -> List[dict]:
+    def _get_relationships(self, obj: dict) -> list[dict]:
         candidates = self.rels_by_relation.get(
             f"{obj['schema']}.{obj['name']}"
         )
@@ -240,7 +240,7 @@ class _Emitter:
         )
         return reltype["name"] if reltype else None
 
-    def _function_is_exposed(self, fn: dict, in_args: List[dict]) -> bool:
+    def _function_is_exposed(self, fn: dict, in_args: list[dict]) -> bool:
         if len(in_args) == 0:
             return True
         if not any(a["name"] == "" for a in in_args):
@@ -462,7 +462,7 @@ class _Emitter:
         )
         return f"{return_type}{suffix}\n                          {setof_info}"
 
-    def _has_table_row_error(self, fn: dict, in_args: List[dict]) -> bool:
+    def _has_table_row_error(self, fn: dict, in_args: list[dict]) -> bool:
         return (
             len(in_args) == 1
             and in_args[0]["name"] == ""
@@ -475,7 +475,7 @@ class _Emitter:
         )
 
     def _conflict_error(
-        self, schema_name: str, fns: List[dict], fn: dict, in_args: List[dict]
+        self, schema_name: str, fns: list[dict], fn: dict, in_args: list[dict]
     ) -> Optional[str]:
         if len(fns) <= 1:
             return None
@@ -527,7 +527,7 @@ class _Emitter:
                 )
         return None
 
-    def _args_type(self, schema_name: str, in_args: List[dict]) -> str:
+    def _args_type(self, schema_name: str, in_args: list[dict]) -> str:
         parts = []
         for a in in_args:
             t = self.types_by_id.get(a["type_id"])
@@ -538,7 +538,7 @@ class _Emitter:
             parts.append(f"{_js(a['name'])}{opt}: {ts}")
         return "{ " + ",".join(parts) + " }"
 
-    def _function_signatures(self, schema_name: str, fns: List[dict]) -> str:
+    def _function_signatures(self, schema_name: str, fns: list[dict]) -> str:
         out = []
         for entry in fns:
             fn, in_args = entry["fn"], entry["inArgs"]
@@ -695,7 +695,7 @@ class _Emitter:
         if not schema_functions:
             functions_body = "[_ in never]: never"
         else:
-            grouped: Dict[str, List[dict]] = {}
+            grouped: dict[str, list[dict]] = {}
             for f in schema_functions:
                 grouped.setdefault(f["fn"]["name"], []).append(f)
             for fn_name in grouped:
@@ -962,7 +962,7 @@ export type CompositeTypes<
 
 
 def emit(
-    model: Dict,
+    model: dict,
     default_schema: str = DEFAULT_SCHEMA,
     postgrest_version: Optional[str] = None,
 ) -> str:

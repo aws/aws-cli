@@ -33,7 +33,6 @@ import re
 from collections import OrderedDict
 from typing import (
     Any,
-    Dict,
     Optional,
     TextIO,
     TypedDict,
@@ -180,7 +179,7 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
         )
         return arg_table
 
-    def raw_config_from_args(self, parsed_args) -> Dict[str, Any]:
+    def raw_config_from_args(self, parsed_args) -> dict[str, Any]:
         # The env-var flags feed the command frame's env-var spec,
         # not the resource config, so this type contributes no
         # raw_config keys of its own.
@@ -231,7 +230,7 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
     def build_resource_configuration_from_user_values(
         self,
         raw_config: CustomRawConfig,
-        current_resource_configuration: Optional[Dict[str, Any]] = None,
+        current_resource_configuration: Optional[dict[str, Any]] = None,
     ) -> CustomParsedConfig:
         id_value = raw_config.get('id')
         arn_value = raw_config.get('arn')
@@ -254,7 +253,7 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
 
     def render_resource_reference(
         self,
-        service_response: Dict[str, Any],
+        service_response: dict[str, Any],
         stream: TextIO,
     ) -> None:
         arn = (

@@ -43,7 +43,7 @@ import argparse
 import contextlib
 import json
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from awscli.customizations.amplifygen3 import dbexec_core
 from awscli.customizations.amplifygen3.error_category import CLI_ERROR
@@ -148,15 +148,15 @@ class Output:
         # parseable with a single json.loads. Streaming commands (run, reset)
         # keep the default of one line per event.
         self._defer_warnings = defer_warnings
-        self._warnings: List[str] = []
+        self._warnings: list[str] = []
         # Human mode only: inside a group (`info(..., style="group")`) lines print
         # as bullets under its title. Lines from `hold` until the next group starts
         # wait in `_held` for `release`.
         self._in_group = False
         self._holding = False
-        self._held: List[Any] = []
+        self._held: list[Any] = []
 
-    def _attach_warnings(self, payload: Dict[str, Any]):
+    def _attach_warnings(self, payload: dict[str, Any]):
         if self._warnings:
             payload["warnings"] = self._warnings
             self._warnings = []
@@ -182,7 +182,7 @@ class Output:
         write_structured(value, parsed_globals, session=self._session)
         sys.stdout.flush()
 
-    def _event(self, payload: Dict[str, Any]):
+    def _event(self, payload: dict[str, Any]):
         """Print one JSON-mode progress line: on stdout, or on stderr when the
         result document is formatted, so stdout holds only that document."""
         stream = sys.stderr if self._formatted else sys.stdout
@@ -195,7 +195,7 @@ class Output:
         with contextlib.suppress(OSError, ValueError):
             stream.flush()
 
-    def render_rows(self, rows: List[Dict[str, Any]], fmt: str):
+    def render_rows(self, rows: list[dict[str, Any]], fmt: str):
         """Render ``db`` result rows (:func:`amplifygen3.db_commands_core._render_rows`).
 
         JSON rows are the result document, so ``--query`` and the ``--output``
@@ -210,8 +210,8 @@ class Output:
     def success(
         self,
         message: str,
-        data: Optional[Dict[str, Any]] = None,
-        next_steps: Optional[List[str]] = None,
+        data: Optional[dict[str, Any]] = None,
+        next_steps: Optional[list[str]] = None,
         *,
         show_message: bool = True,
         show_data: bool = True,
@@ -227,7 +227,7 @@ class Output:
         so stdout still holds only that document: an agent, which reads a
         command off a pipe and so gets JSON, still sees it."""
         if self.json_mode:
-            payload: Dict[str, Any] = {"ok": True}
+            payload: dict[str, Any] = {"ok": True}
             if data:
                 payload["data"] = data
             steps = json_next_steps(next_steps or [])
@@ -260,7 +260,7 @@ class Output:
     def info(
         self,
         message: str,
-        data: Optional[Dict[str, Any]] = None,
+        data: Optional[dict[str, Any]] = None,
         *,
         show_data: bool = True,
         human: bool = True,
@@ -281,7 +281,7 @@ class Output:
         if self.json_mode:
             if not json_event:
                 return
-            payload: Dict[str, Any] = {"ok": True}
+            payload: dict[str, Any] = {"ok": True}
             if message:
                 payload["info"] = message
             if data:
@@ -362,7 +362,7 @@ class Output:
         kind: str,
         message: str,
         resolution: Optional[str] = None,
-        data: Optional[Dict[str, Any]] = None,
+        data: Optional[dict[str, Any]] = None,
         *,
         category: Optional[str] = None,
         exit_code: Optional[int] = None,
@@ -382,10 +382,10 @@ class Output:
         """
         # Lines held for a later group still say what happened before the error.
         self.release()
-        error_obj: Dict[str, str] = {"kind": kind, "message": message}
+        error_obj: dict[str, str] = {"kind": kind, "message": message}
         if resolution:
             error_obj["resolution"] = resolution
-        payload: Dict[str, Any] = {"ok": False, "error": error_obj}
+        payload: dict[str, Any] = {"ok": False, "error": error_obj}
         if data:
             payload["data"] = data
         # Progress lines go to stdout, which a pipe buffers, and the error to stderr,
@@ -418,7 +418,7 @@ class Output:
         command: str,
         description: str,
         declined: str,
-        changes: Optional[List[str]] = None,
+        changes: Optional[list[str]] = None,
     ) -> bool:
         """Gate a destructive action on ``--yes``, as the cloud ``delete``
         commands do (:func:`amplifygen3.prompts.confirm_deletion`).

@@ -47,7 +47,7 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import List, NamedTuple, Optional
+from typing import NamedTuple, Optional
 from urllib.parse import unquote, urlparse
 
 try:
@@ -394,7 +394,7 @@ class _Client(NamedTuple):
     that :func:`_interrupt` finds it by."""
 
     cli: str
-    argv: List[str]
+    argv: list[str]
     env: dict
     container: str
     tag: str
@@ -631,7 +631,7 @@ def run_sql_results(conn: StackConnection, sql: str) -> list:
 # --- pg_dump (db dump) -------------------------------------------------------
 
 
-def run_pg_dump(conn: StackConnection, dump_args: List[str]) -> str:
+def run_pg_dump(conn: StackConnection, dump_args: list[str]) -> str:
     """Run ``pg_dump`` (:func:`_client`) and return the dump text.
 
     The dump is captured and returned as a string; the leaf decides whether to

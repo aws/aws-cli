@@ -27,6 +27,18 @@ from tests.functional.s3 import (
 class TestSyncCommand(BaseS3TransferCommandTest):
     prefix = 's3 sync '
 
+    def test_sync_web_font_without_system_mime_type(self):
+        self.files.create_file('regular.woff', 'font data')
+        self.parsed_responses = [
+            self.list_objects_response([]),
+            {'ETag': '"etag"'},
+        ]
+        cmdline = f'{self.prefix} {self.files.rootdir} s3://bucket/'
+        with mock.patch('mimetypes.guess_type', return_value=(None, None)):
+            self.run_cmd(cmdline, expected_rc=0)
+        self.assertEqual(self.operations_called[-1][0].name, 'PutObject')
+        self.assertEqual(self.last_kwargs.get('ContentType'), 'font/woff')
+
     def test_website_redirect_ignore_paramfile(self):
         full_path = self.files.create_file('foo.txt', 'mycontent')
         cmdline = '%s %s s3://bucket/key.txt --website-redirect %s' % (

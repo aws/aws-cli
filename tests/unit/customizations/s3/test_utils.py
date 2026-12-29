@@ -427,6 +427,25 @@ class TestGuessContentType(unittest.TestCase):
     def test_guess_content_type_with_no_valid_matches(self):
         self.assertEqual(guess_content_type('no-extension'), None)
 
+    def test_web_fonts_without_system_mime_types(self):
+        with mock.patch('mimetypes.guess_type', return_value=(None, None)):
+            self.assertEqual(guess_content_type('regular.woff'), 'font/woff')
+            self.assertEqual(guess_content_type('bold.WOFF2'), 'font/woff2')
+            self.assertIsNone(guess_content_type('regular.woff.unknown'))
+
+    def test_compressed_web_font_without_system_mime_type(self):
+        with mock.patch('mimetypes.guess_type', return_value=(None, 'gzip')):
+            self.assertEqual(guess_content_type('font.woff2.gz'), 'font/woff2')
+
+    def test_web_font_preserves_system_mime_type(self):
+        with mock.patch(
+            'mimetypes.guess_type',
+            return_value=('application/font-woff', None),
+        ):
+            self.assertEqual(
+                guess_content_type('regular.woff'), 'application/font-woff'
+            )
+
     def test_guess_content_type_with_unicode_error_returns_no_match(self):
         with mock.patch('mimetypes.guess_type') as guess_type_patch:
             # This should throw a UnicodeDecodeError.

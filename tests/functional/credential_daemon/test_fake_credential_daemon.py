@@ -2017,7 +2017,10 @@ class TestSso:
         client.respond(selection='123456789012')
         select = client.read()['params']
         assert select == dict(
-            select, type='select_role', roles=['Admin', 'ReadOnly']
+            select,
+            type='select_role',
+            roles=['Admin', 'ReadOnly'],
+            account_id='123456789012',
         )
         client.respond(selection='ReadOnly')
         assert client.wait_for(request_id) == {
@@ -2100,6 +2103,35 @@ class TestSso:
             '(https://acme.awsapps.com/start \u2192 account chosen at '
             'sign-in, role chosen at sign-in)'
         )
+
+    @pytest.mark.fake_only
+    def test_the_role_step_names_the_account_it_settled_on(self, fake, client):
+        fake.roles = [
+            {'account_id': '555555555555', 'role_name': 'Admin'},
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'},
+        ]
+        request_id = client.request(
+            'credential/bootstrap',
+            {
+                'credential': 'acme',
+                'provider': {
+                    'type': 'aws_idc_sso',
+                    'start_url': 'https://acme.awsapps.com/start',
+                    'sso_region': 'us-east-1',
+                    'remote': True,
+                },
+            },
+        )
+        assert client.read()['params']['type'] == 'device_code'
+        select = client.read()['params']
+        assert select == dict(
+            select,
+            type='select_role',
+            roles=['Admin', 'ReadOnly'],
+            account_id='555555555555',
+        )
+        client.respond(selection='Admin')
+        assert client.wait_for(request_id)['account_id'] == '555555555555'
 
     @pytest.mark.fake_only
     def test_the_only_account_and_role_are_picked_and_reported(

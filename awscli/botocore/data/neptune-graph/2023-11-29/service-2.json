@@ -961,7 +961,10 @@
     },
     "CreateGraphInput":{
       "type":"structure",
-      "required":["graphName"],
+      "required":[
+        "graphName",
+        "computeConfiguration"
+      ],
       "members":{
         "graphName":{
           "shape":"GraphName",
@@ -1009,7 +1012,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -1333,7 +1337,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -1886,7 +1891,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -2361,7 +2367,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -3062,7 +3069,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -3154,7 +3162,8 @@
       "type":"structure",
       "required":[
         "snapshotIdentifier",
-        "graphName"
+        "graphName",
+        "computeConfiguration"
       ],
       "members":{
         "snapshotIdentifier":{
@@ -3201,7 +3210,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -3467,7 +3477,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -3643,7 +3654,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{
@@ -3885,6 +3897,10 @@
         "deletionProtection":{
           "shape":"Boolean",
           "documentation":"<p>A value that indicates whether the graph has deletion protection enabled. The graph can't be deleted when deletion protection is enabled.</p>"
+        },
+        "replicaCount":{
+          "shape":"ReplicaCount",
+          "documentation":"<p>The number of replicas to run for the graph in other Availability Zones. For example, set this to <code>2</code> to run two replicas alongside the primary.</p> <important> <p>Additional charges equivalent to the m-NCUs selected for the graph apply for each replica.</p> </important>"
         }
       }
     },
@@ -3893,7 +3909,8 @@
       "required":[
         "id",
         "name",
-        "arn"
+        "arn",
+        "computeConfiguration"
       ],
       "members":{
         "id":{

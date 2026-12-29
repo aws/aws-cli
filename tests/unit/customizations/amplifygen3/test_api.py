@@ -4154,7 +4154,6 @@ class TestPresignedUploadTimeouts(unittest.TestCase):
 class TestPutPresignedUrl(unittest.TestCase):
     def test_success(self):
         client, _ = _make_client()
-        import urllib3
 
         mock_pool = MagicMock()
         mock_pool.request.return_value = MagicMock(status=200)

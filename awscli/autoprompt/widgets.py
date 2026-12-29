@@ -45,7 +45,6 @@ from prompt_toolkit.widgets.base import Border
 from awscli.autoprompt.filters import (
     doc_window_has_focus,
     help_section_visible,
-    input_buffer_has_focus,
     is_debug_mode,
     is_history_mode,
     search_input_has_focus,

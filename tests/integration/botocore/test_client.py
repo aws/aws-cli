@@ -18,7 +18,7 @@ import botocore.session
 from botocore.client import ClientError
 from botocore.exceptions import EndpointConnectionError
 
-from tests import random_chars, unittest
+from tests import unittest
 
 
 # This is really a combination of testing the debug logging mechanism

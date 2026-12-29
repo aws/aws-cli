@@ -13,10 +13,8 @@
 
 from argparse import Namespace
 
-from botocore import config
-
 from awscli.customizations.ecs.deploy import ECSClient, ECSDeploy
-from awscli.testutils import capture_output, mock, unittest
+from awscli.testutils import mock, unittest
 
 
 class TestECSClient(unittest.TestCase):

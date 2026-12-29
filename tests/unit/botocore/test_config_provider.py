@@ -12,7 +12,6 @@
 # language governing permissions and limitations under the License.
 import copy
 
-import botocore
 import botocore.session as session
 import pytest
 from botocore.configprovider import (

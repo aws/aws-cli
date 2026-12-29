@@ -1317,7 +1317,6 @@ class TestCreateCommandRunMain(unittest.TestCase):
         from awscli.customizations.amplifygen3.amplify_command import (
             AmplifyCommand,
         )
-        from awscli.customizations.amplifygen3.app.command import AppCommand
         from awscli.customizations.amplifygen3.app.create import CreateCommand
 
         session = MagicMock()

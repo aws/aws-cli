@@ -11,8 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-import sys
-
 from awscli.customizations.ecs.expressgateway.color_utils import ColorUtils
 from awscli.customizations.ecs.expressgateway.managedresource import (
     ManagedResource,

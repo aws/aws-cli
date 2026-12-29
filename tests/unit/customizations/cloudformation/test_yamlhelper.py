@@ -12,7 +12,6 @@
 # language governing permissions and limitations under the License.
 from botocore.compat import OrderedDict
 
-from awscli.customizations.cloudformation.deployer import Deployer
 from awscli.customizations.cloudformation.yamlhelper import (
     yaml_dump,
     yaml_parse,

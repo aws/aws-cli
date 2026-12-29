@@ -24,7 +24,6 @@ two commands can't drift; seeding reuses :mod:`awscli.customizations.amplifygen3
 import json
 import urllib.error
 from datetime import datetime, timezone
-from pathlib import Path
 
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3 import seed_core

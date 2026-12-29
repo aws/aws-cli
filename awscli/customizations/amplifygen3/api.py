@@ -36,7 +36,6 @@ from awscli.customizations.amplifygen3.exit_codes import (
 from awscli.customizations.amplifygen3.exceptions import (
     AuthError,
     GitConnectionError,
-    GitLabConnectionError,
     AmplifyError,
     AmplifyQuotaExceededError,
     AmplifyResourceConflictError,

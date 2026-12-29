@@ -82,7 +82,6 @@ from urllib.parse import unquote
 from awscli.customizations.amplifygen3.api import resolve_sts_region
 from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.exceptions import (
-    AmplifyError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.integration.utils import (

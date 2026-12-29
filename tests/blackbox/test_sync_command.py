@@ -7,39 +7,25 @@ import os
 
 import pytest
 from localstub.handlers import handle_expect_header
-from localstub.server import HTTPResponse
 
 from tests.blackbox.s3_assertions import (
-    assert_complete_multipart_upload,
     assert_copy_object,
-    assert_create_multipart_upload,
     assert_delete_object,
     assert_get_object,
-    assert_get_object_tagging,
-    assert_head_object,
     assert_list_objects_v2,
     assert_put_object,
-    assert_put_object_tagging,
-    assert_upload_part_copy,
 )
 from tests.blackbox.utils import (
     cli_env,
-    complete_mpu_response,
     copy_object_response,
-    create_mpu_response,
     delete_response,
-    error_response,
     format_requests,
     get_object_response,
-    get_object_tagging_response,
-    head_object_response,
     list_objects_xml,
     mock_server,
     put_object_response,
-    put_object_tagging_response,
     run_cli,
     setup_responses,
-    upload_part_copy_response,
     xml_response,
 )
 

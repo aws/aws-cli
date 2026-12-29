@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import os
-import platform
 import shutil
 import socket
 import stat
@@ -20,7 +19,6 @@ import tempfile
 from botocore.exceptions import ClientError
 
 from awscli.customizations.s3.filegenerator import (
-    FileDecodingError,
     FileGenerator,
     FileStat,
     is_readable,

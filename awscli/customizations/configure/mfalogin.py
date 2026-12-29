@@ -12,17 +12,14 @@
 # language governing permissions and limitations under the License.
 import logging
 import os
-import random
-import string
 import sys
 
 # Import botocore at module level to avoid repeated imports
 import botocore.session
-from botocore.exceptions import ClientError, ProfileNotFound
+from botocore.exceptions import ClientError
 
 from awscli.compat import compat_input
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.configure import profile_to_section
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.errorformat import write_error
 

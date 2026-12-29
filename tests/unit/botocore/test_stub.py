@@ -14,7 +14,6 @@
 from botocore import hooks
 from botocore.exceptions import (
     ParamValidationError,
-    StubResponseError,
     UnStubbedResponseError,
 )
 from botocore.model import ServiceModel

@@ -30,7 +30,6 @@ from awscli.argparser import ArgTableArgParser
 from awscli.customizations.amplifygen3 import _progress
 from awscli.customizations.amplifygen3 import framework as framework_mod
 from awscli.customizations.amplifygen3.error_category import (
-    CLI_ERROR,
     CUSTOMER_ERROR,
     SERVICE_ERROR,
 )
@@ -43,7 +42,6 @@ from awscli.customizations.amplifygen3.local import stop as stop_mod
 from awscli.customizations.amplifygen3.local._auth_config import (
     default_auth_config,
     load_auth_config,
-    parse_auth_config_text,
     validate_auth_config,
 )
 from awscli.customizations.amplifygen3.local._output import (

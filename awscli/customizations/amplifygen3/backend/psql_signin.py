@@ -46,7 +46,6 @@ from awscli.customizations.amplifygen3.api import configured_region
 from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
-    ConfigError,
     ValidationError,
 )
 

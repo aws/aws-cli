@@ -51,10 +51,6 @@ from awscli.customizations.amplifygen3.integration import (
 from awscli.customizations.amplifygen3.integration.edit import (
     _build_edit_arg_table,
 )
-from awscli.customizations.amplifygen3.integration.type_plugins import (
-    REGISTRY,
-    IntegrationTypePlugin,
-)
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 
 

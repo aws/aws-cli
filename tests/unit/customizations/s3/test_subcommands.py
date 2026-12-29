@@ -32,7 +32,6 @@ from awscli.customizations.s3.syncstrategy.base import (
     NeverSync,
     SizeAndLastModifiedSync,
 )
-from awscli.customizations.s3.transferconfig import RuntimeConfig
 from awscli.testutils import (
     BaseAWSCommandParamsTest,
     BaseAWSHelpOutputTest,

@@ -14,7 +14,6 @@
 import base64
 import contextlib
 import io
-import platform
 import sys
 
 from botocore.compat import json

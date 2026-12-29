@@ -15,7 +15,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from awscli.customizations.ecs import inject_commands
 from awscli.customizations.ecs.monitormutatinggatewayservice import (
     MUTATION_HANDLERS,
     MonitoringResourcesArgument,

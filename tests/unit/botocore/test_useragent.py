@@ -12,7 +12,6 @@
 # language governing permissions and limitations under the License.
 import logging
 import platform
-import unittest
 
 import pytest
 from botocore import __version__ as botocore_version

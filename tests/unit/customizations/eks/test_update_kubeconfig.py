@@ -13,23 +13,18 @@
 
 import glob
 import os
-import shutil
-import sys
-import tempfile
 from argparse import Namespace
 
 import botocore
 from botocore.compat import OrderedDict
 
 import awscli.customizations.eks.kubeconfig as kubeconfig
-from awscli.customizations.eks.exceptions import EKSClusterError, EKSError
-from awscli.customizations.eks.ordered_yaml import ordered_yaml_load
+from awscli.customizations.eks.exceptions import EKSClusterError
 from awscli.customizations.eks.update_kubeconfig import (
     API_VERSION,
     EKSClient,
     KubeconfigSelector,
 )
-from awscli.customizations.utils import uni_print
 from awscli.testutils import mock, unittest
 from tests.functional.eks.test_util import (
     describe_cluster_creating_response,

@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 from awscli.arguments import CLIArgument
-from awscli.customizations import utils
 from awscli.customizations.flatten import FlattenArguments, FlattenedArgument
 from awscli.testutils import mock, unittest
 

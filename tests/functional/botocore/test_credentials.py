@@ -36,7 +36,6 @@ from botocore.credentials import (
     JSONFileCache,
     ProfileProviderBuilder,
     ReadOnlyCredentials,
-    SSOProvider,
     create_credential_resolver,
 )
 from botocore.exceptions import (

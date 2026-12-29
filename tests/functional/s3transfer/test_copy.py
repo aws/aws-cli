@@ -14,7 +14,6 @@ import copy
 
 from botocore.exceptions import ClientError
 from botocore.stub import Stubber
-from s3transfer.copies import CopySubmissionTask
 from s3transfer.exceptions import S3CopyFailedError
 from s3transfer.manager import TransferConfig, TransferManager
 from s3transfer.utils import MIN_UPLOAD_CHUNKSIZE

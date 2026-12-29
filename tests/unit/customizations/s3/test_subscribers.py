@@ -18,7 +18,6 @@ import os
 import shutil
 import tempfile
 
-import pytest
 from dateutil.tz import tzlocal
 from s3transfer.checksums import FullObjectChecksum
 from s3transfer.crt import CRTTransferFuture, CRTTransferMeta

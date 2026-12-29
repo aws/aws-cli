@@ -16,12 +16,9 @@ import socket
 
 import botocore.endpoint
 import pytest
-from botocore.awsrequest import AWSRequest
 from botocore.config import Config
 from botocore.endpoint import DEFAULT_TIMEOUT, Endpoint, EndpointCreator
 from botocore.exceptions import (
-    ConnectionClosedError,
-    EndpointConnectionError,
     HTTPClientError,
     InvalidConfigError,
 )

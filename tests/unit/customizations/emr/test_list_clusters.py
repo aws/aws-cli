@@ -12,8 +12,6 @@
 # language governing permissions and limitations under the License.
 
 import unittest
-from datetime import datetime
-from time import mktime
 
 from tests.unit.customizations.emr import (
     EMRBaseAWSCommandParamsTest as BaseAWSCommandParamsTest,

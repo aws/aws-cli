@@ -18,7 +18,6 @@ import shutil
 import subprocess
 import tempfile
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
@@ -29,9 +28,7 @@ import pytest
 from botocore import credentials
 from botocore.compat import json
 from botocore.configprovider import (
-    ConfigChainFactory,
     ConfigValueStore,
-    create_botocore_default_config_mapping,
 )
 from botocore.credentials import (
     AssumeRoleProvider,

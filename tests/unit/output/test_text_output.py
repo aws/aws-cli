@@ -11,15 +11,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import json
-import locale
-import os
-import re
-import sys
 
-from awscli.compat import StringIO
-from awscli.formatter import Formatter
-from awscli.testutils import BaseAWSCommandParamsTest, mock, unittest
+from awscli.testutils import BaseAWSCommandParamsTest
 
 
 class TestListUsers(BaseAWSCommandParamsTest):

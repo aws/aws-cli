@@ -11,9 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
-import os
 
-from awscli.clidriver import create_clidriver
 from awscli.testutils import BaseAWSCommandParamsTest, FileCreator, mock
 
 logger = logging.getLogger(__name__)

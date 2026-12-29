@@ -14,7 +14,7 @@ import io
 
 import botocore
 import botocore.config
-from botocore import client, exceptions, hooks, utils
+from botocore import client, exceptions, hooks
 from botocore.auth import AUTH_TYPE_MAPS, BaseSigner
 from botocore.client import ClientEndpointBridge
 from botocore.configprovider import (

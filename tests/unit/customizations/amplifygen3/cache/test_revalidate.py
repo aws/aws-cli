@@ -66,7 +66,6 @@ from awscli.customizations.amplifygen3.exceptions import (
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
-    GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,
 )
 

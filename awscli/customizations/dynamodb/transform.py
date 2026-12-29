@@ -13,8 +13,8 @@
 from collections.abc import Mapping, MutableSequence
 
 from awscli.customizations.dynamodb.types import (
-    TypeDeserializer,
-    TypeSerializer,
+    TypeDeserializer,  # noqa: F401 - re-exported
+    TypeSerializer,  # noqa: F401 - re-exported
 )
 
 

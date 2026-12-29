@@ -16,7 +16,6 @@ import signal
 import stat
 
 import pytest
-from botocore.exceptions import ClientError
 from s3transfer.manager import TransferManager
 
 from awscli.compat import queue

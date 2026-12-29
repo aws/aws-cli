@@ -1,11 +1,9 @@
-import os
 import sys
 from contextlib import contextmanager
 
 import colorama
 from colorama import Back, Fore
 
-from awscli.compat import StringIO
 from awscli.table import COLORAMA_KWARGS
 from awscli.testutils import capture_output, skip_if_windows, unittest
 

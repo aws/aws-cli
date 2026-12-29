@@ -13,7 +13,7 @@
 
 import json
 
-from awscli.testutils import BaseAWSCommandParamsTest, mock
+from awscli.testutils import BaseAWSCommandParamsTest
 
 
 class TestMonitorMutatingGatewayServiceIntegration(BaseAWSCommandParamsTest):

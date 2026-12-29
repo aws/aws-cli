@@ -1,4 +1,3 @@
-import asyncio
 import re
 
 from prompt_toolkit.application import Application

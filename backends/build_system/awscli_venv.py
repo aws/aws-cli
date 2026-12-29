@@ -19,7 +19,6 @@ import sys
 
 from constants import (
     BIN_DIRNAME,
-    CLI_SCRIPTS,
     DISTRIBUTION_SOURCE_SANDBOX,
     DOWNLOAD_DEPS_BOOTSTRAP_LOCK,
     IS_WINDOWS,

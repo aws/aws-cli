@@ -14,14 +14,10 @@
 import os
 from datetime import datetime
 
-from botocore.awsrequest import AWSRequest
-from botocore.credentials import Credentials
-from botocore.session import Session
-
 import awscli
+import awscli.customizations.codecommit
 from awscli.clidriver import AWSCLIEntryPoint, create_clidriver
 from awscli.compat import StringIO
-from awscli.customizations.codecommit import CodeCommitGetCommand
 from awscli.testutils import StringIOWithFileNo, mock, unittest
 
 

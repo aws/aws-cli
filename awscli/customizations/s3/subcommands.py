@@ -14,7 +14,6 @@ import logging
 import os
 import sys
 
-from botocore.client import Config
 from botocore.useragent import register_feature_id
 from botocore.utils import ensure_boolean, is_s3express_bucket
 from dateutil.parser import parse

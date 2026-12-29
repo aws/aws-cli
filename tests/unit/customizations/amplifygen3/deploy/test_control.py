@@ -49,7 +49,6 @@ from awscli.customizations.amplifygen3.deploy.deployer import (
 # for the subcommand-discovery assertions.
 from awscli.customizations.amplifygen3.deploy.get import DeploymentGetCommand
 from awscli.customizations.amplifygen3.exceptions import (
-    AmplifyError,
     AmplifyResourceNotFoundError,
     ValidationError,
 )

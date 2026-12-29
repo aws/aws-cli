@@ -13,12 +13,8 @@
 
 """Stream display implementation for ECS Express Gateway Service monitoring."""
 
-import time
 from datetime import datetime, timezone
 
-from awscli.customizations.ecs.expressgateway.managedresourcegroup import (
-    ManagedResourceGroup,
-)
 from awscli.customizations.utils import uni_print
 
 

@@ -17,7 +17,6 @@ from awscli.testutils import mock
 from tests.unit.customizations.emr import (
     EMRBaseAWSCommandParamsTest as BaseAWSCommandParamsTest,
 )
-from tests.unit.customizations.emr import test_constants as CONSTANTS
 
 INSTANCE_GROUPS_WITH_AUTOSCALING_POLICY = (
     ' InstanceGroupType=TASK,InstanceType=d2.xlarge,InstanceCount=2,'

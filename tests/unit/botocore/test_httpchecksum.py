@@ -38,7 +38,6 @@ from botocore.httpchecksum import (
 from botocore.model import OperationModel, StringShape, StructureShape
 
 from tests import mock
-from tests.utils.botocore import get_checksum_cls
 
 
 class TestHttpChecksumHandlers(unittest.TestCase):

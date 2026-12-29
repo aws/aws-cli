@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import os
-import platform
 import socket
 import struct
 import sys
@@ -27,17 +26,15 @@ from awscrt import websocket
 from awscrt.http import (
     HttpHeaders,
     HttpProxyAuthenticationType,
-    HttpProxyOptions,
     HttpRequest,
 )
-from awscrt.io import ClientTlsContext, TlsConnectionOptions, TlsContextOptions
+from awscrt.io import TlsConnectionOptions
 from awscrt.websocket import (
     IncomingFrame,
     OnConnectionSetupData,
     OnConnectionShutdownData,
     OnIncomingFrameCompleteData,
     OnIncomingFramePayloadData,
-    OnSendFrameCompleteData,
     Opcode,
     WebSocket,
 )
@@ -49,7 +46,6 @@ from awscli.customizations.ec2instanceconnect.websocket import (
     TCPSocketIO,
     Websocket,
     WebsocketException,
-    WebsocketManager,
     WindowsStdinStdoutIO,
 )
 from tests.markers import if_windows, skip_if_windows

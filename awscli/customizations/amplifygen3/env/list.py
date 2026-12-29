@@ -27,7 +27,6 @@ from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.env.utils import (
-    BUILT_IN_ENVIRONMENTS,
     _build_app_config_args,
     _resolve_app_or_exit,
 )

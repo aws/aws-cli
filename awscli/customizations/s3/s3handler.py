@@ -16,7 +16,6 @@ import stat
 
 from s3transfer.checksums import resolve_full_object_checksum
 from s3transfer.constants import FULL_OBJECT_CHECKSUM_ARGS
-from s3transfer.manager import TransferManager
 
 from awscli.compat import get_binary_stdin, is_windows
 from awscli.customizations.s3.results import (
@@ -47,9 +46,6 @@ from awscli.customizations.s3.subscribers import (
     ProvideLastModifiedTimeSubscriber,
     ProvideSizeSubscriber,
     ProvideUploadContentTypeSubscriber,
-)
-from awscli.customizations.s3.transferconfig import (
-    create_transfer_config_from_runtime_config,
 )
 from awscli.customizations.s3.utils import (
     MAX_UPLOAD_SIZE,

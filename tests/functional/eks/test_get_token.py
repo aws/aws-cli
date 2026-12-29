@@ -12,7 +12,6 @@
 # language governing permissions and limitations under the License.
 import base64
 import json
-import os
 from datetime import datetime
 
 from awscli.compat import urlparse

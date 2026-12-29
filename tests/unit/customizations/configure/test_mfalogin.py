@@ -12,11 +12,9 @@
 # language governing permissions and limitations under the License.
 import argparse
 import datetime
-import os
 from unittest import mock
 
-import botocore.session
-from botocore.exceptions import ClientError, ProfileNotFound
+from botocore.exceptions import ClientError
 
 from awscli.customizations.configure.mfalogin import (
     ConfigureMFALoginCommand,

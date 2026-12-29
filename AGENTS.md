@@ -62,14 +62,21 @@ exercise the installed package.
 
 ### Lint and Format
 
-Run pre-commit on staged changes before committing them.
+CI runs Ruff and the repository review checks. Run them locally before
+committing:
 
 ```bash
-pre-commit
+ruff check .
+ruff format --check .
+python scripts/review-checks
 ```
 
-Ruff configuration lives in [pyproject.toml](pyproject.toml). Pre-commit also
-runs YAML checks, end-of-file fixes, and trailing whitespace checks.
+Auto-fix with `ruff check --fix . && ruff format .`. Ruff configuration lives
+in [pyproject.toml](pyproject.toml); the Ruff version is pinned in
+[.github/workflows/run-ruff.yml](.github/workflows/run-ruff.yml). The review
+checks cover YAML validity, final newlines, trailing whitespace, and
+repository-specific rules; see
+[scripts/review_checks/README.md](scripts/review_checks/README.md).
 
 ## Boundaries
 
@@ -130,7 +137,8 @@ Place tests near the behavior being changed:
 
 ## Code Style
 
-- Use Ruff and pre-commit as the source of truth for formatting and linting.
+- Use Ruff and `python scripts/review-checks` as the source of truth for
+  formatting and linting.
 - Follow surrounding code patterns for names, structure, and quote style.
 - Prefer existing helpers, event hooks, and customization patterns over new
   framework code.

@@ -13,8 +13,8 @@
 
 from review_checks.core import Rule, register
 
-# The top-level ``exclude`` of .pre-commit-config.yaml, as globs, plus
-# the generated service models.
+# The top-level ``exclude`` of the former .pre-commit-config.yaml, as
+# globs, plus the generated service models.
 PRE_COMMIT_EXCLUDES = (
     'awscli/botocore/data/**',
     '.changes/**',

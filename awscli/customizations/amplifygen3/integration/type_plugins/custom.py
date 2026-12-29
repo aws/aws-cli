@@ -136,8 +136,8 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
         'access to the resource.'
     )
 
-    def connect_arg_table(self) -> 'OrderedDict[str, CustomArgument]':
-        arg_table: 'OrderedDict[str, CustomArgument]' = OrderedDict()
+    def connect_arg_table(self) -> OrderedDict[str, CustomArgument]:
+        arg_table: OrderedDict[str, CustomArgument] = OrderedDict()
         arg_table['integ-env-var'] = CustomArgument(
             name='integ-env-var',
             help_text=(

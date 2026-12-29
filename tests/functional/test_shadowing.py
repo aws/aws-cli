@@ -105,8 +105,7 @@ def test_no_shadowed_builtins(
     """
     exposed = shadowing_index.lookup(service_name, operation_name)
     if not exposed:
-        # The CLI does not expose this operation.
-        return
+        pytest.skip('The CLI does not expose this operation')
     # Store the service and operation in PyTest custom properties
     record_property('aws_service', service_name)
     record_property('aws_operation', operation_name)

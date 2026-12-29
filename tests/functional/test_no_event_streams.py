@@ -66,8 +66,7 @@ def test_no_event_stream_unless_allowed(
 ):
     command_name = service_command_names.get(service_name)
     if command_name is None:
-        # The CLI does not expose this service.
-        return
+        pytest.skip('The CLI does not expose this service')
     # An operation can be exposed under more than one name when a
     # customization keeps a hidden alias, so check every command for it.
     commands = iter_operation_commands(cli_driver, command_name, service_name)
@@ -77,9 +76,8 @@ def test_no_event_stream_unless_allowed(
         if operation_model.name == operation_name
     ]
     if not full_commands:
-        # The CLI does not expose this operation: it is removed in
-        # removals.py or replaced by a customization.
-        return
+        # It is removed in removals.py or replaced by a customization.
+        pytest.skip('The CLI does not expose this operation')
     # Store the service and operation in PyTest custom properties
     record_property('aws_service', service_name)
     record_property('aws_operation', operation_name)

@@ -4876,7 +4876,7 @@ class TestGuiHostFacts(_ChdirTmp):
         self.assertEqual(
             self._flag_values(argv, "--network"), ["amplify_demo_net"]
         )
-        (warning,) = [w for w in self.warnings if "Mailpit" in w]
+        (warning,) = (w for w in self.warnings if "Mailpit" in w)
         self.assertIn(
             "did not start (could not pull reg/amplify-local-mailpit: TLS timeout)",
             warning,
@@ -4892,7 +4892,7 @@ class TestGuiHostFacts(_ChdirTmp):
         argv = self._cold_boot(mailpit_pull_error=_REFUSED_PULL)
         # The backend still starts: Mailpit is a dev convenience.
         self.assertIn("AWS_AMPLIFY_APP_NAME=demo", argv)
-        (warning,) = [w for w in self.warnings if "Mailpit" in w]
+        (warning,) = (w for w in self.warnings if "Mailpit" in w)
         self.assertNotIn("local stop", warning)
         self.assertIn("refused the pull", warning)
         self.assertIn(

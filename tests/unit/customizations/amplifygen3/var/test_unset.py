@@ -134,7 +134,7 @@ class _UnsetHarness:
             self.backend_cls,
             self.resolve_app,
             self.validate_creds,
-        ) = [p.start() for p in self._patches]
+        ) = (p.start() for p in self._patches)
         self.backend = MagicMock()
         if self._unset_side_effect is not None:
             self.backend.unset_variable.side_effect = self._unset_side_effect

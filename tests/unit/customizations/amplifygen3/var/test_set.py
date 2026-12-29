@@ -131,7 +131,7 @@ class _SetHarness:
             self.backend_cls,
             self.resolve_app,
             self.validate_creds,
-        ) = [p.start() for p in self._patches]
+        ) = (p.start() for p in self._patches)
         self.backend = MagicMock()
         self.backend.list_integration_variables.return_value = dict(
             self._integration_variables,

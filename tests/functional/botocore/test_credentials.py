@@ -1281,8 +1281,7 @@ class SSOSessionTest(BaseEnvVar):
 
         session = Session(profile='sso-test')
         with pytest.raises(InvalidConfigError):
-            c = session.create_client('s3')
-            c.list_buckets()
+            session.create_client('s3')
 
     def test_missing_sso_session(self):
         profile = (
@@ -1298,8 +1297,7 @@ class SSOSessionTest(BaseEnvVar):
 
         session = Session(profile='sso-test')
         with pytest.raises(InvalidConfigError):
-            c = session.create_client('s3')
-            c.list_buckets()
+            session.create_client('s3')
 
     def assert_valid_sso_call(self, request, url, access_token):
         assert request.url == url

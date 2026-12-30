@@ -50,6 +50,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     CredentialDaemonProtocolError,
     CredentialDaemonProviderRefusedError,
     CredentialDaemonProviderUnavailableError,
@@ -3512,9 +3513,8 @@ class CredentialDaemonProvider(CredentialProvider):
             # An SSO profile with no account and no role names none:
             # SSOProvider skips it too.
             name = credential_name_in_use(self._profile_name, profile)
-        except InvalidConfigError as e:
-            if isinstance(e, RefreshNonRecoverableError):
-                self._cache_load_error(e)
+        except CredentialDaemonInvalidConfigError as e:
+            self._cache_load_error(e)
             raise
         if name is None:
             return None

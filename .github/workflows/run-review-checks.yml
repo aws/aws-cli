@@ -26,5 +26,9 @@ jobs:
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
       with:
         python-version: "3.14"
+    - name: Install ruamel.yaml
+      # The yaml-parses rule loads YAML with ruamel.yaml, a CLI
+      # dependency; these are the versions in requirements-docs-lock.txt.
+      run: python -m pip install ruamel.yaml==0.19.1 ruamel.yaml.clib==0.2.15
     - name: Run review checks
       run: python scripts/review-checks

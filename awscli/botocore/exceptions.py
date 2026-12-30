@@ -889,8 +889,6 @@ class CredentialDaemonInvalidConfigError(
 ):
     """A bad ``credential_daemon`` setting (the SEP's INVALID_CONFIG)."""
 
-    code = 'INVALID_CONFIG'
-
 
 class CredentialDaemonNotRunningError(CredentialDaemonConnectionError):
     """Nothing is listening on the credential daemon's socket.

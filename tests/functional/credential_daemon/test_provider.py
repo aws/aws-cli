@@ -2965,7 +2965,6 @@ class TestRefresh:
         for _ in range(2):
             with pytest.raises(CredentialDaemonInvalidConfigError) as e:
                 provider.load()
-        assert e.value.code == 'INVALID_CONFIG'
         assert isinstance(e.value, RefreshNonRecoverableError)
         assert load_config.call_count == 1
         # Once the cache ends, the fixed profile is read again.

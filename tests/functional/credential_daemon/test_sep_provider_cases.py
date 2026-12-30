@@ -71,14 +71,9 @@ ERRORS = {
     'REQUEST_REJECTED': CredentialDaemonRequestRejectedError,
     'INVALID_CONFIG': CredentialDaemonInvalidConfigError,
 }
-# Errors that carry the SEP's code, as in its Errors table. A
-# request-rejected error keeps the daemon's own code.
-CODES = {
-    'REAUTH_REQUIRED',
-    'CREDENTIAL_NOT_FOUND',
-    'UNSUPPORTED_MATERIAL',
-    'INVALID_CONFIG',
-}
+# Errors that carry the credential daemon's code, as in the SEP's Errors
+# table. A request-rejected error keeps the daemon's own code.
+CODES = {'REAUTH_REQUIRED', 'CREDENTIAL_NOT_FOUND', 'UNSUPPORTED_MATERIAL'}
 PLATFORMS = {'linux': 'linux', 'macos': 'darwin'}
 # What the CLI may send after a failed credential/get, for its advice.
 ADVICE_METHODS = {'credential/list'}

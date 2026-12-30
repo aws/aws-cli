@@ -14,6 +14,7 @@ import argparse
 import datetime
 import ntpath
 import os
+import tempfile
 import time
 
 import pytest
@@ -594,9 +595,12 @@ class TestGetFileStat(unittest.TestCase):
             self.assertEqual(time.mktime(update_time.timetuple()), epoch_now)
 
     def test_error_message(self):
-        with mock.patch('os.stat', mock.Mock(side_effect=OSError('msg'))):
+        # A missing file makes the stat fail for real, so os.stat is not
+        # patched for the whole process.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing = os.path.join(tmpdir, 'myfilename.txt')
             with self.assertRaisesRegex(ValueError, r'myfilename\.txt'):
-                get_file_stat('myfilename.txt')
+                get_file_stat(missing)
 
     def assert_handles_fromtimestamp_error(self, error):
         patch_attribute = 'awscli.customizations.s3.utils.datetime'

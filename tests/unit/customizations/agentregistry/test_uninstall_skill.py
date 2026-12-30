@@ -248,7 +248,7 @@ def test_on_disk_path_is_the_entry_that_is_the_same_file(tmp_path):
     typed = str(tmp_path / 'PDF-Extract')
     with (
         patch.object(uninstall_skill.os, 'scandir', scandir),
-        patch.object(uninstall_skill.os, 'lstat', return_value=info) as lstat,
+        patch.object(uninstall_skill, '_lstat', return_value=info) as lstat,
     ):
         on_disk = uninstall_skill._on_disk_path(typed)
     assert on_disk == str(tmp_path / 'pdf-extract')
@@ -270,7 +270,7 @@ def test_on_disk_path_without_a_file_id_is_the_path(tmp_path):
     typed = str(tmp_path / 'PDF-Extract')
     with (
         patch.object(uninstall_skill.os, 'scandir', scandir),
-        patch.object(uninstall_skill.os, 'lstat', return_value=info),
+        patch.object(uninstall_skill, '_lstat', return_value=info),
     ):
         assert uninstall_skill._on_disk_path(typed) == typed
     scandir.assert_not_called()

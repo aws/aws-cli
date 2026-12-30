@@ -1251,7 +1251,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
                 return real_stat(name, *args, **kwargs)
 
             with patch.object(
-                db_commands_core.os, 'stat', side_effect=windows_stat
+                db_commands_core, '_stat', side_effect=windows_stat
             ):
                 reason = db_commands_core._output_file_refusal(path)
         self.assertIn(os.strerror(errno.ENOTDIR), reason)

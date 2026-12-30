@@ -19,7 +19,7 @@ import shutil
 import string
 import tempfile
 import unittest
-from unittest import mock  # noqa: F401
+from unittest import mock
 
 import botocore.session
 from botocore.stub import Stubber
@@ -44,7 +44,7 @@ from s3transfer.utils import (
 ORIGINAL_EXECUTOR_CLS = BoundedExecutor.EXECUTOR_CLS
 # Detect if CRT is available for use
 try:
-    import awscrt.s3  # noqa: F401
+    import awscrt.s3
 
     HAS_CRT = True
 except ImportError:

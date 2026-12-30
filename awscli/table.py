@@ -175,7 +175,7 @@ class Styler:
 
 class ColorizedStyler(Styler):
     def __init__(self):
-        colorama.init(**COLORAMA_KWARGS)  # noqa
+        colorama.init(**COLORAMA_KWARGS)  # noqa: TID251
 
     def style_title(self, text):
         # Originally bold + underline

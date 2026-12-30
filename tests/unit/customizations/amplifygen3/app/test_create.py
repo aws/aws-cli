@@ -1736,7 +1736,7 @@ class TestPostCreateMessaging(unittest.TestCase):
         the two step-9 branches runs: a fresh directory writes a new
         config file, an existing one is updated in place. The summary
         names whichever happened, so both need coverage.
-        """  # noqa: D401
+        """
         from awscli.customizations.amplifygen3.app.create import CreateCommand
 
         session = MagicMock()

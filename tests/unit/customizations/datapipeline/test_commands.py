@@ -81,7 +81,7 @@ API_DESCRIBE_OBJECTS = [
 ]
 
 JSON_FORMATTER_PATH = 'awscli.formatter.JSONFormatter.__call__'
-LIST_FORMATTER_PATH = 'awscli.customizations.datapipeline.listrunsformatter.ListRunsFormatter.__call__'  # noqa
+LIST_FORMATTER_PATH = 'awscli.customizations.datapipeline.listrunsformatter.ListRunsFormatter.__call__'
 
 
 class TestConvertObjects(unittest.TestCase):

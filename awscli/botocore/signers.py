@@ -29,7 +29,7 @@ from botocore.tokens import FrozenAuthToken
 from botocore.utils import (
     ArnParser,
     datetime2timestamp,
-    fix_s3_host,  # noqa
+    fix_s3_host,  # noqa: F401
 )
 
 

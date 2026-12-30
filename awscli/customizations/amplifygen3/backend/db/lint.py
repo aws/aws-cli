@@ -86,7 +86,7 @@ def warn_security_findings(
             caller_arn=lambda: caller_arn(session),
         )
         warnings = db_commands_core.security_lint_warnings(target)
-    except Exception as e:  # noqa: BLE001 -- any failure only skips the lint
+    except Exception as e:  # any failure only skips the lint
         # psql's error says only "IAM authentication failed" when the relay
         # refused the login: name who, which grant and which branch.
         hint = None

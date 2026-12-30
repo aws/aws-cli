@@ -15,16 +15,16 @@
 import logging
 
 from botocore import (
-    ScalarTypes,  # noqa
+    ScalarTypes,  # noqa: F401
     parsers,
 )
 from botocore.compat import (
-    XMLParseError,  # noqa
-    json,  # noqa
+    XMLParseError,  # noqa: F401
+    json,  # noqa: F401
     set_socket_timeout,
 )
 from botocore.exceptions import IncompleteReadError, ReadTimeoutError
-from botocore.hooks import first_non_none_response  # noqa
+from botocore.hooks import first_non_none_response  # noqa: F401
 from urllib3.exceptions import ReadTimeoutError as URLLib3ReadTimeoutError
 
 logger = logging.getLogger(__name__)

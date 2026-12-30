@@ -13,7 +13,7 @@
 import logging
 
 from botocore import (
-    UNSIGNED,  # noqa
+    UNSIGNED,  # noqa: F401
     waiter,
     xform_name,
 )
@@ -41,7 +41,7 @@ from botocore.discovery import (
 )
 from botocore.docs.docstring import ClientMethodDocstring, PaginatorDocstring
 from botocore.exceptions import (
-    ClientError,  # noqa
+    ClientError,  # noqa: F401
     DataNotFoundError,
     InvalidEndpointDiscoveryConfigurationError,
     OperationNotPageableError,

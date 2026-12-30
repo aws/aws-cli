@@ -59,7 +59,7 @@ class TestIdentityFields(unittest.TestCase):
         """Drift check: ``accepted_config_keys`` is derived from
         :data:`DsqlRawConfig` so the TypedDict is the single source
         of truth."""
-        from awscli.customizations.amplifygen3.integration.type_plugins.dsql import (  # noqa: E501
+        from awscli.customizations.amplifygen3.integration.type_plugins.dsql import (
             DsqlRawConfig,
         )
 
@@ -385,7 +385,7 @@ class TestRegistryRegistration(unittest.TestCase):
     :data:`REGISTRY` after import."""
 
     def test_registered_under_type_id(self):
-        from awscli.customizations.amplifygen3.integration.type_plugins import (  # noqa: E501
+        from awscli.customizations.amplifygen3.integration.type_plugins import (
             REGISTRY,
         )
 
@@ -393,7 +393,7 @@ class TestRegistryRegistration(unittest.TestCase):
         self.assertIsInstance(plugin, DsqlIntegrationPlugin)
 
     def test_registered_under_shorthand(self):
-        from awscli.customizations.amplifygen3.integration.type_plugins import (  # noqa: E501
+        from awscli.customizations.amplifygen3.integration.type_plugins import (
             REGISTRY,
         )
 

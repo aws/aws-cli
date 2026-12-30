@@ -11,10 +11,10 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 from awscli.customizations.amplifygen3.telemetry.config import (
-    TelemetryConfig,  # noqa: F401
+    TelemetryConfig,
 )
 from awscli.customizations.amplifygen3.telemetry.metric import (
-    Metric,  # noqa: F401
+    Metric,
 )
 from awscli.customizations.amplifygen3.telemetry.recorder import (
     TelemetryRecorder,

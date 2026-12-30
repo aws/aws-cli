@@ -29,7 +29,7 @@ import botocore.auth
 from botocore import UNSIGNED, utils
 from botocore.args import ClientConfigString
 from botocore.compat import (
-    MD5_AVAILABLE,  # noqa
+    MD5_AVAILABLE,  # noqa: F401
     ETree,
     OrderedDict,
     XMLParseError,
@@ -48,7 +48,7 @@ from botocore.docs.utils import (
 )
 from botocore.exceptions import (
     AliasConflictParameterError,
-    MissingServiceIdError,  # noqa
+    MissingServiceIdError,  # noqa: F401
     ParamValidationError,
     UnsupportedTLSVersionWarning,
 )
@@ -65,8 +65,8 @@ from botocore.utils import (
     SERVICE_NAME_ALIASES,
     ArnParser,
     get_token_from_environment,
-    hyphenize_service_id,  # noqa
-    is_global_accesspoint,  # noqa
+    hyphenize_service_id,  # noqa: F401
+    is_global_accesspoint,  # noqa: F401
     percent_encode,
     switch_host_with_param,
 )

@@ -22,7 +22,7 @@ from email.utils import formatdate
 from hashlib import sha256
 
 from botocore.compat import (
-    MD5_AVAILABLE,  # noqa
+    MD5_AVAILABLE,  # noqa: F401
     HTTPHeaders,
     encodebytes,
     ensure_unicode,
@@ -893,7 +893,7 @@ class BearerAuth(TokenSigner):
 # the botocore.crt.auth module imports functions/classes defined above from
 # this module. In the future, we should isolate those functions/classes into
 # a separate utility module to avoid any potential circular import.
-import botocore.crt.auth  # noqa
+import botocore.crt.auth  # noqa: E402
 
 
 def resolve_auth_type(auth_trait):

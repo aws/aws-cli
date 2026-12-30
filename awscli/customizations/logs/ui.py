@@ -417,7 +417,7 @@ class InteractivePrinter(BaseLiveTailPrinter):
         self._is_sampled = False
         self._keywords_to_highlight = keywords_to_highlight
         self._format = OutputFormat.JSON
-        colorama.init(autoreset=True, strip=False)  # noqa
+        colorama.init(autoreset=True, strip=False)  # noqa: TID251
 
     @property
     def log_events_displayed(self):

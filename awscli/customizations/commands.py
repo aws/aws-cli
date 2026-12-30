@@ -226,7 +226,7 @@ class BasicCommand(CLICommand):
             else:
                 return rc
 
-    def _validate_value_against_schema(self, model, value):  # noqa: F811
+    def _validate_value_against_schema(self, model, value):
         validate_parameters(value, model)
 
     def _should_allow_plugins_override(self, param, value):

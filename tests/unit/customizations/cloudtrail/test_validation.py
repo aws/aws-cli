@@ -1166,7 +1166,6 @@ class TestDigestTraverser(unittest.TestCase):
             digest_provider.digests[2], missing_calls[0]['last_key']
         )
         # Ensure the provider was called correctly
-        self.assertEqual(1, key_provider.get_public_keys.call_count)
         self.assertEqual(
             1, len(digest_provider.calls['load_digest_keys_in_range'])
         )
@@ -1208,7 +1207,6 @@ class TestDigestTraverser(unittest.TestCase):
             digest_provider.digests[1], invalid_calls[1]['next_key']
         )
         # Ensure the provider was called correctly
-        self.assertEqual(1, key_provider.get_public_keys.call_count)
         self.assertEqual(
             1, len(digest_provider.calls['load_digest_keys_in_range'])
         )
@@ -1245,7 +1243,6 @@ class TestDigestTraverser(unittest.TestCase):
         self.assertEqual(digest_provider.digests[2], gap_calls[1]['last_key'])
         self.assertEqual(digest_provider.digests[1], gap_calls[1]['next_key'])
         # Ensure the provider was called correctly
-        self.assertEqual(1, key_provider.get_public_keys.call_count)
         self.assertEqual(
             1, len(digest_provider.calls['load_digest_keys_in_range'])
         )
@@ -1268,7 +1265,6 @@ class TestDigestTraverser(unittest.TestCase):
         self.assertEqual(4, len(collected))
         self.assertEqual(1, key_provider.get_public_keys.call_count)
         # Ensure the provider was called correctly
-        self.assertEqual(1, key_provider.get_public_keys.call_count)
         self.assertEqual(
             2, len(digest_provider.calls['load_digest_keys_in_range'])
         )

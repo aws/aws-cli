@@ -167,7 +167,6 @@ class TestCloudTrailCommand(BaseCloudTrailCommandTest):
             f'(backfill) Digest file\ts3://1/{digest_provider.backfill_digests[1]}\tvalid',
             stdout,
         )
-        self.assertIn('Log file\ts3://1/key1\tvalid', stdout)
 
     def test_verbose_output_shows_valid_digests(self):
         key_provider, digest_provider, validator = create_scenario(['gap'], [])
@@ -640,7 +639,6 @@ class TestCloudTrailCommand(BaseCloudTrailCommandTest):
             stdout,
         )
         self.assertIn('Log file\ts3://1/key1\tvalid', stdout)
-        self.assertIn('Log file\ts3://1/key1\tvalid', stdout)
         self.assertIn('5/5 digest files valid', stdout)
         self.assertIn('5/5 backfill digest files valid', stdout)
         self.assertIn('2/2 log files valid', stdout)
@@ -867,10 +865,6 @@ class TestCloudTrailCommandWithMissingLogs(BaseCloudTrailCommandTest):
             )
             self.assertIn(
                 'Log file\ts3://1/key1\tINVALID: not found\n\n', stderr
-            )
-            self.assertIn(
-                'Log file\ts3://1/key1\tINVALID: not found\n\n',
-                stderr,
             )
             self.assertIn('1/1 digest files valid', stdout)
             self.assertIn('1/1 backfill digest files valid', stdout)

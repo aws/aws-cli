@@ -861,7 +861,6 @@ class TestDeepMerge(unittest.TestCase):
         # Ensure we don't merge/mutate the original dicts.
         self.assertEqual(map_merged.key.serialization['name'], 'Name')
         self.assertEqual(map_merged.value.serialization['name'], 'Value')
-        self.assertEqual(map_merged.key.serialization['name'], 'Name')
 
     def test_merges_copy_dict(self):
         shape = self.shape_resolver.get_shape_by_name('SetQueueAttributes')

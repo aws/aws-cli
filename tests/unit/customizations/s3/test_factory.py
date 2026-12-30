@@ -298,9 +298,6 @@ class TestTransferManagerFactory(unittest.TestCase):
         self.assertEqual(
             transfer_manager.config.max_in_memory_upload_chunks, 6
         )
-        self.assertEqual(
-            transfer_manager.config.max_in_memory_upload_chunks, 6
-        )
 
     def test_can_provide_botocore_client_to_classic_manager(self):
         transfer_client = mock.Mock()

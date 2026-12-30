@@ -14,8 +14,8 @@ import botocore.client
 
 from awscli.autocomplete import parser
 from awscli.autocomplete.completer import CompletionResult
-from awscli.autocomplete.serverside import servercomp
 from awscli.autocomplete.serverside.servercomp import (
+    _LOCAL_FILE_PREFIXES,
     LazyClientCreator,
     ServerSideCompleter,
 )
@@ -272,7 +272,7 @@ class TestServerSideAutocompleter(unittest.TestCase):
 
     def test_local_file_prefixes_cover_all_paramfile_prefixes(self):
         for prefix in LOCAL_PREFIX_MAP:
-            self.assertIn(prefix, servercomp._LOCAL_FILE_PREFIXES)
+            self.assertIn(prefix, _LOCAL_FILE_PREFIXES)
 
     def test_returns_empty_list_on_client_error(self):
         self.mock_client.list_policies.side_effect = Exception(

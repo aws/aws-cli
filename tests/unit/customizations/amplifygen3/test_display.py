@@ -23,10 +23,11 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.amplifygen3 import display, multi_env
+from awscli.customizations.amplifygen3 import multi_env
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.display import (
     ASCII_FALLBACKS,
+    _fallback_table,
     displayable,
     human_output,
     strict,
@@ -246,10 +247,10 @@ class TestCommandsWriteHumanOutputTheStreamCanShow(unittest.TestCase):
         )
 
     def test_the_fallback_table_is_cached_per_encoding(self):
-        display._fallback_table.cache_clear()
+        _fallback_table.cache_clear()
         displayable('\u2713', 'cp1252')
         displayable('\u2713 \u2192', 'cp1252')
-        self.assertEqual(display._fallback_table.cache_info().misses, 1)
+        self.assertEqual(_fallback_table.cache_info().misses, 1)
 
 
 if __name__ == '__main__':

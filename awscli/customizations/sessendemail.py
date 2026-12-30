@@ -23,8 +23,10 @@ aws ses send-email --subject SUBJECT --from FROM_EMAIL
 """
 
 from awscli.arguments import CustomArgument
-from awscli.customizations import utils
-from awscli.customizations.utils import validate_mutually_exclusive_handler
+from awscli.customizations.utils import (
+    rename_argument,
+    validate_mutually_exclusive_handler,
+)
 
 TO_HELP = (
     'The email addresses of the primary recipients.  '
@@ -62,7 +64,7 @@ def register_ses_send_email(event_handler):
 def _promote_args(argument_table, **kwargs):
     argument_table['message'].required = False
     argument_table['destination'].required = False
-    utils.rename_argument(argument_table, 'source', new_name='from')
+    rename_argument(argument_table, 'source', new_name='from')
     argument_table['to'] = AddressesArgument(
         'to', 'ToAddresses', help_text=TO_HELP
     )

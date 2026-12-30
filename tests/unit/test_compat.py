@@ -322,5 +322,5 @@ def test_set_preferred_output_encoding(env_vars, expected_encoding):
 
 def test_validate_preferred_output_encoding():
     with mock.patch.dict(os.environ, {'AWS_CLI_OUTPUT_ENCODING': 'invalid'}):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='Unknown codec `invalid`'):
             validate_preferred_output_encoding()

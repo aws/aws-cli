@@ -74,7 +74,7 @@ class TestECSMonitorExpressGatewayServiceCommand:
             region="us-west-2", endpoint_url=None, verify_ssl=True
         )
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='Unexpected error'):
             command._run_main(parsed_args, parsed_globals)
 
     @patch('sys.stdout.isatty')
@@ -321,11 +321,12 @@ class TestColorSupport:
         """Test that invalid display mode raises ValueError"""
         mock_client = Mock()
 
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(
+            ValueError, match="Invalid display mode: INVALID_MODE"
+        ):
             ECSExpressGatewayServiceWatcher(
                 mock_client,
                 "arn:aws:ecs:us-east-1:123456789012:service/test-service",
                 "RESOURCE",
                 "INVALID_MODE",
             )
-        assert "Invalid display mode: INVALID_MODE" in str(exc_info.value)

@@ -286,12 +286,10 @@ def test_user_agent_empty_truncated_string_logs(caplog):
 
 
 def test_non_positive_user_agent_component_size_config_raises():
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(ValueError, match='Invalid `max_size_in_bytes`'):
         UserAgentComponentSizeConfig(0, ',')
-    assert 'Invalid `max_size_in_bytes`' in str(excinfo.value)
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(ValueError, match='Invalid `max_size_in_bytes`'):
         UserAgentComponentSizeConfig(-1, ',')
-    assert 'Invalid `max_size_in_bytes`' in str(excinfo.value)
 
 
 def test_hash_in_user_agent_appid():

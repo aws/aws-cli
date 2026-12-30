@@ -1657,7 +1657,7 @@ class TestIamPropagationTicker(unittest.TestCase):
             ),
             patch('sys.stdout', new_callable=io.StringIO) as out,
         ):
-            with self.assertRaises(Exception):
+            with self.assertRaises(botocore_exceptions.ClientError):
                 create_iam_roles(session, 'proj')
         written = out.getvalue()
         self.assertIn('Waiting for IAM role to become available', written)

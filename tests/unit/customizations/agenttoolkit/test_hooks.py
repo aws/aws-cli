@@ -919,7 +919,7 @@ def test_write_failure_leaves_file(tmp_path, monkeypatch):
         raise OSError('disk full')
 
     monkeypatch.setattr(hooks, 'write_file_atomic', fail)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match='disk full'):
         install_hook(agent)
     assert path.read_text() == '{}\n'
 

@@ -1285,7 +1285,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Returns the account's service-defined default Agent Insight Store. The logical default exists for every enrolled account; its backing state may be initialized on first access.</p>",
+      "documentation":"<p>Gets the default Agent Insight Store for your account. AgentCore provides one Agent Insight Store for each account, so you don't create it yourself.</p>",
       "readonly":true
     },
     "GetAgentRuntime":{
@@ -1985,7 +1985,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the account's service-defined default Agent Insight Store. The singleton backing state may be initialized on first access.</p>",
+      "documentation":"<p>Lists the Agent Insight Stores in your account. Each account has one default Agent Insight Store, so the response contains at most one store.</p>",
       "readonly":true
     },
     "ListAgentRuntimeEndpoints":{
@@ -4623,6 +4623,10 @@
         "additionalModelRequestFields":{
           "shape":"AdditionalModelRequestFields",
           "documentation":"<p> Additional model-specific request fields to customize model behavior beyond the standard inference configuration. </p>"
+        },
+        "promptCachingConfig":{
+          "shape":"PromptCachingConfiguration",
+          "documentation":"<p> The prompt caching configuration for the evaluator's model calls. If you don't specify this configuration, the default mode is <code>MODEL_DEFAULT</code>. </p>"
         }
       },
       "documentation":"<p> The configuration for using Amazon Bedrock models in evaluator assessments, including model selection and inference parameters. </p>"
@@ -18674,7 +18678,7 @@
         },
         "disableMcpListToolsPagination":{
           "shape":"Boolean",
-          "documentation":"<p>Specifies whether the gateway disables pagination for the Model Context Protocol (MCP) <code>tools/list</code> operation. When set to <code>true</code>, the gateway returns the complete list of tools in a single response without a pagination cursor. When set to <code>false</code> or omitted, the gateway returns tools in paginated responses. For information about changing this value on an existing gateway, see <a href=\"https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_UpdateGateway.html\">UpdateGateway</a>.</p>"
+          "documentation":"<p>Specifies whether the gateway disables pagination for the Model Context Protocol (MCP) <code>tools/list</code> operation. When set to <code>true</code>, the gateway returns the complete list of tools (up to 200) in a single response without a pagination cursor. When set to <code>false</code> or omitted, the gateway returns tools in paginated responses. To set this value to <code>true</code>, the account must be allowlisted. The <code>tools/list</code> request with pagination disabled fails if the gateway has more than 200 tools. For information about changing this value on an existing gateway, see <a href=\"https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_UpdateGateway.html\">UpdateGateway</a>.</p>"
         },
         "listingFailureMode":{
           "shape":"ListingFailureMode",
@@ -20215,6 +20219,10 @@
         "reasoning":{
           "shape":"ReasoningConfiguration",
           "documentation":"<p> The reasoning configuration for reasoning models. Non-reasoning models ignore this configuration. </p>"
+        },
+        "promptCachingConfig":{
+          "shape":"PromptCachingConfiguration",
+          "documentation":"<p> The prompt caching configuration for the evaluator's model calls. If you don't specify this configuration, the default mode is <code>MODEL_DEFAULT</code>. </p>"
         }
       },
       "documentation":"<p> The configuration for using models served through the OpenResponses API in evaluator assessments, including model selection and inference parameters. </p>"
@@ -21605,6 +21613,25 @@
       "max":30000,
       "min":1,
       "sensitive":true
+    },
+    "PromptCachingConfiguration":{
+      "type":"structure",
+      "required":["mode"],
+      "members":{
+        "mode":{
+          "shape":"PromptCachingMode",
+          "documentation":"<p> The prompt caching mode for the evaluator's model calls. Valid values are:</p> <ul> <li> <p> <code>MODEL_DEFAULT</code> – The service doesn't add cache points, and the model's own caching behavior applies.</p> </li> <li> <p> <code>SERVICE_MANAGED</code> – The service manages prompt caching for the evaluator's model calls.</p> </li> <li> <p> <code>DISABLED</code> – The service turns off prompt caching for models that support it.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p> This configuration controls how prompt caching applies to an evaluator's model calls. </p>"
+    },
+    "PromptCachingMode":{
+      "type":"string",
+      "enum":[
+        "MODEL_DEFAULT",
+        "SERVICE_MANAGED",
+        "DISABLED"
+      ]
     },
     "PropagatedHeadersEncoding":{
       "type":"string",
@@ -24455,7 +24482,7 @@
       "members":{
         "refreshBeforeExpirySeconds":{
           "shape":"RefreshBeforeExpirySeconds",
-          "documentation":"<p>The number of seconds before the access token expires at which AgentCore Identity attempts to obtain a new access token. When the remaining lifetime of a stored access token is at or below this value, AgentCore Identity no longer returns the stored access token from the token vault. Instead, AgentCore Identity attempts to obtain a new access token. Valid values are 0 to 3600.</p>"
+          "documentation":"<p>The number of seconds before the access token expires at which AgentCore Identity attempts to obtain a new access token. When the remaining lifetime of a stored access token is at or below this value, AgentCore Identity no longer returns the stored access token from the token vault. Instead, AgentCore Identity attempts to obtain a new access token.</p>"
         }
       },
       "documentation":"<p>Configuration for access token refresh.</p>"

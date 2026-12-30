@@ -2570,7 +2570,7 @@
       "errors":[
         {"shape":"ResourceNotFound"}
       ],
-      "documentation":"<p>Describe the content of a hub.</p>"
+      "documentation":"<p>Describe the content of a hub.</p> <important> <p>To read hub content metadata without <code>kms:Decrypt</code> permission on the hub's customer managed key in KMS, set <code>IncludedData</code> to <code>MetadataOnly</code>. The default is <code>AllData</code>, which returns the full hub content. If the hub uses a customer managed key, you need <code>kms:Decrypt</code> permission on the key for <code>AllData</code>.</p> </important>"
     },
     "DescribeHumanTaskUi":{
       "name":"DescribeHumanTaskUi",
@@ -16323,6 +16323,10 @@
           "shape":"HubS3StorageConfig",
           "documentation":"<p>The Amazon S3 storage configuration for the hub.</p>"
         },
+        "SecurityConfig":{
+          "shape":"HubSecurityConfig",
+          "documentation":"<p>The security configuration for the hub, including the customer managed key that encrypts hub content. If you don't specify a customer managed key, an Amazon Web Services owned key encrypts hub content. You can't add, change, or remove the key after you create the hub.</p>"
+        },
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>Any tags to associate with the hub.</p>"
@@ -22968,6 +22972,10 @@
         "HubContentVersion":{
           "shape":"HubContentVersion",
           "documentation":"<p>The version of the content to describe.</p>"
+        },
+        "IncludedData":{
+          "shape":"IncludedData",
+          "documentation":"<p>The hub content data to include in the response. Use this parameter to call <code>DescribeHubContent</code> without <code>kms:Decrypt</code> permission on the hub's customer managed key in KMS.</p> <ul> <li> <p> <code>AllData</code>: Returns the full hub content, including the full <code>HubContentDocument</code> and <code>HubContentMarkdown</code>. If the hub uses a customer managed key, you need <code>kms:Decrypt</code> permission on the key. This is the default.</p> </li> <li> <p> <code>MetadataOnly</code>: Returns a <code>HubContentDocument</code> that holds only the document fields that a customer managed key doesn't protect, and no <code>HubContentMarkdown</code>. For hub content encrypted with a customer managed key, it also returns no <code>HubContentDependencies</code>. The response includes every other member that <code>AllData</code> returns. This option makes no call to the key, so you don't need any KMS permission. For the document fields that it returns, see <code>HubContentDocument</code>.</p> </li> </ul> <p>If you don't specify a value, SageMaker returns <code>AllData</code>.</p> <p>If a hub that another account shares with you uses a customer managed key, SageMaker doesn't support <code>MetadataOnly</code> for DataSet content in that hub and returns a <code>ValidationException</code>. To read that content, set <code>IncludedData</code> to <code>AllData</code>. For that read, you need <code>kms:Decrypt</code> permission on the hub's customer managed key.</p>"
         }
       }
     },
@@ -23028,7 +23036,7 @@
         },
         "HubContentDocument":{
           "shape":"HubContentDocument",
-          "documentation":"<p>The hub content document that describes information about the hub content such as type, associated containers, scripts, and more.</p>"
+          "documentation":"<p>The hub content document that describes information about the hub content such as type, associated containers, scripts, and more.</p> <p>When you set <code>IncludedData</code> to <code>MetadataOnly</code> in the request, <code>HubContentDocument</code> holds only the document fields that a customer managed key doesn't protect, and can be an empty JSON object (<code>{}</code>). For JsonDoc content, SageMaker returns <code>SubType</code>, <code>ArtifactType</code>, and <code>Metadata</code>, and doesn't return <code>JsonContent</code>. For other content types, SageMaker returns at most the top-level <code>Metadata</code> object.</p> <p>To retrieve the complete document, set <code>IncludedData</code> to <code>AllData</code> or omit the parameter.</p>"
         },
         "SageMakerPublicHubContentArn":{
           "shape":"SageMakerPublicHubContentArn",
@@ -23119,6 +23127,10 @@
         "S3StorageConfig":{
           "shape":"HubS3StorageConfig",
           "documentation":"<p>The Amazon S3 storage configuration for the hub.</p>"
+        },
+        "SecurityConfig":{
+          "shape":"HubSecurityConfig",
+          "documentation":"<p>The security configuration used to protect hub content, including the customer managed key that encrypts it. If the hub uses an Amazon Web Services owned key, the response doesn't include <code>SecurityConfig</code>.</p>"
         },
         "HubStatus":{
           "shape":"HubStatus",
@@ -31200,6 +31212,16 @@
       "member":{"shape":"HubSearchKeyword"},
       "max":50,
       "min":0
+    },
+    "HubSecurityConfig":{
+      "type":"structure",
+      "members":{
+        "KmsKeyId":{
+          "shape":"KmsKeyId",
+          "documentation":"<p>The Key Management Service (KMS) customer managed key that encrypts hub content. The key must be an enabled, symmetric encryption, customer managed key in the same Amazon Web Services Region as the hub. In a <code>CreateHub</code> request, you can specify a key ID, key ARN, alias name, or alias ARN. For a key in another account, specify a key ARN or an alias ARN. <code>DescribeHub</code> returns the key ARN. For more information about key identifiers, see <a href=\"https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html#key-id\">Key identifiers (KeyId)</a>.</p>"
+        }
+      },
+      "documentation":"<p>The security settings for a hub, such as the customer managed key that encrypts hub content.</p>"
     },
     "HubSortBy":{
       "type":"string",

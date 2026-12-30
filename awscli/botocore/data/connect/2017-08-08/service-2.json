@@ -5397,6 +5397,24 @@
       ],
       "documentation":"<p>Searches security profiles in a Connect Customer instance, with optional filtering.</p> <p>For information about security profiles, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/connect-security-profiles.html\">Security Profiles</a> in the <i>Connect Customer Administrator Guide</i>. For a mapping of the API name and user interface name of the security profile permissions, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/security-profile-list.html\">List of security profile permissions</a>. </p>"
     },
+    "SearchTaskTemplates":{
+      "name":"SearchTaskTemplates",
+      "http":{
+        "method":"POST",
+        "requestUri":"/search-task-templates"
+      },
+      "input":{"shape":"SearchTaskTemplatesRequest"},
+      "output":{"shape":"SearchTaskTemplatesResponse"},
+      "errors":[
+        {"shape":"InvalidRequestException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Searches task templates in an Connect Customer instance, with optional filtering.</p>"
+    },
     "SearchTestCases":{
       "name":"SearchTestCases",
       "http":{
@@ -15771,6 +15789,10 @@
           "shape":"ClientToken",
           "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If not provided, the Amazon Web Services SDK populates this field. For more information about idempotency, see <a href=\"https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/\">Making retries safe with idempotent APIs</a>.</p>",
           "idempotencyToken":true
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource. For example, { \"Tags\": {\"key1\":\"value1\", \"key2\":\"value2\"} }.</p>"
         }
       }
     },
@@ -31329,8 +31351,8 @@
     "NullableDouble":{"type":"double"},
     "NullableProficiencyLevel":{
       "type":"float",
-      "max":5.0,
-      "min":1.0
+      "max":10.0,
+      "min":0.0
     },
     "NullableProficiencyLimitValue":{"type":"integer"},
     "NumberComparisonType":{
@@ -33013,8 +33035,8 @@
     "ProficiencyLevel":{
       "type":"float",
       "box":true,
-      "max":5.0,
-      "min":1.0
+      "max":10.0,
+      "min":0.0
     },
     "ProficiencyValue":{
       "type":"string",
@@ -37212,6 +37234,51 @@
         }
       }
     },
+    "SearchTaskTemplatesRequest":{
+      "type":"structure",
+      "required":["InstanceId"],
+      "members":{
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance. You can <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/find-instance-arn.html\">find the instance ID</a> in the Amazon Resource Name (ARN) of the instance.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken2500",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResult100",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "box":true
+        },
+        "SearchFilter":{
+          "shape":"TaskTemplateSearchFilter",
+          "documentation":"<p>Filters to be applied to search results.</p>"
+        },
+        "SearchCriteria":{
+          "shape":"TaskTemplateSearchCriteria",
+          "documentation":"<p>The search criteria to be used to return task templates. Supports STARTS_WITH, CONTAINS, EXACT, and RELEVANCE comparison types.</p> <note> <p>The <code>name</code> and <code>description</code> fields support \"contains\" queries with a minimum of 2 characters and a maximum of 25 characters. Any queries with character lengths outside of this range will throw invalid results. </p> </note> <p>The <code>RELEVANCE</code> comparison type cannot find words that are not separated by a supported delimiter. Supported delimiters include space, tab, newline, hyphen, forward slash, and backslash. They also include pipe, parentheses, brackets, and curly braces. Other supported delimiters are <code>&lt;</code>, <code>&gt;</code>, <code>\"</code>, <code>!</code>, <code>?</code>, <code>#</code>, <code>@</code>, <code>&amp;</code>, <code>*</code>, <code>+</code>, <code>=</code>, <code>%</code>, <code>^</code>, <code>~</code>, comma, and semicolon.</p>"
+        }
+      }
+    },
+    "SearchTaskTemplatesResponse":{
+      "type":"structure",
+      "required":["TaskTemplates"],
+      "members":{
+        "TaskTemplates":{
+          "shape":"TaskTemplateSearchSummaryList",
+          "documentation":"<p>Information about the task templates.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken2500",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
+        },
+        "ApproximateTotalCount":{
+          "shape":"ApproximateTotalCount",
+          "documentation":"<p>The total number of task templates which matched your search query.</p>"
+        }
+      }
+    },
     "SearchTestCasesRequest":{
       "type":"structure",
       "required":["InstanceId"],
@@ -39638,7 +39705,8 @@
       "enum":[
         "STARTS_WITH",
         "CONTAINS",
-        "EXACT"
+        "EXACT",
+        "RELEVANCE"
       ]
     },
     "StringCondition":{
@@ -40171,6 +40239,35 @@
       "max":500,
       "min":1
     },
+    "TaskTemplateAttributeAndCondition":{
+      "type":"structure",
+      "members":{
+        "TagConditions":{
+          "shape":"TagAndConditionList",
+          "documentation":"<p>A leaf node condition which can be used to specify a tag condition.</p>"
+        }
+      },
+      "documentation":"<p>A list of conditions which would be applied together with an <code>AND</code> condition.</p>"
+    },
+    "TaskTemplateAttributeFilter":{
+      "type":"structure",
+      "members":{
+        "OrConditions":{
+          "shape":"TaskTemplateAttributeOrConditionList",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>OR</code> condition.</p>"
+        },
+        "AndCondition":{
+          "shape":"TaskTemplateAttributeAndCondition",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>AND</code> condition.</p>"
+        },
+        "TagCondition":{"shape":"TagCondition"}
+      },
+      "documentation":"<p>An object that can be used to specify Tag conditions inside the <code>SearchFilter</code>. This accepts an <code>OR</code> of <code>AND</code> input, expressed as a list of lists, where:</p> <ul> <li> <p>The top level list specifies conditions that need to be applied with <code>OR</code> operator.</p> </li> <li> <p>The inner list specifies conditions that need to be applied with <code>AND</code> operator.</p> </li> </ul>"
+    },
+    "TaskTemplateAttributeOrConditionList":{
+      "type":"list",
+      "member":{"shape":"TaskTemplateAttributeAndCondition"}
+    },
     "TaskTemplateConstraints":{
       "type":"structure",
       "members":{
@@ -40364,6 +40461,99 @@
       "type":"string",
       "max":100,
       "min":1
+    },
+    "TaskTemplateSearchConditionList":{
+      "type":"list",
+      "member":{"shape":"TaskTemplateSearchCriteria"}
+    },
+    "TaskTemplateSearchCriteria":{
+      "type":"structure",
+      "members":{
+        "OrConditions":{
+          "shape":"TaskTemplateSearchConditionList",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>OR</code> condition.</p>"
+        },
+        "AndConditions":{
+          "shape":"TaskTemplateSearchConditionList",
+          "documentation":"<p>A list of conditions which would be applied together with an <code>AND</code> condition.</p>"
+        },
+        "StringCondition":{"shape":"StringCondition"}
+      },
+      "documentation":"<p>The search criteria to be used to return task templates.</p>"
+    },
+    "TaskTemplateSearchFilter":{
+      "type":"structure",
+      "members":{
+        "AttributeFilter":{"shape":"ControlPlaneAttributeFilter"},
+        "TaskTemplateAttributeFilter":{
+          "shape":"TaskTemplateAttributeFilter",
+          "documentation":"<p>An object that can be used to specify Tag conditions inside the <code>SearchFilter</code>.</p> <p>This accepts an <code>OR</code> of <code>AND</code> input, expressed as a list of lists, where:</p> <ul> <li> <p>The top level list specifies conditions that need to be applied with <code>OR</code> operator.</p> </li> <li> <p>The inner list specifies conditions that need to be applied with <code>AND</code> operator.</p> </li> </ul> <note> <p>Only one of <code>AttributeFilter</code> or <code>TaskTemplateAttributeFilter</code> can be specified in the <code>SearchFilter</code>. A combination of both is not supported.</p> </note>"
+        }
+      },
+      "documentation":"<p>Filters to be applied to search results.</p>"
+    },
+    "TaskTemplateSearchSummary":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Name"
+      ],
+      "members":{
+        "Id":{
+          "shape":"TaskTemplateId",
+          "documentation":"<p>A unique identifier for the task template.</p>"
+        },
+        "Arn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the task template.</p>"
+        },
+        "InstanceId":{
+          "shape":"InstanceId",
+          "documentation":"<p>The identifier of the Connect Customer instance.</p>"
+        },
+        "Name":{
+          "shape":"TaskTemplateName",
+          "documentation":"<p>The name of the task template.</p>"
+        },
+        "Description":{
+          "shape":"TaskTemplateDescription",
+          "documentation":"<p>The description of the task template.</p>"
+        },
+        "Status":{
+          "shape":"TaskTemplateStatus",
+          "documentation":"<p>Marks a template as <code>ACTIVE</code> or <code>INACTIVE</code> for a task to refer to it. Tasks can only be created from <code>ACTIVE</code> templates. If a template is marked as <code>INACTIVE</code>, then a task that refers to this template cannot be created.</p>"
+        },
+        "ContactFlowId":{
+          "shape":"ContactFlowId",
+          "documentation":"<p>The identifier of the flow that runs by default when a task is created by referencing this template.</p>"
+        },
+        "SelfAssignFlowId":{
+          "shape":"ContactFlowId",
+          "documentation":"<p>The ContactFlowId for the flow that will be run if this template is used to create a self-assigned task.</p>"
+        },
+        "Fields":{
+          "shape":"TaskTemplateFields",
+          "documentation":"<p>Fields that are part of the template.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        },
+        "LastModifiedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the task template was last modified.</p>"
+        },
+        "CreatedTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the task template was created.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about the task template.</p>"
+    },
+    "TaskTemplateSearchSummaryList":{
+      "type":"list",
+      "member":{"shape":"TaskTemplateSearchSummary"}
     },
     "TaskTemplateSingleSelectOption":{
       "type":"string",
@@ -44429,7 +44619,7 @@
         },
         "Level":{
           "shape":"ProficiencyLevel",
-          "documentation":"<p>The level of the proficiency. The valid values are 1, 2, 3, 4 and 5.</p>"
+          "documentation":"<p>The level of the proficiency. Valid values are whole numbers from 0 to 10:</p> <ul> <li> <p> <code>0</code> - The lowest proficiency level.</p> </li> <li> <p> <code>10</code> - The highest proficiency level.</p> </li> </ul>"
         }
       },
       "documentation":"<p>Information about proficiency of a user.</p>"

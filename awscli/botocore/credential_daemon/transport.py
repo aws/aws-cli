@@ -17,6 +17,7 @@ from botocore.credential_daemon.discovery import (
     START_REMEDY,
     HomeSocketPath,
     NoSocketPath,
+    SocketSituation,
     _connect_failed_situation,
     _no_socket,
     check_home_socket,
@@ -29,13 +30,20 @@ from botocore.credential_daemon.text import (
     _seconds,
     strip_control_characters,
 )
-from botocore.credential_daemon.trust import check_peer, check_socket
+from botocore.credential_daemon.trust import (
+    MACOS_OWN_SOCKET_PATH,
+    check_peer,
+    check_socket,
+    shown_socket,
+    system_socket_paths,
+)
 from botocore.exceptions import (
     CredentialDaemonConnectionLostError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonTimeoutError,
     CredentialDaemonUnsupportedPlatformError,
+    CredentialDaemonUntrustedSocketError,
 )
 
 logger = logging.getLogger('botocore.credential_daemon')
@@ -50,6 +58,13 @@ DEFAULT_TIMEOUT = 5
 
 
 _READ_SIZE = 64 * 1024
+
+# Why a connection that accepts an unsigned build refuses any socket but
+# the macOS system socket. A caller may replace this first sentence.
+UNSIGNED_BUILD_ONLY_AT_SYSTEM_SOCKET = (
+    'An unsigned build is accepted only at the credential daemon at '
+    f'{MACOS_OWN_SOCKET_PATH}.'
+)
 
 
 class SocketChecks(enum.Enum):
@@ -82,7 +97,20 @@ class _Connection:
         self._max_line_bytes = MAX_MESSAGE_BYTES
 
     @classmethod
-    def open(cls, path, timeout, checks=SocketChecks.FULL):
+    def open(
+        cls,
+        path,
+        timeout,
+        checks=SocketChecks.FULL,
+        accept_unsigned_build=None,
+    ):
+        """Connect to ``path`` and check it (``SocketChecks``).
+
+        ``accept_unsigned_build``, a function or None: given one, a ``FULL``
+        connection on macOS accepts an unsigned build at the system socket,
+        and calls it with no arguments. Every other check still runs, and
+        any other socket is refused before it's dialed.
+        """
         checks = SocketChecks(checks)
         if path is None or not hasattr(socket, 'AF_UNIX'):
             raise CredentialDaemonUnsupportedPlatformError(
@@ -116,6 +144,18 @@ class _Connection:
                     f'is too long.'
                 )
             )
+        signature = checks is SocketChecks.FULL and checks_code_signature()
+        at_system_socket = signature and path in system_socket_paths()
+        accept_unsigned = signature and accept_unsigned_build is not None
+        if accept_unsigned and not at_system_socket:
+            raise CredentialDaemonUntrustedSocketError(
+                error_msg=(
+                    f'{UNSIGNED_BUILD_ONLY_AT_SYSTEM_SOCKET} The daemon at '
+                    f'{shown_socket(requested, path)} must be the signed '
+                    'release.'
+                ),
+                situation=SocketSituation.UNSIGNED_BUILD_ELSEWHERE,
+            )
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.settimeout(timeout)
         try:
@@ -141,17 +181,27 @@ class _Connection:
                     requested, via_home_socket
                 ),
             ) from e
-        # FULL checks the code signature at every socket on macOS, the system
-        # socket too. PEER never does.
-        signature = checks is SocketChecks.FULL and checks_code_signature()
+        unsigned = False
         try:
             check_peer(sock, path, owner, given=requested)
             if signature:
-                check_code_signature(sock, path, given=requested)
+                accepted = check_code_signature(
+                    sock,
+                    path,
+                    given=requested,
+                    system_socket=at_system_socket,
+                    accept_unsigned=accept_unsigned,
+                )
+                # True only: a test's mock check returns a Mock.
+                unsigned = accepted is True
+                if unsigned:
+                    accept_unsigned_build()
         except BaseException:
             sock.close()
             raise
         also = ', and its code signature' if signature else ''
+        if unsigned:
+            also = ', and accepted an unsigned build'
         logger.debug(
             'Checked %r: its folders, its owner and the user serving it%s.',
             path,

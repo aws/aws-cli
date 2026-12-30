@@ -288,7 +288,7 @@ class Listing:
     ``on_list(client)``."""
 
     def __init__(self, on_list):
-        self._client = command_client()
+        self._client = command_client(Session())
         self._on_list = on_list
 
     def list_credentials(self):

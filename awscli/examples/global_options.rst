@@ -116,6 +116,10 @@
   *   enhanced
   
   
+``--trust-unsigned-credential-daemon-build`` (boolean)
+  
+  Lets a command that sends the credential daemon a secret or starts a sign-in use an unsigned build of the credential daemon on macOS, such as one built from source and installed with sudo, at its system socket. The socket and its folder are still checked, and the process serving it must run as root or the credential daemon's own system account. At any other socket, such a command is refused. Commands that only read credentials don't need it, and on other platforms it has no effect.
+  
 ``--help`` (boolean)
   
   Display help for the command/subcommand.

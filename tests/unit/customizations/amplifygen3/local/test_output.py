@@ -517,7 +517,7 @@ class TestDataLabels(unittest.TestCase):
         )
 
 
-class _Terminal:
+class Terminal:
     """What a pipe reader such as `2>&1 | tail` receives: stdout is block-buffered
     and reaches it only on flush; stderr reaches it at once."""
 
@@ -549,7 +549,7 @@ class TestErrorFollowsProgress(unittest.TestCase):
     streams does not see an `ok` line as the last word."""
 
     def test_progress_printed_before_an_error_reaches_the_reader_first(self):
-        terminal = _Terminal()
+        terminal = Terminal()
         out = Output(json_mode=True)
         with (
             contextlib.redirect_stdout(terminal.stdout),
@@ -569,7 +569,7 @@ class TestErrorFollowsProgress(unittest.TestCase):
         )
 
     def test_each_event_reaches_the_reader_when_it_is_printed(self):
-        terminal = _Terminal()
+        terminal = Terminal()
         with contextlib.redirect_stdout(terminal.stdout):
             out = Output(json_mode=True)
             out.info("Pulling the local backend image...")

@@ -68,7 +68,7 @@ def _alive(pid):
     return True
 
 
-class _DevServer:
+class DevServer:
     """A real dev-server-shaped process tree, the way `run` starts one."""
 
     def __init__(self, ignore_term=False, reaped=True):
@@ -111,7 +111,7 @@ class _DevServer:
                 pass
 
 
-def _wait_gone(server, seconds=5.0):
+def wait_gone(server, seconds=5.0):
     deadline = time.monotonic() + seconds
     while server.anyone_alive() and time.monotonic() < deadline:
         time.sleep(0.05)
@@ -126,7 +126,7 @@ class _Project(unittest.TestCase):
         self.config = self.dir / "amplify.local.json"
 
     def _server(self, **kwargs):
-        server = _DevServer(**kwargs)
+        server = DevServer(**kwargs)
         self.addCleanup(server.kill)
         return server
 
@@ -144,7 +144,7 @@ class TestStopEndsTheWholeGroup(_Project):
             result, dev.DevServerStop(dev.STATE_STOPPED, server.leader, 5173)
         )
         self.assertTrue(
-            _wait_gone(server), "a process of the dev server survived"
+            wait_gone(server), "a process of the dev server survived"
         )
 
     def test_the_dev_server_is_the_leader_of_a_group_of_its_own(self):
@@ -163,7 +163,7 @@ class TestStopEndsTheWholeGroup(_Project):
         )
         self.assertEqual(result.state, dev.STATE_STOPPED)
         self.assertGreaterEqual(time.monotonic() - started, 0.5)
-        self.assertTrue(_wait_gone(server))
+        self.assertTrue(wait_gone(server))
 
     def test_the_record_is_gone_before_the_group_is_signalled(self):
         # `run` reads "no record" as "`stop` ended this dev server".
@@ -410,7 +410,7 @@ class TestEndStarted(_Project):
     def test_ctrl_c_ends_the_leader_and_the_workers(self):
         server = self._server()
         dev.end_started(server.proc)
-        self.assertTrue(_wait_gone(server))
+        self.assertTrue(wait_gone(server))
 
     def test_ctrl_c_does_not_wait_out_a_grace_period_for_a_zombie(self):
         # With `run` the leader's only parent, an exited leader stays in its group as
@@ -420,7 +420,7 @@ class TestEndStarted(_Project):
         started = time.monotonic()
         dev.end_started(server.proc)
         self.assertLess(time.monotonic() - started, 3)
-        self.assertTrue(_wait_gone(server))
+        self.assertTrue(wait_gone(server))
 
     def test_a_process_with_no_pid_is_ignored(self):
         for proc in (None, object()):

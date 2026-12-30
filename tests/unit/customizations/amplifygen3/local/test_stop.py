@@ -36,8 +36,8 @@ from awscli.customizations.amplifygen3.local._output import (
 from tests.unit.customizations.amplifygen3.local import runtime_stderr
 from tests.unit.customizations.amplifygen3.local.fake_finch import FakeFinch
 from tests.unit.customizations.amplifygen3.local.test_dev_server import (
-    _DevServer,
-    _wait_gone,
+    DevServer,
+    wait_gone,
 )
 
 
@@ -697,7 +697,7 @@ class TestStopEndsARealDevServer(unittest.TestCase):
     def test_the_leader_and_its_workers_are_gone_and_the_stack_is_stopped(
         self,
     ):
-        server = _DevServer()
+        server = DevServer()
         self.addCleanup(server.kill)
         previous = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
@@ -729,7 +729,7 @@ class TestStopEndsARealDevServer(unittest.TestCase):
             ):
                 stop_mod.cmd_stop(object(), out)
             self.assertTrue(
-                _wait_gone(server),
+                wait_gone(server),
                 'a process of the dev server survived `local stop`',
             )
             self.assertIn(['docker', 'stop', 'amplify_demo'], calls)

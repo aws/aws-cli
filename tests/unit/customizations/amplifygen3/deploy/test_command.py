@@ -82,7 +82,7 @@ _DEFAULT_BUILD_CONFIG = {
 _DEFAULT_DEPLOY_BLOCK = dict(_DEFAULT_BUILD_CONFIG)
 
 
-def _make_parsed_args(
+def make_parsed_args(
     app=None,
     env=_ENV,
     config='amplify.jsonc',
@@ -126,7 +126,7 @@ def _make_parsed_args(
     return args
 
 
-def _make_parsed_globals(region='us-east-1', endpoint_url=None, output=None):
+def make_parsed_globals(region='us-east-1', endpoint_url=None, output=None):
     g = MagicMock()
     g.region = region
     g.endpoint_url = endpoint_url
@@ -138,7 +138,7 @@ def _make_parsed_globals(region='us-east-1', endpoint_url=None, output=None):
     return g
 
 
-def _make_command():
+def make_command():
     session = MagicMock()
     # No ca_bundle, output or other config variable is set.
     session.get_config_variable.return_value = None
@@ -192,7 +192,7 @@ def _probed_urls(mock_open):
     ]
 
 
-class _PatchContext:
+class PatchContext:
     """Bundles all the patches needed for a DeployCommand._deploy call."""
 
     def __init__(
@@ -395,22 +395,22 @@ class _PatchContext:
 
 class TestHappyPathLocalSource(unittest.TestCase):
     def test_returns_zero_on_success(self):
-        cmd, _ = _make_command()
-        with _PatchContext():
-            result = cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext():
+            result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
 
     def test_validates_credentials_first(self):
-        cmd, session = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, session = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_validate.assert_called_once_with(session, ANY)
 
     def test_resolves_app_name_with_app_arg_and_config(self):
-        cmd, _ = _make_command()
-        args = _make_parsed_args(app='explicit-name', config='custom.jsonc')
-        with _PatchContext() as ctx:
-            cmd._deploy(args, _make_parsed_globals())
+        cmd, _ = make_command()
+        args = make_parsed_args(app='explicit-name', config='custom.jsonc')
+        with PatchContext() as ctx:
+            cmd._deploy(args, make_parsed_globals())
         # No --filter, so project_dir is None (resolve_app_name defaults
         # it to cwd -- unchanged from before this flag existed).
         ctx.mock_resolve_name.assert_called_once_with(
@@ -418,28 +418,28 @@ class TestHappyPathLocalSource(unittest.TestCase):
         )
 
     def test_reads_config_file(self):
-        cmd, _ = _make_command()
-        args = _make_parsed_args(config='amplify.jsonc')
-        with _PatchContext() as ctx:
-            cmd._deploy(args, _make_parsed_globals())
+        cmd, _ = make_command()
+        args = make_parsed_args(config='amplify.jsonc')
+        with PatchContext() as ctx:
+            cmd._deploy(args, make_parsed_globals())
         ctx.mock_config_writer.read.assert_called_once()
 
     def test_does_not_write_config_when_file_exists(self):
-        cmd, _ = _make_command()
-        with _PatchContext(config_file_exists=True) as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext(config_file_exists=True) as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.write.assert_not_called()
 
     def test_writes_config_when_file_missing(self):
         # No framework detected: the deploy block is still written, using
         # the standard npm build commands.
-        cmd, _ = _make_command()
-        with _PatchContext(config_file_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(config_file_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.write.assert_called_once_with(
             {
                 'name': _APP,
@@ -454,13 +454,13 @@ class TestHappyPathLocalSource(unittest.TestCase):
     def test_backfills_deploy_block_into_existing_config(self):
         # An existing amplify.jsonc with no deploy block gets one written,
         # rather than being left without install/build commands.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             config_file_exists=True,
             config_data={'name': _APP, 'env': {'preview': {}}},
         ) as ctx:
             with patch('sys.stderr', new_callable=StringIO):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.update_build.assert_called_once_with(
             _DEFAULT_DEPLOY_BLOCK
         )
@@ -472,11 +472,11 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # configs using the legacy top-level "build" key. Backfilling a
         # deploy block there would shadow it and change which directory
         # --prebuilt uploads, so the legacy shape is left alone.
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         legacy = {'name': _APP, 'build': {'output_directory': 'build'}}
-        with _PatchContext(config_file_exists=True, config_data=legacy) as ctx:
+        with PatchContext(config_file_exists=True, config_data=legacy) as ctx:
             with patch('sys.stderr', new_callable=StringIO):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.update_build.assert_not_called()
         ctx.mock_config_writer.write.assert_not_called()
 
@@ -489,13 +489,13 @@ class TestHappyPathLocalSource(unittest.TestCase):
             ValidationError,
         )
 
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         no_frontend = {
             'name': _APP,
             'env': {'preview': {}},
             'backend': {'Database': {'MaxMemoryGiB': 8}},
         }
-        with _PatchContext(
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=no_frontend,
@@ -505,7 +505,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO),
                 self.assertRaises(ValidationError),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.update_build.assert_not_called()
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_api.create_deployment.assert_not_called()
@@ -518,8 +518,8 @@ class TestHappyPathLocalSource(unittest.TestCase):
             ValidationError,
         )
 
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={'name': _APP, 'env': {}, 'deploy': 'oops'},
@@ -527,26 +527,24 @@ class TestHappyPathLocalSource(unittest.TestCase):
             with patch('sys.stdout', new_callable=StringIO):
                 with patch('sys.stderr', new_callable=StringIO):
                     with self.assertRaises(ValidationError):
-                        cmd._deploy(
-                            _make_parsed_args(), _make_parsed_globals()
-                        )
+                        cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_create_iam_roles.assert_not_called()
         ctx.mock_api.create_app.assert_not_called()
 
     def test_does_not_backfill_when_deploy_block_present(self):
         # The common path: a config that already has a deploy block is left
         # untouched and no framework-detection warning is emitted.
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         existing = {
             'name': _APP,
             'env': {'preview': {}},
             'deploy': {'install': 'pnpm i', 'build': 'pnpm build'},
         }
-        with _PatchContext(
+        with PatchContext(
             config_file_exists=True, config_data=existing
         ) as ctx:
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.update_build.assert_not_called()
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_resolve_build_config.assert_not_called()
@@ -556,8 +554,8 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # resolve_deployment_source reads deploy.output_directory from the
         # in-memory config, so the backfilled block must be merged into
         # config_data -- not just written to disk.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             config_file_exists=True,
             config_data={'name': _APP, 'env': {'preview': {}}},
         ):
@@ -571,7 +569,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
                 mock_resolve.return_value = MagicMock(
                     type='source', value=None
                 )
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         passed_config = mock_resolve.call_args.args[1]
         self.assertEqual(passed_config['deploy'], _DEFAULT_DEPLOY_BLOCK)
 
@@ -579,13 +577,13 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # node_modules exclusion is enforced by SourceUploader on every
         # source upload, so a fresh amplify.jsonc does not list it -- writing
         # it would imply users could opt out by deleting the entry.
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         build_config = {
             'install': 'npm install',
             'build': 'npm run build',
             'output_directory': '.amplify',
         }
-        with _PatchContext(
+        with PatchContext(
             config_file_exists=False,
             app_exists=True,
             framework_result=('nextjs', '16.2.0'),
@@ -597,21 +595,21 @@ class TestHappyPathLocalSource(unittest.TestCase):
                 # The 'y' must not accept a real adapter install.
                 patch.object(DeployCommand, '_offer_adapter_install'),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         written = ctx.mock_config_writer.write.call_args.args[0]
         self.assertEqual(written['deploy'], build_config)
 
     def _offers_adapter(self, output_directory):
         """The patched _offer_adapter_install, after a deploy that detects
         Astro and builds to *output_directory*."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         build_config = {
             'install': 'npm ci',
             'build': 'npm run build',
             'output_directory': output_directory,
         }
         with (
-            _PatchContext(
+            PatchContext(
                 config_file_exists=False,
                 framework_result=('astro', (5,)),
                 build_config=build_config,
@@ -622,7 +620,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
                 patch('builtins.input', return_value='y'),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         return offer
 
     def test_offers_the_adapter_for_a_build_that_writes_amplify(self):
@@ -649,12 +647,12 @@ class TestHappyPathLocalSource(unittest.TestCase):
 
     def _pnpm_step_after(self, parsed_args=None, offer=None, **context):
         """The patched pnpm_allow_builds_step and what deploy wrote to
-        stderr, after a deploy set up by *context* (see _PatchContext).
+        stderr, after a deploy set up by *context* (see PatchContext).
         *offer* stands in for the adapter offer."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         stderr = StringIO()
         with (
-            _PatchContext(**context),
+            PatchContext(**context),
             # The 'y' must not accept a real adapter install.
             patch.object(
                 DeployCommand, '_offer_adapter_install', side_effect=offer
@@ -671,7 +669,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
                 patch('sys.stderr', new=stderr),
             ):
                 cmd._deploy(
-                    parsed_args or _make_parsed_args(), _make_parsed_globals()
+                    parsed_args or make_parsed_args(), make_parsed_globals()
                 )
         return step, stderr.getvalue()
 
@@ -735,7 +733,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # CreateApp build config, so this is the case the check is for.
         with tempfile.TemporaryDirectory() as site:
             step, written = self._pnpm_step_after(
-                parsed_args=_make_parsed_args(prebuilt=site),
+                parsed_args=make_parsed_args(prebuilt=site),
                 app_exists=False,
                 config_file_exists=False,
                 framework_result=('nextjs', (16, 2, 0)),
@@ -748,36 +746,36 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # When the up-front summary can't resolve a URL (first deploy),
         # print_deployment_summary returns False and the waiter is asked
         # to announce the URL after the deployment completes.
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.print_deployment_summary.return_value = False
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         _, kwargs = ctx.mock_deployer.wait_for_deployment.call_args
         self.assertTrue(kwargs['announce_url'])
 
     def test_suppresses_final_announcement_when_shown_up_front(self):
         # When the up-front summary already showed a usable URL, the
         # waiter must not print the summary again.
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.print_deployment_summary.return_value = True
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         _, kwargs = ctx.mock_deployer.wait_for_deployment.call_args
         self.assertFalse(kwargs['announce_url'])
 
     def test_checks_app_existence(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.get_app.assert_called_once_with(_APP)
 
     def test_uploads_source_when_no_prebuilt_flag(self):
         # No --prebuilt flag means the source-upload path is taken.
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             with patch('sys.stderr', new_callable=StringIO):
                 cmd._deploy(
-                    _make_parsed_args(prebuilt=None), _make_parsed_globals()
+                    make_parsed_args(prebuilt=None), make_parsed_globals()
                 )
         ctx.mock_uploader.upload_source.assert_called_once_with(
             output_directory='dist',
@@ -787,9 +785,9 @@ class TestHappyPathLocalSource(unittest.TestCase):
         )
 
     def test_creates_deployment_with_upload_id(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.create_deployment.assert_called_once_with(
             _APP,
             _ENV,
@@ -806,9 +804,9 @@ class TestHappyPathLocalSource(unittest.TestCase):
         )
 
     def test_waits_for_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         # _deploy must thread parsed_args.env into the waiter so it can
         # call GetAlias against the right environment.
         ctx.mock_deployer.wait_for_deployment.assert_called_once_with(
@@ -819,19 +817,19 @@ class TestHappyPathLocalSource(unittest.TestCase):
         )
 
     def test_threads_env_into_wait_for_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             cmd._deploy(
-                _make_parsed_args(env='production'),
-                _make_parsed_globals(),
+                make_parsed_args(env='production'),
+                make_parsed_globals(),
             )
         _, kwargs = ctx.mock_deployer.wait_for_deployment.call_args
         self.assertEqual(kwargs.get('environment'), 'production')
 
     def test_does_not_start_log_streamer_without_logs_flag(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(logs=False), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(logs=False), make_parsed_globals())
         ctx.mock_log_streamer_cls.assert_not_called()
 
     def test_reprints_summary_after_streamer_stops_with_logs(self):
@@ -839,16 +837,16 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # the build output, so the resolved summary must be printed again
         # once the stream has stopped -- keeping the URLs the last thing on
         # screen. The reprint uses the deployment returned by the waiter.
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         final_deployment = {
             'DeploymentId': _DEPLOYMENT_ID,
             'Status': 'SUCCEEDED',
         }
-        with _PatchContext() as ctx:
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.return_value = (
                 final_deployment
             )
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         # Called once up front (pending_ok=True) and once after the stream
         # stops.
         self.assertEqual(
@@ -862,8 +860,8 @@ class TestHappyPathLocalSource(unittest.TestCase):
     def test_reprint_happens_after_streamer_stops(self):
         # The reprint must come after the streamer is stopped, otherwise
         # trailing log lines would bury the URLs again.
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             order = []
             ctx.mock_log_streamer.stop.side_effect = lambda: order.append(
                 'stop'
@@ -871,7 +869,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
             ctx.mock_deployer.print_deployment_summary.side_effect = (
                 lambda *a, **k: order.append('summary') or True
             )
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         # First 'summary' is the up-front announcement, then 'stop', then
         # the final reprint.
         self.assertEqual(order, ['summary', 'stop', 'summary'])
@@ -880,10 +878,10 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # Even on the first deploy (URL not ready up front), the waiter must
         # not announce when --logs is set; the reprint after the stream
         # stops handles it instead.
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.print_deployment_summary.return_value = False
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         _, kwargs = ctx.mock_deployer.wait_for_deployment.call_args
         self.assertFalse(kwargs['announce_url'])
 
@@ -891,9 +889,9 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # Without --logs the summary is printed only once (up front); the
         # waiter handles any end-of-deploy announcement, so _deploy must not
         # add an extra reprint.
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(logs=False), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(logs=False), make_parsed_globals())
         self.assertEqual(
             ctx.mock_deployer.print_deployment_summary.call_count, 1
         )
@@ -922,13 +920,13 @@ class TestNewAppAutoCreation(unittest.TestCase):
     ]
 
     def test_prompts_user_when_app_not_found(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO) as mock_stdout,
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
                 self.assertTrue(
                     len(mock_stdout.getvalue()) > 0,
                     'Expected prompt output to stdout',
@@ -951,8 +949,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
             'auth': {'trustedOrigins': ['https://example.com']},
             'database': {'maxBackendCapacityUnits': 16},
         }
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={
@@ -965,7 +963,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(
             ctx.mock_api.create_app.call_args.kwargs['backend_config'], {}
         )
@@ -979,8 +977,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
             ValidationError,
         )
 
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={'name': _APP, 'env': {}, 'backend': {'database': {}}},
@@ -989,7 +987,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 self.assertRaises(ValidationError) as caught,
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(caught.exception.code, 'FRONTEND_REQUIRED')
         self.assertIn('every app needs a web frontend', str(caught.exception))
         self.assertIn('--prebuilt', caught.exception.hint)
@@ -1003,8 +1001,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
             ValidationError,
         )
 
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False, config_file_exists=True, config_data=config
         ) as ctx:
             with (
@@ -1012,7 +1010,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO),
                 self.assertRaises(ValidationError) as caught,
             ):
-                cmd._deploy(_make_parsed_args(**args), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(**args), make_parsed_globals())
         ctx.mock_create_iam_roles.assert_not_called()
         ctx.mock_api.create_app.assert_not_called()
         return caught.exception
@@ -1029,8 +1027,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
         self.assertIn("no (or an empty) 'deploy' block", str(error))
 
     def test_a_legacy_build_block_is_a_frontend_build(self):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data={
@@ -1043,13 +1041,13 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.create_deployment.assert_called_once()
 
     def test_a_prebuilt_upload_is_the_frontend_so_is_not_refused(self):
         with tempfile.TemporaryDirectory() as site:
-            cmd, _ = _make_command()
-            with _PatchContext(
+            cmd, _ = make_command()
+            with PatchContext(
                 app_exists=True,
                 config_file_exists=True,
                 config_data={'name': _APP, 'backend': {}},
@@ -1059,22 +1057,20 @@ class TestNewAppAutoCreation(unittest.TestCase):
                     patch('sys.stderr', new_callable=StringIO),
                 ):
                     result = cmd._deploy(
-                        _make_parsed_args(prebuilt=site),
-                        _make_parsed_globals(),
+                        make_parsed_args(prebuilt=site),
+                        make_parsed_globals(),
                     )
         self.assertEqual(result, 0)
         ctx.mock_api.create_deployment.assert_called_once()
 
     def test_creates_app_on_yes_answer(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='Y'),
                 patch('sys.stdout', new_callable=StringIO),
             ):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         ctx.mock_api.create_app.assert_called_once_with(
             _APP,
@@ -1088,13 +1084,13 @@ class TestNewAppAutoCreation(unittest.TestCase):
         """When a framework is detected in cwd, CreateApp must be called
         with the matching build_config so that subsequent source deploys
         don't fail with 'This app does not have a build configuration.'"""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         detected = {
             'install': 'npm ci',
             'output_directory': '.amplify',
             'build': 'npx @aws-amplifygen3/adapter-nextjs',
         }
-        with _PatchContext(
+        with PatchContext(
             app_exists=False,
             framework_result=('nextjs', (14, 2, 35)),
             build_config=detected,
@@ -1105,7 +1101,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 # The 'y' must not accept a real adapter install.
                 patch.object(DeployCommand, '_offer_adapter_install'),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         # The detected config is forwarded to CreateApp verbatim.
         ctx.mock_api.create_app.assert_called_once_with(
             _APP,
@@ -1120,14 +1116,14 @@ class TestNewAppAutoCreation(unittest.TestCase):
         the standard npm build block -- never a null BuildConfig, which would
         make later source-code deploys fail. (The 'no framework' warning is
         emitted by resolve_build_config; see test_framework.)"""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.create_app.assert_called_once_with(
             _APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
@@ -1140,33 +1136,33 @@ class TestNewAppAutoCreation(unittest.TestCase):
         """An npm project without a supported framework uses the
         package.json fallback block rather than the empty-directory
         default."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         fallback = {
             'install': 'npm ci',
             'build': 'npm run build',
             'output_directory': 'dist',
         }
-        with _PatchContext(
+        with PatchContext(
             config_file_exists=False, build_config=fallback
         ) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         written = ctx.mock_config_writer.write.call_args.args[0]
         self.assertEqual(written['deploy'], fallback)
 
     def test_existing_deploy_block_is_sent_to_create_app(self):
         """A configured deploy block is authoritative: CreateApp gets the
         user's commands, not freshly auto-detected ones."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         configured = {
             'install': 'pnpm install --frozen-lockfile',
             'build': 'pnpm turbo build',
             'output_directory': 'apps/web/out',
         }
-        with _PatchContext(
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={'name': _APP, 'deploy': configured},
@@ -1176,7 +1172,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.create_app.assert_called_once_with(
             _APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
@@ -1191,10 +1187,10 @@ class TestNewAppAutoCreation(unittest.TestCase):
         """A deploy block with no output_directory is sent to CreateApp with
         the detected framework's folder (here the Next.js adapter's), not a
         fixed one."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         configured = {'install': 'pnpm i', 'build': 'pnpm build'}
         with (
-            _PatchContext(
+            PatchContext(
                 app_exists=False,
                 config_file_exists=True,
                 config_data={'name': _APP, 'deploy': configured},
@@ -1209,7 +1205,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         sent = ctx.mock_api.create_app.call_args.kwargs['build_config']
         self.assertEqual(
             sent.get('output_directory'),
@@ -1223,10 +1219,10 @@ class TestNewAppAutoCreation(unittest.TestCase):
     def test_a_partial_deploy_block_is_detected_in_the_filter_folder(self):
         """When 'amplifygen3 deploy' creates the app, the missing build
         settings are detected in the --filter folder."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         configured = {'install': 'pnpm i', 'build': 'pnpm build'}
         with (
-            _PatchContext(
+            PatchContext(
                 app_exists=False,
                 config_file_exists=True,
                 config_data={'name': _APP, 'deploy': configured},
@@ -1253,8 +1249,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         resolve.assert_called_once_with(
             'apps/www',
@@ -1273,9 +1269,9 @@ class TestNewAppAutoCreation(unittest.TestCase):
         install/build unset and fall back to api.create_app's hardcoded
         'npm ci', which ignores the lock-file rule. CreateApp gets a
         fully resolved config instead."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         existing = {'name': _APP, 'build': {'output_directory': 'build'}}
-        with _PatchContext(
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data=existing,
@@ -1285,7 +1281,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         build_config = ctx.mock_api.create_app.call_args.kwargs['build_config']
         self.assertEqual(build_config, _DEFAULT_DEPLOY_BLOCK)
         self.assertIn('install', build_config)
@@ -1295,9 +1291,9 @@ class TestNewAppAutoCreation(unittest.TestCase):
         # No deploy key is injected next to the legacy block, so
         # build.output_directory still governs --prebuilt -- and, for a
         # source deploy, which directory is dropped from the upload.
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         existing = {'name': _APP, 'build': {'output_directory': 'build'}}
-        with _PatchContext(
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data=existing,
@@ -1307,7 +1303,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_uploader.upload_source.assert_called_once_with(
             output_directory='build',
             config_path='amplify.jsonc',
@@ -1321,14 +1317,14 @@ class TestNewAppAutoCreation(unittest.TestCase):
         """Deploying against a not-yet-created app must not write an
         amplify.jsonc -- that is `aws amplifygen3 create`'s job -- while the build
         config still reaches CreateApp."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False, config_file_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False, config_file_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_config_writer.update_build.assert_not_called()
         ctx.mock_api.create_app.assert_called_once_with(
@@ -1342,8 +1338,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
     def test_does_not_backfill_existing_config_when_app_is_new(self):
         # Same rule for an existing amplify.jsonc that has no deploy block:
         # no local write happens while the app is being created.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={'name': _APP, 'env': {'preview': {}}},
@@ -1353,7 +1349,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_config_writer.update_build.assert_not_called()
 
@@ -1364,14 +1360,14 @@ class TestNewAppAutoCreation(unittest.TestCase):
         # CreateApp, it just is not persisted locally. The branch is
         # an ``if need_new_app / elif need_fresh_config``, so the two
         # are mutually exclusive.
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False, config_file_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False, config_file_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                rc = cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                rc = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(rc, 0)
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_config_writer.update_build.assert_not_called()
@@ -1383,15 +1379,15 @@ class TestNewAppAutoCreation(unittest.TestCase):
         DefaultEnvironmentsConfiguration. The deploy prompt path must call
         create_iam_roles first and pass the resulting list of role ARNs to
         CreateApp."""
-        cmd, session = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, session = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
             ):
                 cmd._deploy(
-                    _make_parsed_args(),
-                    _make_parsed_globals(region='eu-west-1'),
+                    make_parsed_args(),
+                    make_parsed_globals(region='eu-west-1'),
                 )
         ctx.mock_create_iam_roles.assert_called_once_with(
             session,
@@ -1408,15 +1404,13 @@ class TestNewAppAutoCreation(unittest.TestCase):
         self.assertGreaterEqual(len(kwargs.get('role_arns', [])), 2)
 
     def test_creates_app_on_empty_enter(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value=''),
                 patch('sys.stdout', new_callable=StringIO),
             ):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         ctx.mock_api.create_app.assert_called_once()
 
@@ -1424,24 +1418,24 @@ class TestNewAppAutoCreation(unittest.TestCase):
         # With an amplify.jsonc naming the app, creation is unconditional,
         # so nothing may block on stdin. A stray read would hang a piped
         # invocation.
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False):
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False):
             with (
                 patch('builtins.input') as mock_input,
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         mock_input.assert_not_called()
 
     def test_creates_app_without_being_asked(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                rc = cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                rc = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(rc, 0)
         ctx.mock_create_iam_roles.assert_called_once()
         ctx.mock_api.create_app.assert_called_once()
@@ -1449,27 +1443,27 @@ class TestNewAppAutoCreation(unittest.TestCase):
     def test_closed_stdin_does_not_fail_the_deploy(self):
         # The old EOFError branch turned a piped/closed stdin into an
         # AmplifyError. Nothing reads stdin now, so it is irrelevant.
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', side_effect=EOFError),
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                rc = cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                rc = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(rc, 0)
         ctx.mock_api.create_app.assert_called_once()
 
     def test_announces_the_creation_with_app_name_and_account_id(self):
         # Not a prompt, but the creation must still be visible: it
         # provisions real IAM roles and an app.
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False):
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False):
             with (
                 patch('sys.stdout', new_callable=StringIO) as mock_stdout,
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         output = mock_stdout.getvalue()
         self.assertIn(_APP, output)
         self.assertIn('123456789012', output)
@@ -1486,38 +1480,38 @@ class TestCIModeCreatesApp(unittest.TestCase):
     """
 
     def test_creates_app_in_ci_mode(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch.dict(os.environ, {'CI': 'true'}),
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                rc = cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                rc = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(rc, 0)
         ctx.mock_api.create_app.assert_called_once()
 
     def test_does_not_raise_in_ci_mode_when_app_not_found(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False):
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False):
             with (
                 patch.dict(os.environ, {'CI': 'true'}),
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
                 # Must not raise.
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
 
     def test_never_reads_stdin_in_ci_mode(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False):
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False):
             with (
                 patch.dict(os.environ, {'CI': 'true'}),
                 patch('builtins.input') as mock_input,
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         mock_input.assert_not_called()
 
 
@@ -1525,7 +1519,7 @@ class TestDeployingToAppLine(unittest.TestCase):
     """Every deploy prints the app it deploys to as its first line."""
 
     def _first_line(self, reply=None, yes=True, **ctx_kwargs):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         buf = StringIO()
         input_patch = (
             patch('builtins.input', return_value=reply)
@@ -1534,12 +1528,12 @@ class TestDeployingToAppLine(unittest.TestCase):
         )
         # One buffer for both streams, so the line is first across them.
         with (
-            _PatchContext(**ctx_kwargs),
+            PatchContext(**ctx_kwargs),
             input_patch,
             patch('sys.stdout', buf),
             patch('sys.stderr', buf),
         ):
-            cmd._deploy(_make_parsed_args(yes=yes), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(yes=yes), make_parsed_globals())
         return buf.getvalue().splitlines()[0]
 
     def test_first_line_with_a_config_file(self):
@@ -1565,7 +1559,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
 
     def _deploy(self, reply='y', args=None, environ=None, **ctx_kwargs):
         ctx_kwargs.setdefault('config_file_exists', False)
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         stdout, stderr = StringIO(), StringIO()
         input_patch = (
             patch('builtins.input', side_effect=reply)
@@ -1577,15 +1571,15 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         env = {'CI': ''}
         env.update(environ or {})
         with (
-            _PatchContext(**ctx_kwargs) as ctx,
+            PatchContext(**ctx_kwargs) as ctx,
             patch.dict(os.environ, env),
             input_patch as mock_input,
             patch('sys.stdout', stdout),
             patch('sys.stderr', stderr),
         ):
             rc = cmd._deploy(
-                args or _make_parsed_args(),
-                _make_parsed_globals(),
+                args or make_parsed_args(),
+                make_parsed_globals(),
             )
         return rc, ctx, cmd, mock_input, stdout.getvalue(), stderr.getvalue()
 
@@ -1659,16 +1653,16 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         # stdout and stderr share one buffer, as on a terminal. The typed
         # answer and its newline are echoed by the terminal, not the CLI,
         # so they are absent here.
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         buf = StringIO()
         with (
-            _PatchContext(app_exists=False, config_file_exists=False),
+            PatchContext(app_exists=False, config_file_exists=False),
             patch.dict(os.environ, {'CI': ''}),
             patch('builtins.input', return_value='n'),
             patch('sys.stdout', buf),
             patch('sys.stderr', buf),
         ):
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(
             buf.getvalue(),
             f'Deploying to App "{_APP}"\n'
@@ -1692,10 +1686,10 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         self._assert_nothing_done(ctx)
 
     def _headless_error(self, app_exists):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         stdout = StringIO()
         with (
-            _PatchContext(
+            PatchContext(
                 app_exists=app_exists,
                 config_file_exists=False,
             ) as ctx,
@@ -1705,7 +1699,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             patch('sys.stderr', new_callable=StringIO),
             self.assertRaises(ValidationError) as caught,
         ):
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         mock_input.assert_not_called()
         self._assert_nothing_done(ctx)
         self.assertEqual(stdout.getvalue(), f'Deploying to App "{_APP}"\n')
@@ -1739,7 +1733,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
 
     def test_headless_with_yes_deploys_without_asking(self):
         _, ctx, _, mock_input, stdout, stderr = self._deploy(
-            args=_make_parsed_args(yes=True),
+            args=make_parsed_args(yes=True),
             app_exists=False,
             environ={'CI': 'true'},
         )
@@ -1751,7 +1745,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
 
     def test_headless_with_app_flag_deploys_without_asking(self):
         _, ctx, _, mock_input, _, _ = self._deploy(
-            args=_make_parsed_args(app=_APP),
+            args=make_parsed_args(app=_APP),
             app_exists=False,
             environ={'CI': 'true'},
             name_source=APP_NAME_FROM_ARG,
@@ -1761,7 +1755,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
 
     def test_yes_confirms_without_asking_interactively(self):
         _, ctx, _, mock_input, _, stderr = self._deploy(
-            args=_make_parsed_args(yes=True),
+            args=make_parsed_args(yes=True),
         )
         mock_input.assert_not_called()
         self.assertNotIn('Deploy to app', stderr)
@@ -1770,7 +1764,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
 
     def test_app_flag_is_not_asked_about(self):
         _, ctx, _, mock_input, _, _ = self._deploy(
-            args=_make_parsed_args(app=_APP),
+            args=make_parsed_args(app=_APP),
             app_exists=False,
             name_source=APP_NAME_FROM_ARG,
         )
@@ -1794,7 +1788,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             return_value=True,
         ):
             _, _, _, _, _, stderr = self._deploy(
-                args=_make_parsed_args(filter='apps/www'),
+                args=make_parsed_args(filter='apps/www'),
                 name_source=APP_NAME_FROM_PACKAGE_JSON,
                 stored_root='apps/www',
             )
@@ -1810,7 +1804,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             return_value=True,
         ):
             _, _, _, _, _, stderr = self._deploy(
-                args=_make_parsed_args(filter='apps/www'),
+                args=make_parsed_args(filter='apps/www'),
                 name_source=APP_NAME_FROM_DIRECTORY,
                 stored_root='apps/www',
             )
@@ -1835,15 +1829,15 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         for name_source, expected in cases:
             with self.subTest(name_source=name_source):
                 _, _, _, _, _, stderr = self._deploy(
-                    args=_make_parsed_args(filter='.'),
+                    args=make_parsed_args(filter='.'),
                     name_source=name_source,
                 )
                 self.assertIn(expected, stderr)
 
     def test_an_invalid_new_app_name_is_refused_before_asking(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext(
+            PatchContext(
                 app_exists=False,
                 config_file_exists=False,
                 name_source=APP_NAME_FROM_DIRECTORY,
@@ -1857,7 +1851,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
                 APP_NAME_FROM_DIRECTORY,
             )
             with self.assertRaises(ValidationError):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         mock_input.assert_not_called()
         ctx.mock_api.create_app.assert_not_called()
 
@@ -1865,15 +1859,15 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
 class TestPrebuiltNoValue(unittest.TestCase):
     def test_calls_upload_output_dir_when_prebuilt_is_empty_string(self):
         config_data = {'deploy': {'output_directory': 'dist'}}
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext(config_data=config_data) as ctx,
+            PatchContext(config_data=config_data) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isdir',
                 return_value=True,
             ),
         ):
-            cmd._deploy(_make_parsed_args(prebuilt=''), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(prebuilt=''), make_parsed_globals())
         ctx.mock_uploader.upload_output_dir.assert_called_once_with(
             'dist',
             'amplify.jsonc',
@@ -1883,28 +1877,28 @@ class TestPrebuiltNoValue(unittest.TestCase):
 
     def test_does_not_call_upload_source_when_prebuilt_empty(self):
         config_data = {'deploy': {'output_directory': 'dist'}}
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext(config_data=config_data) as ctx,
+            PatchContext(config_data=config_data) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isdir',
                 return_value=True,
             ),
         ):
-            cmd._deploy(_make_parsed_args(prebuilt=''), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(prebuilt=''), make_parsed_globals())
         ctx.mock_uploader.upload_source.assert_not_called()
 
     def test_creates_deployment_with_upload_id_from_output_dir(self):
         config_data = {'deploy': {'output_directory': 'dist'}}
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext(config_data=config_data) as ctx,
+            PatchContext(config_data=config_data) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isdir',
                 return_value=True,
             ),
         ):
-            cmd._deploy(_make_parsed_args(prebuilt=''), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(prebuilt=''), make_parsed_globals())
         ctx.mock_api.create_deployment.assert_called_once_with(
             _APP,
             _ENV,
@@ -1922,15 +1916,15 @@ class TestPrebuiltNoValue(unittest.TestCase):
 
     def test_falls_back_to_build_output_directory(self):
         config_data = {'build': {'output_directory': 'build'}}
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext(config_data=config_data) as ctx,
+            PatchContext(config_data=config_data) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isdir',
                 return_value=True,
             ),
         ):
-            cmd._deploy(_make_parsed_args(prebuilt=''), _make_parsed_globals())
+            cmd._deploy(make_parsed_args(prebuilt=''), make_parsed_globals())
         ctx.mock_uploader.upload_output_dir.assert_called_once_with(
             'build',
             'amplify.jsonc',
@@ -1967,11 +1961,11 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
                 if folder not in missing_dirs:
                     os.makedirs(folder, exist_ok=True)
 
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         app = {'AppName': _APP}
         if cloud_backend:
             app['Backend'] = {'Status': cloud_backend}
-        with _PatchContext(config_data=config_data) as ctx:
+        with PatchContext(config_data=config_data) as ctx:
             ctx.mock_api.get_app.return_value = app
             with (
                 patch(
@@ -1986,8 +1980,8 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
                 cmd._deploy(
-                    _make_parsed_args(prebuilt=prebuilt),
-                    _make_parsed_globals(),
+                    make_parsed_args(prebuilt=prebuilt),
+                    make_parsed_globals(),
                 )
         ctx.stderr = err.getvalue()
         return ctx
@@ -2249,9 +2243,9 @@ class TestEmailTemplatesDir(unittest.TestCase):
 
 class TestPrebuiltLocalZip(unittest.TestCase):
     def test_calls_upload_zip_with_resolved_path(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext() as ctx,
+            PatchContext() as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isfile',
                 return_value=True,
@@ -2262,14 +2256,14 @@ class TestPrebuiltLocalZip(unittest.TestCase):
             ),
         ):
             cmd._deploy(
-                _make_parsed_args(prebuilt='build.zip'), _make_parsed_globals()
+                make_parsed_args(prebuilt='build.zip'), make_parsed_globals()
             )
         ctx.mock_uploader.upload_zip.assert_called_once_with('/abs/build.zip')
 
     def test_does_not_call_upload_source_when_zip_provided(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext() as ctx,
+            PatchContext() as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isfile',
                 return_value=True,
@@ -2280,14 +2274,14 @@ class TestPrebuiltLocalZip(unittest.TestCase):
             ),
         ):
             cmd._deploy(
-                _make_parsed_args(prebuilt='build.zip'), _make_parsed_globals()
+                make_parsed_args(prebuilt='build.zip'), make_parsed_globals()
             )
         ctx.mock_uploader.upload_source.assert_not_called()
 
     def test_creates_deployment_with_upload_id_from_zip(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext() as ctx,
+            PatchContext() as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isfile',
                 return_value=True,
@@ -2298,7 +2292,7 @@ class TestPrebuiltLocalZip(unittest.TestCase):
             ),
         ):
             cmd._deploy(
-                _make_parsed_args(prebuilt='build.zip'), _make_parsed_globals()
+                make_parsed_args(prebuilt='build.zip'), make_parsed_globals()
             )
         ctx.mock_api.create_deployment.assert_called_once_with(
             _APP,
@@ -2316,9 +2310,9 @@ class TestPrebuiltLocalZip(unittest.TestCase):
         )
 
     def test_file_uri_prefix_is_stripped(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext() as ctx,
+            PatchContext() as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isfile',
                 return_value=True,
@@ -2329,8 +2323,8 @@ class TestPrebuiltLocalZip(unittest.TestCase):
             ),
         ):
             cmd._deploy(
-                _make_parsed_args(prebuilt='file:///abs/build.zip'),
-                _make_parsed_globals(),
+                make_parsed_args(prebuilt='file:///abs/build.zip'),
+                make_parsed_globals(),
             )
         ctx.mock_uploader.upload_zip.assert_called_once_with('/abs/build.zip')
 
@@ -2365,7 +2359,7 @@ class TestPrebuiltFileUriParsing(unittest.TestCase):
         register_uri_param_handler(session)
         cmd = DeployCommand(session)
         with patch.object(cmd, '_run_main', return_value=0) as run_main:
-            cmd(list(argv), _make_parsed_globals())
+            cmd(list(argv), make_parsed_globals())
         return run_main.call_args[0][0].prebuilt
 
     def test_file_uri_of_a_directory_is_its_path(self):
@@ -2408,9 +2402,9 @@ class TestPrebuiltSkipsBuildConfig(unittest.TestCase):
     writes no build commands into amplify.jsonc."""
 
     def _deploy_prebuilt_dir(self, **ctx_kwargs):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext(**ctx_kwargs) as ctx,
+            PatchContext(**ctx_kwargs) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isdir',
                 return_value=True,
@@ -2424,7 +2418,7 @@ class TestPrebuiltSkipsBuildConfig(unittest.TestCase):
             patch('sys.stderr', new_callable=StringIO),
         ):
             rc = cmd._deploy(
-                _make_parsed_args(prebuilt='/tmp/site'), _make_parsed_globals()
+                make_parsed_args(prebuilt='/tmp/site'), make_parsed_globals()
             )
         return rc, ctx
 
@@ -2452,9 +2446,9 @@ class TestPrebuiltSkipsBuildConfig(unittest.TestCase):
         ctx.mock_config_writer.update_build.assert_not_called()
 
     def test_zip_writes_no_config_when_file_missing(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext(config_file_exists=False) as ctx,
+            PatchContext(config_file_exists=False) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isfile',
                 return_value=True,
@@ -2468,7 +2462,7 @@ class TestPrebuiltSkipsBuildConfig(unittest.TestCase):
             patch('sys.stderr', new_callable=StringIO),
         ):
             cmd._deploy(
-                _make_parsed_args(prebuilt='build.zip'), _make_parsed_globals()
+                make_parsed_args(prebuilt='build.zip'), make_parsed_globals()
             )
         ctx.mock_resolve_build_config.assert_not_called()
         ctx.mock_config_writer.write.assert_not_called()
@@ -2499,9 +2493,9 @@ class TestUploadDurationReported(unittest.TestCase):
     """
 
     def _stdout_for(self, monotonic_values=None, **args_kwargs):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         buf = StringIO()
-        with _PatchContext():
+        with PatchContext():
             stack = patch('sys.stdout', buf)
             if monotonic_values is not None:
                 with (
@@ -2512,14 +2506,14 @@ class TestUploadDurationReported(unittest.TestCase):
                     stack,
                 ):
                     cmd._deploy(
-                        _make_parsed_args(**args_kwargs),
-                        _make_parsed_globals(),
+                        make_parsed_args(**args_kwargs),
+                        make_parsed_globals(),
                     )
             else:
                 with stack:
                     cmd._deploy(
-                        _make_parsed_args(**args_kwargs),
-                        _make_parsed_globals(),
+                        make_parsed_args(**args_kwargs),
+                        make_parsed_globals(),
                     )
         return buf.getvalue()
 
@@ -2567,13 +2561,13 @@ class TestFollowSymlinksFlag(unittest.TestCase):
     report is printed to stderr after the upload."""
 
     def _deploy(self, report=None, **args_kwargs):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             if report is not None:
                 ctx.mock_uploader.symlinks = report
             with patch('sys.stderr', new_callable=StringIO) as err:
                 result = cmd._deploy(
-                    _make_parsed_args(**args_kwargs), _make_parsed_globals()
+                    make_parsed_args(**args_kwargs), make_parsed_globals()
                 )
         return ctx, result, err.getvalue()
 
@@ -2626,9 +2620,9 @@ class TestNoPromotionControlIsSent(unittest.TestCase):
     """
 
     def test_no_promotion_kwarg_is_passed_to_create_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         _, kwargs = ctx.mock_api.create_deployment.call_args
         for forbidden in ('promote', 'EnableAutoPromoteURL'):
             self.assertNotIn(forbidden, kwargs)
@@ -2643,28 +2637,28 @@ class TestCreatePublishableKeyFlag(unittest.TestCase):
     """
 
     def test_flag_is_declared(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         self.assertIn('create-publishable-key', cmd._build_arg_table())
 
     def test_flag_is_a_boolean_defaulting_off(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         arg = cmd._build_arg_table()['create-publishable-key']
         self.assertEqual(arg._action, 'store_true')
         self.assertFalse(arg._default)
 
     def test_absent_flag_sends_no_key_action(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         _, kwargs = ctx.mock_api.create_deployment.call_args
         self.assertIsNone(kwargs['publishable_key_action'])
 
     def test_flag_requests_a_new_key(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             cmd._deploy(
-                _make_parsed_args(create_publishable_key=True),
-                _make_parsed_globals(),
+                make_parsed_args(create_publishable_key=True),
+                make_parsed_globals(),
             )
         _, kwargs = ctx.mock_api.create_deployment.call_args
         self.assertEqual(kwargs['publishable_key_action'], 'CREATE_NEW')
@@ -2672,9 +2666,9 @@ class TestCreatePublishableKeyFlag(unittest.TestCase):
 
 class TestLogsFlag(unittest.TestCase):
     def test_starts_log_streamer_with_correct_group_and_stream(self):
-        cmd, session = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+        cmd, session = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         ctx.mock_log_streamer_cls.assert_called_once_with(
             session, region_name='us-east-1', parsed_globals=ANY
         )
@@ -2683,41 +2677,39 @@ class TestLogsFlag(unittest.TestCase):
         )
 
     def test_stops_log_streamer_after_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         ctx.mock_log_streamer.stop.assert_called_once()
 
     def test_stops_log_streamer_even_when_deployer_raises(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.side_effect = AmplifyError(
                 'failed'
             )
             with self.assertRaises(AmplifyError):
-                cmd._deploy(
-                    _make_parsed_args(logs=True), _make_parsed_globals()
-                )
+                cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         ctx.mock_log_streamer.stop.assert_called_once()
 
     def test_log_group_uses_app_name(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         log_group_arg = ctx.mock_log_streamer.start.call_args.args[0]
         self.assertIn(_APP, log_group_arg)
 
     def test_log_stream_is_deployment_id(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         log_stream_arg = ctx.mock_log_streamer.start.call_args.args[1]
         self.assertEqual(log_stream_arg, _DEPLOYMENT_ID)
 
     def test_waits_for_sentinel_before_stopping_streamer(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(logs=True), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         ctx.mock_log_streamer.wait_for_sentinel.assert_called_once()
         self.assertLess(
             ctx.mock_log_streamer.wait_for_sentinel.call_args.kwargs[
@@ -2727,64 +2719,62 @@ class TestLogsFlag(unittest.TestCase):
         )
 
     def test_waits_for_sentinel_even_when_deployer_raises(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.side_effect = AmplifyError(
                 'failed'
             )
             with self.assertRaises(AmplifyError):
-                cmd._deploy(
-                    _make_parsed_args(logs=True), _make_parsed_globals()
-                )
+                cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         ctx.mock_log_streamer.wait_for_sentinel.assert_called_once()
 
 
 class TestAmplifyErrorHandling(unittest.TestCase):
     def test_amplify_error_writes_to_stderr_and_returns_1(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_validate.side_effect = AmplifyError(
                 'something went wrong'
             )
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
                 result = cmd._run_main(
-                    _make_parsed_args(), _make_parsed_globals()
+                    make_parsed_args(), make_parsed_globals()
                 )
         self.assertEqual(result, GENERAL_ERROR_RC)
         self.assertIn('something went wrong', mock_stderr.getvalue())
 
     def test_amplify_error_from_api_writes_to_stderr(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_api.create_deployment.side_effect = AmplifyError(
                 'API error'
             )
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
                 result = cmd._run_main(
-                    _make_parsed_args(), _make_parsed_globals()
+                    make_parsed_args(), make_parsed_globals()
                 )
         self.assertEqual(result, GENERAL_ERROR_RC)
         self.assertIn('API error', mock_stderr.getvalue())
 
     def test_amplify_error_from_deployer_writes_to_stderr(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.side_effect = AmplifyError(
                 'Deploy failed'
             )
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
                 result = cmd._run_main(
-                    _make_parsed_args(), _make_parsed_globals()
+                    make_parsed_args(), make_parsed_globals()
                 )
         self.assertEqual(result, GENERAL_ERROR_RC)
         self.assertIn('Deploy failed', mock_stderr.getvalue())
 
     def test_error_message_ends_with_newline(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_validate.side_effect = AmplifyError('oops')
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
-                cmd._run_main(_make_parsed_args(), _make_parsed_globals())
+                cmd._run_main(make_parsed_args(), make_parsed_globals())
         self.assertTrue(mock_stderr.getvalue().endswith('\n'))
 
 
@@ -2794,15 +2784,15 @@ class TestBuildLogsHintOnFailure(unittest.TestCase):
     build``."""
 
     def test_source_deploy_failure_appends_build_logs_hint(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.side_effect = AmplifyError(
                 'Deployment failed: build error (StatusReasonCode: BUILD_FAILED)'
             )
             with self.assertRaises(AmplifyError) as exc:
                 cmd._deploy(
-                    _make_parsed_args(env='production'),
-                    _make_parsed_globals(),
+                    make_parsed_args(env='production'),
+                    make_parsed_globals(),
                 )
         msg = str(exc.exception)
         # Original failure message is preserved ...
@@ -2818,14 +2808,14 @@ class TestBuildLogsHintOnFailure(unittest.TestCase):
         )
 
     def test_hint_printed_to_stderr_with_rc_1(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.side_effect = AmplifyError(
                 'Deployment failed'
             )
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
                 result = cmd._run_main(
-                    _make_parsed_args(), _make_parsed_globals()
+                    make_parsed_args(), make_parsed_globals()
                 )
         self.assertEqual(result, GENERAL_ERROR_RC)
         self.assertIn(
@@ -2836,9 +2826,9 @@ class TestBuildLogsHintOnFailure(unittest.TestCase):
     def test_prebuilt_deploy_failure_omits_build_logs_hint(self):
         # Prebuilt artifacts skip the server-side build, so build logs
         # would not exist -- the hint must not be shown.
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         with (
-            _PatchContext() as ctx,
+            PatchContext() as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.source.os.path.isfile',
                 return_value=True,
@@ -2853,24 +2843,22 @@ class TestBuildLogsHintOnFailure(unittest.TestCase):
             )
             with self.assertRaises(AmplifyError) as exc:
                 cmd._deploy(
-                    _make_parsed_args(prebuilt='build.zip'),
-                    _make_parsed_globals(),
+                    make_parsed_args(prebuilt='build.zip'),
+                    make_parsed_globals(),
                 )
         msg = str(exc.exception)
         self.assertIn('Deployment failed', msg)
         self.assertNotIn('logs get', msg)
 
     def test_successful_deploy_has_no_hint(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.return_value = {
                 'DeploymentId': _DEPLOYMENT_ID,
                 'Status': 'SUCCEEDED',
             }
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         self.assertNotIn('logs get', mock_stderr.getvalue())
 
@@ -2880,13 +2868,13 @@ class TestDeployErrorIds(unittest.TestCase):
     the failing call's request ID last."""
 
     def _run(self, ctx_setup, error_format=None):
-        cmd, _ = _make_command()
-        parsed_globals = _make_parsed_globals()
+        cmd, _ = make_command()
+        parsed_globals = make_parsed_globals()
         parsed_globals.cli_error_format = error_format
-        with _PatchContext() as ctx:
+        with PatchContext() as ctx:
             ctx_setup(ctx)
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
-                result = cmd._run_main(_make_parsed_args(), parsed_globals)
+                result = cmd._run_main(make_parsed_args(), parsed_globals)
         return result, mock_stderr.getvalue()
 
     def test_failure_before_a_deployment_says_none_was_created(self):
@@ -2992,34 +2980,34 @@ class TestDeployErrorIds(unittest.TestCase):
 
 class TestKeyboardInterruptHandling(unittest.TestCase):
     def test_keyboard_interrupt_writes_to_stderr_and_returns_130(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_validate.side_effect = KeyboardInterrupt
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
                 result = cmd._run_main(
-                    _make_parsed_args(), _make_parsed_globals()
+                    make_parsed_args(), make_parsed_globals()
                 )
         self.assertEqual(result, 130)
         self.assertIn('interrupted', mock_stderr.getvalue().lower())
 
     def test_keyboard_interrupt_during_polling_returns_130(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.side_effect = (
                 KeyboardInterrupt
             )
             with patch('sys.stderr', new_callable=StringIO):
                 result = cmd._run_main(
-                    _make_parsed_args(), _make_parsed_globals()
+                    make_parsed_args(), make_parsed_globals()
                 )
         self.assertEqual(result, 130)
 
     def test_keyboard_interrupt_message_ends_with_newline(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             ctx.mock_validate.side_effect = KeyboardInterrupt
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
-                cmd._run_main(_make_parsed_args(), _make_parsed_globals())
+                cmd._run_main(make_parsed_args(), make_parsed_globals())
         self.assertTrue(mock_stderr.getvalue().endswith('\n'))
 
 
@@ -3045,8 +3033,8 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
     def test_alias_url_appears_on_stdout_when_get_environment_alias_returns_url(
         self,
     ):
-        cmd, _ = _make_command()
-        with _PatchContext(mock_deployer=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(mock_deployer=False) as ctx:
             ctx.mock_api.get_deployment.return_value = (
                 self._succeeded_response()
             )
@@ -3058,9 +3046,7 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO) as mock_stdout,
                 patch('sys.stderr', new_callable=StringIO) as mock_stderr,
             ):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         # Alias URL is what the user sees on stdout.
         self.assertIn(self._ALIAS_URL, mock_stdout.getvalue())
@@ -3072,8 +3058,8 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
 
     def test_alias_is_always_consulted_on_success(self):
         """Every successful deploy resolves the alias."""
-        cmd, _ = _make_command()
-        with _PatchContext(mock_deployer=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(mock_deployer=False) as ctx:
             ctx.mock_api.get_deployment.return_value = (
                 self._succeeded_response()
             )
@@ -3085,9 +3071,7 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         ctx.mock_api.get_environment_alias.assert_called_once_with(_APP, _ENV)
 
@@ -3097,9 +3081,9 @@ class TestLeaderUrlPrintedFirst(unittest.TestCase):
     deployment is created and before any in-progress output."""
 
     def test_summary_printed_before_wait_for_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         # The summary is announced up front, and the waiter is told NOT
         # to re-announce it on completion.
         ctx.mock_deployer.print_deployment_summary.assert_called_once()
@@ -3113,15 +3097,15 @@ class TestLeaderUrlPrintedFirst(unittest.TestCase):
         )
 
     def test_reads_created_deployment_for_details(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.get_deployment.assert_any_call(_APP, _ENV, _DEPLOYMENT_ID)
 
     def test_leader_url_printed_end_to_end(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         alias_url = 'https://preview.my-app.example.com'
-        with _PatchContext(mock_deployer=False) as ctx:
+        with PatchContext(mock_deployer=False) as ctx:
             ctx.mock_api.get_deployment.return_value = {
                 'DeploymentId': _DEPLOYMENT_ID,
                 'Status': 'SUCCEEDED',
@@ -3134,9 +3118,7 @@ class TestLeaderUrlPrintedFirst(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO) as mock_stdout,
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         self.assertIn(alias_url, mock_stdout.getvalue())
 
@@ -3145,42 +3127,38 @@ class TestNoWaitFlag(unittest.TestCase):
     """``--no-wait`` prints the leader URL then exits without polling."""
 
     def test_no_wait_skips_wait_for_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             result = cmd._deploy(
-                _make_parsed_args(no_wait=True), _make_parsed_globals()
+                make_parsed_args(no_wait=True), make_parsed_globals()
             )
         self.assertEqual(result, 0)
         ctx.mock_deployer.wait_for_deployment.assert_not_called()
 
     def test_no_wait_still_prints_leader_url(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(
-                _make_parsed_args(no_wait=True), _make_parsed_globals()
-            )
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(no_wait=True), make_parsed_globals())
         ctx.mock_deployer.print_deployment_summary.assert_called_once()
 
     def test_no_wait_does_not_start_log_streamer(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             cmd._deploy(
-                _make_parsed_args(no_wait=True, logs=True),
-                _make_parsed_globals(),
+                make_parsed_args(no_wait=True, logs=True),
+                make_parsed_globals(),
             )
         ctx.mock_log_streamer_cls.assert_not_called()
 
     def test_no_wait_still_creates_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
-            cmd._deploy(
-                _make_parsed_args(no_wait=True), _make_parsed_globals()
-            )
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
+            cmd._deploy(make_parsed_args(no_wait=True), make_parsed_globals())
         ctx.mock_api.create_deployment.assert_called_once()
 
     def test_no_wait_ends_with_the_command_that_waits_for_the_result(self):
-        cmd, _ = _make_command()
-        with _PatchContext(mock_deployer=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(mock_deployer=False) as ctx:
             ctx.mock_api.get_deployment.return_value = {
                 'DeploymentId': _DEPLOYMENT_ID,
                 'Status': 'IN_PROGRESS',
@@ -3190,7 +3168,7 @@ class TestNoWaitFlag(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO) as mock_stderr,
             ):
                 result = cmd._deploy(
-                    _make_parsed_args(no_wait=True), _make_parsed_globals()
+                    make_parsed_args(no_wait=True), make_parsed_globals()
                 )
         self.assertEqual(result, 0)
         stdout = mock_stdout.getvalue()
@@ -3208,10 +3186,10 @@ class TestNoWaitFlag(unittest.TestCase):
         )
 
     def test_waiting_deploy_prints_no_watch_hint(self):
-        cmd, _ = _make_command()
-        with _PatchContext():
+        cmd, _ = make_command()
+        with PatchContext():
             with patch('sys.stdout', new_callable=StringIO) as mock_stdout:
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertNotIn('deployment get', mock_stdout.getvalue())
 
 
@@ -3259,7 +3237,7 @@ class TestFlagShortForms(unittest.TestCase):
     def _parse(self, *argv):
         import argparse
 
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         parser = argparse.ArgumentParser()
         for arg in cmd.arg_table.values():
             arg.add_to_parser(parser)
@@ -3579,8 +3557,8 @@ class TestDeployRetryWiring(unittest.TestCase):
         RoleNotAssumableException -- the role may have been created by
         a separate, prior ``create``/``env create`` command and still be
         propagating through STS."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=True) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=True) as ctx:
             ctx.mock_api.create_deployment.side_effect = [
                 _make_role_not_assumable_error(),
                 _deployment_response(),
@@ -3589,16 +3567,16 @@ class TestDeployRetryWiring(unittest.TestCase):
                 'awscli.customizations.amplifygen3.deploy.command.time.sleep',
             ) as mock_sleep:
                 result = cmd._run_main(
-                    _make_parsed_args(),
-                    _make_parsed_globals(),
+                    make_parsed_args(),
+                    make_parsed_globals(),
                 )
         self.assertEqual(result, 0)
         self.assertEqual(ctx.mock_api.create_deployment.call_count, 2)
         mock_sleep.assert_called_once_with(2)
 
     def test_freshly_provisioned_app_retries_role_not_assumable(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             ctx.mock_api.create_deployment.side_effect = [
                 _make_role_not_assumable_error(),
                 _deployment_response(),
@@ -3610,8 +3588,8 @@ class TestDeployRetryWiring(unittest.TestCase):
                 ) as mock_sleep,
             ):
                 result = cmd._deploy(
-                    _make_parsed_args(),
-                    _make_parsed_globals(),
+                    make_parsed_args(),
+                    make_parsed_globals(),
                 )
         self.assertEqual(result, 0)
         self.assertEqual(ctx.mock_api.create_deployment.call_count, 2)
@@ -3631,8 +3609,8 @@ class TestFilterFlag(unittest.TestCase):
     def test_reads_config_from_filter_subdirectory(self):
         """The config file is resolved from <path>/amplify.jsonc, not the
         workspace-root amplify.jsonc."""
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             config_data={'name': _APP},
             stored_root='apps/www',
         ) as ctx:
@@ -3641,8 +3619,8 @@ class TestFilterFlag(unittest.TestCase):
                 return_value=True,
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         # The second positional arg is the resolved config path.
         call_args, _ = ctx.mock_resolve_name.call_args
@@ -3654,17 +3632,17 @@ class TestFilterFlag(unittest.TestCase):
         """--filter must stay inside cwd: absolute paths and ones with a
         leading '..' escape the uploaded tree and are rejected (even when
         the path exists as a directory)."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         for bad in ('../other', 'apps/../../etc', '/etc'):
-            with _PatchContext() as ctx:
+            with PatchContext() as ctx:
                 with patch(
                     'awscli.customizations.amplifygen3.deploy.command.os.path.isdir',
                     return_value=True,
                 ):
                     with self.assertRaises(AmplifyError) as cm:
                         cmd._deploy(
-                            _make_parsed_args(filter=bad),
-                            _make_parsed_globals(),
+                            make_parsed_args(filter=bad),
+                            make_parsed_globals(),
                         )
             self.assertIn('subdirectory of the current', str(cm.exception))
             ctx.mock_api.create_deployment.assert_not_called()
@@ -3676,8 +3654,8 @@ class TestFilterFlag(unittest.TestCase):
         explicit --name (name_arg) is left untouched -- the app-dir value is
         not put in the name_arg slot, where it would jump ahead of the
         app's package.json name."""
-        cmd, _ = _make_command()
-        with _PatchContext(  # app config has no name
+        cmd, _ = make_command()
+        with PatchContext(  # app config has no name
             config_data={},
             stored_root='apps/www',
         ) as ctx:
@@ -3686,8 +3664,8 @@ class TestFilterFlag(unittest.TestCase):
                 return_value=True,
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         call_args, call_kwargs = ctx.mock_resolve_name.call_args
         # name_arg carries only the explicit --app (None here), NOT the
@@ -3698,8 +3676,8 @@ class TestFilterFlag(unittest.TestCase):
     def test_config_name_wins_over_app_dir_fallback(self):
         """An explicit 'name' in the app config is used as-is; no app-dir
         fallback is computed."""
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             config_data={'name': 'configured'},
             stored_root='apps/www',
         ) as ctx:
@@ -3708,8 +3686,8 @@ class TestFilterFlag(unittest.TestCase):
                 return_value=True,
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         # name_arg stays None -> resolve_app_name reads the config name.
         call_args, _ = ctx.mock_resolve_name.call_args
@@ -3719,8 +3697,8 @@ class TestFilterFlag(unittest.TestCase):
         """When the app has no amplify.jsonc yet (existing app), the
         backfilled config is written to <path>/amplify.jsonc with the
         root_directory recorded -- not to the workspace root."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=True, config_file_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=True, config_file_exists=False) as ctx:
             # Stored root matches --filter (no mismatch), so the fresh config
             # legitimately records the root_directory.
             ctx.mock_api.get_app.return_value = {
@@ -3736,8 +3714,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         # The config writer was constructed against the subdir path...
         ctx.mock_config_cls.assert_any_call(
@@ -3750,8 +3728,8 @@ class TestFilterFlag(unittest.TestCase):
     def test_sets_root_directory_on_create_app(self):
         """--filter injects root_directory into the CreateApp build
         config so later source deploys build inside the subdirectory."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
@@ -3762,8 +3740,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         ctx.mock_api.create_app.assert_called_once_with(
             _APP,
@@ -3780,13 +3758,13 @@ class TestFilterFlag(unittest.TestCase):
         """A new app whose amplify.jsonc already has a deploy block: that
         block is sent to CreateApp with the filter's root_directory
         injected -- and it is COPIED, not mutated in place."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         configured = {
             'install': 'pnpm install --frozen-lockfile',
             'build': 'pnpm turbo build',
             'output_directory': 'out',
         }
-        with _PatchContext(
+        with PatchContext(
             app_exists=False,
             config_data={'name': _APP, 'deploy': configured},
         ) as ctx:
@@ -3800,8 +3778,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         ctx.mock_api.create_app.assert_called_once_with(
             _APP,
@@ -3818,8 +3796,8 @@ class TestFilterFlag(unittest.TestCase):
     def test_normalises_trailing_slash_in_root_directory(self):
         """A trailing slash on --filter is stripped before it is sent as
         RootDirectory."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
@@ -3830,8 +3808,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www/'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www/'),
+                    make_parsed_globals(),
                 )
         _, kwargs = ctx.mock_api.create_app.call_args
         self.assertEqual(kwargs['build_config']['root_directory'], 'apps/www')
@@ -3839,8 +3817,8 @@ class TestFilterFlag(unittest.TestCase):
     def test_current_directory_filter_is_a_noop(self):
         """--filter . targets the workspace root itself, so no
         RootDirectory is sent and the build config is unchanged."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
@@ -3851,8 +3829,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='.'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='.'),
+                    make_parsed_globals(),
                 )
         ctx.mock_api.create_app.assert_called_once_with(
             _APP,
@@ -3865,8 +3843,8 @@ class TestFilterFlag(unittest.TestCase):
     def test_detects_framework_in_filter_subdirectory(self):
         """Framework detection reads the filtered subdirectory's
         package.json, not the workspace root's."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
@@ -3877,8 +3855,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         ctx.mock_resolve_build_config.assert_called_once_with('apps/www')
 
@@ -3887,9 +3865,9 @@ class TestFilterFlag(unittest.TestCase):
         standard build config. get_default_build_config takes no directory --
         the install command's lockfile is always the upload root (cwd) -- so
         --filter doesn't change how it is called."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
-            # No framework detected (the default _PatchContext resolve result
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
+            # No framework detected (the default PatchContext resolve result
             # is the standard npm block with framework_result None); the deploy
             # still produces a build config, resolved against the filter dir.
             with (
@@ -3902,8 +3880,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         ctx.mock_resolve_build_config.assert_called_once_with('apps/www')
 
@@ -3912,8 +3890,8 @@ class TestFilterFlag(unittest.TestCase):
         get_build_config is called with just the framework/version; the install
         command's lockfile is resolved from the upload root (cwd), not the app
         subdirectory."""
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             framework_result=('nextjs', '16'),
             build_config={
@@ -3932,16 +3910,16 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         ctx.mock_resolve_build_config.assert_called_once_with('apps/www')
 
     def _refused(self, stored_root, filter_arg='apps/www', **ctx_kwargs):
         """Run a --filter deploy against an existing app whose stored root
         differs; return (the ValidationError, the patch context)."""
-        cmd, _ = _make_command()
-        with _PatchContext(stored_root=stored_root, **ctx_kwargs) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(stored_root=stored_root, **ctx_kwargs) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
@@ -3952,8 +3930,8 @@ class TestFilterFlag(unittest.TestCase):
             ):
                 with self.assertRaises(ValidationError) as cm:
                     cmd._deploy(
-                        _make_parsed_args(filter=filter_arg),
-                        _make_parsed_globals(),
+                        make_parsed_args(filter=filter_arg),
+                        make_parsed_globals(),
                     )
         return cm.exception, ctx
 
@@ -4011,8 +3989,8 @@ class TestFilterFlag(unittest.TestCase):
         is spelled: the deploy goes ahead."""
         for stored in ('apps/www', 'apps/www/', './apps/www', 'apps\\www'):
             with self.subTest(stored=stored):
-                cmd, _ = _make_command()
-                with _PatchContext(stored_root=stored) as ctx:
+                cmd, _ = make_command()
+                with PatchContext(stored_root=stored) as ctx:
                     with (
                         patch('sys.stderr', new_callable=StringIO),
                         patch(
@@ -4021,24 +3999,24 @@ class TestFilterFlag(unittest.TestCase):
                         ),
                     ):
                         cmd._deploy(
-                            _make_parsed_args(filter='apps/www'),
-                            _make_parsed_globals(),
+                            make_parsed_args(filter='apps/www'),
+                            make_parsed_globals(),
                         )
                 ctx.mock_api.create_deployment.assert_called_once()
 
     def test_rejects_missing_directory(self):
         """A --filter path that is not a directory fails fast, before any
         upload or deployment."""
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             with patch(
                 'awscli.customizations.amplifygen3.deploy.command.os.path.isdir',
                 return_value=False,
             ):
                 with self.assertRaises(AmplifyError) as cm:
                     cmd._deploy(
-                        _make_parsed_args(filter='apps/missing'),
-                        _make_parsed_globals(),
+                        make_parsed_args(filter='apps/missing'),
+                        make_parsed_globals(),
                     )
         self.assertIn('not a directory', str(cm.exception))
         ctx.mock_api.create_deployment.assert_not_called()
@@ -4051,8 +4029,8 @@ class TestFilterFlag(unittest.TestCase):
         Scenario: `deploy --filter apps/web --app my-app` where my-app
         already exists rooted at apps/admin.
         """
-        cmd, _ = _make_command()
-        with _PatchContext(stored_root='apps/admin') as ctx:
+        cmd, _ = make_command()
+        with PatchContext(stored_root='apps/admin') as ctx:
             with (
                 patch('sys.stderr', new_callable=StringIO),
                 patch(
@@ -4062,8 +4040,8 @@ class TestFilterFlag(unittest.TestCase):
             ):
                 with self.assertRaises(ValidationError) as cm:
                     cmd._deploy(
-                        _make_parsed_args(app='my-app', filter='apps/web'),
-                        _make_parsed_globals(),
+                        make_parsed_args(app='my-app', filter='apps/web'),
+                        make_parsed_globals(),
                     )
         self.assertIn('builds in apps/admin', str(cm.exception))
         self.assertEqual(
@@ -4086,8 +4064,8 @@ class TestFilterFlag(unittest.TestCase):
         does not exist yet (and, conceptually, apps/web is already owned by
         another app).
         """
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
@@ -4098,8 +4076,8 @@ class TestFilterFlag(unittest.TestCase):
                 ),
             ):
                 cmd._deploy(
-                    _make_parsed_args(app='my-app', filter='apps/web'),
-                    _make_parsed_globals(),
+                    make_parsed_args(app='my-app', filter='apps/web'),
+                    make_parsed_globals(),
                 )
         # Created at the filter path, no collision check upstream.
         ctx.mock_api.create_app.assert_called_once_with(
@@ -4121,12 +4099,12 @@ class TestFilterFlag(unittest.TestCase):
         """--filter and --prebuilt are mutually exclusive: prebuilt skips
         the server-side build, leaving nothing for --filter to act on. The
         combination is rejected before any upload or deployment."""
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             with self.assertRaises(AmplifyError) as cm:
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www', prebuilt=''),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www', prebuilt=''),
+                    make_parsed_globals(),
                 )
         self.assertIn('cannot be combined with --prebuilt', str(cm.exception))
         ctx.mock_api.create_deployment.assert_not_called()
@@ -4150,15 +4128,15 @@ class TestBackendReadinessGate(unittest.TestCase):
             {'Status': 'READY'},
             {'Status': 'CREATING'},
         ):
-            cmd, _ = _make_command()
+            cmd, _ = make_command()
             app = {'AppName': _APP}
             if backend_config is not None:
                 app['Backend'] = backend_config
-            with _PatchContext(app_exists=True) as ctx:
+            with PatchContext(app_exists=True) as ctx:
                 ctx.mock_api.get_app.return_value = app
                 with patch('sys.stdout', new_callable=StringIO):
                     result = cmd._deploy(
-                        _make_parsed_args(), _make_parsed_globals()
+                        make_parsed_args(), make_parsed_globals()
                     )
             self.assertEqual(result, 0)
             ctx.mock_api.create_deployment.assert_called_once()
@@ -4166,8 +4144,8 @@ class TestBackendReadinessGate(unittest.TestCase):
     def test_new_app_with_backend_deploys(self):
         # The new-app branch derives CREATING from a configured backend
         # section, which is not a failure state, so the deploy proceeds.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={
@@ -4177,9 +4155,7 @@ class TestBackendReadinessGate(unittest.TestCase):
             },
         ) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         ctx.mock_api.create_deployment.assert_called_once()
 
@@ -4187,17 +4163,15 @@ class TestBackendReadinessGate(unittest.TestCase):
         # A backend in a failure state fails the gate before the upload, so
         # neither the upload nor the deployment runs.
         for status in ('PAUSED', 'DELETING'):
-            cmd, _ = _make_command()
-            with _PatchContext(app_exists=True) as ctx:
+            cmd, _ = make_command()
+            with PatchContext(app_exists=True) as ctx:
                 ctx.mock_api.get_app.return_value = {
                     'AppName': _APP,
                     'Backend': {'Status': status},
                 }
                 with patch('sys.stdout', new_callable=StringIO):
                     with self.assertRaises(AmplifyError) as cm:
-                        cmd._deploy(
-                            _make_parsed_args(), _make_parsed_globals()
-                        )
+                        cmd._deploy(make_parsed_args(), make_parsed_globals())
             self.assertIn(status, str(cm.exception))
             ctx.mock_api.create_source_upload.assert_not_called()
             ctx.mock_api.create_deployment.assert_not_called()
@@ -4224,17 +4198,15 @@ class TestBackendOnExistingApp(unittest.TestCase):
         # Existing app with no Backend (stored status None) + a local
         # backend section -> UpdateApp asks for a backend with {}; the
         # section's auth and database go with each deployment instead.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=self._config(self._BACKEND),
         ) as ctx:
             # get_app default is {'AppName': _APP}: no backend.
             with patch('sys.stdout', new_callable=StringIO):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         ctx.mock_api.update_app.assert_called_once_with(
             _APP, backend_config={}
@@ -4244,35 +4216,35 @@ class TestBackendOnExistingApp(unittest.TestCase):
 
     def test_empty_backend_section_still_adds_backend(self):
         # Presence of the key is what counts: {} is "add an empty backend".
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=self._config({}),
         ) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.update_app.assert_called_once_with(
             _APP, backend_config={}
         )
 
     def test_no_backend_section_leaves_app_untouched(self):
         # No local backend -> frontend-only, no UpdateApp.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=self._config(None),
         ) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.update_app.assert_not_called()
 
     def test_does_not_add_backend_when_cloud_app_already_has_one(self):
         # The cloud app already carries a backend: UpdateApp can only add,
         # never remove or replace, so a local backend section is a no-op here.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=self._config(self._BACKEND),
@@ -4282,20 +4254,20 @@ class TestBackendOnExistingApp(unittest.TestCase):
                 'Backend': {'Status': 'READY'},
             }
             with patch('sys.stdout', new_callable=StringIO):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.update_app.assert_not_called()
 
     def test_backend_not_added_on_new_app_path(self):
         # A brand-new app gets its backend through CreateApp (create path),
         # not UpdateApp, so the existing-app branch never fires.
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data=self._config(self._BACKEND),
         ) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.update_app.assert_not_called()
         ctx.mock_api.create_app.assert_called_once()
 
@@ -4338,7 +4310,7 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
         **arg_overrides,
     ):
         """Run _deploy; return (result, ctx, stdout, stderr)."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         input_patch = (
             patch('builtins.input', return_value=reply)
             if reply is not None
@@ -4347,7 +4319,7 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
                 side_effect=AssertionError('unexpected confirmation prompt'),
             )
         )
-        with _PatchContext(
+        with PatchContext(
             app_exists=app_exists,
             config_file_exists=True,
             config_data=config_data,
@@ -4369,8 +4341,8 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
                 input_patch,
             ):
                 result = cmd._deploy(
-                    _make_parsed_args(**arg_overrides),
-                    _make_parsed_globals(),
+                    make_parsed_args(**arg_overrides),
+                    make_parsed_globals(),
                 )
         return result, ctx, out.getvalue(), err.getvalue()
 
@@ -4404,9 +4376,9 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
         self.assertIn('cannot be undone', err)
 
     def test_summary_is_written_before_the_delete_call(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         seen = {}
-        with _PatchContext(
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=self._frontend_only_config(),
@@ -4424,8 +4396,8 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
                     lambda _app: seen.setdefault('stderr', err.getvalue())
                 )
                 cmd._deploy(
-                    _make_parsed_args(allow_destroy=True, yes=True),
-                    _make_parsed_globals(),
+                    make_parsed_args(allow_destroy=True, yes=True),
+                    make_parsed_globals(),
                 )
         self.assertIn('production', seen['stderr'])
 
@@ -4458,8 +4430,8 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
                 self.assertIn('nothing was deployed', out)
 
     def test_declined_prompt_sets_structured_result(self):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=self._frontend_only_config(),
@@ -4473,8 +4445,8 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
                 patch('builtins.input', return_value='n'),
             ):
                 cmd._deploy(
-                    _make_parsed_args(allow_destroy=True),
-                    _make_parsed_globals(),
+                    make_parsed_args(allow_destroy=True),
+                    make_parsed_globals(),
                 )
         self.assertEqual(cmd._result['AppName'], _APP)
         self.assertFalse(cmd._result['Deployed'])
@@ -4500,8 +4472,8 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
             ValidationError,
         )
 
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=True,
             config_file_exists=True,
             config_data=self._frontend_only_config(),
@@ -4515,8 +4487,8 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
             ):
                 with self.assertRaises(ValidationError):
                     cmd._deploy(
-                        _make_parsed_args(allow_destroy=True),
-                        _make_parsed_globals(),
+                        make_parsed_args(allow_destroy=True),
+                        make_parsed_globals(),
                     )
         ctx.mock_api.delete_backend_from_app.assert_not_called()
         ctx.mock_api.create_deployment.assert_not_called()
@@ -4645,8 +4617,8 @@ class TestNewAppRoleCleanup(unittest.TestCase):
     ]
 
     def _deploy(self, create_app_error):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
@@ -4658,7 +4630,7 @@ class TestNewAppRoleCleanup(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
                 with self.assertRaises(type(create_app_error)):
-                    cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                    cmd._deploy(make_parsed_args(), make_parsed_globals())
         return ctx, err.getvalue()
 
     def test_failed_create_app_deletes_both_roles(self):
@@ -4674,8 +4646,8 @@ class TestNewAppRoleCleanup(unittest.TestCase):
         self.assertEqual(ctx.mock_delete_iam_role.call_count, 2)
 
     def test_a_role_that_cannot_be_deleted_is_named_and_the_error_kept(self):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
@@ -4691,7 +4663,7 @@ class TestNewAppRoleCleanup(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
                 with self.assertRaises(AmplifyError) as raised:
-                    cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                    cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(str(raised.exception), 'Conflict')
         self.assertIn(
             'could not delete IAM role Amplify-proj-production-role-aabb0011',
@@ -4700,8 +4672,8 @@ class TestNewAppRoleCleanup(unittest.TestCase):
         self.assertEqual(ctx.mock_delete_iam_role.call_count, 2)
 
     def test_successful_create_app_keeps_the_roles(self):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=False,
             config_file_exists=True,
             config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
@@ -4711,7 +4683,7 @@ class TestNewAppRoleCleanup(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_delete_iam_role.assert_not_called()
 
 
@@ -4721,8 +4693,8 @@ class TestNewAppNameValidation(unittest.TestCase):
     deploy of an existing app never checks its name."""
 
     def _deploy(self, name, *, app_exists):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=app_exists,
             config_file_exists=True,
             config_data={'name': name, 'deploy': _DEFAULT_DEPLOY_BLOCK},
@@ -4738,7 +4710,7 @@ class TestNewAppNameValidation(unittest.TestCase):
             ):
                 try:
                     result = cmd._deploy(
-                        _make_parsed_args(), _make_parsed_globals()
+                        make_parsed_args(), make_parsed_globals()
                     )
                     error = None
                 except AmplifyError as e:
@@ -4792,8 +4764,8 @@ class TestSourceUploadConfigFile(unittest.TestCase):
         config_on_disk=False,
         **arg_overrides,
     ):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=app_exists,
             config_file_exists=True,
             config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
@@ -4821,8 +4793,8 @@ class TestSourceUploadConfigFile(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
                 cmd._deploy(
-                    _make_parsed_args(**arg_overrides),
-                    _make_parsed_globals(),
+                    make_parsed_args(**arg_overrides),
+                    make_parsed_globals(),
                 )
         kwargs = ctx.mock_uploader.upload_source.call_args.kwargs
         return (
@@ -4890,30 +4862,30 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
         ]
 
     def test_uses_the_configured_deploy_block(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         deploy_block = dict(_DEFAULT_DEPLOY_BLOCK)
         deploy_block['output_directory'] = '.amplify'
         config = {'name': _APP, 'deploy': deploy_block}
-        with _PatchContext(config_data=config) as ctx:
+        with PatchContext(config_data=config) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(self._passed_output_dir(ctx), '.amplify')
 
     def test_resolves_a_detected_block_with_no_config_file(self):
         """The case `local init` can never cover: a frontend-only app
         with no amplify.jsonc at all still gets its detected output
         directory dropped from the upload."""
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False, config_file_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False, config_file_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(
             self._passed_output_dir(ctx),
             _DEFAULT_BUILD_CONFIG['output_directory'],
@@ -4924,9 +4896,9 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
     def test_prefixes_the_filter_directory(self):
         """A source upload is rooted at cwd while output_directory is
         relative to the config file, so under --filter the two differ."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         config = {'name': _APP, 'deploy': dict(_DEFAULT_DEPLOY_BLOCK)}
-        with _PatchContext(config_data=config, stored_root='apps/www') as ctx:
+        with PatchContext(config_data=config, stored_root='apps/www') as ctx:
             with (
                 patch(
                     'awscli.customizations.amplifygen3.deploy.command.os.path.isdir',
@@ -4936,8 +4908,8 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO),
             ):
                 cmd._deploy(
-                    _make_parsed_args(filter='apps/www'),
-                    _make_parsed_globals(),
+                    make_parsed_args(filter='apps/www'),
+                    make_parsed_globals(),
                 )
         self.assertEqual(
             self._passed_output_dir(ctx),
@@ -4947,40 +4919,40 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
     def test_tolerates_a_non_dict_build_block(self):
         """A hand-written amplify.jsonc can put anything under ``build``;
         only ``deploy`` is type-checked upfront."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         config = {
             'name': _APP,
             'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
             'build': 'npm run build',
         }
-        with _PatchContext(config_data=config) as ctx:
+        with PatchContext(config_data=config) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(self._passed_output_dir(ctx), 'dist')
 
     def test_is_none_when_nothing_configures_an_output_directory(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         config = {'name': _APP, 'deploy': {'build': 'npm run build'}}
-        with _PatchContext(config_data=config) as ctx:
+        with PatchContext(config_data=config) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertIsNone(self._passed_output_dir(ctx))
 
     def test_prebuilt_deploy_does_not_pass_an_output_dir(self):
         """--prebuilt takes a different uploader entry point; the source
         exclusion must not leak into it (the output dir IS the payload)."""
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         config = {
             'name': _APP,
             'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
         }
-        with _PatchContext(config_data=config) as ctx:
+        with PatchContext(config_data=config) as ctx:
             with (
                 patch(
                     'awscli.customizations.amplifygen3.deploy.source.os.path.isdir',
@@ -4990,7 +4962,7 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO),
             ):
                 cmd._deploy(
-                    _make_parsed_args(prebuilt=''), _make_parsed_globals()
+                    make_parsed_args(prebuilt=''), make_parsed_globals()
                 )
         ctx.mock_uploader.upload_source.assert_not_called()
         ctx.mock_uploader.upload_output_dir.assert_called_once()
@@ -5057,11 +5029,11 @@ class TestReadinessAfterDeploy(unittest.TestCase):
         app = {'AppName': _APP}
         if backend:
             app['Backend'] = {'Status': app_backend_status}
-        cmd, session = _make_command()
+        cmd, session = make_command()
         session.get_config_variable.side_effect = lambda name: (
             ca_bundle if name == 'ca_bundle' else None
         )
-        with _PatchContext(mock_deployer=False, config_data=config) as ctx:
+        with PatchContext(mock_deployer=False, config_data=config) as ctx:
             ctx.session = session
             ctx.mock_api.get_deployment.return_value = deployment
             ctx.mock_api.get_environment_alias.return_value = (
@@ -5078,9 +5050,9 @@ class TestReadinessAfterDeploy(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO) as out,
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
-                globals_ = _make_parsed_globals(output=output)
+                globals_ = make_parsed_globals(output=output)
                 ctx.parsed_globals = globals_
-                args = parsed_args or _make_parsed_args()
+                args = parsed_args or make_parsed_args()
                 if output:
                     rc = cmd._execute(args, globals_)
                 else:
@@ -5184,7 +5156,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
 
     def test_no_wait_probes_nothing(self):
         rc, out, _, ctx = self._run(
-            parsed_args=_make_parsed_args(no_wait=True),
+            parsed_args=make_parsed_args(no_wait=True),
         )
         self.assertEqual(rc, 0)
         ctx.mock_http_open.assert_not_called()
@@ -5273,7 +5245,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
     def test_output_json_no_wait_prints_the_created_deployment(self):
         rc, out, err, ctx = self._run(
             output='json',
-            parsed_args=_make_parsed_args(no_wait=True),
+            parsed_args=make_parsed_args(no_wait=True),
         )
         self.assertEqual(rc, 0)
         self.assertTrue(
@@ -5347,8 +5319,8 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
             'CreatedAt': '2026-11-06T23:34:57Z',
             'EndedAt': '2026-11-06T23:35:08Z',
         }
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             mock_deployer=False,
             config_data={
                 'name': _APP,
@@ -5365,8 +5337,8 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO) as out,
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
-                args = _make_parsed_args(env=_PROD_ENV)
-                globals_ = _make_parsed_globals(output=output)
+                args = make_parsed_args(env=_PROD_ENV)
+                globals_ = make_parsed_globals(output=output)
                 if output:
                     rc = cmd._execute(args, globals_)
                 else:
@@ -5523,8 +5495,8 @@ class TestBranchArnFlag(unittest.TestCase):
         allow_destroy=False,
         get_branch_error=None,
     ):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=app_exists,
             config_data={
                 'name': _APP,
@@ -5536,7 +5508,7 @@ class TestBranchArnFlag(unittest.TestCase):
                 ctx.mock_api.get_app.return_value = app_dict
             if get_branch_error is not None:
                 ctx.mock_api.get_branch.side_effect = get_branch_error
-            args = _make_parsed_args(
+            args = make_parsed_args(
                 env=env,
                 branch_arn=branch_arn,
                 allow_destroy=allow_destroy,
@@ -5546,7 +5518,7 @@ class TestBranchArnFlag(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO),
             ):
                 try:
-                    rc = cmd._deploy(args, _make_parsed_globals())
+                    rc = cmd._deploy(args, make_parsed_globals())
                 except AmplifyError as e:
                     return None, e, ctx
         return rc, None, ctx
@@ -5559,7 +5531,7 @@ class TestBranchArnFlag(unittest.TestCase):
         ctx.mock_create_iam_roles.assert_not_called()
 
     def test_flag_is_declared(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         self.assertIn('branch-arn', cmd._build_arg_table())
 
     def test_sends_the_branch_arn(self):
@@ -5685,7 +5657,7 @@ class TestEmailTemplatesCheckedBeforeAnyChange(unittest.TestCase):
     its backend are created, so a refused template changes nothing."""
 
     def test_a_refused_template_creates_nothing(self):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         config = {
             'name': _APP,
             'backend': {},
@@ -5693,14 +5665,14 @@ class TestEmailTemplatesCheckedBeforeAnyChange(unittest.TestCase):
         }
         refused = AmplifyError('refused', code='INVALID_TEMPLATE')
         with (
-            _PatchContext(app_exists=False, config_data=config) as ctx,
+            PatchContext(app_exists=False, config_data=config) as ctx,
             patch.object(
                 DeployCommand, '_email_templates_dir', side_effect=refused
             ),
             patch('sys.stdout', new_callable=StringIO),
         ):
             with self.assertRaises(AmplifyError) as e:
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(e.exception.code, 'INVALID_TEMPLATE')
         ctx.mock_api.create_app.assert_not_called()
         ctx.mock_create_iam_roles.assert_not_called()
@@ -5720,7 +5692,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         stored_env=None,
         **arg_overrides,
     ):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         config = {
             'name': _APP,
             'backend': {'auth': auth},
@@ -5728,15 +5700,15 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         }
         if env_config is not None:
             config['env'] = env_config
-        with _PatchContext(app_exists=app_exists, config_data=config) as ctx:
+        with PatchContext(app_exists=app_exists, config_data=config) as ctx:
             if app_dict is not None:
                 ctx.mock_api.get_app.return_value = app_dict
             ctx.mock_api.get_environment.return_value = stored_env or {}
             with patch('sys.stdout', new_callable=StringIO):
                 try:
                     result = cmd._deploy(
-                        _make_parsed_args(**arg_overrides),
-                        _make_parsed_globals(),
+                        make_parsed_args(**arg_overrides),
+                        make_parsed_globals(),
                     )
                 except ValidationError as e:
                     return ctx, e
@@ -5973,20 +5945,20 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
 
     def test_a_failed_read_of_the_stored_auth_does_not_warn(self):
         auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         config = {
             'name': _APP,
             'backend': {'auth': auth},
             'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
         }
-        with _PatchContext(config_data=config) as ctx:
+        with PatchContext(config_data=config) as ctx:
             ctx.mock_api.get_app.return_value = _BACKEND_APP
             ctx.mock_api.get_environment.side_effect = RuntimeError('boom')
             with (
                 patch('sys.stdout', new_callable=StringIO),
                 patch('sys.stderr', new_callable=StringIO) as stderr,
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertNotIn('replaces the auth config', stderr.getvalue())
 
     def test_the_default_app_name_deploys_with_a_warning(self):
@@ -6005,12 +5977,10 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         self.assertIn('sets no appName', stderr.getvalue())
 
     def test_no_backend_deploys(self):
-        cmd, _ = _make_command()
-        with _PatchContext(config_data={'name': _APP}) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(config_data={'name': _APP}) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
-                result = cmd._deploy(
-                    _make_parsed_args(), _make_parsed_globals()
-                )
+                result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         ctx.mock_api.create_deployment.assert_called_once()
 
@@ -6041,8 +6011,8 @@ class TestStaticSiteDeploysPrebuilt(unittest.TestCase):
     def _deploy(
         self, app_exists=False, app=None, config=None, **arg_overrides
     ):
-        cmd, _ = _make_command()
-        with _PatchContext(
+        cmd, _ = make_command()
+        with PatchContext(
             app_exists=app_exists, config_data=config or {'name': _APP}
         ) as ctx:
             ctx.mock_resolve_build_config.return_value = (None, None)
@@ -6057,8 +6027,8 @@ class TestStaticSiteDeploysPrebuilt(unittest.TestCase):
             ):
                 try:
                     result = cmd._deploy(
-                        _make_parsed_args(**arg_overrides),
-                        _make_parsed_globals(),
+                        make_parsed_args(**arg_overrides),
+                        make_parsed_globals(),
                     )
                 except ValidationError as e:
                     return ctx, e
@@ -6165,16 +6135,16 @@ class TestDeployNamesTheAgentSkill(unittest.TestCase):
     )
 
     def _deploy(self, app_exists, output=None, **arg_overrides):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=app_exists):
+        cmd, _ = make_command()
+        with PatchContext(app_exists=app_exists):
             with (
                 patch.dict(os.environ, {'CI': 'true'}),
                 patch('sys.stdout', new_callable=StringIO) as mock_stdout,
                 patch('sys.stderr', new_callable=StringIO) as mock_stderr,
             ):
                 rc = cmd._execute(
-                    _make_parsed_args(**arg_overrides),
-                    _make_parsed_globals(output=output),
+                    make_parsed_args(**arg_overrides),
+                    make_parsed_globals(output=output),
                 )
         self.assertEqual(rc, 0)
         return mock_stdout.getvalue(), mock_stderr.getvalue()
@@ -6240,8 +6210,8 @@ class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
             if left_out is not None:
                 with open(os.path.join(site, 'ignored.js'), 'w') as f:
                     f.write(left_out)
-            cmd, _ = _make_command()
-            with _PatchContext(config_data=config_data) as ctx:
+            cmd, _ = make_command()
+            with PatchContext(config_data=config_data) as ctx:
                 ctx.mock_api.get_app.return_value = app_dict
                 ctx.mock_api.get_deployment.return_value = created
                 ctx.mock_uploader.archived = [
@@ -6255,11 +6225,11 @@ class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
                     patch('sys.stderr', new_callable=StringIO) as stderr,
                 ):
                     rc = cmd._deploy(
-                        _make_parsed_args(
+                        make_parsed_args(
                             prebuilt=site if prebuilt else None,
                             **args,
                         ),
-                        _make_parsed_globals(),
+                        make_parsed_globals(),
                     )
         return rc, stderr.getvalue()
 
@@ -6319,11 +6289,11 @@ class TestTagFlag(unittest.TestCase):
     """
 
     def test_tags_reach_create_deployment(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             cmd._deploy(
-                _make_parsed_args(tags={'commit': 'abc123'}),
-                _make_parsed_globals(),
+                make_parsed_args(tags={'commit': 'abc123'}),
+                make_parsed_globals(),
             )
         kwargs = ctx.mock_api.create_deployment.call_args.kwargs
         self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
@@ -6331,15 +6301,15 @@ class TestTagFlag(unittest.TestCase):
         ctx.mock_api.create_app.assert_not_called()
 
     def test_an_app_the_deploy_creates_is_tagged_too(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
             ):
                 cmd._deploy(
-                    _make_parsed_args(tags={'commit': 'abc123'}),
-                    _make_parsed_globals(),
+                    make_parsed_args(tags={'commit': 'abc123'}),
+                    make_parsed_globals(),
                 )
         app_kwargs = ctx.mock_api.create_app.call_args.kwargs
         self.assertEqual(app_kwargs['tags'], {'commit': 'abc123'})
@@ -6349,33 +6319,33 @@ class TestTagFlag(unittest.TestCase):
         self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
 
     def test_a_new_app_gets_no_tags_without_the_flag(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
             ):
-                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+                cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertIsNone(ctx.mock_api.create_app.call_args.kwargs['tags'])
 
     def test_bad_tag_fails_before_a_new_app_or_its_roles(self):
-        cmd, _ = _make_command()
-        with _PatchContext(app_exists=False) as ctx:
+        cmd, _ = make_command()
+        with PatchContext(app_exists=False) as ctx:
             with self.assertRaises(ValidationError):
                 cmd._deploy(
-                    _make_parsed_args(tags={'aws:commit': 'abc123'}),
-                    _make_parsed_globals(),
+                    make_parsed_args(tags={'aws:commit': 'abc123'}),
+                    make_parsed_globals(),
                 )
         ctx.mock_create_iam_roles.assert_not_called()
         ctx.mock_api.create_app.assert_not_called()
 
     def test_bad_tag_fails_before_anything_is_uploaded(self):
-        cmd, _ = _make_command()
-        with _PatchContext() as ctx:
+        cmd, _ = make_command()
+        with PatchContext() as ctx:
             with self.assertRaises(ValidationError) as caught:
                 cmd._deploy(
-                    _make_parsed_args(tags={'commit': 'abc,123'}),
-                    _make_parsed_globals(),
+                    make_parsed_args(tags={'commit': 'abc,123'}),
+                    make_parsed_globals(),
                 )
         self.assertIn("tag 'commit' has a character", str(caught.exception))
         ctx.mock_uploader_cls.assert_not_called()

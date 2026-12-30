@@ -94,7 +94,7 @@ _ARN = (
     'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app/environment/'
     'preview/branch/main'
 )
-_CONN = {
+CONN = {
     'endpoint': 'db.example.com',
     'port': '5432',
     'username': 'u',
@@ -113,7 +113,7 @@ def _missing_path_reason(path):
     raise AssertionError(f'{path} exists')
 
 
-def _args(**kwargs):
+def make_args(**kwargs):
     args = MagicMock()
     defaults = {
         'env': None,
@@ -135,7 +135,7 @@ def _args(**kwargs):
         'name': None,
         'all_results': False,
         # The relay flags: off. Every leaf connects through the relay
-        # whatever they say (_LeafCase's branch has one).
+        # whatever they say (LeafCase's branch has one).
         'aws_signin': False,
         'remote': False,
         'service': None,
@@ -170,7 +170,7 @@ def assert_client_resolved(test, resolve, explicit, session):
     test.assertIsInstance(resolve.call_args.kwargs['out'], _leaf.AmplifyOutput)
 
 
-def _relay_backend(conn=_CONN, status='READY'):
+def _relay_backend(conn=CONN, status='READY'):
     """A ``GetBranch`` ``Backend`` whose relay connection is ``conn``'s
     endpoint, port, user and database."""
     return {
@@ -184,10 +184,10 @@ def _relay_backend(conn=_CONN, status='READY'):
     }
 
 
-class _LeafCase(unittest.TestCase):
-    """A branch with a relay connection matching ``_CONN``, and a sign-in
-    that mints ``_CONN``'s token, so a leaf's login yields exactly
-    ``_CONN``. ``self.mint`` is the sign-in."""
+class LeafCase(unittest.TestCase):
+    """A branch with a relay connection matching ``CONN``, and a sign-in
+    that mints ``CONN``'s token, so a leaf's login yields exactly
+    ``CONN``. ``self.mint`` is the sign-in."""
 
     def setUp(self):
         self.api = MagicMock()
@@ -204,8 +204,8 @@ class _LeafCase(unittest.TestCase):
                 relay,
                 'ensure_signed_in',
                 return_value={
-                    'token': _CONN['token'],
-                    'expiresAt': _CONN['expires_at'],
+                    'token': CONN['token'],
+                    'expiresAt': CONN['expires_at'],
                 },
             ),
             patch.object(_db, 'resolve_psql', return_value='/usr/bin/psql'),
@@ -257,7 +257,7 @@ class _LeafCase(unittest.TestCase):
         self.mint.side_effect = step(
             order,
             'mint',
-            {'token': _CONN['token'], 'expiresAt': _CONN['expires_at']},
+            {'token': CONN['token'], 'expiresAt': CONN['expires_at']},
         )
         return order
 
@@ -334,7 +334,7 @@ class TestCloudTarget(unittest.TestCase):
         )
 
     def test_run_sql_csv_passes_csv_and_token_in_env(self):
-        target = _db.CloudDbTarget(dict(_CONN), psql='psql')
+        target = _db.CloudDbTarget(dict(CONN), psql='psql')
         with patch.object(
             _db.subprocess, 'run', return_value=self._completed('a\n1\n')
         ) as run:
@@ -346,13 +346,13 @@ class TestCloudTarget(unittest.TestCase):
             argv[1:10],
             [
                 '-h',
-                _CONN['endpoint'],
+                CONN['endpoint'],
                 '-p',
-                _CONN['port'],
+                CONN['port'],
                 '-U',
-                _CONN['username'],
+                CONN['username'],
                 '-d',
-                _CONN['database'],
+                CONN['database'],
                 '-w',
             ],
         )
@@ -363,7 +363,7 @@ class TestCloudTarget(unittest.TestCase):
         self.assertEqual(env['PGSSLMODE'], 'verify-full')
 
     def test_run_pg_dump_argv(self):
-        target = _db.CloudDbTarget(dict(_CONN), pg_dump='pg_dump')
+        target = _db.CloudDbTarget(dict(CONN), pg_dump='pg_dump')
         with patch.object(
             _db.subprocess, 'run', return_value=self._completed('-- dump')
         ) as run:
@@ -387,7 +387,7 @@ class TestCloudTarget(unittest.TestCase):
 
     def test_run_pg_dump_reports_in_english(self):
         # dump_error_hint reads pg_dump's English message.
-        target = _db.CloudDbTarget(dict(_CONN), pg_dump='pg_dump')
+        target = _db.CloudDbTarget(dict(CONN), pg_dump='pg_dump')
         with (
             patch.dict(
                 os.environ, {'LC_ALL': 'de_DE.UTF-8', 'LANG': 'de_DE.UTF-8'}
@@ -404,7 +404,7 @@ class TestCloudTarget(unittest.TestCase):
         self.assertEqual(env['PGPASSWORD'], 'tok/en+=')
 
     def test_failure_raises_target_error(self):
-        target = _db.CloudDbTarget(dict(_CONN), pg_dump='pg_dump')
+        target = _db.CloudDbTarget(dict(CONN), pg_dump='pg_dump')
         with patch.object(
             _db.subprocess,
             'run',
@@ -415,7 +415,7 @@ class TestCloudTarget(unittest.TestCase):
         self.assertIn('permission denied', str(cm.exception))
 
     def test_run_sql_csv_explains_a_privilege_error(self):
-        target = _db.CloudDbTarget(dict(_CONN), psql='psql')
+        target = _db.CloudDbTarget(dict(CONN), psql='psql')
         for stderr in (
             'ERROR:  42501: permission denied for table user',
             'ERROR:  42501: must be owner of table orders',
@@ -435,7 +435,7 @@ class TestCloudTarget(unittest.TestCase):
                 self.assertEqual(cm.exception.hint, 'psql exited 1.')
 
     def test_run_sql_csv_leaves_other_errors_unchanged(self):
-        target = _db.CloudDbTarget(dict(_CONN), psql='psql')
+        target = _db.CloudDbTarget(dict(CONN), psql='psql')
         with patch.object(
             _db.subprocess,
             'run',
@@ -451,7 +451,7 @@ class TestCloudTarget(unittest.TestCase):
         )
 
     def test_interactive_returns_exit_code(self):
-        target = _db.CloudDbTarget(dict(_CONN), psql='psql')
+        target = _db.CloudDbTarget(dict(CONN), psql='psql')
         with patch.object(
             _db.subprocess, 'run', return_value=self._completed(rc=3)
         ) as run:
@@ -607,7 +607,7 @@ class TestClientOutputKeepsCarriageReturns(unittest.TestCase):
             runtime, 'example.com/local@sha256:0', program
         )
         return [
-            (where, _db.CloudDbTarget(dict(_CONN), **{program: client}))
+            (where, _db.CloudDbTarget(dict(CONN), **{program: client}))
             for where, client in (('host', host), ('container', container))
         ]
 
@@ -724,14 +724,14 @@ def _answers(csv_text):
     return run
 
 
-class TestQuery(_LeafCase):
+class TestQuery(LeafCase):
     def test_runs_over_cloud_target_and_renders(self):
         with patch.object(
             _db, 'run_sql', side_effect=_answers('a,b\n1,2\n')
         ) as run:
             rc, out, _ = self._run(
                 BackendDbQueryCommand,
-                _args(sql='select 1', psql='/p'),
+                make_args(sql='select 1', psql='/p'),
                 output='json',
             )
         self.assertEqual(rc, 0)
@@ -757,7 +757,7 @@ class TestQuery(_LeafCase):
         with patch.object(_db, 'run_sql', side_effect=self._prints(*results)):
             rc, out, err = self._run(
                 BackendDbQueryCommand,
-                _args(sql='x'),
+                make_args(sql='x'),
                 output='json',
             )
         self.assertEqual(rc, GENERAL_ERROR_RC)
@@ -766,7 +766,7 @@ class TestQuery(_LeafCase):
         with patch.object(_db, 'run_sql', side_effect=self._prints(*results)):
             rc, out, _ = self._run(
                 BackendDbQueryCommand,
-                _args(sql='x', all_results=True),
+                make_args(sql='x', all_results=True),
                 output='json',
             )
         self.assertEqual(rc, 0)
@@ -798,12 +798,14 @@ class TestQuery(_LeafCase):
 
     def test_human_output_is_a_table(self):
         with patch.object(_db, 'run_sql', side_effect=_answers('a,b\n1,2\n')):
-            rc, out, _ = self._run(BackendDbQueryCommand, _args(sql='x'))
+            rc, out, _ = self._run(BackendDbQueryCommand, make_args(sql='x'))
         self.assertEqual(rc, 0)
         self.assertIn('(1 row)', out)
 
     def test_no_sql_is_a_validation_error_before_connecting(self):
-        rc, _, err = self._run(BackendDbQueryCommand, _args(), output='json')
+        rc, _, err = self._run(
+            BackendDbQueryCommand, make_args(), output='json'
+        )
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
         self.assertEqual(json.loads(err)['Code'], 'NO_SQL')
         self.mint.assert_not_called()
@@ -821,7 +823,7 @@ class TestQuery(_LeafCase):
                 _db, 'run_sql', side_effect=_answers('now\n1\n')
             ) as run,
         ):
-            rc, _, err = self._run(BackendDbQueryCommand, _args())
+            rc, _, err = self._run(BackendDbQueryCommand, make_args())
         self.assertEqual(rc, 0)
         self.assertIn('Enter the SQL to run', err)
         self.assertEqual(run.call_args[0][2], 'select now()')
@@ -834,7 +836,7 @@ class TestQuery(_LeafCase):
         ):
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(),
+                make_args(),
                 output='json',
             )
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
@@ -846,7 +848,7 @@ class TestQuery(_LeafCase):
         with patch('builtins.input', side_effect=AssertionError('asked')):
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(),
+                make_args(),
                 output='json',
             )
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
@@ -857,7 +859,7 @@ class TestQuery(_LeafCase):
             # A directory exists but cannot be read as a file.
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(file=d),
+                make_args(file=d),
                 output='json',
             )
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
@@ -870,7 +872,7 @@ class TestQuery(_LeafCase):
         ):
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(sql='x'),
+                make_args(sql='x'),
                 output='json',
             )
         self.assertEqual(rc, GENERAL_ERROR_RC)
@@ -892,7 +894,7 @@ class TestQuery(_LeafCase):
         with patch.object(_db.subprocess, 'run', return_value=refused):
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(sql='select * from no_such_table_repro'),
+                make_args(sql='select * from no_such_table_repro'),
                 output='json',
             )
         self.assertEqual(rc, GENERAL_ERROR_RC)
@@ -915,7 +917,7 @@ class TestQuery(_LeafCase):
         with patch.object(_db.subprocess, 'run', return_value=refused):
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(sql='select email from auth."user"'),
+                make_args(sql='select email from auth."user"'),
                 output='json',
             )
         self.assertEqual(rc, GENERAL_ERROR_RC)
@@ -939,7 +941,7 @@ class TestQuery(_LeafCase):
         with patch.object(_db.subprocess, 'run', return_value=refused):
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(
+                make_args(
                     sql='begin; set local role authenticated; select 1; '
                     'rollback;'
                 ),
@@ -966,7 +968,7 @@ class TestQuery(_LeafCase):
         ):
             rc, _, err = self._run(
                 BackendDbQueryCommand,
-                _args(sql="\\copy (select 1) to 'ok.csv' csv"),
+                make_args(sql="\\copy (select 1) to 'ok.csv' csv"),
                 output='json',
             )
         run.assert_not_called()
@@ -993,7 +995,7 @@ class TestQuery(_LeafCase):
             ):
                 rc, _, err = self._run(
                     BackendDbQueryCommand,
-                    _args(sql="\\copy t to 'f.csv' csv", psql=flag),
+                    make_args(sql="\\copy t to 'f.csv' csv", psql=flag),
                     output='json',
                 )
             self.assertEqual(rc, 0, err)
@@ -1001,7 +1003,7 @@ class TestQuery(_LeafCase):
 
     def test_a_missing_client_fails_after_the_target_before_the_token(self):
         self.resolve_psql.side_effect = ConfigError('psql is not on PATH.')
-        rc, _, _ = self._run(BackendDbQueryCommand, _args(sql='select 1'))
+        rc, _, _ = self._run(BackendDbQueryCommand, make_args(sql='select 1'))
         self.assertEqual(rc, CONFIGURATION_ERROR_RC)
         self.resolve_arn.assert_called_once()
         self.mint.assert_not_called()
@@ -1024,7 +1026,7 @@ class TestQuery(_LeafCase):
                         f.write(fake_pg_client.sql_of_size(size))
                     rc, out, err = self._run(
                         BackendDbQueryCommand,
-                        _args(file=path),
+                        make_args(file=path),
                         output='json',
                     )
                     self.assertEqual(rc, 0, err)
@@ -1043,7 +1045,7 @@ def _runtime_down(program):
     )
 
 
-class TestTargetBeforeTheImage(_LeafCase):
+class TestTargetBeforeTheImage(LeafCase):
     """Every check that needs no image comes before the client; only the
     token is minted after it.
 
@@ -1058,21 +1060,21 @@ class TestTargetBeforeTheImage(_LeafCase):
         """Each cloud leaf that runs a client, with arguments that reach its
         connection."""
         return (
-            (BackendDbQueryCommand, _args(sql='select 1')),
-            (BackendDbLintCommand, _args()),
-            (BackendDbInspectCommand, _args(name='db-stats')),
-            (BackendDbReportCommand, _args(output_dir=tmp)),
-            (BackendDbDumpCommand, _args()),
+            (BackendDbQueryCommand, make_args(sql='select 1')),
+            (BackendDbLintCommand, make_args()),
+            (BackendDbInspectCommand, make_args(name='db-stats')),
+            (BackendDbReportCommand, make_args(output_dir=tmp)),
+            (BackendDbDumpCommand, make_args()),
             (
                 BackendGenTypesCommand,
-                _args(
+                make_args(
                     language='typescript',
                     default_schema=None,
                     postgrest_version=None,
                     output_file=os.path.join(tmp, 'types.ts'),
                 ),
             ),
-            (BackendDbConnectCommand, _args()),
+            (BackendDbConnectCommand, make_args()),
         )
 
     def test_the_target_comes_before_the_image_and_the_token_after_it(self):
@@ -1148,7 +1150,7 @@ class TestTargetBeforeTheImage(_LeafCase):
         relay.caller_arn.return_value = (
             'arn:aws:sts::999999999999:assumed-role/Dev/alice'
         )
-        rc, _, err = self._run(BackendDbConnectCommand, _args())
+        rc, _, err = self._run(BackendDbConnectCommand, make_args())
         self.assertIn(
             'account 999999999999',
             err,
@@ -1167,7 +1169,7 @@ _NOT_A_BRANCH_ARN = (
 )
 
 
-class TestArgumentsBeforeTheTarget(_LeafCase):
+class TestArgumentsBeforeTheTarget(LeafCase):
     """A check that needs only the arguments and this machine runs before the
     target, so neither a target error nor Docker being down hides it, and no
     API call, image pull or token is spent on an invocation that cannot work.
@@ -1180,7 +1182,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
     """
 
     def _record_steps(self, client_error=_runtime_down, record_caller=True):
-        """:meth:`_LeafCase._record_steps` with Docker down and db connect's
+        """:meth:`LeafCase._record_steps` with Docker down and db connect's
         STS call recorded."""
         return super()._record_steps(client_error, record_caller)
 
@@ -1195,22 +1197,22 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
             cases = (
                 (
                     BackendDbDumpCommand,
-                    _args(output_file=os.path.join(missing, 'dump.sql')),
+                    make_args(output_file=os.path.join(missing, 'dump.sql')),
                     missing_reason,
                 ),
                 (
                     BackendDbDumpCommand,
-                    _args(output_file=tmp),
+                    make_args(output_file=tmp),
                     'Is a directory',
                 ),
                 (
                     BackendDbDumpCommand,
-                    _args(output_file=os.path.join(a_file, 'dump.sql')),
+                    make_args(output_file=os.path.join(a_file, 'dump.sql')),
                     'Not a directory',
                 ),
                 (
                     BackendGenTypesCommand,
-                    _args(
+                    make_args(
                         language='typescript',
                         default_schema=None,
                         postgrest_version=None,
@@ -1268,7 +1270,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
             path = os.path.join(tmp, 'dump.sql')
             order = self._record_steps()
             rc, _, err = self._run(
-                BackendDbDumpCommand, _args(output_file=path)
+                BackendDbDumpCommand, make_args(output_file=path)
             )
             os.chmod(tmp, 0o755)
         self.assertEqual(
@@ -1298,7 +1300,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
             path = os.path.join(locked, 'sub', 'dump.sql')
             order = self._record_steps()
             rc, _, err = self._run(
-                BackendDbDumpCommand, _args(output_file=path)
+                BackendDbDumpCommand, make_args(output_file=path)
             )
             os.chmod(locked, 0o755)
         self.assertEqual(order, [])
@@ -1318,7 +1320,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
                 db_commands_core.tempfile, 'mkdtemp', side_effect=denied
             ):
                 rc, _, err = self._run(
-                    BackendDbReportCommand, _args(output_dir=tmp)
+                    BackendDbReportCommand, make_args(output_dir=tmp)
                 )
         self.assertEqual(
             order,
@@ -1333,7 +1335,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
     def test_db_connect_refuses_a_service_name_before_the_target(self):
         order = self._record_steps()
         rc, _, err = self._run(
-            BackendDbConnectCommand, _args(service='bad name')
+            BackendDbConnectCommand, make_args(service='bad name')
         )
         self.assertEqual(
             order,
@@ -1356,7 +1358,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
             order, 'caller', 'arn:aws:sts::123456789012:assumed-role/Dev/alice'
         )
         rc, _, err = self._run(
-            BackendDbConnectCommand, _args(branch_arn=_NOT_A_BRANCH_ARN)
+            BackendDbConnectCommand, make_args(branch_arn=_NOT_A_BRANCH_ARN)
         )
         self.assertIn(
             f'{_NOT_A_BRANCH_ARN} is not a branch ARN',
@@ -1372,7 +1374,7 @@ class TestArgumentsBeforeTheTarget(_LeafCase):
         # session), so the target's own checks, which need no call, go first.
         order = self._record_steps(client_error=None)
         with patch.object(relay.subprocess, 'call', return_value=0):
-            rc, _, _ = self._run(BackendDbConnectCommand, _args())
+            rc, _, _ = self._run(BackendDbConnectCommand, make_args())
         self.assertEqual(rc, 0)
         self.assertEqual(
             order,
@@ -1404,7 +1406,7 @@ def _verify_here(test, directory, image):
 class _ImageLeafCase(unittest.TestCase):
     """A leaf on a host with no psql: the client runs in the local backend
     image, through the container runtime (``docker``, the only thing on PATH).
-    The branch has a relay connection matching ``_CONN``. A subclass patches
+    The branch has a relay connection matching ``CONN``. A subclass patches
     ``subprocess.run`` and records each call in ``self.calls``."""
 
     def setUp(self):
@@ -1422,8 +1424,8 @@ class _ImageLeafCase(unittest.TestCase):
                 relay,
                 'ensure_signed_in',
                 return_value={
-                    'token': _CONN['token'],
-                    'expiresAt': _CONN['expires_at'],
+                    'token': CONN['token'],
+                    'expiresAt': CONN['expires_at'],
                 },
             ),
             patch('awscli.customizations.amplifygen3.base.TelemetryRecorder'),
@@ -1499,7 +1501,7 @@ class TestQueryWithoutHostPsql(_ImageLeafCase):
 
     def test_runs_psql_in_the_local_backend_image(self):
         rc, out, err = self._run(
-            BackendDbQueryCommand, _args(sql='select 1'), 'json'
+            BackendDbQueryCommand, make_args(sql='select 1'), 'json'
         )
         self.assertEqual(rc, 0, err)
         self.assertEqual(json.loads(out), [{'ok': 'yes'}])
@@ -1519,10 +1521,10 @@ class TestQueryWithoutHostPsql(_ImageLeafCase):
             'PGCONNECT_TIMEOUT',
         ):
             self.assertIn(name, argv[argv.index('-e', 0, entry) : entry])
-        self.assertNotIn(_CONN['token'], ' '.join(argv))
-        self.assertEqual(kwargs['env']['PGPASSWORD'], _CONN['token'])
+        self.assertNotIn(CONN['token'], ' '.join(argv))
+        self.assertEqual(kwargs['env']['PGPASSWORD'], CONN['token'])
         self.assertEqual(kwargs['env']['PGSSLROOTCERT'], 'system')
-        self.assertIn(_CONN['endpoint'], argv)
+        self.assertIn(CONN['endpoint'], argv)
 
 
 class TestColdImagePull(_ImageLeafCase):
@@ -1637,7 +1639,7 @@ class TestColdImagePull(_ImageLeafCase):
         # On a terminal: JSON mode alone captures the runtime's pull output.
         rc, out, err = self._run(
             BackendDbQueryCommand,
-            _args(sql='select 1'),
+            make_args(sql='select 1'),
             output='json',
             terminal=True,
         )
@@ -1657,7 +1659,7 @@ class TestColdImagePull(_ImageLeafCase):
 
         with patch.object(_db, 'run_sql', side_effect=fake) as run_sql:
             rc, out, err = self._run(
-                BackendDbLintCommand, _args(), terminal=True
+                BackendDbLintCommand, make_args(), terminal=True
             )
         self.assertEqual(rc, 0, err)
         run_sql.assert_called()
@@ -1669,7 +1671,9 @@ class TestColdImagePull(_ImageLeafCase):
         self.assertNotIn('Pulling the local backend image', out)
 
     def test_db_dump_to_a_redirected_stdout_holds_only_the_dump(self):
-        rc, out, err = self._run(BackendDbDumpCommand, _args(), terminal=False)
+        rc, out, err = self._run(
+            BackendDbDumpCommand, make_args(), terminal=False
+        )
         self.assertEqual(rc, 0, err)
         self.assertEqual(out, self.DUMP)
         self.assertEqual(
@@ -1683,7 +1687,7 @@ class TestColdImagePull(_ImageLeafCase):
             'Error response from daemon: toomanyrequests'
         )
         rc, out, err = self._run(
-            BackendDbQueryCommand, _args(sql='select 1'), output='json'
+            BackendDbQueryCommand, make_args(sql='select 1'), output='json'
         )
         self.assertEqual(rc, GENERAL_ERROR_RC, err)
         self.assertEqual(out, '')
@@ -1777,7 +1781,7 @@ class TestContainerClient(unittest.TestCase):
             _db.subprocess, 'run', return_value=self._completed('-- dump')
         ) as run:
             self.assertEqual(
-                _db.run_pg_dump(self.client, dict(_CONN), ['--schema=public']),
+                _db.run_pg_dump(self.client, dict(CONN), ['--schema=public']),
                 '-- dump',
             )
         argv, env = run.call_args[0][0], run.call_args[1]['env']
@@ -1789,7 +1793,7 @@ class TestContainerClient(unittest.TestCase):
         self.assertIn('LC_MESSAGES', argv[:entry])
         self.assertEqual(env['LC_MESSAGES'], 'C')
         self.assertEqual(argv[-1], '--schema=public')
-        self.assertNotIn(_CONN['token'], ' '.join(argv))
+        self.assertNotIn(CONN['token'], ' '.join(argv))
 
     def test_connect_gets_a_terminal_only_on_one(self):
         psql = self.client._replace(program='psql')
@@ -1801,16 +1805,16 @@ class TestContainerClient(unittest.TestCase):
                     _db.subprocess, 'run', return_value=self._completed(rc=0)
                 ) as run,
             ):
-                _db.CloudDbTarget(dict(_CONN), psql=psql).interactive()
+                _db.CloudDbTarget(dict(CONN), psql=psql).interactive()
             argv = run.call_args[0][0]
             self.assertEqual(
                 argv[:4], ['/usr/bin/docker', 'run', '--rm', flag]
             )
-            self.assertNotIn(_CONN['token'], ' '.join(argv))
+            self.assertNotIn(CONN['token'], ' '.join(argv))
 
     def test_a_dump_mismatch_names_the_image_not_an_install(self):
         hint = _db.CloudDbTarget(
-            dict(_CONN), pg_dump=self.client
+            dict(CONN), pg_dump=self.client
         ).dump_error_hint(
             'pg_dump: error: aborting because of server version mismatch\n'
             'pg_dump: detail: server version: 18.1; pg_dump version: 17.6\n',
@@ -2046,7 +2050,7 @@ class TestContainerClient(unittest.TestCase):
                 patch.object(_db.subprocess, 'run') as run,
             ):
                 with self.assertRaises(_db.ValidationError) as cm:
-                    _db.run_sql(psql, dict(_CONN), sql, user_sql=True)
+                    _db.run_sql(psql, dict(CONN), sql, user_sql=True)
                 run.assert_not_called()
                 self.assertEqual(cm.exception.code, code)
                 self.assertIn(hint, cm.exception.hint)
@@ -2057,14 +2061,14 @@ class TestContainerClient(unittest.TestCase):
             _db.subprocess, 'run', return_value=self._completed('COPY 2\n')
         ) as run:
             _db.run_sql(
-                psql, dict(_CONN), '\\copy todos from stdin csv', user_sql=True
+                psql, dict(CONN), '\\copy todos from stdin csv', user_sql=True
             )
         self.assertIsNone(run.call_args.kwargs['stdin'])
         # A host psql reads its own files: nothing is refused.
         with patch.object(
             _db.subprocess, 'run', return_value=self._completed('COPY 2\n')
         ):
-            _db.run_sql('/usr/bin/psql', dict(_CONN), "\\copy t to 'f.csv'")
+            _db.run_sql('/usr/bin/psql', dict(CONN), "\\copy t to 'f.csv'")
 
     def _leftover_after(self, call):
         """What ``call`` (code over ``_db`` and ``runtime``, a stand-in that
@@ -2089,7 +2093,7 @@ class TestContainerClient(unittest.TestCase):
         for name, call in (
             (
                 'db query',
-                f"_db.run_sql(client, {dict(_CONN)!r}, 'select 1', "
+                f"_db.run_sql(client, {dict(CONN)!r}, 'select 1', "
                 "psql_args=['--csv'], user_sql=True)",
             ),
             (
@@ -2109,14 +2113,14 @@ class TestContainerClient(unittest.TestCase):
     @skip_if_windows('The stand-in runtime starts through a #! line.')
     def test_db_query_copy_from_stdin_reads_the_callers_stdin(self):
         call = (
-            f'_db.run_sql(client, {dict(_CONN)!r}, '
+            f'_db.run_sql(client, {dict(CONN)!r}, '
             "'copy todos from stdin csv', psql_args=['--csv'], user_sql=True)"
         )
         self.assertEqual(self._leftover_after(call), '')
 
     def test_only_sql_that_reads_stdin_gets_the_clis_stdin(self):
         psql = self.client._replace(program='psql')
-        target = _db.CloudDbTarget(dict(_CONN), psql=psql, pg_dump=self.client)
+        target = _db.CloudDbTarget(dict(CONN), psql=psql, pg_dump=self.client)
         with patch.object(
             _db.subprocess,
             'run',
@@ -2126,7 +2130,7 @@ class TestContainerClient(unittest.TestCase):
                 (
                     'db query',
                     lambda: _db.run_sql(
-                        psql, dict(_CONN), 'select 1', user_sql=True
+                        psql, dict(CONN), 'select 1', user_sql=True
                     ),
                     False,
                 ),
@@ -2134,7 +2138,7 @@ class TestContainerClient(unittest.TestCase):
                     'db query COPY FROM STDIN',
                     lambda: _db.run_sql(
                         psql,
-                        dict(_CONN),
+                        dict(CONN),
                         'copy todos from stdin csv',
                         user_sql=True,
                     ),
@@ -2144,7 +2148,7 @@ class TestContainerClient(unittest.TestCase):
                     'db query, a meta-command reading /dev/stdin',
                     lambda: _db.run_sql(
                         '/usr/bin/psql',
-                        dict(_CONN),
+                        dict(CONN),
                         "\\copy todos from '/dev/stdin' csv",
                         user_sql=True,
                     ),
@@ -2167,7 +2171,7 @@ class TestContainerClient(unittest.TestCase):
                         self.assertIs(stdin, subprocess.DEVNULL)
 
     def test_db_query_passes_user_sql(self):
-        target = _db.CloudDbTarget(dict(_CONN), psql='/usr/bin/psql')
+        target = _db.CloudDbTarget(dict(CONN), psql='/usr/bin/psql')
         with patch.object(
             _db,
             'run_sql',
@@ -2179,7 +2183,7 @@ class TestContainerClient(unittest.TestCase):
         self.assertTrue(run.call_args.kwargs['user_sql'])
 
 
-class TestLint(_LeafCase):
+class TestLint(LeafCase):
     def test_fail_on_exits_nonzero(self):
         def fake(psql, conn, sql, psql_args=None, user_sql=False):
             if 'pg_extension' in sql:
@@ -2189,7 +2193,7 @@ class TestLint(_LeafCase):
         with patch.object(_db, 'run_sql', side_effect=fake):
             rc, out, err = self._run(
                 BackendDbLintCommand,
-                _args(fail_on='error'),
+                make_args(fail_on='error'),
                 output='json',
             )
         self.assertEqual(rc, GENERAL_ERROR_RC)
@@ -2201,7 +2205,7 @@ class TestLint(_LeafCase):
             return '' if 'pg_extension' in sql else 'schema,level\n'
 
         with patch.object(_db, 'run_sql', side_effect=fake):
-            rc, out, err = self._run(BackendDbLintCommand, _args())
+            rc, out, err = self._run(BackendDbLintCommand, make_args())
         self.assertEqual(rc, 0)
         self.assertIn('plpgsql_check', err)
         self.assertNotIn('plpgsql_check', out)
@@ -2513,12 +2517,12 @@ class TestDeploySecurityLint(unittest.TestCase):
         self.caller.assert_not_called()
 
 
-class TestDump(_LeafCase):
+class TestDump(LeafCase):
     def test_uses_pg_dump_and_excludes_internal_schemas(self):
         with patch.object(_db, 'run_pg_dump', return_value='-- DUMP') as run:
             rc, out, _ = self._run(
                 BackendDbDumpCommand,
-                _args(pg_dump='/x'),
+                make_args(pg_dump='/x'),
             )
         self.assertEqual(rc, 0)
         self.assertEqual(out, '-- DUMP')
@@ -2532,10 +2536,10 @@ class TestDump(_LeafCase):
         """``db dump``'s output for a relay whose login is ``login``."""
         self.api.get_branch.return_value = {
             'BranchArn': _ARN,
-            'Backend': _relay_backend({**_CONN, 'username': login}),
+            'Backend': _relay_backend({**CONN, 'username': login}),
         }
         with patch.object(_db, 'run_pg_dump', return_value=pg_dump_stdout):
-            rc, out, _ = self._run(BackendDbDumpCommand, _args(**args))
+            rc, out, _ = self._run(BackendDbDumpCommand, make_args(**args))
         self.assertEqual(rc, 0)
         return out
 
@@ -2573,10 +2577,10 @@ class TestDump(_LeafCase):
         self.assertIn('use-copy', table)
         self.assertIn('keep-comments', table)
         with patch.object(_db, 'run_pg_dump', return_value='-- DUMP') as run:
-            self._run(BackendDbDumpCommand, _args())
+            self._run(BackendDbDumpCommand, make_args())
             self._run(
                 BackendDbDumpCommand,
-                _args(use_copy=True, keep_comments=True),
+                make_args(use_copy=True, keep_comments=True),
             )
         plain, compat = (c[0][2] for c in run.call_args_list)
         self.assertEqual(plain, compat)
@@ -2585,7 +2589,9 @@ class TestDump(_LeafCase):
         with patch.object(_db, 'run_pg_dump', return_value='-- DUMP') as run:
             rc, _, _ = self._run(
                 BackendDbDumpCommand,
-                _args(data_only=True, table=['public.slots,public.teachers']),
+                make_args(
+                    data_only=True, table=['public.slots,public.teachers']
+                ),
             )
         self.assertEqual(rc, 0)
         dump_args = run.call_args[0][2]
@@ -2603,7 +2609,7 @@ class TestDump(_LeafCase):
         with patch.object(_db.subprocess, 'run', return_value=failed):
             rc, _, err = self._run(
                 BackendDbDumpCommand,
-                _args(table=['public.teacher']),
+                make_args(table=['public.teacher']),
                 output='json',
             )
         self.assertEqual(rc, GENERAL_ERROR_RC)
@@ -2616,7 +2622,7 @@ class TestDump(_LeafCase):
         with patch.object(_db, 'run_pg_dump') as run:
             rc, _, err = self._run(
                 BackendDbDumpCommand,
-                _args(schema=['shop'], table=['orders']),
+                make_args(schema=['shop'], table=['orders']),
                 output='json',
             )
         self.assertNotEqual(rc, 0)
@@ -2630,7 +2636,7 @@ class TestDump(_LeafCase):
         with patch.object(_db.subprocess, 'run', return_value=failed):
             rc, _, err = self._run(
                 BackendDbDumpCommand,
-                _args(),
+                make_args(),
                 output='json',
             )
         self.assertEqual(rc, GENERAL_ERROR_RC)
@@ -2661,13 +2667,15 @@ class TestDump(_LeafCase):
         self.assertIn('env get', error['Hint'])
 
 
-class TestReport(_LeafCase):
+class TestReport(LeafCase):
     def test_writes_one_csv_per_diagnostic(self):
         with (
             tempfile.TemporaryDirectory() as d,
             patch.object(_db, 'run_sql', return_value='a\n1\n'),
         ):
-            rc, out, _ = self._run(BackendDbReportCommand, _args(output_dir=d))
+            rc, out, _ = self._run(
+                BackendDbReportCommand, make_args(output_dir=d)
+            )
             self.assertEqual(rc, 0)
             self.assertIn('db-stats.csv', os.listdir(d))
         # One token, one ARN resolution for the whole report.
@@ -2682,7 +2690,7 @@ class TestReport(_LeafCase):
         self.assertNotIn('leaves no partial output', text)
 
 
-class TestInspect(_LeafCase):
+class TestInspect(LeafCase):
     """Without a name, outside CI, the diagnostic is picked from the fixed
     catalog; in CI the missing name is refused before connecting."""
 
@@ -2693,7 +2701,7 @@ class TestInspect(_LeafCase):
             ) as pick,
             patch.object(_db, 'run_sql', return_value='a\n1\n') as run,
         ):
-            rc, _, _ = self._run(BackendDbInspectCommand, _args())
+            rc, _, _ = self._run(BackendDbInspectCommand, make_args())
         self.assertEqual(rc, 0)
         title, rows = pick.call_args.args
         self.assertEqual(title, 'Select the diagnostic to run:')
@@ -2705,7 +2713,7 @@ class TestInspect(_LeafCase):
             patch.dict('os.environ', {'CI': 'true'}),
             patch.object(inspect_mod, 'pick_required_option') as pick,
         ):
-            rc, _, err = self._run(BackendDbInspectCommand, _args())
+            rc, _, err = self._run(BackendDbInspectCommand, make_args())
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
         self.assertIn('A diagnostic name is required', err)
         self.assertIn('db-stats', err)
@@ -2718,7 +2726,7 @@ class TestInspect(_LeafCase):
         self.assertNotIn('nargs', db_commands_core.INSPECT_ARGS[0])
 
 
-class TestConnect(_LeafCase):
+class TestConnect(LeafCase):
     def test_help_names_db_query_to_run_sql(self):
         # A script needs `db query`, not only `db token`.
         self.assertIn(
@@ -2730,14 +2738,14 @@ class TestConnect(_LeafCase):
 
     def test_returns_psql_exit_code(self):
         with patch.object(relay.subprocess, 'call', return_value=7) as call:
-            rc, _, _ = self._run(BackendDbConnectCommand, _args())
+            rc, _, _ = self._run(BackendDbConnectCommand, make_args())
         self.assertEqual(rc, 7)
         (argv,), kwargs = call.call_args
         self.assertEqual(argv[0], '/usr/bin/psql')
-        self.assertEqual(kwargs['env']['PGPASSWORD'], _CONN['token'])
+        self.assertEqual(kwargs['env']['PGPASSWORD'], CONN['token'])
 
 
-class TestToken(_LeafCase):
+class TestToken(LeafCase):
     def test_help_says_which_clients_cannot_use_the_uri(self):
         # f16 (2026-11-19): Node's pg reads sslrootcert=system as a file path.
         self.assertIn('sslrootcert=system', BackendDbTokenCommand.DESCRIPTION)
@@ -2768,7 +2776,9 @@ class TestToken(_LeafCase):
         return session
 
     def test_output_json_prints_the_connection_record(self):
-        rc, out, _ = self._run(BackendDbTokenCommand, _args(), output='json')
+        rc, out, _ = self._run(
+            BackendDbTokenCommand, make_args(), output='json'
+        )
         self.assertEqual(rc, 0)
         data = json.loads(out)
         self.assertEqual(data['host'], 'db.example.com')
@@ -2780,15 +2790,15 @@ class TestToken(_LeafCase):
         self.resolve_psql.assert_not_called()
 
     def test_output_text_query_uri_prints_the_bare_url(self):
-        rc, out = self._run_query(_args(), 'uri', 'text')
+        rc, out = self._run_query(make_args(), 'uri', 'text')
         self.assertEqual((rc, out), (0, self._URI + '\n'))
 
     def test_query_alone_prints_json(self):
-        rc, out = self._run_query(_args(), 'expiresAt')
+        rc, out = self._run_query(make_args(), 'expiresAt')
         self.assertEqual((rc, json.loads(out)), (0, '2026-09-29T22:00Z'))
 
     def test_psql_hint_keeps_token_in_env(self):
-        rc, out, _ = self._run(BackendDbTokenCommand, _args())
+        rc, out, _ = self._run(BackendDbTokenCommand, make_args())
         self.assertEqual(rc, 0)
         self.assertIn(
             'PGPASSWORD=tok/en+= PGSSLMODE=verify-full '
@@ -2798,7 +2808,7 @@ class TestToken(_LeafCase):
         self.assertNotRegex(out, r'(?mi)^\s*token:')
 
     def test_the_record_lines_its_values_up_under_labels_for_people(self):
-        rc, out, _ = self._run(BackendDbTokenCommand, _args())
+        rc, out, _ = self._run(BackendDbTokenCommand, make_args())
         self.assertEqual(rc, 0)
         lines = out.splitlines()
         self.assertIn('  Host:       db.example.com', lines)
@@ -2976,7 +2986,7 @@ class TestOpenLogin(unittest.TestCase):
                 self.assertIn('need it READY', error.hint)
 
 
-class TestLeavesThroughTheRelay(_LeafCase):
+class TestLeavesThroughTheRelay(LeafCase):
     def setUp(self):
         super().setUp()
         self.api.get_branch.return_value['Backend'] = {
@@ -2993,7 +3003,7 @@ class TestLeavesThroughTheRelay(_LeafCase):
             _db, 'run_sql', side_effect=_answers('a\n1\n')
         ) as run:
             rc, _, err = self._run(
-                BackendDbQueryCommand, _args(sql='select 1')
+                BackendDbQueryCommand, make_args(sql='select 1')
             )
         self.assertEqual(rc, 0, err)
         _, conn, _ = run.call_args[0]
@@ -3005,7 +3015,7 @@ class TestLeavesThroughTheRelay(_LeafCase):
     def test_db_token_prints_the_relay_connection(self):
         rc, out, err = self._run(
             BackendDbTokenCommand,
-            _args(),
+            make_args(),
             output='json',
         )
         self.assertEqual(rc, 0, err)
@@ -3030,14 +3040,14 @@ def _every_db_leaf(d):
     """Each cloud db leaf that runs psql or pg_dump, with arguments that reach
     the client; ``d`` is a directory for the leaves that write files."""
     return (
-        (BackendDbQueryCommand, _args(sql='select 1')),
-        (BackendDbLintCommand, _args()),
-        (BackendDbInspectCommand, _args(name='db-stats')),
-        (BackendDbReportCommand, _args(output_dir=d)),
-        (BackendDbDumpCommand, _args()),
+        (BackendDbQueryCommand, make_args(sql='select 1')),
+        (BackendDbLintCommand, make_args()),
+        (BackendDbInspectCommand, make_args(name='db-stats')),
+        (BackendDbReportCommand, make_args(output_dir=d)),
+        (BackendDbDumpCommand, make_args()),
         (
             BackendGenTypesCommand,
-            _args(
+            make_args(
                 output_file=f'{d}/types.ts',
                 default_schema=None,
                 postgrest_version=None,
@@ -3049,7 +3059,7 @@ def _every_db_leaf(d):
 
 # The relay refused the login, and the hint
 # said "Check your SQL. Check the environment's backend is deployed".
-class TestRelayRefusedLogin(_LeafCase):
+class TestRelayRefusedLogin(LeafCase):
     def _refused(self, cmd_cls, args):
         """Run ``cmd_cls`` against a relay that refuses the login; return
         its structured error."""
@@ -3089,7 +3099,7 @@ class TestRelayRefusedLogin(_LeafCase):
         relay.caller_arn.return_value = (
             'arn:aws:sts::999999999999:assumed-role/Dev/alice'
         )
-        error = self._refused(BackendDbQueryCommand, _args(sql='select 1'))
+        error = self._refused(BackendDbQueryCommand, make_args(sql='select 1'))
         self.assertEqual(
             error['Hint'],
             'You are signed in to account 999999999999, but '
@@ -3103,7 +3113,7 @@ class TestRelayRefusedLogin(_LeafCase):
             return_value='schema,object,line,level,lint,message\n',
         ):
             rc, _, err = self._run(
-                BackendDbLintCommand, _args(), output='json'
+                BackendDbLintCommand, make_args(), output='json'
             )
         self.assertEqual(rc, 0, err)
         relay.caller_arn.assert_not_called()
@@ -3111,7 +3121,7 @@ class TestRelayRefusedLogin(_LeafCase):
     def test_the_target_asks_for_the_caller_once(self):
         ask = MagicMock(return_value=None)
         target = _db.CloudDbTarget(
-            {**_CONN, 'branch_arn': _ARN},
+            {**CONN, 'branch_arn': _ARN},
             caller_arn=ask,
         )
         self.assertEqual(target.login_refused_hint, _CONNECT_HINT)
@@ -3123,7 +3133,7 @@ class TestRelayRefusedLogin(_LeafCase):
             _db, 'run_sql', side_effect=_db.AmplifyError('connection refused')
         ):
             rc, _, err = self._run(
-                BackendDbLintCommand, _args(), output='json'
+                BackendDbLintCommand, make_args(), output='json'
             )
         self.assertEqual(rc, GENERAL_ERROR_RC, err)
         self.assertEqual(
@@ -3131,7 +3141,7 @@ class TestRelayRefusedLogin(_LeafCase):
         )
 
     def test_a_target_with_no_branch_arn_still_names_the_grant(self):
-        target = _db.CloudDbTarget(dict(_CONN))
+        target = _db.CloudDbTarget(dict(CONN))
         self.assertIn(
             'amplifygen3:Connect on the branch',
             target.dump_error_hint(_LOGIN_REFUSED),
@@ -3148,7 +3158,7 @@ _TLS_VERIFY_FAILED = (
 _NO_CERT_OVERRIDE = {'SSL_CERT_FILE': '', 'SSL_CERT_DIR': ''}
 
 
-class TestServerCertificateNotVerified(_LeafCase):
+class TestServerCertificateNotVerified(LeafCase):
     """A failed certificate check is neither the SQL nor the
     deployment, so the hint names the trust store the client checked."""
 
@@ -3190,7 +3200,7 @@ class TestServerCertificateNotVerified(_LeafCase):
             with self.subTest(env=env):
                 hint = self._hint(
                     BackendDbQueryCommand,
-                    _args(sql='select 1'),
+                    make_args(sql='select 1'),
                     {**_NO_CERT_OVERRIDE, **env},
                 )
                 self.assertIn(named, hint)
@@ -3223,7 +3233,7 @@ class TestServerCertificateNotVerified(_LeafCase):
                 )
                 hint = self._hint(
                     BackendDbQueryCommand,
-                    _args(sql='select 1'),
+                    make_args(sql='select 1'),
                     {'SSL_CERT_FILE': '/etc/rds-bundle.pem'},
                 )
             self.assertIn(f'runs in a container from {source}', hint)
@@ -3246,7 +3256,7 @@ _LOGIN_COMMANDS = (
 )
 
 
-class TestAwsSigninFlag(_LeafCase):
+class TestAwsSigninFlag(LeafCase):
     def test_every_login_command_takes_aws_signin_and_not_direct(self):
         for cmd_cls in _LOGIN_COMMANDS:
             with self.subTest(cmd_cls.NAME):
@@ -3275,7 +3285,7 @@ class TestAwsSigninFlag(_LeafCase):
                 with self.subTest(cmd_cls.NAME, aws_signin=aws_signin):
                     rc, _, err = self._run(
                         cmd_cls,
-                        _args(aws_signin=aws_signin, **extra),
+                        make_args(aws_signin=aws_signin, **extra),
                     )
                     self.assertEqual(rc, CONFIGURATION_ERROR_RC, err)
                     self.assertIn('no Postgres relay connection', err)

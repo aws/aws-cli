@@ -33,10 +33,10 @@ from awscli.customizations.amplifygen3.framework import (
 from tests.unit.customizations.amplifygen3.app import test_create
 from tests.unit.customizations.amplifygen3.deploy.test_command import (
     DeployCommand,
-    _make_command,
-    _make_parsed_args,
-    _make_parsed_globals,
-    _PatchContext,
+    PatchContext,
+    make_command,
+    make_parsed_args,
+    make_parsed_globals,
 )
 
 _SPA_CONFIG = (
@@ -222,10 +222,10 @@ class TestDeployWarns(unittest.TestCase):
     deploy block, which skips framework detection."""
 
     def _stderr(self, deploy_block, prebuilt=None, notice=True):
-        cmd, _ = _make_command()
+        cmd, _ = make_command()
         stderr = io.StringIO()
         with (
-            _PatchContext(
+            PatchContext(
                 config_file_exists=True,
                 config_data={
                     'name': 'my-app',
@@ -249,7 +249,7 @@ class TestDeployWarns(unittest.TestCase):
             mock.patch('sys.stderr', new=stderr),
         ):
             cmd._deploy(
-                _make_parsed_args(prebuilt=prebuilt), _make_parsed_globals()
+                make_parsed_args(prebuilt=prebuilt), make_parsed_globals()
             )
         return stderr.getvalue(), server_notice
 

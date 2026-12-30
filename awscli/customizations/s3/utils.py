@@ -27,6 +27,8 @@ from awscli.compat import bytes_print, queue
 from awscli.customizations.exceptions import ParamValidationError
 
 LOGGER = logging.getLogger(__name__)
+# Older Python versions may rely on system MIME databases for web fonts.
+_FALLBACK_MIME_TYPES = {'.woff': 'font/woff', '.woff2': 'font/woff2'}
 HUMANIZE_SUFFIXES = ('KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB')
 EPOCH_TIME = datetime(1970, 1, 1, tzinfo=tzutc())
 # Maximum object size allowed in S3.
@@ -337,12 +339,12 @@ class StdoutBytesWriter:
 
 
 def guess_content_type(filename):
-    """Given a filename, guess it's content type.
+    """Given a filename, guess its content type.
 
     If the type cannot be guessed, a value of None is returned.
     """
     try:
-        return mimetypes.guess_type(filename)[0]
+        content_type, encoding = mimetypes.guess_type(filename)
     # This catches a bug in the mimetype library where some MIME types
     # specifically on windows machines cause a UnicodeDecodeError
     # because the MIME type in the Windows registry has an encoding
@@ -357,6 +359,14 @@ def guess_content_type(filename):
             filename,
             exc_info=True,
         )
+        return None
+
+    if content_type is not None:
+        return content_type
+    if encoding is not None:
+        # Strip the compression suffix just as mimetypes.guess_type does.
+        filename = os.path.splitext(filename)[0]
+    return _FALLBACK_MIME_TYPES.get(os.path.splitext(filename)[1].lower())
 
 
 def relative_path(filename, start=os.path.curdir):

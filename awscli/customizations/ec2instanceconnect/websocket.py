@@ -123,6 +123,9 @@ class TCPSocketIO(BaseWebsocketIO):
 
 
 class Websocket:
+    _MAX_BYTES_PER_FRAME = 65_000
+    _WAIT_INTERVAL_FOR_INPUT = 0.05
+
     def __init__(
         self,
         websocketio,
@@ -155,9 +158,6 @@ class Websocket:
             ).new_connection_options()
         else:
             self._tls_connection_options = tls_connection_options
-
-    _MAX_BYTES_PER_FRAME = 65_000
-    _WAIT_INTERVAL_FOR_INPUT = 0.05
 
     @property
     def exception(self):
@@ -332,6 +332,9 @@ class Websocket:
 
 
 class WebsocketManager:
+    # Used to break out of while loop in tests.
+    RUNNING = threading.Event()
+
     def __init__(
         self,
         port,
@@ -365,9 +368,6 @@ class WebsocketManager:
             except OSError:
                 pass
         self._executor.shutdown()
-
-    # Used to break out of while loop in tests.
-    RUNNING = threading.Event()
 
     def run(self):
         # If no port is specified, open a singular websocket connection.

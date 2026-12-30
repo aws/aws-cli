@@ -53,6 +53,8 @@ class LocalDbInspectCommand(RuntimeHelpMixin, LocalBaseCommand):
     )
     ARG_TABLE = db_commands_core.INSPECT_ARGS
 
+    REQUIRES_RUNTIME = True
+
     def _build_arg_table(self):
         arg_table = super()._build_arg_table()
         # ``name`` is a required positional, but argparse rejects
@@ -60,8 +62,6 @@ class LocalDbInspectCommand(RuntimeHelpMixin, LocalBaseCommand):
         # [required] like other commands' required arguments.
         arg_table['name']._DOCUMENT_AS_REQUIRED = True
         return arg_table
-
-    REQUIRES_RUNTIME = True
 
     def _run(self, parsed_args, parsed_globals, out):
         cmd_db_inspect(parsed_args, out)

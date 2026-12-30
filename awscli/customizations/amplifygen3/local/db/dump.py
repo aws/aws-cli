@@ -58,12 +58,12 @@ class LocalDbDumpCommand(RuntimeHelpMixin, LocalBaseCommand):
     )
     ARG_TABLE = db_commands_core.DUMP_ARGS
 
+    REQUIRES_RUNTIME = True
+
     def _build_arg_table(self):
         return db_commands_core.allow_repeatable_args(
             super()._build_arg_table()
         )
-
-    REQUIRES_RUNTIME = True
 
     def _run(self, parsed_args, parsed_globals, out):
         cmd_db_dump(parsed_args, out)

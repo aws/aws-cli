@@ -209,6 +209,7 @@ class TestCPCommand:
             )
 
         assert rc == 1
+        assert len(server.requests) == 1
         err = stderr.decode()
         assert (
             f"upload failed: {relative_path(str(src))} to s3://bucket-not-exist/key.txt An error"
@@ -1540,6 +1541,7 @@ class TestCPCommand:
             )
 
         assert rc == 252
+        assert not server.requests
         assert (
             "Streaming currently is only compatible with non-recursive cp commands"
             in stderr.decode()
@@ -1989,6 +1991,7 @@ class TestCPCommand:
             )
 
         assert rc == 0, stderr.decode()
+        assert len(server.requests) == 2
         output = stdout.decode()
         assert "copy: s3://bucket/\u2603 to s3://bucket/\u2713" in output
         assert "Completed 10 Bytes" in output
@@ -2775,6 +2778,7 @@ class TestStreamingCPCommand:
             )
 
         assert rc == 1
+        assert len(server.requests) == 1
         err = stderr.decode()
         error_message = (
             'An error occurred (NoSuchBucket) when calling '
@@ -2850,6 +2854,7 @@ class TestStreamingCPCommand:
             )
 
         assert rc == 252
+        assert not server.requests
         assert (
             "--no-overwrite parameter is not supported for streaming downloads"
             in stderr.decode()
@@ -4262,6 +4267,7 @@ class TestCopyPropsMetadataDirectiveCpCommand:
             )
 
         assert rc == 1
+        assert len(server.requests) == 2
         assert "404" in stderr.decode() or "NoSuchKey" in stderr.decode()
 
     async def test_metadata_directive_disables_copy_props(
@@ -4751,6 +4757,7 @@ class TestCopyPropsDefaultCpCommand:
             )
 
         assert rc == 1
+        assert len(server.requests) == 2
         assert "AccessDenied" in stderr.decode()
 
     async def test_fails_and_cleans_up_when_put_tagging_object_fails(
@@ -5491,6 +5498,7 @@ class TestS3ExpressCpRecursive:
             )
 
         assert rc == 252
+        assert not server.requests
         assert "`error` is not a valid value" in stderr.decode()
 
     async def test_s3_express_skip_raises_exception(self, aws_cli, tmp_path):
@@ -5514,6 +5522,7 @@ class TestS3ExpressCpRecursive:
             )
 
         assert rc == 252
+        assert not server.requests
         assert "`skip` is not a valid value" in stderr.decode()
 
     async def test_s3_express_warn_emits_warning(self, aws_cli, tmp_path):
@@ -5564,6 +5573,7 @@ class TestS3ExpressCpRecursive:
             )
 
         assert rc == 0, stderr.decode()
+        assert len(server.requests) == 5
         assert "warning: Recursive copies/moves" in stderr.decode()
 
 

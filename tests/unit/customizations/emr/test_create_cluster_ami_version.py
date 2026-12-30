@@ -19,9 +19,9 @@ from awscli.testutils import mock, unittest
 from tests.unit.customizations.emr import (
     EMRBaseAWSCommandParamsTest as BaseAWSCommandParamsTest,
 )
-from tests.unit.customizations.emr import test_constants as CONSTANTS
+from tests.unit.customizations.emr import constants as CONSTANTS
 from tests.unit.customizations.emr import (
-    test_constants_instance_fleets as CONSTANTS_FLEET,
+    constants_instance_fleets as CONSTANTS_FLEET,
 )
 
 DEFAULT_CLUSTER_NAME = "Development Cluster"

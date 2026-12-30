@@ -34,11 +34,11 @@ from awscli.customizations.amplifygen3.local._output import (
     Output,
 )
 from tests.unit.customizations.amplifygen3.local import runtime_stderr
-from tests.unit.customizations.amplifygen3.local.fake_finch import FakeFinch
-from tests.unit.customizations.amplifygen3.local.test_dev_server import (
+from tests.unit.customizations.amplifygen3.local.dev_server_tree import (
     DevServer,
     wait_gone,
 )
+from tests.unit.customizations.amplifygen3.local.fake_finch import FakeFinch
 
 
 def _runtime_with(containers, stop_stderr, stuck=(), ps_code=0):

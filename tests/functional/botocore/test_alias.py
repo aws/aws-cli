@@ -15,35 +15,7 @@ import pytest
 from botocore.exceptions import ParamValidationError
 from botocore.stub import Stubber
 
-ALIAS_CASES = [
-    {
-        'service': 'ec2',
-        'operation': 'describe_flow_logs',
-        'original_name': 'Filter',
-        'new_name': 'Filters',
-        'parameter_value': [{'Name': 'traffic-type', 'Values': ['ACCEPT']}],
-    },
-    {
-        'service': 'cloudsearchdomain',
-        'operation': 'search',
-        'original_name': 'return',
-        'new_name': 'returnFields',
-        'parameter_value': '_all_fields',
-        'extra_args': {'query': 'foo'},
-    },
-    {
-        'service': 'logs',
-        'operation': 'create_export_task',
-        'original_name': 'from',
-        'new_name': 'fromTime',
-        'parameter_value': 0,
-        'extra_args': {
-            'logGroupName': 'name',
-            'to': 10,
-            'destination': 'mybucket',
-        },
-    },
-]
+from tests.functional.botocore.alias_helpers import ALIAS_CASES
 
 
 @pytest.mark.parametrize("case", ALIAS_CASES)

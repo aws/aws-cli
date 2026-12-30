@@ -13,7 +13,7 @@
 import textwrap
 
 import pytest
-from review_checks.rules.test_duplicate_statements import (
+from review_checks.rules.duplicate_test_statements import (
     TestNoDuplicateStatements,
 )
 from review_checks.testing import check_snippet

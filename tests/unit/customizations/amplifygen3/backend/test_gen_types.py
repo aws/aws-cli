@@ -30,7 +30,7 @@ from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,
 )
-from tests.unit.customizations.amplifygen3.backend.test_db import (
+from tests.unit.customizations.amplifygen3.backend.db_helpers import (
     CONN,
     LeafCase,
     make_args,

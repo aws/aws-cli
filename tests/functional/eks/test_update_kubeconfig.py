@@ -24,7 +24,7 @@ from awscli.customizations.eks.kubeconfig import (
 )
 from awscli.customizations.eks.update_kubeconfig import UpdateKubeconfigCommand
 from awscli.testutils import capture_output, mock, unittest
-from tests.functional.eks.test_util import (
+from tests.functional.eks.util import (
     assume_role_response,
     describe_cluster_creating_response,
     describe_cluster_response,

@@ -35,7 +35,7 @@ from tests import (
     temporary_file,
     unittest,
 )
-from tests.functional.botocore.test_useragent import (
+from tests.functional.botocore.useragent_helpers import (
     parse_registered_feature_ids,
 )
 from tests.utils.botocore import get_checksum_cls

@@ -26,7 +26,7 @@ from awscli.customizations.eks.kubeconfig import (
     _get_new_kubeconfig_content,
 )
 from awscli.testutils import mock, unittest
-from tests.functional.eks.test_util import get_testdata
+from tests.functional.eks.util import get_testdata
 
 
 class TestKubeconfigWriter(unittest.TestCase):

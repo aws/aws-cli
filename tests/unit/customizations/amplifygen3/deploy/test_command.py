@@ -61,336 +61,21 @@ from awscli.customizations.amplifygen3.exit_codes import (
 from awscli.customizations.amplifygen3.local._auth_config import (
     PASSWORD_SIGN_IN_OFF,
 )
-
-_APP = 'my-app'
-_ENV = 'preview'
-_DEPLOYMENT_ID = 'd-abc123'
-_UPLOAD_ID = 'upload-xyz'
-_UPLOAD_URL = 'https://s3.example.com/presigned'
-
-# The standard npm build block emitted when no framework is detected. The
-# install command reflects a directory with no package-lock.json, which is
-# the case these tests exercise.
-_DEFAULT_BUILD_CONFIG = {
-    'install': 'npm install',
-    'build': 'npm run build',
-    'output_directory': 'dist',
-}
-# The deploy block as written to amplify.jsonc (install/build/output_directory).
-# node_modules is dropped by SourceUploader on every source upload, so it is
-# deliberately not listed in generated configs.
-_DEFAULT_DEPLOY_BLOCK = dict(_DEFAULT_BUILD_CONFIG)
-
-
-def make_parsed_args(
-    app=None,
-    env=_ENV,
-    config='amplify.jsonc',
-    logs=False,
-    prebuilt=None,
-    no_wait=False,
-    filter=None,
-    allow_destroy=False,
-    yes=False,
-    follow_symlinks=False,
-    branch_arn=None,
-    create_publishable_key=False,
-    allow_install=False,
-    tags=None,
-):
-    args = MagicMock()
-    args.app = app
-    args.env = env
-    args.branch_arn = branch_arn
-    args.config = config
-    args.logs = logs
-    args.prebuilt = prebuilt
-    args.no_wait = no_wait
-    args.filter = filter
-    args.allow_destroy = allow_destroy
-    args.yes = yes
-    # ``deploy`` declares no ``--timeout`` flag, so a real parsed_args has no
-    # such attribute and the backend-readiness wait falls back to the CI cap.
-    # A bare MagicMock would instead expose a truthy Mock here, which the
-    # timeout parser then chokes on -- set it to None to match production.
-    args.timeout = None
-    args.follow_symlinks = follow_symlinks
-    # Default off, set explicitly: a bare MagicMock attribute is truthy,
-    # which would make every deploy in these tests rotate the key.
-    args.create_publishable_key = create_publishable_key
-    # Same reason: left as a MagicMock this reads as --allow-install, so a
-    # deploy that reaches the adapter offer would install without asking.
-    args.allow_install = allow_install
-    # The map the CLI parsed from --tags, or None when it is absent.
-    args.tags = tags
-    return args
-
-
-def make_parsed_globals(region='us-east-1', endpoint_url=None, output=None):
-    g = MagicMock()
-    g.region = region
-    g.endpoint_url = endpoint_url
-    g.output = output
-    # Real parsed_globals always carry these; a bare
-    # MagicMock would make `query` a truthy Mock.
-    g.query = None
-    g.color = 'off'
-    return g
-
-
-def make_command():
-    session = MagicMock()
-    # No ca_bundle, output or other config variable is set.
-    session.get_config_variable.return_value = None
-    session.create_client.return_value.get_caller_identity.return_value = {
-        'Account': '123456789012'
-    }
-    cmd = DeployCommand(session)
-    return cmd, session
-
-
-def _deployment_response(deployment_id=_DEPLOYMENT_ID):
-    return {'DeploymentId': deployment_id, 'Status': 'IN_PROGRESS'}
-
-
-class _HttpAnswer:
-    """The urllib response a URL probe reads only the status of."""
-
-    def __init__(self, status):
-        self.status = status
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-
-def _http_answers(codes_by_url, default=200):
-    """An ``OpenerDirector.open`` stub answering each URL with its code.
-
-    A code of ``None`` is no answer at all. A 3xx or higher is raised as
-    ``HTTPError``, as an opener that does not follow redirects raises it.
-    """
-
-    def open_(request, *args, **kwargs):
-        url = getattr(request, 'full_url', request)
-        code = codes_by_url.get(url, default)
-        if code is None:
-            raise urllib.error.URLError('no answer')
-        if code >= 300:
-            raise urllib.error.HTTPError(url, code, 'x', {}, io.BytesIO())
-        return _HttpAnswer(code)
-
-    return open_
-
-
-def _probed_urls(mock_open):
-    return [
-        getattr(c.args[0], 'full_url', c.args[0])
-        for c in mock_open.call_args_list
-    ]
-
-
-class PatchContext:
-    """Bundles all the patches needed for a DeployCommand._deploy call."""
-
-    def __init__(
-        self,
-        app_exists=True,
-        config_data=None,
-        config_file_exists=True,
-        upload_id=_UPLOAD_ID,
-        deployment_id=_DEPLOYMENT_ID,
-        framework_result=None,
-        build_config=None,
-        mock_deployer=True,
-        name_source=None,
-        stored_root=None,
-    ):
-        self.app_exists = app_exists
-        # The existing app's stored RootDirectory. A --filter deploy to an
-        # existing app needs the same one, or it is refused.
-        self.stored_root = stored_root
-        # Where the mocked resolver says the name came from: amplify.jsonc
-        # when the file exists, else package.json, as the real one would.
-        if name_source is None:
-            name_source = (
-                APP_NAME_FROM_CONFIG
-                if config_file_exists
-                else APP_NAME_FROM_PACKAGE_JSON
-            )
-        self.name_source = name_source
-        self.config_data = config_data or {}
-        self.config_file_exists = config_file_exists
-        self.upload_id = upload_id
-        self.deployment_id = deployment_id
-        self.framework_result = framework_result
-        self.build_config = build_config
-        self._mock_deployer = mock_deployer
-
-        self._patches = []
-        self.mock_validate = None
-        self.mock_resolve_name = None
-        self.mock_config_writer = None
-        self.mock_api_cls = None
-        self.mock_api = None
-        self.mock_uploader_cls = None
-        self.mock_uploader = None
-        self.mock_deployer_cls = None
-        self.mock_deployer = None
-        self.mock_log_streamer_cls = None
-        self.mock_log_streamer = None
-
-    def __enter__(self):
-        def _patch(target, **kwargs):
-            p = patch(target, **kwargs)
-            self._patches.append(p)
-            return p.start()
-
-        # validate_aws_credentials returns the account ID that _deploy
-        # reuses, so the stub must return an account string.
-        self.mock_validate = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.validate_aws_credentials',
-            return_value='123456789012',
-        )
-        self.mock_resolve_name = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.'
-            'resolve_app_name_and_source',
-            return_value=(_APP, self.name_source),
-        )
-
-        mock_config_instance = MagicMock()
-        mock_config_instance.read.return_value = self.config_data
-        mock_config_cls = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.AmplifyConfigWriter',
-            return_value=mock_config_instance,
-        )
-        self.mock_config_cls = mock_config_cls
-        self.mock_config_writer = mock_config_instance
-
-        self.mock_api = MagicMock()
-        app = None
-        if self.app_exists:
-            app = {'AppName': _APP}
-            if self.stored_root is not None:
-                app['Web'] = {
-                    'BuildConfig': {'RootDirectory': self.stored_root},
-                }
-        self.mock_api.get_app.return_value = app
-        self.mock_api.create_source_upload.return_value = {
-            'uploadId': self.upload_id,
-            'uploadUrl': _UPLOAD_URL,
-        }
-        self.mock_api.create_deployment.return_value = _deployment_response(
-            self.deployment_id
-        )
-        # The leader alias record deploy reads after success: no rollout.
-        self.mock_api.get_alias.return_value = {}
-        self.mock_api_cls = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.AmplifyApiClient',
-            return_value=self.mock_api,
-        )
-
-        self.mock_uploader = MagicMock()
-        self.mock_uploader.upload_source.return_value = self.upload_id
-        self.mock_uploader.upload_output_dir.return_value = self.upload_id
-        self.mock_uploader.upload_zip.return_value = self.upload_id
-        # A real uploader always carries a report; empty means no symlink
-        # was skipped or followed, so deploy prints no symlink notice.
-        self.mock_uploader.symlinks = SymlinkReport()
-        self.mock_uploader_cls = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.SourceUploader',
-            return_value=self.mock_uploader,
-        )
-
-        self.mock_deployer = MagicMock()
-        self.mock_deployer.visit_url = None
-        self.mock_deployer.wait_for_deployment.return_value = {
-            'DeploymentId': self.deployment_id,
-            'Status': 'SUCCEEDED',
-        }
-        self.mock_deployer_cls = (
-            _patch(
-                'awscli.customizations.amplifygen3.deploy.command.AmplifyDeployer',
-                return_value=self.mock_deployer,
-            )
-            if self._mock_deployer
-            else None
-        )
-
-        self.mock_log_streamer = MagicMock()
-        self.mock_log_streamer_cls = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.LogStreamer',
-            return_value=self.mock_log_streamer,
-        )
-
-        # _ensure_app_exists provisions IAM roles before calling
-        # CreateApp (DefaultEnvironmentsConfiguration needs a role per env).
-        # Stub the call so the interactive-creation tests don't touch
-        # real IAM.
-        self.mock_create_iam_roles = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.create_iam_roles',
-            return_value=[
-                {
-                    'environment_type': 'production',
-                    'role_arn': 'arn:aws:iam::111:role/prod',
-                    'role_name': 'Amplify-proj-production-role-aabb0011',
-                },
-                {
-                    'environment_type': 'preview',
-                    'role_arn': 'arn:aws:iam::111:role/preview',
-                    'role_name': 'Amplify-proj-preview-role-ccdd2233',
-                },
-            ],
-        )
-        # A failed CreateApp deletes the roles above; stub it so no test
-        # reaches real IAM.
-        self.mock_delete_iam_role = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.'
-            'delete_iam_role_for_env',
-        )
-
-        # _ensure_app_exists detects the framework in cwd to resolve the
-        # build_config passed to CreateApp. Default: no framework
-        # detected, so tests don't depend on the cwd's package.json.
-        # Build-config resolution (framework detection + the fallback/default
-        # producers) is a single shared helper now. Pin it so tests don't
-        # depend on the cwd's package.json / package-lock.json. It returns
-        # (build_config, framework_result): a detected framework yields the
-        # provided build_config, otherwise the standard npm default block.
-        self.mock_resolve_build_config = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.resolve_build_config',
-            return_value=(
-                self.build_config
-                if self.build_config is not None
-                else dict(_DEFAULT_BUILD_CONFIG),
-                self.framework_result,
-            ),
-        )
-
-        _patch(
-            'awscli.customizations.amplifygen3.deploy.command.os.path.exists',
-            return_value=self.config_file_exists,
-        )
-
-        # No test reaches the network: every URL the deploy probes answers
-        # 200 unless a test says otherwise.
-        self.mock_http_open = _patch(
-            'urllib.request.OpenerDirector.open',
-            side_effect=_http_answers({}),
-        )
-        # The post-deploy security lint runs host psql against the backend;
-        # its own tests are in backend/test_db.py.
-        self.mock_warn_security = _patch(
-            'awscli.customizations.amplifygen3.deploy.command.warn_security_findings',
-        )
-
-        return self
-
-    def __exit__(self, *args):
-        for p in reversed(self._patches):
-            p.stop()
+from tests.unit.customizations.amplifygen3.deploy.command_helpers import (
+    APP,
+    DEFAULT_BUILD_CONFIG,
+    DEFAULT_DEPLOY_BLOCK,
+    DEPLOYMENT_ID,
+    ENV,
+    UPLOAD_ID,
+    PatchContext,
+    deployment_response,
+    http_answers,
+    make_command,
+    make_parsed_args,
+    make_parsed_globals,
+    probed_urls,
+)
 
 
 class TestHappyPathLocalSource(unittest.TestCase):
@@ -442,12 +127,12 @@ class TestHappyPathLocalSource(unittest.TestCase):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.write.assert_called_once_with(
             {
-                'name': _APP,
+                'name': APP,
                 'env': {
                     'production': {},
                     'preview': {},
                 },
-                'deploy': _DEFAULT_DEPLOY_BLOCK,
+                'deploy': DEFAULT_DEPLOY_BLOCK,
             }
         )
 
@@ -457,12 +142,12 @@ class TestHappyPathLocalSource(unittest.TestCase):
         cmd, _ = make_command()
         with PatchContext(
             config_file_exists=True,
-            config_data={'name': _APP, 'env': {'preview': {}}},
+            config_data={'name': APP, 'env': {'preview': {}}},
         ) as ctx:
             with patch('sys.stderr', new_callable=StringIO):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_config_writer.update_build.assert_called_once_with(
-            _DEFAULT_DEPLOY_BLOCK
+            DEFAULT_DEPLOY_BLOCK
         )
         # The whole file is not rewritten -- only the deploy key is merged.
         ctx.mock_config_writer.write.assert_not_called()
@@ -473,7 +158,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # deploy block there would shadow it and change which directory
         # --prebuilt uploads, so the legacy shape is left alone.
         cmd, _ = make_command()
-        legacy = {'name': _APP, 'build': {'output_directory': 'build'}}
+        legacy = {'name': APP, 'build': {'output_directory': 'build'}}
         with PatchContext(config_file_exists=True, config_data=legacy) as ctx:
             with patch('sys.stderr', new_callable=StringIO):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
@@ -491,7 +176,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
 
         cmd, _ = make_command()
         no_frontend = {
-            'name': _APP,
+            'name': APP,
             'env': {'preview': {}},
             'backend': {'Database': {'MaxMemoryGiB': 8}},
         }
@@ -522,7 +207,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
-            config_data={'name': _APP, 'env': {}, 'deploy': 'oops'},
+            config_data={'name': APP, 'env': {}, 'deploy': 'oops'},
         ) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
                 with patch('sys.stderr', new_callable=StringIO):
@@ -536,7 +221,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # untouched and no framework-detection warning is emitted.
         cmd, _ = make_command()
         existing = {
-            'name': _APP,
+            'name': APP,
             'env': {'preview': {}},
             'deploy': {'install': 'pnpm i', 'build': 'pnpm build'},
         }
@@ -557,7 +242,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         cmd, _ = make_command()
         with PatchContext(
             config_file_exists=True,
-            config_data={'name': _APP, 'env': {'preview': {}}},
+            config_data={'name': APP, 'env': {'preview': {}}},
         ):
             with (
                 patch('sys.stderr', new_callable=StringIO),
@@ -571,7 +256,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
                 )
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         passed_config = mock_resolve.call_args.args[1]
-        self.assertEqual(passed_config['deploy'], _DEFAULT_DEPLOY_BLOCK)
+        self.assertEqual(passed_config['deploy'], DEFAULT_DEPLOY_BLOCK)
 
     def test_fresh_config_does_not_list_node_modules(self):
         # node_modules exclusion is enforced by SourceUploader on every
@@ -722,7 +407,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # the step on every deploy.
         step, written = self._pnpm_step_after(
             config_file_exists=True,
-            config_data={'name': _APP, 'deploy': self._NEXTJS_PNPM_BUILD},
+            config_data={'name': APP, 'deploy': self._NEXTJS_PNPM_BUILD},
         )
         step.assert_not_called()
         self.assertNotIn('<pnpm step>', written)
@@ -767,7 +452,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         cmd, _ = make_command()
         with PatchContext() as ctx:
             cmd._deploy(make_parsed_args(), make_parsed_globals())
-        ctx.mock_api.get_app.assert_called_once_with(_APP)
+        ctx.mock_api.get_app.assert_called_once_with(APP)
 
     def test_uploads_source_when_no_prebuilt_flag(self):
         # No --prebuilt flag means the source-upload path is taken.
@@ -789,11 +474,11 @@ class TestHappyPathLocalSource(unittest.TestCase):
         with PatchContext() as ctx:
             cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.create_deployment.assert_called_once_with(
-            _APP,
-            _ENV,
+            APP,
+            ENV,
             {
                 'ManualUploadSource': {
-                    'SourceUploadId': _UPLOAD_ID,
+                    'SourceUploadId': UPLOAD_ID,
                     'SourceType': 'SOURCE_CODE',
                 }
             },
@@ -810,9 +495,9 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # _deploy must thread parsed_args.env into the waiter so it can
         # call GetAlias against the right environment.
         ctx.mock_deployer.wait_for_deployment.assert_called_once_with(
-            _APP,
-            _DEPLOYMENT_ID,
-            environment=_ENV,
+            APP,
+            DEPLOYMENT_ID,
+            environment=ENV,
             announce_url=False,
         )
 
@@ -839,7 +524,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # screen. The reprint uses the deployment returned by the waiter.
         cmd, _ = make_command()
         final_deployment = {
-            'DeploymentId': _DEPLOYMENT_ID,
+            'DeploymentId': DEPLOYMENT_ID,
             'Status': 'SUCCEEDED',
         }
         with PatchContext() as ctx:
@@ -932,9 +617,9 @@ class TestNewAppAutoCreation(unittest.TestCase):
                     'Expected prompt output to stdout',
                 )
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
-            build_config=_DEFAULT_DEPLOY_BLOCK,
+            build_config=DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
             tags=None,
         )
@@ -954,8 +639,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
             app_exists=False,
             config_file_exists=True,
             config_data={
-                'name': _APP,
-                'deploy': _DEFAULT_DEPLOY_BLOCK,
+                'name': APP,
+                'deploy': DEFAULT_DEPLOY_BLOCK,
                 'backend': backend,
             },
         ) as ctx:
@@ -981,7 +666,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
-            config_data={'name': _APP, 'env': {}, 'backend': {'database': {}}},
+            config_data={'name': APP, 'env': {}, 'backend': {'database': {}}},
         ) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
@@ -1018,11 +703,11 @@ class TestNewAppAutoCreation(unittest.TestCase):
     def test_a_bare_prebuilt_is_refused_too(self):
         # A bare --prebuilt ('') uploads deploy.output_directory, which a
         # config with no deploy block cannot have.
-        error = self._refusal({'name': _APP, 'backend': {}}, prebuilt='')
+        error = self._refusal({'name': APP, 'backend': {}}, prebuilt='')
         self.assertEqual(error.code, 'FRONTEND_REQUIRED')
 
     def test_an_empty_deploy_block_is_refused_and_named(self):
-        error = self._refusal({'name': _APP, 'backend': {}, 'deploy': {}})
+        error = self._refusal({'name': APP, 'backend': {}, 'deploy': {}})
         self.assertEqual(error.code, 'FRONTEND_REQUIRED')
         self.assertIn("no (or an empty) 'deploy' block", str(error))
 
@@ -1032,7 +717,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             app_exists=True,
             config_file_exists=True,
             config_data={
-                'name': _APP,
+                'name': APP,
                 'backend': {},
                 'build': {'output_directory': 'dist'},
             },
@@ -1050,7 +735,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             with PatchContext(
                 app_exists=True,
                 config_file_exists=True,
-                config_data={'name': _APP, 'backend': {}},
+                config_data={'name': APP, 'backend': {}},
             ) as ctx:
                 with (
                     patch('sys.stdout', new_callable=StringIO),
@@ -1073,9 +758,9 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
-            build_config=_DEFAULT_DEPLOY_BLOCK,
+            build_config=DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
             tags=None,
         )
@@ -1104,7 +789,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         # The detected config is forwarded to CreateApp verbatim.
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=detected,
             backend_config=None,
@@ -1125,9 +810,9 @@ class TestNewAppAutoCreation(unittest.TestCase):
             ):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
-            build_config=_DEFAULT_DEPLOY_BLOCK,
+            build_config=DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
             tags=None,
         )
@@ -1165,7 +850,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
-            config_data={'name': _APP, 'deploy': configured},
+            config_data={'name': APP, 'deploy': configured},
         ) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
@@ -1174,7 +859,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             ):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=configured,
             backend_config=None,
@@ -1193,7 +878,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             PatchContext(
                 app_exists=False,
                 config_file_exists=True,
-                config_data={'name': _APP, 'deploy': configured},
+                config_data={'name': APP, 'deploy': configured},
             ) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.framework.detect_framework',
@@ -1225,7 +910,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             PatchContext(
                 app_exists=False,
                 config_file_exists=True,
-                config_data={'name': _APP, 'deploy': configured},
+                config_data={'name': APP, 'deploy': configured},
             ) as ctx,
             patch(
                 'awscli.customizations.amplifygen3.deploy.command.os.path.isdir',
@@ -1270,7 +955,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
         'npm ci', which ignores the lock-file rule. CreateApp gets a
         fully resolved config instead."""
         cmd, _ = make_command()
-        existing = {'name': _APP, 'build': {'output_directory': 'build'}}
+        existing = {'name': APP, 'build': {'output_directory': 'build'}}
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
@@ -1283,7 +968,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             ):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         build_config = ctx.mock_api.create_app.call_args.kwargs['build_config']
-        self.assertEqual(build_config, _DEFAULT_DEPLOY_BLOCK)
+        self.assertEqual(build_config, DEFAULT_DEPLOY_BLOCK)
         self.assertIn('install', build_config)
         self.assertIn('build', build_config)
 
@@ -1292,7 +977,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
         # build.output_directory still governs --prebuilt -- and, for a
         # source deploy, which directory is dropped from the upload.
         cmd, _ = make_command()
-        existing = {'name': _APP, 'build': {'output_directory': 'build'}}
+        existing = {'name': APP, 'build': {'output_directory': 'build'}}
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
@@ -1328,9 +1013,9 @@ class TestNewAppAutoCreation(unittest.TestCase):
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_config_writer.update_build.assert_not_called()
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
-            build_config=_DEFAULT_DEPLOY_BLOCK,
+            build_config=DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
             tags=None,
         )
@@ -1342,7 +1027,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
-            config_data={'name': _APP, 'env': {'preview': {}}},
+            config_data={'name': APP, 'env': {'preview': {}}},
         ) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
@@ -1391,7 +1076,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
                 )
         ctx.mock_create_iam_roles.assert_called_once_with(
             session,
-            _APP,
+            APP,
             region_name='eu-west-1',
             account_id='123456789012',
             parsed_globals=ANY,
@@ -1465,7 +1150,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             ):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         output = mock_stdout.getvalue()
-        self.assertIn(_APP, output)
+        self.assertIn(APP, output)
         self.assertIn('123456789012', output)
         self.assertNotIn('Would you like to create', output)
 
@@ -1537,18 +1222,18 @@ class TestDeployingToAppLine(unittest.TestCase):
         return buf.getvalue().splitlines()[0]
 
     def test_first_line_with_a_config_file(self):
-        self.assertEqual(self._first_line(), f'Deploying to App "{_APP}"')
+        self.assertEqual(self._first_line(), f'Deploying to App "{APP}"')
 
     def test_first_line_for_a_new_app(self):
         self.assertEqual(
             self._first_line(app_exists=False),
-            f'Deploying to App "{_APP}"',
+            f'Deploying to App "{APP}"',
         )
 
     def test_first_line_comes_before_the_name_prompt(self):
         self.assertEqual(
             self._first_line(reply='y', yes=False, config_file_exists=False),
-            f'Deploying to App "{_APP}"',
+            f'Deploying to App "{APP}"',
         )
 
 
@@ -1593,7 +1278,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             stderr,
             'App name is taken from the "name" field in package.json.\n'
             '\n'
-            f'Deploy to app "{_APP}"? [Y/n]: ',
+            f'Deploy to app "{APP}"? [Y/n]: ',
         )
         ctx.mock_api.create_deployment.assert_called_once()
 
@@ -1613,10 +1298,10 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         self.assertEqual(rc, 0)
         mock_input.assert_called_once()
         self.assertIn(
-            f'App "{_APP}" does not exist yet, so this deploy creates it. '
+            f'App "{APP}" does not exist yet, so this deploy creates it. '
             'App name is taken from the "name" field in package.json.\n'
             '\n'
-            f'Deploy to app "{_APP}"? [Y/n]: ',
+            f'Deploy to app "{APP}"? [Y/n]: ',
             stderr,
         )
         ctx.mock_api.create_app.assert_called_once()
@@ -1642,12 +1327,12 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         self.assertEqual(rc, 0)
         self._assert_nothing_done(ctx)
         self.assertIn(
-            f'Deploy cancelled: nothing was deployed to app "{_APP}".',
+            f'Deploy cancelled: nothing was deployed to app "{APP}".',
             stdout,
         )
         self.assertIn('pass --app or set "name" in amplify.jsonc', stdout)
         self.assertEqual(cmd._result['Deployed'], False)
-        self.assertEqual(cmd._result['AppName'], _APP)
+        self.assertEqual(cmd._result['AppName'], APP)
 
     def test_declined_new_app_output(self):
         # stdout and stderr share one buffer, as on a terminal. The typed
@@ -1665,12 +1350,12 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(
             buf.getvalue(),
-            f'Deploying to App "{_APP}"\n'
-            f'App "{_APP}" does not exist yet, so this deploy creates it. '
+            f'Deploying to App "{APP}"\n'
+            f'App "{APP}" does not exist yet, so this deploy creates it. '
             'App name is taken from the "name" field in package.json.\n'
             '\n'
-            f'Deploy to app "{_APP}"? [Y/n]: '
-            f'Deploy cancelled: nothing was deployed to app "{_APP}". To '
+            f'Deploy to app "{APP}"? [Y/n]: '
+            f'Deploy cancelled: nothing was deployed to app "{APP}". To '
             'deploy to another app, pass --app or set "name" in '
             'amplify.jsonc.\n',
         )
@@ -1702,7 +1387,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             cmd._deploy(make_parsed_args(), make_parsed_globals())
         mock_input.assert_not_called()
         self._assert_nothing_done(ctx)
-        self.assertEqual(stdout.getvalue(), f'Deploying to App "{_APP}"\n')
+        self.assertEqual(stdout.getvalue(), f'Deploying to App "{APP}"\n')
         return caught.exception
 
     def test_headless_without_yes_fails_before_anything_is_done(self):
@@ -1710,15 +1395,15 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         self.assertEqual(error.code, 'APP_NAME_NOT_CONFIRMED')
         self.assertEqual(
             str(error),
-            f'Not deploying to app "{_APP}": with no amplify.jsonc and no '
+            f'Not deploying to app "{APP}": with no amplify.jsonc and no '
             '--app, its name is taken from the "name" field in '
             'package.json, and a headless session (CI is set) cannot ask '
-            f'you to confirm it. App "{_APP}" does not exist yet, so the '
+            f'you to confirm it. App "{APP}" does not exist yet, so the '
             'deploy would create it. Nothing was deployed.',
         )
         self.assertEqual(
             error.hint,
-            f'Pass --app {_APP} or --yes/-y to deploy to it, or --app <name> '
+            f'Pass --app {APP} or --yes/-y to deploy to it, or --app <name> '
             'to deploy to another app.',
         )
 
@@ -1738,14 +1423,14 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             environ={'CI': 'true'},
         )
         mock_input.assert_not_called()
-        self.assertIn(f'Deploying to App "{_APP}"', stdout)
+        self.assertIn(f'Deploying to App "{APP}"', stdout)
         self.assertNotIn('--yes has no effect', stderr)
         ctx.mock_api.create_app.assert_called_once()
         ctx.mock_api.create_deployment.assert_called_once()
 
     def test_headless_with_app_flag_deploys_without_asking(self):
         _, ctx, _, mock_input, _, _ = self._deploy(
-            args=make_parsed_args(app=_APP),
+            args=make_parsed_args(app=APP),
             app_exists=False,
             environ={'CI': 'true'},
             name_source=APP_NAME_FROM_ARG,
@@ -1764,7 +1449,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
 
     def test_app_flag_is_not_asked_about(self):
         _, ctx, _, mock_input, _, _ = self._deploy(
-            args=make_parsed_args(app=_APP),
+            args=make_parsed_args(app=APP),
             app_exists=False,
             name_source=APP_NAME_FROM_ARG,
         )
@@ -1776,7 +1461,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
         # does not hold, wherever the name came from.
         _, ctx, _, mock_input, _, _ = self._deploy(
             config_file_exists=True,
-            config_data={'env': {}, 'deploy': _DEFAULT_DEPLOY_BLOCK},
+            config_data={'env': {}, 'deploy': DEFAULT_DEPLOY_BLOCK},
             name_source=APP_NAME_FROM_PACKAGE_JSON,
         )
         mock_input.assert_not_called()
@@ -1900,11 +1585,11 @@ class TestPrebuiltNoValue(unittest.TestCase):
         ):
             cmd._deploy(make_parsed_args(prebuilt=''), make_parsed_globals())
         ctx.mock_api.create_deployment.assert_called_once_with(
-            _APP,
-            _ENV,
+            APP,
+            ENV,
             {
                 'ManualUploadSource': {
-                    'SourceUploadId': _UPLOAD_ID,
+                    'SourceUploadId': UPLOAD_ID,
                     'SourceType': 'PREBUILT_ARTIFACT',
                 }
             },
@@ -1962,7 +1647,7 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
                     os.makedirs(folder, exist_ok=True)
 
         cmd, _ = make_command()
-        app = {'AppName': _APP}
+        app = {'AppName': APP}
         if cloud_backend:
             app['Backend'] = {'Status': cloud_backend}
         with PatchContext(config_data=config_data) as ctx:
@@ -1989,7 +1674,7 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
     def test_backend_app_passes_the_migrations_folder(self):
         ctx = self._deploy(
             {
-                'name': _APP,
+                'name': APP,
                 'deploy': {'output_directory': 'dist'},
                 'backend': {},
             }
@@ -2004,7 +1689,7 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
 
     def test_frontend_app_passes_no_migrations_folder(self):
         ctx = self._deploy(
-            {'name': _APP, 'deploy': {'output_directory': 'dist'}},
+            {'name': APP, 'deploy': {'output_directory': 'dist'}},
             cloud_backend=None,
         )
         ctx.mock_uploader.upload_output_dir.assert_called_once_with(
@@ -2020,7 +1705,7 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
         --allow-destroy): the file decides, and the skip is not silent."""
         ctx = self._deploy(
             {
-                'name': _APP,
+                'name': APP,
                 'deploy': {'output_directory': 'dist'},
             }
         )
@@ -2042,7 +1727,7 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
 
     def test_kept_backend_without_a_migrations_folder_does_not_warn(self):
         ctx = self._deploy(
-            {'name': _APP, 'deploy': {'output_directory': 'dist'}},
+            {'name': APP, 'deploy': {'output_directory': 'dist'}},
             missing_dirs=('migrations', os.path.join('dist', 'migrations')),
         )
         self.assertNotIn('is not uploaded', ctx.stderr)
@@ -2051,14 +1736,14 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
         """The output's own migrations/ is uploaded with it, so nothing is
         left out."""
         ctx = self._deploy(
-            {'name': _APP, 'deploy': {'output_directory': 'dist'}},
+            {'name': APP, 'deploy': {'output_directory': 'dist'}},
             missing_dirs=(),
         )
         self.assertNotIn('is not uploaded', ctx.stderr)
 
     def test_zip_is_uploaded_as_it_is(self):
         ctx = self._deploy(
-            {'name': _APP, 'backend': {}},
+            {'name': APP, 'backend': {}},
             prebuilt='out.zip',
         )
         ctx.mock_uploader.upload_zip.assert_called_once_with('/abs/out.zip')
@@ -2295,11 +1980,11 @@ class TestPrebuiltLocalZip(unittest.TestCase):
                 make_parsed_args(prebuilt='build.zip'), make_parsed_globals()
             )
         ctx.mock_api.create_deployment.assert_called_once_with(
-            _APP,
-            _ENV,
+            APP,
+            ENV,
             {
                 'ManualUploadSource': {
-                    'SourceUploadId': _UPLOAD_ID,
+                    'SourceUploadId': UPLOAD_ID,
                     'SourceType': 'PREBUILT_ARTIFACT',
                 }
             },
@@ -2438,7 +2123,7 @@ class TestPrebuiltSkipsBuildConfig(unittest.TestCase):
     def test_does_not_backfill_deploy_block(self):
         rc, ctx = self._deploy_prebuilt_dir(
             config_file_exists=True,
-            config_data={'name': _APP, 'env': {'preview': {}}},
+            config_data={'name': APP, 'env': {'preview': {}}},
         )
         self.assertEqual(rc, 0)
         ctx.mock_resolve_build_config.assert_not_called()
@@ -2478,7 +2163,7 @@ class TestPrebuiltSkipsBuildConfig(unittest.TestCase):
         ctx.mock_resolve_build_config.assert_called_once_with('.')
         self.assertEqual(
             ctx.mock_api.create_app.call_args.kwargs['build_config'],
-            _DEFAULT_DEPLOY_BLOCK,
+            DEFAULT_DEPLOY_BLOCK,
         )
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_config_writer.update_build.assert_not_called()
@@ -2673,7 +2358,7 @@ class TestLogsFlag(unittest.TestCase):
             session, region_name='us-east-1', parsed_globals=ANY
         )
         ctx.mock_log_streamer.start.assert_called_once_with(
-            f'/aws/amplifygen3/{_APP}/build', _DEPLOYMENT_ID
+            f'/aws/amplifygen3/{APP}/build', DEPLOYMENT_ID
         )
 
     def test_stops_log_streamer_after_deployment(self):
@@ -2697,14 +2382,14 @@ class TestLogsFlag(unittest.TestCase):
         with PatchContext() as ctx:
             cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         log_group_arg = ctx.mock_log_streamer.start.call_args.args[0]
-        self.assertIn(_APP, log_group_arg)
+        self.assertIn(APP, log_group_arg)
 
     def test_log_stream_is_deployment_id(self):
         cmd, _ = make_command()
         with PatchContext() as ctx:
             cmd._deploy(make_parsed_args(logs=True), make_parsed_globals())
         log_stream_arg = ctx.mock_log_streamer.start.call_args.args[1]
-        self.assertEqual(log_stream_arg, _DEPLOYMENT_ID)
+        self.assertEqual(log_stream_arg, DEPLOYMENT_ID)
 
     def test_waits_for_sentinel_before_stopping_streamer(self):
         cmd, _ = make_command()
@@ -2802,7 +2487,7 @@ class TestBuildLogsHintOnFailure(unittest.TestCase):
         self.assertIn(
             'For full details, run:\n'
             '  aws amplifygen3 logs get --log-type deployment '
-            f'--deployment-id {_DEPLOYMENT_ID} --app {_APP} '
+            f'--deployment-id {DEPLOYMENT_ID} --app {APP} '
             '--env production',
             msg,
         )
@@ -2854,7 +2539,7 @@ class TestBuildLogsHintOnFailure(unittest.TestCase):
         cmd, _ = make_command()
         with PatchContext() as ctx:
             ctx.mock_deployer.wait_for_deployment.return_value = {
-                'DeploymentId': _DEPLOYMENT_ID,
+                'DeploymentId': DEPLOYMENT_ID,
                 'Status': 'SUCCEEDED',
             }
             with patch('sys.stderr', new_callable=StringIO) as mock_stderr:
@@ -2916,7 +2601,7 @@ class TestDeployErrorIds(unittest.TestCase):
         self.assertEqual(result, GENERAL_ERROR_RC)
         self.assertTrue(
             stderr.startswith(
-                f'Deployment ID: {_DEPLOYMENT_ID}\n'
+                f'Deployment ID: {DEPLOYMENT_ID}\n'
                 'Deployment failed: build error '
                 '(StatusReasonCode: BUILD_FAILED)\n\n'
                 'For full details, run:\n'
@@ -2940,7 +2625,7 @@ class TestDeployErrorIds(unittest.TestCase):
         # The build-logs hint keeps the error's class and exit code.
         self.assertEqual(result, SERVICE_THROTTLED_RC)
         self.assertTrue(
-            stderr.startswith(f'Deployment ID: {_DEPLOYMENT_ID}\n'), stderr
+            stderr.startswith(f'Deployment ID: {DEPLOYMENT_ID}\n'), stderr
         )
         self.assertTrue(stderr.endswith('Request ID: req-2\n'), stderr)
 
@@ -2958,7 +2643,7 @@ class TestDeployErrorIds(unittest.TestCase):
         _, stderr = self._run(setup, error_format='json')
         payload = json.loads(stderr)
         self.assertEqual(payload['Code'], 'ThrottlingException')
-        self.assertEqual(payload['DeploymentId'], _DEPLOYMENT_ID)
+        self.assertEqual(payload['DeploymentId'], DEPLOYMENT_ID)
         self.assertEqual(payload['RequestId'], 'req-2')
 
     def test_json_error_before_a_deployment_has_no_deployment_id(self):
@@ -3025,7 +2710,7 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
 
     def _succeeded_response(self):
         return {
-            'DeploymentId': _DEPLOYMENT_ID,
+            'DeploymentId': DEPLOYMENT_ID,
             'Status': 'SUCCEEDED',
             'DomainName': self._DOMAIN_URL,
         }
@@ -3054,7 +2739,7 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
         self.assertNotIn(self._DOMAIN_URL, mock_stdout.getvalue())
         # No fallback note on stderr -- the alias URL was usable.
         self.assertNotIn('alias URL', mock_stderr.getvalue())
-        ctx.mock_api.get_environment_alias.assert_called_once_with(_APP, _ENV)
+        ctx.mock_api.get_environment_alias.assert_called_once_with(APP, ENV)
 
     def test_alias_is_always_consulted_on_success(self):
         """Every successful deploy resolves the alias."""
@@ -3073,7 +2758,7 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
             ):
                 result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
-        ctx.mock_api.get_environment_alias.assert_called_once_with(_APP, _ENV)
+        ctx.mock_api.get_environment_alias.assert_called_once_with(APP, ENV)
 
 
 class TestLeaderUrlPrintedFirst(unittest.TestCase):
@@ -3100,14 +2785,14 @@ class TestLeaderUrlPrintedFirst(unittest.TestCase):
         cmd, _ = make_command()
         with PatchContext() as ctx:
             cmd._deploy(make_parsed_args(), make_parsed_globals())
-        ctx.mock_api.get_deployment.assert_any_call(_APP, _ENV, _DEPLOYMENT_ID)
+        ctx.mock_api.get_deployment.assert_any_call(APP, ENV, DEPLOYMENT_ID)
 
     def test_leader_url_printed_end_to_end(self):
         cmd, _ = make_command()
         alias_url = 'https://preview.my-app.example.com'
         with PatchContext(mock_deployer=False) as ctx:
             ctx.mock_api.get_deployment.return_value = {
-                'DeploymentId': _DEPLOYMENT_ID,
+                'DeploymentId': DEPLOYMENT_ID,
                 'Status': 'SUCCEEDED',
                 'DomainName': 'https://d-abc123.example.com',
             }
@@ -3160,7 +2845,7 @@ class TestNoWaitFlag(unittest.TestCase):
         cmd, _ = make_command()
         with PatchContext(mock_deployer=False) as ctx:
             ctx.mock_api.get_deployment.return_value = {
-                'DeploymentId': _DEPLOYMENT_ID,
+                'DeploymentId': DEPLOYMENT_ID,
                 'Status': 'IN_PROGRESS',
             }
             with (
@@ -3180,8 +2865,8 @@ class TestNoWaitFlag(unittest.TestCase):
             stdout.endswith(
                 '\nNext:\n'
                 '  Wait for the result:\n'
-                f'    aws amplifygen3 deployment get --id {_DEPLOYMENT_ID} '
-                f'--app {_APP} --env {_ENV} --watch\n'
+                f'    aws amplifygen3 deployment get --id {DEPLOYMENT_ID} '
+                f'--app {APP} --env {ENV} --watch\n'
             )
         )
 
@@ -3345,11 +3030,11 @@ class TestCreateDeploymentRetry(unittest.TestCase):
 
         return _create_deployment(
             api,
-            _APP,
-            _ENV,
+            APP,
+            ENV,
             {
                 'ManualUploadSource': {
-                    'SourceUploadId': _UPLOAD_ID,
+                    'SourceUploadId': UPLOAD_ID,
                     'SourceType': 'SOURCE_CODE',
                 }
             },
@@ -3357,12 +3042,12 @@ class TestCreateDeploymentRetry(unittest.TestCase):
 
     def test_returns_deployment_on_first_attempt_no_sleep(self):
         api = MagicMock()
-        api.create_deployment.return_value = _deployment_response()
+        api.create_deployment.return_value = deployment_response()
         with patch(
             'awscli.customizations.amplifygen3.deploy.command.time.sleep',
         ) as mock_sleep:
             result = self._call(api)
-        self.assertEqual(result['DeploymentId'], _DEPLOYMENT_ID)
+        self.assertEqual(result['DeploymentId'], DEPLOYMENT_ID)
         self.assertEqual(api.create_deployment.call_count, 1)
         mock_sleep.assert_not_called()
 
@@ -3370,13 +3055,13 @@ class TestCreateDeploymentRetry(unittest.TestCase):
         api = MagicMock()
         api.create_deployment.side_effect = [
             _make_role_not_assumable_error(),
-            _deployment_response(),
+            deployment_response(),
         ]
         with patch(
             'awscli.customizations.amplifygen3.deploy.command.time.sleep',
         ) as mock_sleep:
             result = self._call(api)
-        self.assertEqual(result['DeploymentId'], _DEPLOYMENT_ID)
+        self.assertEqual(result['DeploymentId'], DEPLOYMENT_ID)
         self.assertEqual(api.create_deployment.call_count, 2)
         mock_sleep.assert_called_once_with(2)
 
@@ -3388,13 +3073,13 @@ class TestCreateDeploymentRetry(unittest.TestCase):
             _make_role_not_assumable_error(),
             _make_role_not_assumable_error(),
             _make_role_not_assumable_error(),
-            _deployment_response(),
+            deployment_response(),
         ]
         with patch(
             'awscli.customizations.amplifygen3.deploy.command.time.sleep',
         ) as mock_sleep:
             result = self._call(api)
-        self.assertEqual(result['DeploymentId'], _DEPLOYMENT_ID)
+        self.assertEqual(result['DeploymentId'], DEPLOYMENT_ID)
         self.assertEqual(api.create_deployment.call_count, 6)
         mock_sleep.assert_has_calls(
             [call(2), call(3), call(5), call(8), call(12)]
@@ -3448,7 +3133,7 @@ class TestCreateDeploymentRetry(unittest.TestCase):
         self.assertIn('after 6 attempts', msg)
         self.assertIn('rerun', msg)
         self.assertIn('aws amplifygen3 deploy', msg)
-        self.assertIn(_ENV, msg)
+        self.assertIn(ENV, msg)
 
     def test_exhaustion_wrap_includes_request_id(self):
         """The request id from the final underlying ClientError is
@@ -3532,7 +3217,7 @@ class TestCreateDeploymentRetry(unittest.TestCase):
         api = MagicMock()
         api.create_deployment.side_effect = [
             _make_role_not_assumable_error(),
-            _deployment_response(),
+            deployment_response(),
         ]
         captured = StringIO()
         with (
@@ -3561,7 +3246,7 @@ class TestDeployRetryWiring(unittest.TestCase):
         with PatchContext(app_exists=True) as ctx:
             ctx.mock_api.create_deployment.side_effect = [
                 _make_role_not_assumable_error(),
-                _deployment_response(),
+                deployment_response(),
             ]
             with patch(
                 'awscli.customizations.amplifygen3.deploy.command.time.sleep',
@@ -3579,7 +3264,7 @@ class TestDeployRetryWiring(unittest.TestCase):
         with PatchContext(app_exists=False) as ctx:
             ctx.mock_api.create_deployment.side_effect = [
                 _make_role_not_assumable_error(),
-                _deployment_response(),
+                deployment_response(),
             ]
             with (
                 patch('builtins.input', return_value='y'),
@@ -3611,7 +3296,7 @@ class TestFilterFlag(unittest.TestCase):
         workspace-root amplify.jsonc."""
         cmd, _ = make_command()
         with PatchContext(
-            config_data={'name': _APP},
+            config_data={'name': APP},
             stored_root='apps/www',
         ) as ctx:
             with patch(
@@ -3702,7 +3387,7 @@ class TestFilterFlag(unittest.TestCase):
             # Stored root matches --filter (no mismatch), so the fresh config
             # legitimately records the root_directory.
             ctx.mock_api.get_app.return_value = {
-                'AppName': _APP,
+                'AppName': APP,
                 'Web': {'BuildConfig': {'RootDirectory': 'apps/www'}},
             }
             with (
@@ -3744,10 +3429,10 @@ class TestFilterFlag(unittest.TestCase):
                     make_parsed_globals(),
                 )
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config={
-                **_DEFAULT_BUILD_CONFIG,
+                **DEFAULT_BUILD_CONFIG,
                 'root_directory': 'apps/www',
             },
             backend_config=None,
@@ -3766,7 +3451,7 @@ class TestFilterFlag(unittest.TestCase):
         }
         with PatchContext(
             app_exists=False,
-            config_data={'name': _APP, 'deploy': configured},
+            config_data={'name': APP, 'deploy': configured},
         ) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
@@ -3782,7 +3467,7 @@ class TestFilterFlag(unittest.TestCase):
                     make_parsed_globals(),
                 )
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config={**configured, 'root_directory': 'apps/www'},
             backend_config=None,
@@ -3833,9 +3518,9 @@ class TestFilterFlag(unittest.TestCase):
                     make_parsed_globals(),
                 )
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
-            build_config=_DEFAULT_DEPLOY_BLOCK,
+            build_config=DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
             tags=None,
         )
@@ -3975,7 +3660,7 @@ class TestFilterFlag(unittest.TestCase):
         _, ctx = self._refused(
             'apps/old',
             config_file_exists=True,
-            config_data={'name': _APP, 'env': {'preview': {}}},
+            config_data={'name': APP, 'env': {'preview': {}}},
         )
         ctx.mock_config_writer.write.assert_not_called()
         ctx.mock_config_writer.update_build.assert_not_called()
@@ -4081,10 +3766,10 @@ class TestFilterFlag(unittest.TestCase):
                 )
         # Created at the filter path, no collision check upstream.
         ctx.mock_api.create_app.assert_called_once_with(
-            _APP,
+            APP,
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config={
-                **_DEFAULT_BUILD_CONFIG,
+                **DEFAULT_BUILD_CONFIG,
                 'root_directory': 'apps/web',
             },
             backend_config=None,
@@ -4093,7 +3778,7 @@ class TestFilterFlag(unittest.TestCase):
         # The only app lookup was by the resolved name -- there is no
         # reverse "is apps/web already claimed?" query. This is the gap.
         for get_app_call in ctx.mock_api.get_app.call_args_list:
-            self.assertEqual(get_app_call.args[0], _APP)
+            self.assertEqual(get_app_call.args[0], APP)
 
     def test_rejects_combination_with_prebuilt(self):
         """--filter and --prebuilt are mutually exclusive: prebuilt skips
@@ -4129,7 +3814,7 @@ class TestBackendReadinessGate(unittest.TestCase):
             {'Status': 'CREATING'},
         ):
             cmd, _ = make_command()
-            app = {'AppName': _APP}
+            app = {'AppName': APP}
             if backend_config is not None:
                 app['Backend'] = backend_config
             with PatchContext(app_exists=True) as ctx:
@@ -4149,8 +3834,8 @@ class TestBackendReadinessGate(unittest.TestCase):
             app_exists=False,
             config_file_exists=True,
             config_data={
-                'name': _APP,
-                'deploy': _DEFAULT_DEPLOY_BLOCK,
+                'name': APP,
+                'deploy': DEFAULT_DEPLOY_BLOCK,
                 'backend': {'Database': {'MaxMemoryGiB': 8}},
             },
         ) as ctx:
@@ -4166,7 +3851,7 @@ class TestBackendReadinessGate(unittest.TestCase):
             cmd, _ = make_command()
             with PatchContext(app_exists=True) as ctx:
                 ctx.mock_api.get_app.return_value = {
-                    'AppName': _APP,
+                    'AppName': APP,
                     'Backend': {'Status': status},
                 }
                 with patch('sys.stdout', new_callable=StringIO):
@@ -4189,7 +3874,7 @@ class TestBackendOnExistingApp(unittest.TestCase):
     }
 
     def _config(self, backend):
-        data = {'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK}
+        data = {'name': APP, 'deploy': DEFAULT_DEPLOY_BLOCK}
         if backend is not None:
             data['backend'] = backend
         return data
@@ -4204,13 +3889,11 @@ class TestBackendOnExistingApp(unittest.TestCase):
             config_file_exists=True,
             config_data=self._config(self._BACKEND),
         ) as ctx:
-            # get_app default is {'AppName': _APP}: no backend.
+            # get_app default is {'AppName': APP}: no backend.
             with patch('sys.stdout', new_callable=StringIO):
                 result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
-        ctx.mock_api.update_app.assert_called_once_with(
-            _APP, backend_config={}
-        )
+        ctx.mock_api.update_app.assert_called_once_with(APP, backend_config={})
         # The deploy still proceeds after provisioning the backend.
         ctx.mock_api.create_deployment.assert_called_once()
 
@@ -4224,9 +3907,7 @@ class TestBackendOnExistingApp(unittest.TestCase):
         ) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
-        ctx.mock_api.update_app.assert_called_once_with(
-            _APP, backend_config={}
-        )
+        ctx.mock_api.update_app.assert_called_once_with(APP, backend_config={})
 
     def test_no_backend_section_leaves_app_untouched(self):
         # No local backend -> frontend-only, no UpdateApp.
@@ -4250,7 +3931,7 @@ class TestBackendOnExistingApp(unittest.TestCase):
             config_data=self._config(self._BACKEND),
         ) as ctx:
             ctx.mock_api.get_app.return_value = {
-                'AppName': _APP,
+                'AppName': APP,
                 'Backend': {'Status': 'READY'},
             }
             with patch('sys.stdout', new_callable=StringIO):
@@ -4279,7 +3960,7 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
     other case the flag has no effect, and the deploy says so on stderr
     rather than ignoring it silently."""
 
-    _READY_APP = {'AppName': _APP, 'Backend': {'Status': 'READY'}}
+    _READY_APP = {'AppName': APP, 'Backend': {'Status': 'READY'}}
     _ENVIRONMENTS = [
         {'EnvironmentName': 'preview'},
         {'EnvironmentName': 'production'},
@@ -4288,12 +3969,12 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
     _CI_MODE = 'awscli.customizations.amplifygen3.app.utils._is_ci_mode'
 
     def _frontend_only_config(self):
-        return {'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK}
+        return {'name': APP, 'deploy': DEFAULT_DEPLOY_BLOCK}
 
     def _backend_config(self):
         return {
-            'name': _APP,
-            'deploy': _DEFAULT_DEPLOY_BLOCK,
+            'name': APP,
+            'deploy': DEFAULT_DEPLOY_BLOCK,
             'backend': {'Database': {'MaxMemoryGiB': 32}},
         }
 
@@ -4356,7 +4037,7 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
             yes=True,
         )
         self.assertEqual(result, 0)
-        ctx.mock_api.delete_backend_from_app.assert_called_once_with(_APP)
+        ctx.mock_api.delete_backend_from_app.assert_called_once_with(APP)
         ctx.mock_api.create_deployment.assert_called_once()
         self.assertIn('will delete the backend of app "my-app"', err)
 
@@ -4410,7 +4091,7 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
         )
         self.assertEqual(result, 0)
         self.assertIn('[y/N]', err)
-        ctx.mock_api.delete_backend_from_app.assert_called_once_with(_APP)
+        ctx.mock_api.delete_backend_from_app.assert_called_once_with(APP)
         ctx.mock_api.create_deployment.assert_called_once()
 
     def test_declined_prompt_deletes_nothing_and_deploys_nothing(self):
@@ -4448,7 +4129,7 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
                     make_parsed_args(allow_destroy=True),
                     make_parsed_globals(),
                 )
-        self.assertEqual(cmd._result['AppName'], _APP)
+        self.assertEqual(cmd._result['AppName'], APP)
         self.assertFalse(cmd._result['Deployed'])
         self.assertFalse(cmd._result['BackendDeleted'])
         self.assertIn('Deploy cancelled', cmd._result['Message'])
@@ -4507,7 +4188,7 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertIn('every environment, production included', err)
         self.assertIn('could not be read', err)
-        ctx.mock_api.delete_backend_from_app.assert_called_once_with(_APP)
+        ctx.mock_api.delete_backend_from_app.assert_called_once_with(APP)
 
     def test_empty_environment_list_does_not_claim_a_read_failure(self):
         _, _, _, err = self._deploy(
@@ -4621,7 +4302,7 @@ class TestNewAppRoleCleanup(unittest.TestCase):
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
-            config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
+            config_data={'name': APP, 'deploy': DEFAULT_DEPLOY_BLOCK},
         ) as ctx:
             ctx.mock_api.create_app.side_effect = create_app_error
             with (
@@ -4650,7 +4331,7 @@ class TestNewAppRoleCleanup(unittest.TestCase):
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
-            config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
+            config_data={'name': APP, 'deploy': DEFAULT_DEPLOY_BLOCK},
         ) as ctx:
             ctx.mock_api.create_app.side_effect = AmplifyError('Conflict')
             ctx.mock_delete_iam_role.side_effect = [
@@ -4676,7 +4357,7 @@ class TestNewAppRoleCleanup(unittest.TestCase):
         with PatchContext(
             app_exists=False,
             config_file_exists=True,
-            config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
+            config_data={'name': APP, 'deploy': DEFAULT_DEPLOY_BLOCK},
         ) as ctx:
             with (
                 patch('builtins.input', return_value='y'),
@@ -4697,7 +4378,7 @@ class TestNewAppNameValidation(unittest.TestCase):
         with PatchContext(
             app_exists=app_exists,
             config_file_exists=True,
-            config_data={'name': name, 'deploy': _DEFAULT_DEPLOY_BLOCK},
+            config_data={'name': name, 'deploy': DEFAULT_DEPLOY_BLOCK},
         ) as ctx:
             ctx.mock_resolve_name.return_value = (name, APP_NAME_FROM_CONFIG)
             ctx.mock_api.get_app.return_value = (
@@ -4768,10 +4449,10 @@ class TestSourceUploadConfigFile(unittest.TestCase):
         with PatchContext(
             app_exists=app_exists,
             config_file_exists=True,
-            config_data={'name': _APP, 'deploy': _DEFAULT_DEPLOY_BLOCK},
+            config_data={'name': APP, 'deploy': DEFAULT_DEPLOY_BLOCK},
         ) as ctx:
             if app_exists:
-                app = {'AppName': _APP}
+                app = {'AppName': APP}
                 if stored_root is not None:
                     app['Web'] = {
                         'BuildConfig': {'RootDirectory': stored_root}
@@ -4863,9 +4544,9 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
 
     def test_uses_the_configured_deploy_block(self):
         cmd, _ = make_command()
-        deploy_block = dict(_DEFAULT_DEPLOY_BLOCK)
+        deploy_block = dict(DEFAULT_DEPLOY_BLOCK)
         deploy_block['output_directory'] = '.amplify'
-        config = {'name': _APP, 'deploy': deploy_block}
+        config = {'name': APP, 'deploy': deploy_block}
         with PatchContext(config_data=config) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
@@ -4888,7 +4569,7 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
                 cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(
             self._passed_output_dir(ctx),
-            _DEFAULT_BUILD_CONFIG['output_directory'],
+            DEFAULT_BUILD_CONFIG['output_directory'],
         )
         # And nothing was written to disk to achieve it.
         ctx.mock_config_writer.write.assert_not_called()
@@ -4897,7 +4578,7 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
         """A source upload is rooted at cwd while output_directory is
         relative to the config file, so under --filter the two differ."""
         cmd, _ = make_command()
-        config = {'name': _APP, 'deploy': dict(_DEFAULT_DEPLOY_BLOCK)}
+        config = {'name': APP, 'deploy': dict(DEFAULT_DEPLOY_BLOCK)}
         with PatchContext(config_data=config, stored_root='apps/www') as ctx:
             with (
                 patch(
@@ -4921,8 +4602,8 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
         only ``deploy`` is type-checked upfront."""
         cmd, _ = make_command()
         config = {
-            'name': _APP,
-            'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+            'name': APP,
+            'deploy': dict(DEFAULT_DEPLOY_BLOCK),
             'build': 'npm run build',
         }
         with PatchContext(config_data=config) as ctx:
@@ -4935,7 +4616,7 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
 
     def test_is_none_when_nothing_configures_an_output_directory(self):
         cmd, _ = make_command()
-        config = {'name': _APP, 'deploy': {'build': 'npm run build'}}
+        config = {'name': APP, 'deploy': {'build': 'npm run build'}}
         with PatchContext(config_data=config) as ctx:
             with (
                 patch('sys.stdout', new_callable=StringIO),
@@ -4949,8 +4630,8 @@ class TestSourceUploadOutputDirectory(unittest.TestCase):
         exclusion must not leak into it (the output dir IS the payload)."""
         cmd, _ = make_command()
         config = {
-            'name': _APP,
-            'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+            'name': APP,
+            'deploy': dict(DEFAULT_DEPLOY_BLOCK),
         }
         with PatchContext(config_data=config) as ctx:
             with (
@@ -5003,7 +4684,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
         http_open=None,
     ):
         deployment = {
-            'DeploymentId': _DEPLOYMENT_ID,
+            'DeploymentId': DEPLOYMENT_ID,
             'Status': 'SUCCEEDED',
             'DomainName': _DOMAIN_URL,
         }
@@ -5023,10 +4704,10 @@ class TestReadinessAfterDeploy(unittest.TestCase):
                 },
             ]
         if config is None:
-            config = {'name': _APP, 'deploy': dict(_DEFAULT_DEPLOY_BLOCK)}
+            config = {'name': APP, 'deploy': dict(DEFAULT_DEPLOY_BLOCK)}
             if backend:
                 config['backend'] = {}
-        app = {'AppName': _APP}
+        app = {'AppName': APP}
         if backend:
             app['Backend'] = {'Status': app_backend_status}
         cmd, session = make_command()
@@ -5037,13 +4718,13 @@ class TestReadinessAfterDeploy(unittest.TestCase):
             ctx.session = session
             ctx.mock_api.get_deployment.return_value = deployment
             ctx.mock_api.get_environment_alias.return_value = (
-                {'AliasName': _ENV, 'Url': alias_url} if alias_url else None
+                {'AliasName': ENV, 'Url': alias_url} if alias_url else None
             )
             reads = [app]
             if get_app_error is not None:
                 reads.append(get_app_error)
             ctx.mock_api.get_app.side_effect = reads + [app] * 5
-            ctx.mock_http_open.side_effect = http_open or _http_answers(
+            ctx.mock_http_open.side_effect = http_open or http_answers(
                 codes or {}
             )
             with (
@@ -5076,7 +4757,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn(f'✓ {_SITE_URL} answers 200\n', out)
         self.assertEqual(
-            sorted(_probed_urls(ctx.mock_http_open)),
+            sorted(probed_urls(ctx.mock_http_open)),
             sorted([_HEALTH_URL, _SITE_URL]),
         )
 
@@ -5108,12 +4789,12 @@ class TestReadinessAfterDeploy(unittest.TestCase):
             'a firewall rule)\n',
             out,
         )
-        self.assertEqual(_probed_urls(ctx.mock_http_open).count(_SITE_URL), 1)
+        self.assertEqual(probed_urls(ctx.mock_http_open).count(_SITE_URL), 1)
 
     def test_a_redirect_is_an_answer_and_is_not_followed(self):
         _, out, _, ctx = self._run(codes={_SITE_URL: 302})
         self.assertIn(f'✓ {_SITE_URL} answers 302 (redirect)\n', out)
-        self.assertEqual(_probed_urls(ctx.mock_http_open).count(_SITE_URL), 1)
+        self.assertEqual(probed_urls(ctx.mock_http_open).count(_SITE_URL), 1)
 
     def test_a_deploy_that_applied_migrations_runs_the_security_lint(self):
         rc, _, _, ctx = self._run()
@@ -5124,9 +4805,9 @@ class TestReadinessAfterDeploy(unittest.TestCase):
             ctx.mock_api,
             ctx.session,
             ctx.parsed_globals,
-            _APP,
-            _ENV,
-            _DEPLOYMENT_ID,
+            APP,
+            ENV,
+            DEPLOYMENT_ID,
         )
 
     def test_a_deploy_that_applied_no_migration_skips_the_security_lint(self):
@@ -5145,14 +4826,14 @@ class TestReadinessAfterDeploy(unittest.TestCase):
         ctx.mock_warn_security.assert_not_called()
         self.assertNotIn('Backend', out)
         self.assertIn(f'✓ {_SITE_URL} answers 200\n', out)
-        self.assertEqual(_probed_urls(ctx.mock_http_open), [_SITE_URL])
+        self.assertEqual(probed_urls(ctx.mock_http_open), [_SITE_URL])
         # A frontend-only app's status needs no second read.
         self.assertEqual(ctx.mock_api.get_app.call_count, 1)
 
     def test_probes_the_deployment_url_the_summary_falls_back_to(self):
         _, out, _, ctx = self._run(backend=False, alias_url=None)
         self.assertIn(f'✓ {_DOMAIN_URL} answers 200\n', out)
-        self.assertEqual(_probed_urls(ctx.mock_http_open), [_DOMAIN_URL])
+        self.assertEqual(probed_urls(ctx.mock_http_open), [_DOMAIN_URL])
 
     def test_no_wait_probes_nothing(self):
         rc, out, _, ctx = self._run(
@@ -5182,7 +4863,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
             f'stdout is not one JSON document: {out!r}',
         )
         payload = json.loads(out)
-        self.assertEqual(payload['DeploymentId'], _DEPLOYMENT_ID)
+        self.assertEqual(payload['DeploymentId'], DEPLOYMENT_ID)
         self.assertEqual(payload['Status'], 'SUCCEEDED')
         self.assertEqual(
             payload['Steps']['Migration']['AppliedMigrationNames'],
@@ -5238,7 +4919,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
         rc, out, err, _ = self._run(output='json', http_open=interrupted)
         self.assertEqual(rc, 0)
         payload = json.loads(out)
-        self.assertEqual(payload['DeploymentId'], _DEPLOYMENT_ID)
+        self.assertEqual(payload['DeploymentId'], DEPLOYMENT_ID)
         self.assertIsNone(payload['Readiness'])
         self.assertIn('Readiness check stopped', err)
 
@@ -5253,7 +4934,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
             f'stdout is not one JSON document: {out!r}',
         )
         payload = json.loads(out)
-        self.assertEqual(payload['DeploymentId'], _DEPLOYMENT_ID)
+        self.assertEqual(payload['DeploymentId'], DEPLOYMENT_ID)
         self.assertNotIn('Readiness', payload)
         self.assertIn('deployment get', err)
         ctx.mock_http_open.assert_not_called()
@@ -5313,7 +4994,7 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
         environment_alias=_DEFAULT_ENV_ALIAS,
     ):
         deployment = {
-            'DeploymentId': _DEPLOYMENT_ID,
+            'DeploymentId': DEPLOYMENT_ID,
             'Status': 'SUCCEEDED',
             'DomainName': _DOMAIN_URL,
             'CreatedAt': '2026-11-06T23:34:57Z',
@@ -5323,8 +5004,8 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
         with PatchContext(
             mock_deployer=False,
             config_data={
-                'name': _APP,
-                'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+                'name': APP,
+                'deploy': dict(DEFAULT_DEPLOY_BLOCK),
             },
         ) as ctx:
             ctx.mock_api.get_deployment.return_value = deployment
@@ -5349,12 +5030,12 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
         return (
             '\nNext:\n'
             f'  Wait for the result ({comment}):\n'
-            f'    aws amplifygen3 deployment get --id {_DEPLOYMENT_ID} '
-            f'--app {_APP} --env {_PROD_ENV} --watch\n'
+            f'    aws amplifygen3 deployment get --id {DEPLOYMENT_ID} '
+            f'--app {APP} --env {_PROD_ENV} --watch\n'
         )
 
     def test_its_own_rollout_ends_the_output_with_the_watch_hint(self):
-        rc, out, _, _ = self._run(_rollout_alias(_DEPLOYMENT_ID, 'd-stable'))
+        rc, out, _, _ = self._run(_rollout_alias(DEPLOYMENT_ID, 'd-stable'))
         self.assertEqual(rc, 0)
         self.assertTrue(
             out.endswith(
@@ -5403,12 +5084,12 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
         )
 
     def test_no_rollout_in_progress_prints_no_hint(self):
-        alias = _rollout_alias(_DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
+        alias = _rollout_alias(DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
         _, out, _, _ = self._run(alias)
         self.assertNotIn('Next:', out)
 
     def test_taking_all_traffic_notes_the_propagation_window_on_stderr(self):
-        alias = _rollout_alias(_DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
+        alias = _rollout_alias(DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
         rc, out, err, _ = self._run(alias)
         self.assertEqual(rc, 0)
         self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, out)
@@ -5417,7 +5098,7 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
 
     def test_a_held_back_rollout_prints_no_propagation_note(self):
         for alias in (
-            _rollout_alias(_DEPLOYMENT_ID, 'd-stable'),
+            _rollout_alias(DEPLOYMENT_ID, 'd-stable'),
             _rollout_alias('d-canary', 'd-stable'),
         ):
             with self.subTest(alias=alias):
@@ -5432,13 +5113,13 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
         self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, err)
 
     def test_reads_the_alias_it_already_found_without_listing_again(self):
-        _, _, _, ctx = self._run(_rollout_alias(_DEPLOYMENT_ID, 'd-stable'))
+        _, _, _, ctx = self._run(_rollout_alias(DEPLOYMENT_ID, 'd-stable'))
         ctx.mock_api.get_environment_alias.assert_called_once_with(
-            _APP,
+            APP,
             _PROD_ENV,
         )
         ctx.mock_api.get_alias.assert_called_once_with(
-            _APP,
+            APP,
             _PROD_ENV,
             'production',
         )
@@ -5450,19 +5131,19 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
 
     def test_output_json_carries_the_rollout_and_the_hint_goes_to_stderr(self):
         rc, out, err, _ = self._run(
-            _rollout_alias(_DEPLOYMENT_ID, 'd-stable'),
+            _rollout_alias(DEPLOYMENT_ID, 'd-stable'),
             output='json',
         )
         self.assertEqual(rc, 0)
         payload = json.loads(out)
         self.assertEqual(
             payload['Rollout']['TargetRoutingConfig'],
-            [{'DeploymentId': _DEPLOYMENT_ID, 'Weight': 100}],
+            [{'DeploymentId': DEPLOYMENT_ID, 'Weight': 100}],
         )
         self.assertIn('traffic moves to it in stages', err)
 
     def test_output_json_keeps_the_propagation_note_off_stdout(self):
-        alias = _rollout_alias(_DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
+        alias = _rollout_alias(DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
         rc, out, err, _ = self._run(alias, output='json')
         self.assertEqual(rc, 0)
         json.loads(out)
@@ -5474,7 +5155,7 @@ _BRANCH_ARN = (
     'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app/'
     'environment/preview/branch/feature-x'
 )
-_BACKEND_APP = {'AppName': _APP, 'Backend': {'Status': 'READY'}}
+_BACKEND_APP = {'AppName': APP, 'Backend': {'Status': 'READY'}}
 
 
 class TestBranchArnFlag(unittest.TestCase):
@@ -5489,7 +5170,7 @@ class TestBranchArnFlag(unittest.TestCase):
     def _deploy(
         self,
         branch_arn=_BRANCH_ARN,
-        env=_ENV,
+        env=ENV,
         app_dict=_BACKEND_APP,
         app_exists=True,
         allow_destroy=False,
@@ -5499,9 +5180,9 @@ class TestBranchArnFlag(unittest.TestCase):
         with PatchContext(
             app_exists=app_exists,
             config_data={
-                'name': _APP,
+                'name': APP,
                 'backend': {},
-                'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+                'deploy': dict(DEFAULT_DEPLOY_BLOCK),
             },
         ) as ctx:
             if app_exists:
@@ -5544,8 +5225,8 @@ class TestBranchArnFlag(unittest.TestCase):
     def test_checks_the_branch_exists_before_the_upload(self):
         _, _, ctx = self._deploy()
         ctx.mock_api.get_branch.assert_called_once_with(
-            _APP,
-            _ENV,
+            APP,
+            ENV,
             'feature-x',
         )
 
@@ -5646,7 +5327,7 @@ class TestBranchArnFlag(unittest.TestCase):
         ctx.mock_api.get_branch.assert_not_called()
 
     def test_frontend_only_app_is_refused_before_a_backend_is_added(self):
-        _, error, ctx = self._deploy(app_dict={'AppName': _APP})
+        _, error, ctx = self._deploy(app_dict={'AppName': APP})
         self.assertIn('has no backend', str(error))
         self._assert_nothing_done(ctx)
         ctx.mock_api.get_branch.assert_not_called()
@@ -5659,9 +5340,9 @@ class TestEmailTemplatesCheckedBeforeAnyChange(unittest.TestCase):
     def test_a_refused_template_creates_nothing(self):
         cmd, _ = make_command()
         config = {
-            'name': _APP,
+            'name': APP,
             'backend': {},
-            'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+            'deploy': dict(DEFAULT_DEPLOY_BLOCK),
         }
         refused = AmplifyError('refused', code='INVALID_TEMPLATE')
         with (
@@ -5694,9 +5375,9 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
     ):
         cmd, _ = make_command()
         config = {
-            'name': _APP,
+            'name': APP,
             'backend': {'auth': auth},
-            'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+            'deploy': dict(DEFAULT_DEPLOY_BLOCK),
         }
         if env_config is not None:
             config['env'] = env_config
@@ -5780,7 +5461,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
 
     def test_a_new_backend_with_auth_for_its_environment_does_not_warn(self):
         env_config = {
-            _ENV: {
+            ENV: {
                 'backend': {
                     'auth': {
                         'appName': 'Acme Notes',
@@ -5825,7 +5506,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
     def test_an_env_auth_for_its_environment_is_warned_about(self):
         # env.<env>.backend.auth replaces the root block for that environment.
         env_config = {
-            _ENV: {
+            ENV: {
                 'backend': {
                     'auth': {
                         'appName': 'Acme Notes',
@@ -5846,7 +5527,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual(
             stderr.getvalue(),
-            f'Warning: env.{_ENV}.backend.auth in amplify.jsonc '
+            f'Warning: env.{ENV}.backend.auth in amplify.jsonc '
             f'{PASSWORD_SIGN_IN_OFF}\n',
         )
 
@@ -5862,7 +5543,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         # The root block is not what this environment runs, so only the
         # env-level one gets the warnings.
         env_config = {
-            _ENV: {
+            ENV: {
                 'backend': {
                     'auth': {
                         'appName': 'Acme Notes',
@@ -5877,7 +5558,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         self.assertEqual(stderr.getvalue(), '')
 
     def test_a_root_auth_replaced_by_an_env_auth_is_still_validated(self):
-        env_config = {_ENV: {'backend': {'auth': {'appName': 'Acme Notes'}}}}
+        env_config = {ENV: {'backend': {'auth': {'appName': 'Acme Notes'}}}}
         _, error = self._deploy({'appName': 7}, env_config=env_config)
         self.assertIsInstance(error, ValidationError)
         self.assertIn('backend.auth', str(error))
@@ -5898,13 +5579,13 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         self.assertIsNone(error)
         self.assertIn(
             'Warning: backend.auth in amplify.jsonc '
-            + STORED_AUTH_REPLACED.format(environment=_ENV),
+            + STORED_AUTH_REPLACED.format(environment=ENV),
             stderr.getvalue(),
         )
 
     def test_an_env_auth_that_replaces_a_different_stored_one_names_it(self):
         env_config = {
-            _ENV: {
+            ENV: {
                 'backend': {
                     'auth': {
                         'appName': 'Acme Notes',
@@ -5923,7 +5604,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
             )
         self.assertIsNone(error)
         self.assertIn(
-            f'Warning: env.{_ENV}.backend.auth in amplify.jsonc replaces',
+            f'Warning: env.{ENV}.backend.auth in amplify.jsonc replaces',
             stderr.getvalue(),
         )
 
@@ -5947,9 +5628,9 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
         cmd, _ = make_command()
         config = {
-            'name': _APP,
+            'name': APP,
             'backend': {'auth': auth},
-            'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+            'deploy': dict(DEFAULT_DEPLOY_BLOCK),
         }
         with PatchContext(config_data=config) as ctx:
             ctx.mock_api.get_app.return_value = _BACKEND_APP
@@ -5978,7 +5659,7 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
 
     def test_no_backend_deploys(self):
         cmd, _ = make_command()
-        with PatchContext(config_data={'name': _APP}) as ctx:
+        with PatchContext(config_data={'name': APP}) as ctx:
             with patch('sys.stdout', new_callable=StringIO):
                 result = cmd._deploy(make_parsed_args(), make_parsed_globals())
         self.assertEqual(result, 0)
@@ -6013,7 +5694,7 @@ class TestStaticSiteDeploysPrebuilt(unittest.TestCase):
     ):
         cmd, _ = make_command()
         with PatchContext(
-            app_exists=app_exists, config_data=config or {'name': _APP}
+            app_exists=app_exists, config_data=config or {'name': APP}
         ) as ctx:
             ctx.mock_resolve_build_config.return_value = (None, None)
             if app is not None:
@@ -6051,13 +5732,13 @@ class TestStaticSiteDeploysPrebuilt(unittest.TestCase):
         self._assert_nothing_made(ctx)
 
     def test_an_app_that_stores_no_build_is_refused_too(self):
-        ctx, error = self._deploy(app_exists=True, app={'AppName': _APP})
+        ctx, error = self._deploy(app_exists=True, app={'AppName': APP})
         self.assertEqual(error.code, 'NOTHING_TO_BUILD')
         self._assert_nothing_made(ctx)
 
     def test_an_app_that_stores_a_build_keeps_it(self):
         app = {
-            'AppName': _APP,
+            'AppName': APP,
             'Web': {
                 'BuildConfig': {
                     'InstallCommand': 'true',
@@ -6072,7 +5753,7 @@ class TestStaticSiteDeploysPrebuilt(unittest.TestCase):
 
     def test_a_legacy_build_block_does_not_stop_the_refusal(self):
         ctx, error = self._deploy(
-            config={'name': _APP, 'build': {'command': 'x'}}
+            config={'name': APP, 'build': {'command': 'x'}}
         )
         self.assertEqual(error.code, 'NOTHING_TO_BUILD')
         self._assert_nothing_made(ctx)
@@ -6094,13 +5775,13 @@ class TestStaticSiteDeploysPrebuilt(unittest.TestCase):
     def test_a_backend_app_is_refused_for_its_missing_frontend_not_as_a_static_site(
         self,
     ):
-        ctx, error = self._deploy(config={'name': _APP, 'backend': {}})
+        ctx, error = self._deploy(config={'name': APP, 'backend': {}})
         self.assertEqual(error.code, 'FRONTEND_REQUIRED')
 
     def test_a_configured_deploy_block_is_not_refused(self):
         ctx, error = self._deploy(
             config={
-                'name': _APP,
+                'name': APP,
                 'deploy': {
                     'install': 'true',
                     'build': 'true',
@@ -6177,7 +5858,7 @@ class TestDeployNamesTheAgentSkill(unittest.TestCase):
 
 _INJECTED_URL = 'https://abc123.data.amplify.aws'
 _INJECTED_DEPLOYMENT = {
-    'DeploymentId': _DEPLOYMENT_ID,
+    'DeploymentId': DEPLOYMENT_ID,
     'Status': 'SUCCEEDED',
     'EnvironmentVariables': [
         {'Key': 'AMPLIFY_BACKEND_URL', 'Value': _INJECTED_URL},
@@ -6200,7 +5881,7 @@ class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
         left_out=None,
         **args,
     ):
-        config_data = {'name': _APP, 'deploy': dict(_DEFAULT_DEPLOY_BLOCK)}
+        config_data = {'name': APP, 'deploy': dict(DEFAULT_DEPLOY_BLOCK)}
         if backend:
             config_data['backend'] = {}
         with tempfile.TemporaryDirectory() as site:
@@ -6238,7 +5919,7 @@ class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
         # waited path reads the final one.
         rc, stderr = self._deploy(
             'createClient("", "")',
-            created={'DeploymentId': _DEPLOYMENT_ID, 'Status': 'PENDING'},
+            created={'DeploymentId': DEPLOYMENT_ID, 'Status': 'PENDING'},
         )
         self.assertEqual(rc, 0)
         self.assertIn(
@@ -6277,7 +5958,7 @@ class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
     def test_WHEN_the_app_has_no_backend_THEN_no_warning(self):
         _, stderr = self._deploy(
             '',
-            app_dict={'AppName': _APP},
+            app_dict={'AppName': APP},
             backend=False,
         )
         self.assertNotIn('backend URL', stderr)

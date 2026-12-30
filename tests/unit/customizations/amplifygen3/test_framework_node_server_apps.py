@@ -39,7 +39,9 @@ from awscli.customizations.amplifygen3.framework import (
     resolve_build_config,
     server_rendering_notice,
 )
-from tests.unit.customizations.amplifygen3.app import test_create
+from tests.unit.customizations.amplifygen3.app.create_helpers import (
+    CreateHappyPath,
+)
 
 _ADAPTER = 'npx @aws-amplifygen3/adapter-nodejs build --entrypoint'
 
@@ -378,11 +380,9 @@ class TestNotice(_TempApp):
         self.assertIsNone(server_rendering_notice('vite', self._tmpdir))
 
 
-class TestCreateWarns(unittest.TestCase):
+class TestCreateWarns(CreateHappyPath, unittest.TestCase):
     """``create`` warns beside its summary when the build leaves the server
     out."""
-
-    _run_happy_path = test_create.TestPostCreateMessaging._run_happy_path
 
     def setUp(self):
         self._cwd = os.getcwd()

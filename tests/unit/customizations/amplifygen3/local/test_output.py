@@ -30,6 +30,7 @@ from awscli.customizations.amplifygen3.local._output import (
     label,
 )
 from awscli.customizations.amplifygen3.output import NextStep
+from tests.unit.customizations.amplifygen3.local.terminal import Terminal
 
 
 def _session():
@@ -515,33 +516,6 @@ class TestDataLabels(unittest.TestCase):
         self.assertEqual(
             json.loads(stdout)['data'], {'client_sdk': 'installed'}
         )
-
-
-class Terminal:
-    """What a pipe reader such as `2>&1 | tail` receives: stdout is block-buffered
-    and reaches it only on flush; stderr reaches it at once."""
-
-    def __init__(self):
-        self.received = []
-        self._pending = []
-        terminal = self
-
-        class _Stdout(io.StringIO):
-            def write(self, text):
-                terminal._pending.append(text)
-                return len(text)
-
-            def flush(self):
-                terminal.received.extend(terminal._pending)
-                terminal._pending = []
-
-        class _Stderr(io.StringIO):
-            def write(self, text):
-                terminal.received.append(text)
-                return len(text)
-
-        self.stdout = _Stdout()
-        self.stderr = _Stderr()
 
 
 class TestErrorFollowsProgress(unittest.TestCase):

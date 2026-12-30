@@ -558,6 +558,7 @@ def test_devin_configure_mcp_writes_default_entry(tmp_path, monkeypatch):
         ('eu-central-1', 'eu-central-1'),
         ('eu-west-1', 'eu-west-1'),
         ('eu-west-2', 'eu-west-2'),
+        ('us-gov-west-1', 'us-gov-west-1'),
         ('us-east-2', 'us-east-1'),
         ('cn-north-1', 'us-east-1'),
         ('', 'us-east-1'),

@@ -420,6 +420,14 @@ EDGE_INPUTS = (
         ),
         targets=((PROFILE, 'dev'), (SSO_SESSION, 'acme')),
     ),
+    EdgeInput(
+        'daemon-setting-on-sso-profile-with-missing-session',
+        config=(
+            '[profile dev]\nsso_session = missing\n'
+            'sso_account_id = 111122223333\nsso_role_name = Admin\n'
+            'credential_daemon = sso.missing\n'
+        ),
+    ),
     # Profiles that use another profile's keys, or another source.
     EdgeInput(
         'source-profile-users',

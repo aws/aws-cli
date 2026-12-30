@@ -50,6 +50,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     CredentialDaemonProtocolError,
     CredentialDaemonProviderRefusedError,
     CredentialDaemonProviderUnavailableError,
@@ -3478,6 +3479,10 @@ class CredentialDaemonProvider(CredentialProvider):
     """
 
     METHOD = 'credential-daemon'
+    # No credentials object holds the error cache until the first fetch
+    # succeeds, so a non-recoverable error is cached here, config errors too.
+    _cached_load_error = None
+    _cached_load_error_expires_at = None
 
     def __init__(
         self,
@@ -3497,11 +3502,21 @@ class CredentialDaemonProvider(CredentialProvider):
         self._credentials_file_that_sets_name = credentials_file_that_sets_name
 
     def load(self):
+        error = self._cached_load_error
+        if (
+            error is not None
+            and _local_now() < self._cached_load_error_expires_at
+        ):
+            raise error
         profiles = self._load_config().get('profiles', {})
         profile = profiles.get(self._profile_name, {})
-        # An SSO profile with no account and no role names none:
-        # SSOProvider skips it too.
-        name = credential_name_in_use(self._profile_name, profile)
+        try:
+            # An SSO profile with no account and no role names none:
+            # SSOProvider skips it too.
+            name = credential_name_in_use(self._profile_name, profile)
+        except CredentialDaemonInvalidConfigError as e:
+            self._cache_load_error(e)
+            raise
         if name is None:
             return None
         account_id = None
@@ -3541,14 +3556,31 @@ class CredentialDaemonProvider(CredentialProvider):
                 self._credentials_file_that_sets_name
             ),
         )
-        metadata = fetcher.fetch_credentials()
-        # botocore's default refresh windows, as for LoginProvider, until
-        # the newer refresh rules are adopted.
-        return RefreshableCredentials.create_from_metadata(
-            metadata,
+        try:
+            metadata = fetcher.fetch_credentials()
+        except CredentialDaemonError as e:
+            # RefreshNonRecoverableError is a marker, not an exception, so it
+            # can't be caught directly.
+            if isinstance(e, RefreshNonRecoverableError):
+                self._cache_load_error(e)
+            raise
+        self._cached_load_error = None
+        return _ResilientRefreshableCredentials(
+            access_key=metadata['access_key'],
+            secret_key=metadata['secret_key'],
+            token=metadata['token'],
+            expiry_time=_parse_if_needed(metadata['expiry_time']),
+            account_id=metadata.get('account_id'),
             refresh_using=fetcher.fetch_credentials,
             method=self.METHOD,
+            time_fetcher=_local_now,
         )
+
+    def _cache_load_error(self, error):
+        self._cached_load_error_expires_at = _local_now() + datetime.timedelta(
+            seconds=_nonrecoverable_error_cache_ttl()
+        )
+        self._cached_load_error = error
 
 
 class CredentialDaemonFetcher:
@@ -3560,7 +3592,7 @@ class CredentialDaemonFetcher:
     its own advice, such as the commands that sign in again. Its handlers
     get ``error``, ``client``, ``profile_name``, ``credential_name`` and
     ``credential_origin`` (where the name came from, if not the config file,
-    else ''), and the first error one returns is raised instead.
+    else '').
     """
 
     def __init__(
@@ -3623,9 +3655,9 @@ class CredentialDaemonFetcher:
             credential_name=self._credential_name,
             credential_origin=origin,
         )
-        # A handler that returns anything but an error, such as a string,
-        # leaves the error as it is.
-        return advised if isinstance(advised, Exception) else error
+        # The class decides whether the error is recoverable, so a handler
+        # that returns anything but an error of the same class is ignored.
+        return advised if type(advised) is type(error) else error
 
     def _credential_origin(self):
         """Where the name came from, if the credentials file set it: the
@@ -3702,10 +3734,7 @@ class CredentialDaemonFetcher:
                 profile=profile,
                 **reply,
             )
-        # Not running, a timeout included, keeps the client's message,
-        # which names the socket and the OS error or the timeout that
-        # fired. In the advisory refresh window, botocore keeps the
-        # credentials it has.
+        # Other errors keep the client's message.
         return error
 
     @property

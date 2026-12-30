@@ -8,6 +8,7 @@ import pytest
 from botocore.credentials import CredentialDaemonProvider
 from botocore.exceptions import (
     BotoCoreError,
+    CredentialDaemonInvalidConfigError,
     InvalidConfigError,
     PartialCredentialsError,
 )
@@ -566,6 +567,16 @@ _UNREACHED_AT = (
         'botocore has no profile by that name',
         ('capital-profile', 'no-space', 'space-after-bracket'),
     ),
+    (
+        'key_facts',
+        "botocore can't load the profile: its sso-session is missing",
+        ('daemon-setting-on-sso-profile-with-missing-session',),
+    ),
+    (
+        'keys_store',
+        "botocore can't load the profile: its sso-session is missing",
+        ('daemon-setting-on-sso-profile-with-missing-session',),
+    ),
 )
 # (site, why the other shapes compare no name there, the shapes that do).
 # An _UNREACHED_AT row for the same site wins over the reason here.
@@ -668,6 +679,7 @@ _ONLY_REACHED_BY = (
             'keys-and-sso-profile-without-role',
             'daemon-setting-on-sso-profile',
             'daemon-setting-on-sso-profile-without-role',
+            'daemon-setting-on-sso-profile-with-missing-session',
             'sso-group-members',
             'sso-legacy-members',
             'sso-member-name-with-bracket',
@@ -1251,10 +1263,12 @@ def _botocore_daemon_setting(resolved, edge, name):
         # An InvalidConfigError from another provider (an sso-session it
         # can't find, say) isn't about credential_daemon.
         profile = edge.session().full_config['profiles'].get(name, {})
-        if resolved.kind == 'InvalidConfigError' and (
-            'credential_daemon' in profile
-        ):
-            return resolved
+        # The daemon's own subclass counts as an InvalidConfigError.
+        if resolved.kind in (
+            'InvalidConfigError',
+            CredentialDaemonInvalidConfigError.__name__,
+        ) and ('credential_daemon' in profile):
+            return Failed(InvalidConfigError(error_msg=''))
         return None
     return resolved.daemon_name
 

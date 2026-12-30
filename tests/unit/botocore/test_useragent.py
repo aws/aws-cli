@@ -60,7 +60,6 @@ def clear_agentic_caller_env(monkeypatch):
         ('foo#1.2.3', True, 'foo#1.2.3'),
         ('', False, ''),
         ('', True, ''),
-        ('', False, ''),
         ('#', False, '-'),
         ('#', True, '#'),
         (' ', False, '-'),

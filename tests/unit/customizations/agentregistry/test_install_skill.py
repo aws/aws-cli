@@ -3328,7 +3328,8 @@ def test_inline_text_over_the_cap_is_refused(tmp_path, no_fetching):
     assert os.listdir(tmp_path) == []
 
 
-@pytest.mark.parametrize('surrogate', ['\ud800', '\udfff', 'a\udc80b'])
+# ruff 0.4.8 can't tell lone surrogates apart and reports a false PT014.
+@pytest.mark.parametrize('surrogate', ['\ud800', '\udfff', 'a\udc80b'])  # noqa: PT014
 def test_inline_lone_surrogate_is_refused(tmp_path, no_fetching, surrogate):
     command, _ = _inline_command(make_skill_md(body=surrogate))
     with pytest.raises(AgentRegistryJWTError) as e:

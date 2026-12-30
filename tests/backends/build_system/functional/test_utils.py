@@ -102,7 +102,6 @@ def test_parse_requirements(lines, expected):
         (Requirement("foo", ">=3.7.1", "<3.7.2"), "3.7.1", True),
         (Requirement("foo", ">=3.7.1", "<3.7.2"), "3.7.2", False),
         (Requirement("foo", ">=3.7.1", "<3.7.2"), "1.1.1", False),
-        (Requirement("foo", ">=3.7.1", "<3.7.2"), "1.1.1", False),
         (Requirement("foo", ">=0.15.0", "<=0.17.21"), "0.14.0", False),
         (Requirement("foo", ">=0.15.0", "<=0.17.21"), "0.14.99999", False),
         (Requirement("foo", ">=0.15.0", "<=0.17.21"), "0.14.99999.123", False),

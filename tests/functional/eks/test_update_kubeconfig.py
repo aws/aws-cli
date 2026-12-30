@@ -31,6 +31,8 @@ from tests.functional.eks.test_util import (
     get_testdata,
 )
 
+DEFAULT_KUBECONFIG = os.path.join(".kube", "config")
+
 
 def sanitize_output(output):
     """
@@ -150,7 +152,7 @@ class TestUpdateKubeconfig(unittest.TestCase):
         self,
         passed_config,
         env_variable_configs,
-        default_config=os.path.join(".kube", "config"),
+        default_config=DEFAULT_KUBECONFIG,
     ):
         """
         Run update-kubeconfig using dry-run,
@@ -200,7 +202,7 @@ class TestUpdateKubeconfig(unittest.TestCase):
         configs,
         passed_config,
         env_variable_configs,
-        default_config=os.path.join(".kube", "config"),
+        default_config=DEFAULT_KUBECONFIG,
         verbose=False,
     ):
         """

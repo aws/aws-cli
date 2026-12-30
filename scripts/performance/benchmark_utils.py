@@ -271,7 +271,9 @@ class BenchmarkHarness:
     Orchestrates running benchmarks in isolated, configurable environments.
     """
 
-    def __init__(self, results_processor=BenchmarkResultsSerializer()):
+    def __init__(self, results_processor=None):
+        if results_processor is None:
+            results_processor = BenchmarkResultsSerializer()
         self._results_processor = results_processor
 
     def _run_command_with_metric_hooks(self, cmd, out_file):

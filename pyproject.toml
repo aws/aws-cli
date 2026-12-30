@@ -181,7 +181,9 @@ indent-width = 4
 # McCabe complexity (`C901`) by default.
 select = [
     "E4", "E7", "E9", "F", "I", "UP",
+    "B006",     # mutable default argument
     "B007",     # unused loop variable
+    "B008",     # function call in default argument
     "B011",     # assert False is stripped by python -O
     "B012",     # return/break/continue in finally swallows the exception
     "B017",     # assertRaises(Exception) passes on any error

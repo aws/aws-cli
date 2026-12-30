@@ -105,6 +105,24 @@ class TestLogoutCommand:
         )
 
     @mock.patch('awscli.customizations.login.logout.os.remove')
+    def test_default_cache_dir_is_resolved_on_creation(
+        self, mock_remove, session, login_cache_dir, login_session_id
+    ):
+        session.profile = 'login-profile'
+        cache_key = generate_login_cache_key(login_session_id)
+        env = {'AWS_LOGIN_CACHE_DIRECTORY': str(login_cache_dir)}
+        with mock.patch.dict(os.environ, env):
+            logout_cmd = LogoutCommand(session=session)
+
+        parsed_args = mock.Mock()
+        parsed_args.all = False
+        logout_cmd._run_main(parsed_args, mock.Mock())
+
+        mock_remove.assert_called_once_with(
+            os.path.join(str(login_cache_dir), f"{cache_key}.json")
+        )
+
+    @mock.patch('awscli.customizations.login.logout.os.remove')
     def test_logout_no_login_session(
         self, mock_remove, logout_cmd, session, capsys
     ):

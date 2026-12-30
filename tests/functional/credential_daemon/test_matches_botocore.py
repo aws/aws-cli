@@ -567,6 +567,16 @@ _UNREACHED_AT = (
         'botocore has no profile by that name',
         ('capital-profile', 'no-space', 'space-after-bracket'),
     ),
+    (
+        'key_facts',
+        "botocore can't load the profile: its sso-session is missing",
+        ('daemon-setting-on-sso-profile-with-missing-session',),
+    ),
+    (
+        'keys_store',
+        "botocore can't load the profile: its sso-session is missing",
+        ('daemon-setting-on-sso-profile-with-missing-session',),
+    ),
 )
 # (site, why the other shapes compare no name there, the shapes that do).
 # An _UNREACHED_AT row for the same site wins over the reason here.
@@ -669,6 +679,7 @@ _ONLY_REACHED_BY = (
             'keys-and-sso-profile-without-role',
             'daemon-setting-on-sso-profile',
             'daemon-setting-on-sso-profile-without-role',
+            'daemon-setting-on-sso-profile-with-missing-session',
             'sso-group-members',
             'sso-legacy-members',
             'sso-member-name-with-bracket',

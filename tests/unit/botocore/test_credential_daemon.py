@@ -1655,7 +1655,7 @@ class TestSocketPathCheck:
             assert_never_connected(server)
         assert str(e.value) == (
             'The credential daemon isn\'t running: the socket path '
-            f'{target}, where {link} points, is too long.'
+            f'{link} ({target}) is too long.'
         )
 
     @pytest.mark.parametrize(
@@ -1910,7 +1910,7 @@ class TestHomeSocketCheck:
             caplog.text
         )
 
-    def test_a_long_target_names_the_target(self, home, private_dir):
+    def test_a_long_target_names_both(self, home, private_dir):
         # The link is short, but every level dials its resolved
         # target, which is too long.
         deep = private_dir.joinpath(*['d' * 30] * 4)
@@ -1927,7 +1927,7 @@ class TestHomeSocketCheck:
                 _Connection.open(self._found(), 1, checks=SocketChecks.FULL)
         assert str(e.value) == (
             'The credential daemon isn\'t running: the socket path '
-            f'{target}, where {link} points, is too long.'
+            f'{link} ({target}) is too long.'
         )
 
     @skip_if_root('Root can search any folder.')

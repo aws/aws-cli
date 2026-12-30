@@ -53,6 +53,7 @@ AWS_MCP_SERVER_REGIONS = (
     'eu-central-1',
     'eu-west-1',
     'eu-west-2',
+    'us-gov-west-1',
 )
 
 # Used when the configured region does not host the AWS MCP Server.

@@ -40,7 +40,7 @@ class LogoutCommand(BasicCommand):
         self._cache_dir = cache_dir
 
     def _run_main(self, parsed_args, parsed_globals):
-        if getattr(parsed_args, 'all', False):
+        if parsed_args.all:
             return self._logout_all()
         else:
             return self._logout_single_profile()

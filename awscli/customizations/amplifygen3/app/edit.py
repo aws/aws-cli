@@ -1831,7 +1831,7 @@ class EditCommand(AmplifyBaseCommand):
         # --backend is checked first: its errors are about the flags
         # alone, and --backend remove must not reach any call without
         # --allow-destroy.
-        backend = getattr(parsed_args, 'backend', None)
+        backend = parsed_args.backend
         _check_backend_flags(parsed_args, backend)
         # Before credentials, like the backend check: a build value the
         # service would refuse is a usage error of the flags alone.
@@ -1879,7 +1879,7 @@ class EditCommand(AmplifyBaseCommand):
             return 0
 
         flag_fields = _collect_update_fields(parsed_args)
-        firewall_web_acl = getattr(parsed_args, 'firewall_web_acl', None)
+        firewall_web_acl = parsed_args.firewall_web_acl
 
         # A backend rides in the same UpdateApp as the other settings.
         # Resolved before the git settings, which can prompt, so a
@@ -1897,10 +1897,10 @@ class EditCommand(AmplifyBaseCommand):
         git_fields = _resolve_git_settings(
             api,
             app_name,
-            getattr(parsed_args, 'git', None),
-            getattr(parsed_args, 'git_branch', None),
+            parsed_args.git,
+            parsed_args.git_branch,
             _is_ci_mode(),
-            owner=getattr(parsed_args, 'git_owner', None),
+            owner=parsed_args.git_owner,
         )
         # Display-only, not an update_app kwarg.
         branch_source = git_fields.pop(_BRANCH_SOURCE, None)
@@ -1921,9 +1921,7 @@ class EditCommand(AmplifyBaseCommand):
                     flag_fields,
                     git_fields,
                     branch_source,
-                    owner_from_flag=(
-                        getattr(parsed_args, 'git_owner', None) is not None
-                    ),
+                    owner_from_flag=(parsed_args.git_owner is not None),
                     firewall_pending=firewall_web_acl is not None,
                 )
             if firewall_web_acl is not None:

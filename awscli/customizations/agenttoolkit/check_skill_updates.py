@@ -66,8 +66,8 @@ class CheckSkillUpdatesCommand(BasicCommand):
         self._output_stream_factory = output_stream_factory
 
     def _run_main(self, parsed_args, parsed_globals):
-        agent_filter = getattr(parsed_args, 'agent', None)
-        include_up_to_date = getattr(parsed_args, 'all', False)
+        agent_filter = parsed_args.agent
+        include_up_to_date = parsed_args.all
         agents = resolve_agents(agent_filter, self._agent_configs)
         installed_skills = collect_installed_skills(agents)
 

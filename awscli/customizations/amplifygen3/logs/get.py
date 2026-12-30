@@ -855,7 +855,7 @@ class GetLogsCommand(AmplifyBaseCommand):
     def _parse_branch_arg(self, parsed_args, log_type):
         """The :class:`_BranchArg` of --branch-arn, else ``None``. Reads
         only ``parsed_args``, so it runs before any call."""
-        arn = getattr(parsed_args, 'branch_arn', None)
+        arn = parsed_args.branch_arn
         if not arn:
             return None
         if log_type not in _BRANCH_LOG_TYPES:
@@ -915,7 +915,7 @@ class GetLogsCommand(AmplifyBaseCommand):
         the base envelope rejects a malformed one before any command
         body, whether or not ``--follow`` was passed).
         """
-        explicit = getattr(parsed_args, 'timeout', None)
+        explicit = parsed_args.timeout
         explicit_seconds = (
             parse_duration(explicit) if explicit is not None else None
         )
@@ -1061,7 +1061,7 @@ class GetLogsCommand(AmplifyBaseCommand):
             last_event_ms,
             timeout_seconds=timeout_seconds,
             capped=capped,
-            explicit=getattr(parsed_args, 'timeout', None) is not None,
+            explicit=parsed_args.timeout is not None,
             keep=keep,
             grace_ms=_DEPLOYMENT_DB_GRACE_MS,
             what='Stopped following the deployment',
@@ -1246,7 +1246,7 @@ class GetLogsCommand(AmplifyBaseCommand):
             last_event_ms,
             timeout_seconds=timeout_seconds,
             capped=capped,
-            explicit=getattr(parsed_args, 'timeout', None) is not None,
+            explicit=parsed_args.timeout is not None,
         )
 
     def _get_deployment_log(
@@ -1304,7 +1304,7 @@ class GetLogsCommand(AmplifyBaseCommand):
                 last_event_ms,
                 timeout_seconds=timeout_seconds,
                 capped=capped,
-                explicit=getattr(parsed_args, 'timeout', None) is not None,
+                explicit=parsed_args.timeout is not None,
                 what='Stopped following the deployment',
                 detail='The deployment is still running.',
                 drain=lambda last_ms: read(last_ms + 1, _now_ms()),
@@ -1354,7 +1354,7 @@ class GetLogsCommand(AmplifyBaseCommand):
         interactive default is the existing poll ceiling instead of
         unbounded, so a terminal keeps today's behavior exactly.
         """
-        explicit = getattr(parsed_args, 'timeout', None)
+        explicit = parsed_args.timeout
         explicit_seconds = (
             parse_duration(explicit) if explicit is not None else None
         )

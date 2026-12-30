@@ -88,8 +88,8 @@ class TemplatesScaffoldCommand(AmplifyBaseCommand):
     ]
 
     def _execute(self, parsed_args, parsed_globals):
-        only = getattr(parsed_args, 'flow', None)
-        force = bool(getattr(parsed_args, 'force', False))
+        only = parsed_args.flow
+        force = bool(parsed_args.force)
         # Checked before the directory is created, so a bad --flow writes
         # nothing.
         if only and only not in email_templates.TEMPLATE_FLOWS:

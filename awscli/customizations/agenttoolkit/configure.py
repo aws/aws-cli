@@ -121,8 +121,8 @@ class ConfigureAgentToolkitCommand(BasicCommand):
         self._region = region
 
     def _run_main(self, parsed_args, parsed_globals):
-        yes = getattr(parsed_args, 'yes', False)
-        no_auto_update = getattr(parsed_args, 'no_auto_update', False)
+        yes = parsed_args.yes
+        no_auto_update = parsed_args.no_auto_update
         if no_auto_update:
             # Apply the opt-out up front so a failure in a later step
             # cannot leave automatic updates enabled.

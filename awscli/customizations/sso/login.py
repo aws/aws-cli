@@ -11,7 +11,10 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import os
+import shlex
 
+from botocore.configloader import raw_config_parse
+from botocore.exceptions import ConfigNotFound, ConfigParseError
 from botocore.useragent import register_feature_id
 
 from awscli.customizations.configure.writer import ConfigFileWriter
@@ -105,8 +108,30 @@ class LoginCommand(BaseSSOCommand):
             section = f'sso-session {session_name}'
         else:
             profile = self._session.get_config_variable('profile') or 'default'
-            section = f'profile {profile}'
+            if profile == 'default':
+                section = self._get_default_profile_section(config_path)
+            else:
+                section = f'profile {profile}'
         writer.update_config(
             {'__section__': section, 'sso_region': new_region},
             config_path,
         )
+
+    def _get_default_profile_section(self, config_path):
+        try:
+            raw_config = raw_config_parse(config_path, parse_subsections=False)
+        except (ConfigNotFound, ConfigParseError):
+            return 'default'
+
+        section = 'default'
+        for header in raw_config:
+            if header == 'default':
+                section = header
+            elif header.startswith('profile'):
+                try:
+                    parts = shlex.split(header)
+                except ValueError:
+                    continue
+                if parts == ['profile', 'default']:
+                    section = header
+        return section

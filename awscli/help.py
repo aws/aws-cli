@@ -139,10 +139,16 @@ class PagingHelpRenderer(HelpRenderer):
         return shlex.split(pager)
 
     def _send_output_to_destination(self, output):
-        self._send_output_to_pager(output)
-
-    def _send_output_to_pager(self, output):
         cmdline = self.get_pager_cmdline()
+        if not cmdline:
+            self.output_stream.write(output.decode('utf-8'))
+            if not output.endswith(b'\n'):
+                self.output_stream.write('\n')
+            self.output_stream.flush()
+            return
+        self._send_output_to_pager(output, cmdline)
+
+    def _send_output_to_pager(self, output, cmdline):
         LOG.debug("Running command: %s", cmdline)
         p = self._popen(cmdline, stdin=PIPE)
         p.communicate(input=output)
@@ -196,8 +202,7 @@ class PosixPagingHelpRenderer(PagingHelpRenderer):
 
     PAGER = 'less -R'
 
-    def _send_output_to_pager(self, output):
-        cmdline = self.get_pager_cmdline()
+    def _send_output_to_pager(self, output, cmdline):
         if not self._exists_on_path(cmdline[0]):
             LOG.debug(
                 f"Pager '{cmdline[0]}' not found in PATH, printing raw help."

@@ -24,6 +24,7 @@ from awscli.help import (
     ExecutableNotFoundError,
     HelpCommand,
     PosixHelpRenderer,
+    PosixPagingHelpRenderer,
     ProviderHelpCommand,
     TopicHelpCommand,
     TopicListerCommand,
@@ -97,6 +98,33 @@ class TestHelpPager(unittest.TestCase):
         pager_cmd = 'less -X --clearscreen'
         os.environ['PAGER'] = pager_cmd
         self.assertEqual(self.renderer.get_pager_cmdline(), pager_cmd.split())
+
+    def test_empty_pager_writes_help_without_starting_a_pager(self):
+        os.environ['PAGER'] = ''
+        stdout = StringIO()
+        renderer = FakePosixHelpRenderer(output_stream=stdout)
+        renderer.exists_on_path['groff'] = True
+        renderer.mock_popen.communicate.return_value = (b'help\n', '')
+        renderer.render('foo')
+        self.assertEqual(stdout.getvalue(), 'help\n')
+        self.assertEqual(len(renderer.popen_calls), 1)
+
+    def test_empty_manpager_overrides_pager_on_windows(self):
+        os.environ['MANPAGER'] = ''
+        os.environ['PAGER'] = 'more'
+        stdout = StringIO()
+        renderer = FakeWindowsHelpRenderer(output_stream=stdout)
+        renderer.render('example')
+        self.assertIn('example', stdout.getvalue())
+        self.assertEqual(renderer.popen_calls, [])
+
+    def test_whitespace_pager_prints_help_url(self):
+        os.environ['PAGER'] = '   '
+        stdout = StringIO()
+        PosixPagingHelpRenderer(output_stream=stdout).render(
+            b'https://example.org'
+        )
+        self.assertEqual(stdout.getvalue(), 'https://example.org\n')
 
     @skip_if_windows('Requires posix system.')
     def test_no_groff_or_mandoc_exists(self):

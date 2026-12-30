@@ -47,11 +47,10 @@ def _too_long(path, platform):
     if not os.path.exists(path):
         return None
     resolved = os.path.realpath(path)
-    size = len(os.fsencode(resolved))
-    limit = Host.current(platform=platform).sun_path_size()
-    if size >= limit:
-        return size, limit, resolved
-    return None
+    overflow = Host.current(platform=platform).sun_path_overflow(resolved)
+    if overflow is None:
+        return None
+    return (*overflow, resolved)
 
 
 def socket_discovery_notes(environ=None, platform=None):

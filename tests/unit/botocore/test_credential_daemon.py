@@ -39,6 +39,7 @@ from botocore.credential_daemon.discovery import (
     home_socket_path,
     socket_override,
 )
+from botocore.credential_daemon.host import Host
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credential_daemon.transport import (
     SocketChecks,
@@ -861,6 +862,28 @@ class TestWindowsDaemonSocket:
         assert str(e.value) == (
             'The credential daemon isn\'t available on this platform.'
         )
+
+
+class TestSunPathOverflow:
+    @pytest.mark.parametrize(
+        'platform, limit', [('linux', 108), ('darwin', 104)]
+    )
+    def test_a_path_one_byte_under_the_limit_fits(self, platform, limit):
+        host = Host.current({}, platform)
+        assert host.sun_path_overflow('/' + 'a' * (limit - 2)) is None
+
+    @pytest.mark.parametrize(
+        'platform, limit', [('linux', 108), ('darwin', 104)]
+    )
+    def test_a_path_at_the_limit_overflows(self, platform, limit):
+        host = Host.current({}, platform)
+        path = '/' + 'a' * (limit - 1)
+        assert host.sun_path_overflow(path) == (limit, limit)
+
+    def test_the_size_counts_encoded_bytes(self):
+        host = Host.current({}, 'linux')
+        path = '/' + '\u00e9' * 54
+        assert host.sun_path_overflow(path) == (109, 108)
 
 
 @skip_if_windows

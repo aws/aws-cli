@@ -5,7 +5,6 @@
 import enum
 import json
 import logging
-import os
 import socket
 import time
 
@@ -96,7 +95,7 @@ class _Connection:
         requested = path
         path, owner = check_socket(path)
         dialed = shown_socket(requested, path)
-        if len(os.fsencode(path)) >= Host.current().sun_path_size():
+        if Host.current().sun_path_overflow(path):
             raise CredentialDaemonNotRunningError(
                 error_msg=(
                     'The credential daemon can\'t be reached: '

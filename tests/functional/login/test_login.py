@@ -363,7 +363,7 @@ def test_abort_if_profile_has_existing_credentials(
     if expected_to_abort:
         with pytest.raises(ConfigurationError):
             mock_login_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
-            mock_token_fetcher.assert_not_called()
+        mock_token_fetcher.assert_not_called()
     else:
         mock_login_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
         mock_token_fetcher.assert_called_once()

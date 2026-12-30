@@ -1551,14 +1551,12 @@ class TestDeprecatedStartingToken(unittest.TestCase):
         ]
         self.method.side_effect = responses
         pagination_config = {'StartingToken': 'm1___m4___0'}
-        expected = {'Users': ['User1', 'User2', 'User3']}
 
         paginator = self.create_paginator()
         with self.assertRaises(ValueError):
-            actual = paginator.paginate(
+            paginator.paginate(
                 PaginationConfig=pagination_config
             ).build_full_result()
-            self.assertEqual(actual, expected)
 
 
 class TestStringPageSize(unittest.TestCase):

@@ -504,7 +504,7 @@ class TestCRTS3Transfers(BaseTransferManagerIntegTest):
 
         with self.assertRaises(AwsCrtError) as cm:
             future.result()
-            self.assertEqual(cm.name, 'AWS_ERROR_S3_CANCELED')
+        self.assertEqual(cm.exception.name, 'AWS_ERROR_S3_CANCELED')
         self.assertTrue(self.object_not_exists('20mb.txt'))
 
     def test_download_cancel(self):
@@ -530,7 +530,7 @@ class TestCRTS3Transfers(BaseTransferManagerIntegTest):
 
         with self.assertRaises(AwsCrtError) as err:
             future.result()
-            self.assertEqual(err.name, 'AWS_ERROR_S3_CANCELED')
+        self.assertEqual(err.exception.name, 'AWS_ERROR_S3_CANCELED')
 
         possible_matches = glob.glob(f'{download_path}*')
         self.assertEqual(possible_matches, [])

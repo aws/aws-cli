@@ -887,15 +887,26 @@ class TestSocketDiscoveryNotes:
         ]
 
     @pytest.mark.parametrize('platform', ['linux', 'darwin'])
-    def test_a_path_too_long_to_dial(self, platform):
-        notes = socket_discovery_notes({'HOME': '/' + 'h' * 100}, platform)
-        assert len(notes) == 1
-        assert 'over the limit of' in notes[0]
-        assert notes[0].endswith(
-            "so it can't be dialed: /"
-            + 'h' * 100
-            + '/.aws/credential-daemon.sock'
-        )
+    def test_a_long_home_with_nothing_there_has_no_notes(self, platform):
+        environ = {'HOME': '/' + 'h' * 100}
+        assert socket_discovery_notes(environ, platform) == []
+
+    @skip_if_windows
+    def test_a_long_home_socket_is_too_long_to_dial(self, private_dir):
+        home = private_dir / ('h' * 100)
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        path = home / '.aws' / 'credential-daemon.sock'
+        short = private_dir / 's.sock'
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            server.bind(str(short))
+            os.rename(short, path)
+            notes = socket_discovery_notes({'HOME': str(home)}, sys.platform)
+        limit = 103 if sys.platform == 'darwin' else 107
+        size = len(os.fsencode(path))
+        assert notes == [
+            f'The credential daemon socket path is {size} bytes, over the '
+            f"limit of {limit}, so it can't be dialed: {path}"
+        ]
 
     @skip_if_windows
     def test_a_long_home_link_to_a_short_socket_has_no_notes(
@@ -922,6 +933,25 @@ class TestSocketDiscoveryNotes:
             'The credential daemon socket path is 145 bytes, over the limit '
             f"of {limit}, so it can't be dialed: {link} ({target})"
         ]
+
+    @skip_if_windows
+    def test_a_short_home_link_dangling_to_a_long_path_has_no_notes(
+        self, private_dir
+    ):
+        home = private_dir / 'h'
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        target = private_dir.joinpath('d' * 140, 'd.sock')
+        (home / '.aws' / 'credential-daemon.sock').symlink_to(target)
+        assert socket_discovery_notes({'HOME': str(home)}, sys.platform) == []
+
+    @skip_if_windows
+    def test_a_home_aws_link_dangling_to_a_long_folder_has_no_notes(
+        self, private_dir
+    ):
+        home = private_dir / 'h'
+        home.mkdir(mode=0o700)
+        (home / '.aws').symlink_to(private_dir / ('d' * 140))
+        assert socket_discovery_notes({'HOME': str(home)}, sys.platform) == []
 
     def test_an_absolute_override_has_no_notes(self):
         environ = {'AWS_CREDENTIAL_DAEMON_SOCKET': '/s.sock'}

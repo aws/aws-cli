@@ -44,6 +44,8 @@ def own_socket_path(environ=None, platform=None):
 
 def _too_long(path, platform):
     """``(size, limit, resolved)`` if ``path`` resolves too long to dial."""
+    if not os.path.exists(path):
+        return None
     resolved = os.path.realpath(path)
     size = len(os.fsencode(resolved))
     limit = Host.current(platform=platform).sun_path_size()

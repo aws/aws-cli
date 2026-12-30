@@ -1,4 +1,4 @@
-**To describe a dominant language detection detection job.**
+**To describe a dominant language detection job.**
 
 The following ``describe-dominant-language-detection-job`` example gets the properties of an asynchronous dominant language detection job. ::
 

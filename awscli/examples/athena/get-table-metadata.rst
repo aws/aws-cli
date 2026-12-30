@@ -1,6 +1,6 @@
 **To return metadata information about a table**
 
-The following ``get-table-metadata`` example returns metadata information about the ``counties`` table, including  including column names and their datatypes, from the ``sampledb`` database of the ``AwsDataCatalog`` data catalog. ::
+The following ``get-table-metadata`` example returns metadata information about the ``counties`` table, including column names and their datatypes, from the ``sampledb`` database of the ``AwsDataCatalog`` data catalog. ::
 
     aws athena get-table-metadata \
         --catalog-name AwsDataCatalog \

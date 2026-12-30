@@ -38,7 +38,7 @@ command set:
 * ``io_chunksize`` - The maximum size of read parts that can be queued in-memory
   to be written for a download.
 
-For experimental ``s3`` configuration values, see the the
+For experimental ``s3`` configuration values, see the
 `Experimental Configuration Values <#experimental-configuration-values>`__
 section.
 

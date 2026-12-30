@@ -1,6 +1,6 @@
 **To view a reference import job**
 
-The following ``get-reference-import-job`` example example gets details about a reference import job. ::
+The following ``get-reference-import-job`` example gets details about a reference import job. ::
 
     aws omics get-reference-import-job \
         --reference-store-id 1234567890 \

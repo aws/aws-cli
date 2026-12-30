@@ -1,0 +1,11 @@
+# Intended BREAKING changes to tests/surface/awscli.api.
+#
+# scripts/surface/check.py fails on a BREAKING change from the base's
+# snapshot unless a line added here in the same pull request matches its
+# key. One line per break:
+#
+#     <fnmatch pattern on the record key> # <reason>
+#
+# The key is the record text before " :: ", e.g. "I s3 cp --acl". The
+# check prints a ready-to-paste line for each unacknowledged break. Lines
+# already on the base acknowledge nothing and can be deleted any time.

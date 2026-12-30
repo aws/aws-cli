@@ -11,6 +11,7 @@ import stat
 import struct
 import sys
 import tempfile
+import time
 
 import botocore.credential_daemon
 import botocore.session
@@ -39,6 +40,8 @@ from botocore.credential_daemon.discovery import (
     home_socket_path,
     socket_override,
 )
+from botocore.credential_daemon.host import Host
+from botocore.credential_daemon.text import strip_control_characters
 from botocore.credential_daemon.transport import (
     SocketChecks,
     _Connection,
@@ -61,6 +64,7 @@ from botocore.exceptions import (
     CredentialDaemonProtocolError,
     CredentialDaemonRequestRejectedError,
     CredentialDaemonTimeoutError,
+    CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
 )
@@ -96,6 +100,7 @@ from awscli.customizations.credential_daemon.sockets import (
 )
 from tests import mock
 from tests.markers import skip_if_windows
+from tests.utils.credential_daemon.long_socket import listen_at_long_path
 from tests.utils.credential_daemon.skips import (
     skip_if_root,
     skip_unless_linux,
@@ -462,8 +467,7 @@ class TestCredentialNameInUse:
 class TestDefaultSocketPath:
     @pytest.fixture(autouse=True)
     def home(self, sock_dir, monkeypatch):
-        # A short HOME of its own, so this machine's ~/.aws stays out of
-        # the tests and the link path stays under sun_path's limit.
+        # A HOME of its own, so this machine's ~/.aws stays out of the tests.
         home = sock_dir / 'home'
         (home / '.aws').mkdir(parents=True, mode=0o700)
         # HOME is read from the environ passed in; os.environ gets it too
@@ -773,7 +777,7 @@ class TestDefaultSocketPath:
     def test_link_to_a_stale_socket_mentions_link_remove(self, sock_dir):
         # On macOS the per-user socket file stays after an uninstall, so
         # the dial is refused rather than finding nothing.
-        link, _ = self._make_link(sock_dir)
+        link, target = self._make_link(sock_dir)
         for sock in self._sockets:
             sock.close()
         path = default_socket_path(environ=self._env(), platform='linux')
@@ -782,8 +786,8 @@ class TestDefaultSocketPath:
             with cli_advice_added():
                 _Connection.open(path, 1)
         assert str(e.value) == (
-            f'The credential daemon isn\'t running: can\'t connect to {link}: '
-            'Connection refused.'
+            f'The credential daemon isn\'t running: can\'t connect to {link} '
+            f'({os.path.realpath(target)}): Connection refused.'
         )
         assert start_hint(e.value) == (
             f'{START_HINT} If you uninstalled it, remove the link with '
@@ -898,6 +902,28 @@ class TestWindowsDaemonSocket:
         )
 
 
+class TestSunPathOverflow:
+    @pytest.mark.parametrize(
+        'platform, limit', [('linux', 108), ('darwin', 104)]
+    )
+    def test_a_path_one_byte_under_the_limit_fits(self, platform, limit):
+        host = Host.current({}, platform)
+        assert host.sun_path_overflow('/' + 'a' * (limit - 2)) is None
+
+    @pytest.mark.parametrize(
+        'platform, limit', [('linux', 108), ('darwin', 104)]
+    )
+    def test_a_path_at_the_limit_overflows(self, platform, limit):
+        host = Host.current({}, platform)
+        path = '/' + 'a' * (limit - 1)
+        assert host.sun_path_overflow(path) == (limit, limit)
+
+    def test_the_size_counts_encoded_bytes(self):
+        host = Host.current({}, 'linux')
+        path = '/' + '\u00e9' * 54
+        assert host.sun_path_overflow(path) == (109, 108)
+
+
 @skip_if_windows
 class TestSocketDiscoveryNotes:
     @pytest.mark.parametrize('platform', ['linux', 'darwin'])
@@ -921,15 +947,71 @@ class TestSocketDiscoveryNotes:
         ]
 
     @pytest.mark.parametrize('platform', ['linux', 'darwin'])
-    def test_a_path_too_long_to_dial(self, platform):
-        notes = socket_discovery_notes({'HOME': '/' + 'h' * 100}, platform)
-        assert len(notes) == 1
-        assert 'over the limit of' in notes[0]
-        assert notes[0].endswith(
-            "so it can't be dialed: /"
-            + 'h' * 100
-            + '/.aws/credential-daemon.sock'
-        )
+    def test_a_long_home_with_nothing_there_has_no_notes(self, platform):
+        environ = {'HOME': '/' + 'h' * 100}
+        assert socket_discovery_notes(environ, platform) == []
+
+    @skip_if_windows
+    def test_a_long_home_socket_is_too_long_to_dial(self, private_dir):
+        home = private_dir / ('h' * 100)
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        path = home / '.aws' / 'credential-daemon.sock'
+        short = private_dir / 's.sock'
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            server.bind(str(short))
+            os.rename(short, path)
+            notes = socket_discovery_notes({'HOME': str(home)}, sys.platform)
+        limit = 103 if sys.platform == 'darwin' else 107
+        size = len(os.fsencode(path))
+        assert notes == [
+            f'The credential daemon socket path is {size} bytes, over the '
+            f"limit of {limit}, so it can't be dialed: {path}"
+        ]
+
+    @skip_if_windows
+    def test_a_long_home_link_to_a_short_socket_has_no_notes(
+        self, private_dir
+    ):
+        home = private_dir / ('h' * 100)
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        target = private_dir / 'd.sock'
+        (home / '.aws' / 'credential-daemon.sock').symlink_to(target)
+        with listen(target):
+            notes = socket_discovery_notes({'HOME': str(home)}, sys.platform)
+        assert notes == []
+
+    @skip_if_windows
+    def test_a_short_home_link_to_a_long_socket_names_both(self, private_dir):
+        home = private_dir / 'h'
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        link = home / '.aws' / 'credential-daemon.sock'
+        with listen_at_long_path(private_dir, 145) as (target, _):
+            link.symlink_to(target)
+            notes = socket_discovery_notes({'HOME': str(home)}, sys.platform)
+        limit = 103 if sys.platform == 'darwin' else 107
+        assert notes == [
+            'The credential daemon socket path is 145 bytes, over the limit '
+            f"of {limit}, so it can't be dialed: {link} ({target})"
+        ]
+
+    @skip_if_windows
+    def test_a_short_home_link_dangling_to_a_long_path_has_no_notes(
+        self, private_dir
+    ):
+        home = private_dir / 'h'
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        target = private_dir.joinpath('d' * 140, 'd.sock')
+        (home / '.aws' / 'credential-daemon.sock').symlink_to(target)
+        assert socket_discovery_notes({'HOME': str(home)}, sys.platform) == []
+
+    @skip_if_windows
+    def test_a_home_aws_link_dangling_to_a_long_folder_has_no_notes(
+        self, private_dir
+    ):
+        home = private_dir / 'h'
+        home.mkdir(mode=0o700)
+        (home / '.aws').symlink_to(private_dir / ('d' * 140))
+        assert socket_discovery_notes({'HOME': str(home)}, sys.platform) == []
 
     def test_an_absolute_override_has_no_notes(self):
         environ = {'AWS_CREDENTIAL_DAEMON_SOCKET': '/s.sock'}
@@ -963,12 +1045,15 @@ class TestConnectionErrorsStripThePath:
         self._assert_clean(e.value)
         assert 'a[31mb.sock' in str(e.value)
 
-    def test_path_too_long(self, tmp_path):
-        path = str(tmp_path / (self.BAD + 'x' * 200))
-        with pytest.raises(CredentialDaemonNotRunningError) as e:
-            _Connection.open(path, 1)
+    def test_path_too_long(self, private_dir):
+        with listen_at_long_path(private_dir, 200, self.BAD) as (path, _):
+            with pytest.raises(CredentialDaemonNotRunningError) as e:
+                _Connection.open(path, 1)
         self._assert_clean(e.value)
-        assert 'too long' in str(e.value)
+        assert str(e.value) == (
+            'The credential daemon can\'t be reached: the socket path '
+            f'{strip_control_characters(path)} is too long.'
+        )
 
     def _no_socket_file_to_check(self, path):
         # Only the connect is mocked, so there's no socket file to check.
@@ -1002,6 +1087,79 @@ class TestConnectionErrorsStripThePath:
                 _Connection.open(path, 1)
         self._assert_clean(e.value)
         assert 'denied' in str(e.value)
+
+
+@skip_if_windows
+class TestErrorsNameTheResolvedPath:
+    @pytest.fixture
+    def home_link(self, private_dir):
+        home = private_dir / 'h'
+        (home / '.aws').mkdir(parents=True, mode=0o700)
+        target = private_dir / 'sockets' / 'daemon.sock'
+        target.parent.mkdir(mode=0o700)
+        link = home / '.aws' / 'credential-daemon.sock'
+        link.symlink_to(target)
+        path = default_socket_path(
+            environ={'HOME': str(home)}, platform='linux'
+        )
+        assert path == str(link)
+        return path, str(target)
+
+    def test_connect_failure_names_resolved_path(self, home_link):
+        path, target = home_link
+        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale.bind(target)
+        stale.close()
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            _Connection.open(path, 1)
+        assert str(e.value) == (
+            f'The credential daemon isn\'t running: can\'t connect to {path} '
+            f'({target}): Connection refused. {START_REMEDY}'
+        )
+
+    def test_connect_timeout_names_resolved_path(self, home_link):
+        path, target = home_link
+        with (
+            listen(target),
+            mock.patch.object(
+                socket.socket, 'connect', side_effect=socket.timeout
+            ),
+        ):
+            with pytest.raises(CredentialDaemonTimeoutError) as e:
+                _Connection.open(path, 1)
+        assert str(e.value) == (
+            'The credential daemon didn\'t accept the connection on '
+            f'{path} ({target}) within the 1-second connect timeout. '
+            f'{START_REMEDY}'
+        )
+
+    def test_timeout_names_resolved_path(self, home_link):
+        path, target = home_link
+        with listen(target), _Connection.open(path, 1) as connection:
+            with pytest.raises(CredentialDaemonTimeoutError) as e:
+                connection.call(
+                    'credential/get',
+                    {'credential': 'dev'},
+                    None,
+                    deadline=time.monotonic() + 0.05,
+                    call_timeout=0.05,
+                )
+        assert str(e.value) == (
+            f'The credential daemon on {path} ({target}) didn\'t respond '
+            f'within the 0.05-second call timeout. {START_REMEDY}'
+        )
+
+    def test_a_socket_without_links_is_named_once(self, private_dir):
+        path = str(private_dir / 'd.sock')
+        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale.bind(path)
+        stale.close()
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            _Connection.open(path, 1)
+        assert str(e.value) == (
+            f'The credential daemon isn\'t running: can\'t connect to {path}: '
+            f'Connection refused. {START_REMEDY}'
+        )
 
 
 def config_file_session(tmp_path, config):
@@ -1556,6 +1714,76 @@ class TestSocketPathCheck:
             with pytest.raises(ValueError):
                 _Connection.open('/x', 1, checks=off)
 
+    def test_long_link_to_short_socket_is_dialed(self, private_dir):
+        deep = private_dir / ('d' * 60) / ('e' * 40)
+        deep.mkdir(parents=True, mode=0o700)
+        link = deep / ('l' * (145 - len(str(deep)) - 6) + '.sock')
+        assert len(str(link)) == 145
+        target = private_dir / 'd.sock'
+        link.symlink_to(target)
+        with listen(target) as server:
+            _Connection.open(str(link), 1).close()
+            server.setblocking(True)
+            connection, _ = server.accept()
+            connection.close()
+
+    def test_a_name_too_long_to_check_is_untrusted(self, private_dir):
+        path = str(private_dir / ('a' * 300 + '.sock'))
+        with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+            _Connection.open(path, 1)
+        assert str(e.value) == (
+            f'The credential daemon socket {path} isn\'t trusted, so nothing '
+            'was sent to it: it can\'t be checked: File name too long.'
+        )
+
+    def test_short_link_to_long_socket_is_too_long(self, private_dir):
+        link = private_dir / 'l.sock'
+        with listen_at_long_path(private_dir, 145) as (target, server):
+            link.symlink_to(target)
+            with pytest.raises(CredentialDaemonNotRunningError) as e:
+                _Connection.open(str(link), 1)
+            assert_never_connected(server)
+        assert str(e.value) == (
+            'The credential daemon can\'t be reached: the socket path '
+            f'{link} ({target}) is too long.'
+        )
+
+    @pytest.mark.parametrize(
+        'case', ['link-loop', 'ordinary-socket', 'socket-in-open-folder']
+    )
+    def test_no_geteuid_is_an_unsupported_platform_before_any_check(
+        self, private_dir, case
+    ):
+        path = private_dir / 'd.sock'
+        server = None
+        if case == 'link-loop':
+            path.symlink_to(path)
+        else:
+            if case == 'socket-in-open-folder':
+                path = private_dir / 'open' / 'd.sock'
+                path.parent.mkdir()
+            server = listen(path)
+            path.parent.chmod(
+                0o777 if case == 'socket-in-open-folder' else 0o700
+            )
+        with (
+            mock.patch.object(
+                botocore.credential_daemon.host, 'os', _WithoutGeteuid()
+            ),
+            mock.patch(f'{CD}.trust.os.lstat', wraps=os.lstat) as lstat,
+            pytest.raises(CredentialDaemonUnsupportedPlatformError) as e,
+        ):
+            _Connection.open(str(path), 1)
+        assert str(e.value) == (
+            'The credential daemon isn\'t available on this platform: your '
+            'effective user ID can\'t be read, so its socket can\'t be '
+            'checked. Nothing was sent to it.'
+        )
+        lstat.assert_not_called()
+        if server is not None:
+            with server:
+                assert_never_connected(server)
+
 
 @skip_if_windows
 class TestHomeSocketCheck:
@@ -1772,7 +2000,7 @@ class TestHomeSocketCheck:
             caplog.text
         )
 
-    def test_a_long_target_names_the_target(self, home, private_dir):
+    def test_a_long_target_names_both(self, home, private_dir):
         # The link is short, but every level dials its resolved
         # target, which is too long.
         deep = private_dir.joinpath(*['d' * 30] * 4)
@@ -1788,8 +2016,8 @@ class TestHomeSocketCheck:
             with pytest.raises(CredentialDaemonNotRunningError) as e:
                 _Connection.open(self._found(), 1, checks=SocketChecks.FULL)
         assert str(e.value) == (
-            'The credential daemon isn\'t running: the socket path '
-            f'{target}, where {link} points, is too long.'
+            'The credential daemon can\'t be reached: the socket path '
+            f'{link} ({target}) is too long.'
         )
 
     @skip_if_root('Root can search any folder.')

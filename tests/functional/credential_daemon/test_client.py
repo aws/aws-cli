@@ -72,6 +72,7 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.long_socket import listen_at_long_path
 from tests.utils.credential_daemon.server import _ConnectionHandler
 from tests.utils.credential_daemon.skips import skip_unless_linux
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
@@ -94,9 +95,8 @@ def client(fake):
 
 @pytest.fixture
 def short_home(monkeypatch):
-    # A short HOME with a private ~/.aws, for discovery through
-    # ~/.aws/credential-daemon.sock: pytest's tmp_path would pass
-    # sun_path's limit.
+    # A HOME with a private ~/.aws, for discovery through
+    # ~/.aws/credential-daemon.sock.
     monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
     with tempfile.TemporaryDirectory(dir='/tmp', prefix='h') as home:
         (Path(home) / '.aws').mkdir(mode=0o700)
@@ -334,14 +334,16 @@ class TestConnecting:
     @pytest.mark.parametrize(
         'platform,size', [('linux', 108), ('darwin', 104)]
     )
-    def test_socket_path_too_long(self, platform, size):
+    def test_socket_path_too_long(self, private_dir, platform, size):
         # A NotRunning error naming the path, not a connection error.
-        path = '/' + 'a' * (size - 1)
-        with mock.patch('sys.platform', platform):
+        with (
+            listen_at_long_path(private_dir, size) as (path, _),
+            mock.patch('sys.platform', platform),
+        ):
             with pytest.raises(CredentialDaemonNotRunningError) as e:
                 CredentialDaemonClient(socket_path=path).list_credentials()
         assert str(e.value) == (
-            'The credential daemon isn\'t running: the socket '
+            'The credential daemon can\'t be reached: the socket '
             f'path {path} is too long.'
         )
 

@@ -5,7 +5,6 @@
 import enum
 import json
 import logging
-import os
 import socket
 import time
 
@@ -24,12 +23,12 @@ from botocore.credential_daemon.discovery import (
 from botocore.credential_daemon.host import Host
 from botocore.credential_daemon.messages import UNSUPPORTED_PLATFORM_MESSAGE
 from botocore.credential_daemon.protocol import _result_from_reply
-from botocore.credential_daemon.text import (
-    _os_error,
-    _seconds,
-    strip_control_characters,
+from botocore.credential_daemon.text import _os_error, _seconds
+from botocore.credential_daemon.trust import (
+    check_peer,
+    check_socket,
+    shown_socket,
 )
-from botocore.credential_daemon.trust import check_peer, check_socket
 from botocore.exceptions import (
     CredentialDaemonConnectionLostError,
     CredentialDaemonNotRunningError,
@@ -90,30 +89,17 @@ class _Connection:
             )
         if isinstance(path, NoSocketPath):
             raise _no_socket(path)
-        # The path can hold control characters from the environment.
-        shown = strip_control_characters(path)
         via_home_socket = isinstance(path, HomeSocketPath)
         if via_home_socket:
             check_home_socket(path)
         requested = path
-        owner = None
-        if len(os.fsencode(path)) < Host.current().sun_path_size():
-            # The resolved path is the one dialed, so its length is checked
-            # below too.
-            path, owner = check_socket(path)
-        if len(os.fsencode(path)) >= Host.current().sun_path_size():
-            # A short link can point at a long target, which is the path dialed.
-            too_long = shown
-            if path != requested:
-                too_long = (
-                    f'{strip_control_characters(path)}, where {shown} '
-                    'points,'
-                )
+        path, owner = check_socket(path)
+        dialed = shown_socket(requested, path)
+        if Host.current().sun_path_overflow(path):
             raise CredentialDaemonNotRunningError(
                 error_msg=(
-                    'The credential daemon isn\'t running: '
-                    f'the socket path {too_long} '
-                    f'is too long.'
+                    'The credential daemon can\'t be reached: '
+                    f'the socket path {dialed} is too long.'
                 )
             )
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -125,7 +111,7 @@ class _Connection:
             raise CredentialDaemonTimeoutError(
                 error_msg=(
                     'The credential daemon didn\'t accept the '
-                    f'connection on {shown} within the '
+                    f'connection on {dialed} within the '
                     f'{_seconds(timeout)} connect timeout. {START_REMEDY}'
                 )
             ) from e
@@ -135,7 +121,7 @@ class _Connection:
             raise CredentialDaemonNotRunningError(
                 error_msg=(
                     'The credential daemon isn\'t running: can\'t connect '
-                    f'to {shown}: {_os_error(e)}. {START_REMEDY}'
+                    f'to {dialed}: {_os_error(e)}. {START_REMEDY}'
                 ),
                 situation=_connect_failed_situation(
                     requested, via_home_socket
@@ -157,7 +143,7 @@ class _Connection:
             path,
             also,
         )
-        return cls(sock, shown)
+        return cls(sock, dialed)
 
     def __enter__(self):
         return self

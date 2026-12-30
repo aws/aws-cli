@@ -67,9 +67,8 @@ def system_socket_paths(platform=None):
 
 def check_socket(path):
     """Check who can have put the socket at ``path`` there, before dialing."""
+    euid = Host.current().effective_uid()
     shown = strip_control_characters(path)
-    # No socket is not-running whoever the caller is, not a trust error
-    # (_unchecked).
     try:
         canon = os.path.realpath(path)
         sock_st = os.lstat(canon)
@@ -84,7 +83,6 @@ def check_socket(path):
         raise _not_running(shown, 'it isn\'t a socket')
     if not (sys.platform.startswith('linux') or sys.platform == 'darwin'):
         raise _untrusted(shown, 'it can\'t be checked on this platform')
-    euid = Host.current().effective_uid()
     if euid == OVERFLOW_UID:
         raise _untrusted(shown, _OVERFLOW_EUID_REASON)
     owner = sock_st.st_uid

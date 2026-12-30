@@ -42,6 +42,14 @@ class Host:
             return 104
         return 108
 
+    def sun_path_overflow(self, path):
+        """``(size, limit)`` when ``path`` is too long to dial, else None."""
+        size = len(os.fsencode(path))
+        limit = self.sun_path_size()
+        if size >= limit:
+            return size, limit
+        return None
+
     def effective_uid(self):
         """The caller's effective uid; raises if there's none to get."""
         geteuid = getattr(os, 'geteuid', None)

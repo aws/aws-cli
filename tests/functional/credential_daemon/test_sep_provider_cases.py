@@ -51,7 +51,7 @@ CASES = json.loads(
     (
         Path(__file__).parent / 'credential-daemon-provider-test-cases.json'
     ).read_text()
-)
+)['tests']
 SDK = 'botocore'
 # The SEP's fixed "now".
 NOW = datetime.datetime(2026, 11, 1, tzinfo=datetime.timezone.utc)

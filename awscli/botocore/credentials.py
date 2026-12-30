@@ -3590,7 +3590,7 @@ class CredentialDaemonFetcher:
     its own advice, such as the commands that sign in again. Its handlers
     get ``error``, ``client``, ``profile_name``, ``credential_name`` and
     ``credential_origin`` (where the name came from, if not the config file,
-    else ''), and the first error one returns is raised instead.
+    else '').
     """
 
     def __init__(
@@ -3653,9 +3653,9 @@ class CredentialDaemonFetcher:
             credential_name=self._credential_name,
             credential_origin=origin,
         )
-        # A handler that returns anything but an error, such as a string,
-        # leaves the error as it is.
-        return advised if isinstance(advised, Exception) else error
+        # The class decides whether the error is recoverable, so a handler
+        # that returns anything but an error of the same class is ignored.
+        return advised if type(advised) is type(error) else error
 
     def _credential_origin(self):
         """Where the name came from, if the credentials file set it: the

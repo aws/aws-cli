@@ -3478,14 +3478,16 @@ class TestBotocoreAlone:
         write_config(aws_dir, DEV_PROFILE)
         session = botocore.session.Session(profile='dev')
         seen = []
-        replacement = CredentialDaemonError(error_msg='replaced')
+        replacement = CredentialDaemonCredentialNotFoundError(
+            error_msg='replaced'
+        )
 
         def handler(error, profile_name, credential_name, **kwargs):
             seen.append((type(error), profile_name, credential_name))
             return replacement
 
         session.register('explain-credential-daemon-error', handler)
-        with pytest.raises(CredentialDaemonError) as e:
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
             session.get_credentials()
         assert e.value is replacement
         assert isinstance(
@@ -3519,6 +3521,38 @@ class TestBotocoreAlone:
         with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
             session.get_credentials()
         assert "Create it again for profile 'dev'." in str(e.value)
+
+    def test_a_handler_that_changes_the_class_keeps_the_error(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # A plain CredentialDaemonError would make a non-recoverable error
+        # recoverable.
+        write_config(aws_dir, DEV_PROFILE)
+        session = botocore.session.Session(profile='dev')
+        session.register(
+            'explain-credential-daemon-error',
+            lambda **kwargs: CredentialDaemonError(error_msg='replaced'),
+        )
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            session.get_credentials()
+        assert "Create it again for profile 'dev'." in str(e.value)
+
+    def test_a_handler_that_returns_a_subclass_keeps_the_error(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # A subclass can add or drop the non-recoverable marker.
+        class Subclass(CredentialDaemonCredentialNotFoundError):
+            pass
+
+        write_config(aws_dir, DEV_PROFILE)
+        session = botocore.session.Session(profile='dev')
+        session.register(
+            'explain-credential-daemon-error',
+            lambda **kwargs: Subclass(error_msg='replaced'),
+        )
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            session.get_credentials()
+        assert type(e.value) is CredentialDaemonCredentialNotFoundError
 
     def test_the_clis_session_gives_its_advice(
         self, fake, aws_dir, no_host_credentials

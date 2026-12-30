@@ -65,7 +65,7 @@ Variable             Option         Config Entry          Environment Variable  
 ==================== ============== ===================== ===================== ================================
 profile              --profile      N/A                   AWS_PROFILE           Default profile name
 -------------------- -------------- --------------------- --------------------- --------------------------------
-region               --region       region                AWS_DEFAULT_REGION    Default AWS Region
+region               --region       region                AWS_REGION            Default AWS Region
 -------------------- -------------- --------------------- --------------------- --------------------------------
 output               --output       output                AWS_DEFAULT_OUTPUT    Default output style
 -------------------- -------------- --------------------- --------------------- --------------------------------
@@ -86,6 +86,9 @@ cli_pager            --no-cli-pager cli_pager             AWS_PAGER             
 cli_error_format     --cli-error-   cli_error_format      AWS_CLI_ERROR_FORMAT  Format for error output
                      format
 ==================== ============== ===================== ===================== ================================
+
+AWS_DEFAULT_REGION remains supported for compatibility. Use ``AWS_REGION`` for
+new configurations. If both variables are set, ``AWS_REGION`` takes precedence.
 
 The third column, Config Entry, is the value you would specify in the AWS CLI
 config file.  By default, this location is ``~/.aws/config``.  If you need to

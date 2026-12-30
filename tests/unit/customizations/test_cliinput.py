@@ -13,6 +13,9 @@
 import os
 import shutil
 import tempfile
+from argparse import Namespace
+
+import pytest
 
 from awscli.argprocess import ParamError
 from awscli.customizations.cliinput import (
@@ -20,6 +23,18 @@ from awscli.customizations.cliinput import (
     CliInputYAMLArgument,
 )
 from awscli.testutils import mock, unittest
+
+
+def test_cli_input_json_suggests_file_prefix_for_bare_path(tmp_path):
+    path = tmp_path / 'parameters.json'
+    path.write_text('{"Bucket": "example"}')
+    argument = CliInputJSONArgument(mock.Mock())
+    with pytest.raises(ParamError) as exc:
+        argument.add_to_call_parameters(
+            {}, Namespace(cli_input_json=str(path))
+        )
+    assert '--cli-input-json file://input.json' in str(exc.value)
+    assert str(path) not in str(exc.value)
 
 
 class TestCliInputJSONArgument(unittest.TestCase):

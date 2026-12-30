@@ -3734,9 +3734,7 @@ class CredentialDaemonFetcher:
                 profile=profile,
                 **reply,
             )
-        # Not running, a timeout included, keeps the client's message,
-        # which names the socket and the OS error or the timeout that
-        # fired.
+        # Other errors keep the client's message.
         return error
 
     @property

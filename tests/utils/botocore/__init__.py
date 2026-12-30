@@ -58,15 +58,11 @@ ALL_SERVICES = _all_services()
 
 
 def skip_unless_has_memory_collection(cls):
-    """Class decorator to skip tests that require memory collection.
+    """Class decorator for tests that require memory collection.
 
-    Any test that uses memory collection (such as the resource leak tests)
-    can decorate their class with skip_unless_has_memory_collection to
-    indicate that if the platform does not support memory collection
-    the tests should be skipped.
+    Memory is measured with tracemalloc in the runner process, which works on
+    every platform supported by the test suite.
     """
-    if platform.system() not in ['Darwin', 'Linux']:
-        return unittest.skip('Memory tests only supported on mac/linux.')(cls)
     return cls
 
 
@@ -207,24 +203,15 @@ class ClientDriver:
         self._popen = None
         self.memory_samples = []
 
-    def _get_memory_with_ps(self, pid):
-        # It would be better to eventually switch to psutil,
-        # which should allow us to test on windows, but for now
-        # we'll just use ps and run on POSIX platforms.
-        command_list = ['ps', '-p', str(pid), '-o', 'rss']
-        p = Popen(command_list, stdout=PIPE)
-        stdout = p.communicate()[0]
-        if not p.returncode == 0:
-            raise RuntimeError("Could not retrieve memory")
-        else:
-            # Get the RSS from output that looks like this:
-            # RSS
-            # 4496
-            return int(stdout.splitlines()[1].split()[0]) * 1024
-
     def record_memory(self):
-        mem = self._get_memory_with_ps(self._popen.pid)
-        self.memory_samples.append(mem)
+        # Measure Python allocations in the runner with tracemalloc instead of
+        # process RSS: RSS includes OS allocator arenas and other resident
+        # pages that do not reflect a leak and are especially noisy on macOS.
+        self.send_cmd('record_memory')
+        result = self._popen.stdout.readline().strip()
+        if not result.startswith(b'OK '):
+            raise RuntimeError(f"Could not retrieve memory: {result!r}")
+        self.memory_samples.append(int(result.split()[1]))
 
     def start(self, env=None):
         """Start up the command runner process."""

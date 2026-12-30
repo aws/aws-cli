@@ -71,12 +71,14 @@ Here's an example::
 """
 import awscli.botocore.session
 import sys
+import tracemalloc
 
 
 class CommandRunner(object):
     DEFAULT_REGION = 'us-west-2'
 
     def __init__(self):
+        tracemalloc.start()
         self._session = awscli.botocore.session.get_session()
         self._clients = []
         self._waiters = []
@@ -92,6 +94,10 @@ class CommandRunner(object):
                 sys.stdout.write('OK\n')
                 sys.stdout.flush()
                 break
+            elif parts[0] == 'record_memory':
+                current, _ = tracemalloc.get_traced_memory()
+                sys.stdout.write(f'OK {current}\n')
+                sys.stdout.flush()
             else:
                 getattr(self, '_do_%s' % parts[0])(parts[1:])
                 sys.stdout.write('OK\n')

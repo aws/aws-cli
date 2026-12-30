@@ -22,13 +22,6 @@ from awscli.customizations.agenttoolkit import filelock, state
 from awscli.testutils import skip_if_windows
 
 
-@pytest.fixture
-def state_file(tmp_path):
-    path = tmp_path / 'agent-toolkit' / 'state.json'
-    with patch.object(state, 'STATE_PATH', str(path)):
-        yield path
-
-
 def _write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(data if isinstance(data, str) else json.dumps(data))

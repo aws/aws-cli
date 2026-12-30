@@ -354,11 +354,6 @@ def args():
 
 
 @pytest.fixture
-def parsed_globals():
-    return argparse.Namespace(verify_ssl=None)
-
-
-@pytest.fixture
 def start_url_prompt():
     return StartUrlPrompt(answer="https://starturl", expected_default=None)
 

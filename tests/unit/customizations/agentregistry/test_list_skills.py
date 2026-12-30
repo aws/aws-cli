@@ -92,15 +92,6 @@ class _Output:
         yield self.buffer
 
 
-@pytest.fixture
-def auth_env(monkeypatch):
-    # Set before deleting so monkeypatch restores the original absence even
-    # though the command writes these variables itself.
-    for name in (constants.TOKEN_ENV_VAR, 'AWS_AUTH_SCHEME_PREFERENCE'):
-        monkeypatch.setenv(name, 'placeholder')
-        monkeypatch.delenv(name)
-
-
 @pytest.fixture(autouse=True)
 def endpoint():
     """The data plane endpoint, without building a client from the mock."""

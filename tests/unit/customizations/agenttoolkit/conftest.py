@@ -23,3 +23,10 @@ def _isolate_agent_toolkit_home(tmp_path_factory):
     home = tmp_path_factory.mktemp('agent-toolkit-home')
     with patch.object(state, 'STATE_PATH', str(home / 'state.json')):
         yield home
+
+
+@pytest.fixture
+def state_file(tmp_path):
+    path = tmp_path / 'agent-toolkit' / 'state.json'
+    with patch.object(state, 'STATE_PATH', str(path)):
+        yield path

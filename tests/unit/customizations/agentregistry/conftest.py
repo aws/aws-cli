@@ -15,7 +15,7 @@ from unittest.mock import patch
 import pytest
 from botocore.history import HistoryRecorder
 
-from awscli.customizations.agentregistry import cache, utils
+from awscli.customizations.agentregistry import cache, constants, utils
 
 
 @pytest.fixture(autouse=True)
@@ -73,3 +73,12 @@ def no_session_database():
     """
     with patch('awscli.clidriver.register_session_id_event'):
         yield
+
+
+@pytest.fixture
+def auth_env(monkeypatch):
+    # Set before deleting so monkeypatch restores the original absence even
+    # though the code under test writes these variables itself.
+    for name in (constants.TOKEN_ENV_VAR, 'AWS_AUTH_SCHEME_PREFERENCE'):
+        monkeypatch.setenv(name, 'placeholder')
+        monkeypatch.delenv(name)

@@ -990,7 +990,7 @@ class TestConnectionErrorsStripThePath:
                 _Connection.open(path, 1)
         self._assert_clean(e.value)
         assert str(e.value) == (
-            'The credential daemon isn\'t running: the socket path '
+            'The credential daemon can\'t be reached: the socket path '
             f'{strip_control_characters(path)} is too long.'
         )
 
@@ -1683,7 +1683,7 @@ class TestSocketPathCheck:
                 _Connection.open(str(link), 1)
             assert_never_connected(server)
         assert str(e.value) == (
-            'The credential daemon isn\'t running: the socket path '
+            'The credential daemon can\'t be reached: the socket path '
             f'{link} ({target}) is too long.'
         )
 
@@ -1955,7 +1955,7 @@ class TestHomeSocketCheck:
             with pytest.raises(CredentialDaemonNotRunningError) as e:
                 _Connection.open(self._found(), 1, checks=SocketChecks.FULL)
         assert str(e.value) == (
-            'The credential daemon isn\'t running: the socket path '
+            'The credential daemon can\'t be reached: the socket path '
             f'{link} ({target}) is too long.'
         )
 

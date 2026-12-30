@@ -343,7 +343,7 @@ class TestConnecting:
             with pytest.raises(CredentialDaemonNotRunningError) as e:
                 CredentialDaemonClient(socket_path=path).list_credentials()
         assert str(e.value) == (
-            'The credential daemon isn\'t running: the socket '
+            'The credential daemon can\'t be reached: the socket '
             f'path {path} is too long.'
         )
 

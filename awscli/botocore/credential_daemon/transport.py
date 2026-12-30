@@ -99,7 +99,7 @@ class _Connection:
         if len(os.fsencode(path)) >= Host.current().sun_path_size():
             raise CredentialDaemonNotRunningError(
                 error_msg=(
-                    'The credential daemon isn\'t running: '
+                    'The credential daemon can\'t be reached: '
                     f'the socket path {dialed} is too long.'
                 )
             )

@@ -19,6 +19,8 @@ import shutil
 import zipfile
 import zlib
 
+from botocore.exceptions import ClientError
+
 from awscli.customizations.agenttoolkit import atomic
 from awscli.customizations.agenttoolkit.agents import (
     AGENT_CONFIGS,
@@ -104,6 +106,16 @@ def create_client(session, parsed_globals, config=None):
         'agenttoolkit',
         parsed_globals,
         overrides=overrides,
+    )
+
+
+def is_dropped_from_catalog(error):
+    """Whether ``error`` means the catalog no longer has the skill."""
+    return (
+        isinstance(error, ClientError)
+        and error.operation_name == 'GetLatestSkillVersion'
+        and error.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
+        == 404
     )
 
 

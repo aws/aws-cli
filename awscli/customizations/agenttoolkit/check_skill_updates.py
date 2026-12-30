@@ -12,10 +12,13 @@
 # language governing permissions and limitations under the License.
 import os
 
+from botocore.exceptions import ClientError
+
 from awscli.customizations.agenttoolkit.utils import (
     AGENT_ARG,
     collect_installed_skills,
     create_client,
+    is_dropped_from_catalog,
     read_installed_version,
     resolve_agents,
     resolve_latest_version,
@@ -28,7 +31,7 @@ ALL_SKILLS_ARG = {
     'name': 'all',
     'help_text': (
         'Include skills that are already up to date. By default only skills '
-        'with an update available are listed.'
+        'with an update available or reported as retired are listed.'
     ),
     'action': 'store_true',
     'required': False,
@@ -40,8 +43,10 @@ class CheckSkillUpdatesCommand(BasicCommand):
     DESCRIPTION = (
         'Check installed AWS skills for available updates. Lists the version '
         'currently on disk alongside the latest version available. Only skills '
-        'with an update available are listed, pass ``--all`` to list every '
-        'installed skill. Nothing is downloaded or modified, run '
+        'with an update available or reported as retired are listed, pass '
+        '``--all`` to list every installed skill. Skills that are no longer '
+        'in the catalog are reported as retired, remove them with ``aws '
+        'agent-toolkit remove-skill``. Nothing is downloaded or modified, run '
         '``aws agent-toolkit update-skill`` to apply an update. By default it '
         'checks skills for all detected agents, use ``--agent`` to check only '
         'a specific tool.'
@@ -78,7 +83,12 @@ class CheckSkillUpdatesCommand(BasicCommand):
             )
             rows = self._build_rows(client, installed_skills)
         if not include_up_to_date:
-            rows = [row for row in rows if row['updateAvailable']]
+            # Retired skills stay visible: the user has to remove them.
+            rows = [
+                row
+                for row in rows
+                if row['updateAvailable'] or row.get('retired')
+            ]
 
         output = parsed_globals.output
         if output is None:
@@ -96,21 +106,32 @@ class CheckSkillUpdatesCommand(BasicCommand):
         rows = []
         for skill in installed_skills:
             if skill.name not in latest_versions:
-                latest_versions[skill.name] = resolve_latest_version(
-                    client, skill.name
-                )
+                try:
+                    latest_versions[skill.name] = resolve_latest_version(
+                        client, skill.name
+                    )
+                except ClientError as e:
+                    if not is_dropped_from_catalog(e):
+                        raise
+                    # The catalog no longer has this skill, so there is no
+                    # version to compare against.
+                    latest_versions[skill.name] = None
             latest_version = latest_versions[skill.name]
             installed_version = read_installed_version(
                 os.path.dirname(skill.path)
             )
-            rows.append(
-                {
-                    'agent': skill.agent.display_name,
-                    'name': skill.name,
-                    'path': skill.path,
-                    'installedVersion': installed_version,
-                    'latestVersion': latest_version,
-                    'updateAvailable': installed_version != latest_version,
-                }
-            )
+            row = {
+                'agent': skill.agent.display_name,
+                'name': skill.name,
+                'path': skill.path,
+                'installedVersion': installed_version,
+                'latestVersion': latest_version,
+                'updateAvailable': (
+                    latest_version is not None
+                    and installed_version != latest_version
+                ),
+            }
+            if latest_version is None:
+                row['retired'] = True
+            rows.append(row)
         return rows

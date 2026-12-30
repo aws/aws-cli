@@ -3502,11 +3502,12 @@ class CredentialDaemonProvider(CredentialProvider):
         self._credentials_file_that_sets_name = credentials_file_that_sets_name
 
     def load(self):
+        error = self._cached_load_error
         if (
-            self._cached_load_error is not None
+            error is not None
             and _local_now() < self._cached_load_error_expires_at
         ):
-            raise self._cached_load_error
+            raise error
         profiles = self._load_config().get('profiles', {})
         profile = profiles.get(self._profile_name, {})
         try:
@@ -3563,6 +3564,7 @@ class CredentialDaemonProvider(CredentialProvider):
             if isinstance(e, RefreshNonRecoverableError):
                 self._cache_load_error(e)
             raise
+        self._cached_load_error = None
         return _ResilientRefreshableCredentials(
             access_key=metadata['access_key'],
             secret_key=metadata['secret_key'],

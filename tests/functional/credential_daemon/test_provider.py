@@ -2940,6 +2940,10 @@ class TestRefresh:
         )
         assert provider.load().access_key == 'AKID'
         assert client.get_credentials.call_count == 2
+        # A success clears the error, even if the clock steps back.
+        self.now -= timedelta(seconds=5)
+        assert provider.load().access_key == 'AKID'
+        assert client.get_credentials.call_count == 3
 
     @pytest.mark.parametrize(
         'profile',

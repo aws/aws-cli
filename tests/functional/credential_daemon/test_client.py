@@ -95,9 +95,8 @@ def client(fake):
 
 @pytest.fixture
 def short_home(monkeypatch):
-    # A short HOME with a private ~/.aws, for discovery through
-    # ~/.aws/credential-daemon.sock: pytest's tmp_path would pass
-    # sun_path's limit.
+    # A HOME with a private ~/.aws, for discovery through
+    # ~/.aws/credential-daemon.sock.
     monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
     with tempfile.TemporaryDirectory(dir='/tmp', prefix='h') as home:
         (Path(home) / '.aws').mkdir(mode=0o700)

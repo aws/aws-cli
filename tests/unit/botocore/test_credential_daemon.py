@@ -428,8 +428,7 @@ class TestGetCredentialDaemonName:
 class TestDefaultSocketPath:
     @pytest.fixture(autouse=True)
     def home(self, sock_dir, monkeypatch):
-        # A short HOME of its own, so this machine's ~/.aws stays out of
-        # the tests and the link path stays under sun_path's limit.
+        # A HOME of its own, so this machine's ~/.aws stays out of the tests.
         home = sock_dir / 'home'
         (home / '.aws').mkdir(parents=True, mode=0o700)
         # HOME is read from the environ passed in; os.environ gets it too

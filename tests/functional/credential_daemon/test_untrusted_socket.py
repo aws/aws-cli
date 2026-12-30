@@ -181,10 +181,8 @@ def test_untrusted_peer_gets_nothing(
 
 @pytest.fixture(params=['writable-folder', 'link-owned-by-another-user'])
 def loose_link(request, aws_dir, fake, monkeypatch, sock_dir):
-    """~/.aws/credential-daemon.sock links to the fake, found by discovery,
-    in a ~/.aws anyone can write (0777), or as a link another uid owns.
-    Neither is checked. HOME is short, for sun_path; the config files stay
-    where AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE name them."""
+    """~/.aws/credential-daemon.sock links to the fake, in a ~/.aws anyone
+    can write (0777) or as a link another uid owns; neither is checked."""
     monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET')
     monkeypatch.setenv('HOME', str(sock_dir))
     home_aws = sock_dir / '.aws'

@@ -571,8 +571,7 @@ class TestNoFallback:
     @skip_if_windows('The link is for Linux and macOS.')
     def test_refresh_looks_for_the_socket_again(self, monkeypatch):
         # SEP: look for the socket on each fetch. A refresh after the link
-        # changes, or goes, dials where a new process would. A short HOME
-        # keeps the link under sun_path's limit.
+        # changes, or goes, dials where a new process would.
         with tempfile.TemporaryDirectory(dir='/tmp', prefix='h') as home:
             monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
             monkeypatch.setenv('HOME', home)
@@ -3093,8 +3092,7 @@ class TestCommands(BaseAWSCommandParamsTest):
     @skip_if_windows('The link is for Linux and macOS.')
     def test_relative_daemon_socket_uses_the_link(self):
         # As the SEP says, a relative value counts as unset, so
-        # ~/.aws/credential-daemon.sock is dialed. A short HOME keeps the
-        # link under sun_path's limit.
+        # ~/.aws/credential-daemon.sock is dialed.
         self.fake.seed('dev')
         home = tempfile.TemporaryDirectory(dir='/tmp', prefix='h')
         self.addCleanup(home.cleanup)

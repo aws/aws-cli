@@ -36,7 +36,7 @@ class TestSkipIfWindows:
 
             @skip_if_windows('Not supported on Windows')
             def my_test():
-                assert False
+                pytest.fail()
 
             assert getattr(my_test, '__unittest_skip__', False) is True
 
@@ -69,7 +69,7 @@ class TestSkipIfUsingSerialImplementation:
                 'Not supported in serial mode'
             )
             def my_test():
-                assert False
+                pytest.fail()
 
             assert getattr(my_test, '__unittest_skip__', False) is True
 
@@ -101,7 +101,7 @@ class TestRequiresCrt:
 
             @requires_crt()
             def my_test():
-                assert False
+                pytest.fail()
 
             assert getattr(my_test, '__unittest_skip__', False) is True
 

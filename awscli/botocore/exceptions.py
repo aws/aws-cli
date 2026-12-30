@@ -884,9 +884,7 @@ class CredentialDaemonUnsupportedPlatformError(
     so the client can't connect to it."""
 
 
-class CredentialDaemonInvalidConfigError(
-    InvalidConfigError, RefreshNonRecoverableError
-):
+class CredentialDaemonInvalidConfigError(InvalidConfigError):
     """A bad ``credential_daemon`` setting (the SEP's INVALID_CONFIG)."""
 
 

@@ -58,7 +58,6 @@ from botocore.exceptions import (
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
-    RefreshNonRecoverableError,
 )
 from botocore.stub import ANY
 
@@ -2952,9 +2951,7 @@ class TestRefresh:
             {'credential_daemon': 'dev', 'role_arn': 'arn:aws:iam::1:role/A'},
         ],
     )
-    def test_an_invalid_config_error_is_non_recoverable_and_cached(
-        self, profile
-    ):
+    def test_an_invalid_config_error_is_cached(self, profile):
         load_config = mock.Mock(return_value={'profiles': {'dev': profile}})
         client = self.client(self.START + timedelta(hours=1))
         provider = CredentialDaemonProvider(
@@ -2963,9 +2960,8 @@ class TestRefresh:
             credential_daemon_client=client,
         )
         for _ in range(2):
-            with pytest.raises(CredentialDaemonInvalidConfigError) as e:
+            with pytest.raises(CredentialDaemonInvalidConfigError):
                 provider.load()
-        assert isinstance(e.value, RefreshNonRecoverableError)
         assert load_config.call_count == 1
         # Once the cache ends, the fixed profile is read again.
         self.now += timedelta(seconds=5)

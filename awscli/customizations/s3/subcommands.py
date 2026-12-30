@@ -663,7 +663,8 @@ CHECKSUM_ALGORITHM = {
     ],
     'help_text': (
         'Indicates the algorithm used to create the checksum for the object. '
-        'Valid values are: CRC64NVME | CRC32 | CRC32C | SHA1 | SHA256 | XXHASH64 | XXHASH3 | XXHASH128 | SHA512. '
+        'Valid values are: CRC64NVME | CRC32 | CRC32C | SHA1 | SHA256 | '
+        'XXHASH64 | XXHASH3 | XXHASH128 | SHA512. '
         "Defaults to 'CRC64NVME' for uploads."
     ),
 }

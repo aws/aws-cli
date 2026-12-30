@@ -25,8 +25,8 @@ class YamlParses(Rule):
     id = 'yaml-parses'
     title = 'YAML files load with a safe loader'
     scope = ('**/*.yml', '**/*.yaml')
-    # The paths the exclude regex of .pre-commit-config.yaml skipped (its
-    # entries that match no YAML file are left out).  The two
+    # The paths the exclude regex of the former .pre-commit-config.yaml
+    # skipped (its entries that match no YAML file are left out).  The two
     # CloudFormation inputs use short-form tags such as !Ref, which a safe
     # loader rejects on purpose.
     exclude = (

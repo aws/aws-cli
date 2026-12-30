@@ -15,8 +15,9 @@ from review_checks.core import Rule, register
 
 LINE_ENDINGS = ('\n', '\r\n', '\r')
 
-# The ``exclude`` regex of .pre-commit-config.yaml, as globs.  That regex
-# matches path prefixes, so ``configure`` also covers ``configure.ac``.
+# The ``exclude`` regex of the former .pre-commit-config.yaml, as globs.
+# That regex matched path prefixes, so ``configure`` also covers
+# ``configure.ac``.
 PRE_COMMIT_EXCLUDES = (
     '.changes/**',
     '.github/**',

@@ -161,24 +161,29 @@ can use to open a pull request.
 Codestyle
 ---------
 This project uses `ruff <https://github.com/astral-sh/ruff>`__ to enforce
-codstyle requirements. We've codified this process using a tool called
-`pre-commit <https://pre-commit.com/>`__. pre-commit allows us to specify a
-config file with all tools required for code linting, and surfaces either a
-git commit hook, or single command, for enforcing these.
-
-To validate your pull request prior to publishing, you can use the following
-`installation guide <https://pre-commit.com/#install>`__ to setup pre-commit.
-
-If you don't want to use the git commit hook, you can run the below command
-to automatically perform the codestyle validation:
+codestyle requirements, plus repository-specific review checks in
+``scripts/review_checks`` (YAML files must load, text files end with a
+single newline, no trailing whitespace, and rules that come from past
+pull request review comments). CI runs these commands on every pull
+request:
 
 .. code-block:: bash
 
-    $ pre-commit run
+    $ ruff check .
+    $ ruff format --check .
+    $ python scripts/review-checks
 
-This will automatically perform simple updates (such as white space clean up)
-and provide a list of any failing checks. After these are addressed,
-you can commit the changes prior to publishing the pull request.
+To validate your pull request prior to publishing, run the same commands
+locally. Use the ruff version pinned in ``.github/workflows/run-ruff.yml``.
+Ruff can automatically fix many issues and format the code:
+
+.. code-block:: bash
+
+    $ ruff check --fix . && ruff format .
+
+See `scripts/review_checks/README.md <scripts/review_checks/README.md>`__ for
+how to run, suppress, and add review checks. After any failing checks are
+addressed, you can commit the changes prior to publishing the pull request.
 
 
 Reporting Issues

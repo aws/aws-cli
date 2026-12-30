@@ -167,7 +167,7 @@ def test_out_of_scope(path):
 @pytest.mark.parametrize(
     'path',
     [
-        '.pre-commit-config.yaml',
+        '.readthedocs.yaml',
         'tests/functional/cloudformation/deploy_templates/booleans/output.yml',
         'awscli/customizations/wizard/wizards/iam/new-role.yml',
     ],

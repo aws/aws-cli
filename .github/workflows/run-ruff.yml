@@ -28,7 +28,6 @@ jobs:
       with:
         python-version: "3.14"
     - name: Install ruff
-      # The version pinned in .pre-commit-config.yaml.
       run: python -m pip install ruff==0.4.8
     - name: Run ruff check
       run: ruff check --no-fix --output-format github .

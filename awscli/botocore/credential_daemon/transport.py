@@ -3,6 +3,7 @@
 """One connection to the credential daemon: connect, check, send and read."""
 
 import enum
+import errno
 import json
 import logging
 import socket
@@ -18,12 +19,17 @@ from botocore.credential_daemon.discovery import (
     NoSocketPath,
     _connect_failed_situation,
     _no_socket,
+    _not_running,
     check_home_socket,
 )
 from botocore.credential_daemon.host import Host
 from botocore.credential_daemon.messages import UNSUPPORTED_PLATFORM_MESSAGE
 from botocore.credential_daemon.protocol import _result_from_reply
-from botocore.credential_daemon.text import _os_error, _seconds
+from botocore.credential_daemon.text import (
+    _os_error,
+    _seconds,
+    strip_control_characters,
+)
 from botocore.credential_daemon.trust import (
     check_peer,
     check_socket,
@@ -50,6 +56,18 @@ DEFAULT_TIMEOUT = 5
 
 _READ_SIZE = 64 * 1024
 
+# What socket() fails with where the OS or a sandbox has no Unix sockets.
+_NO_UNIX_SOCKETS = frozenset(
+    getattr(errno, name)
+    for name in (
+        'EAFNOSUPPORT',
+        'EPROTONOSUPPORT',
+        'ESOCKTNOSUPPORT',
+        'EPFNOSUPPORT',
+    )
+    if hasattr(errno, name)
+)
+
 
 class SocketChecks(enum.Enum):
     """How much a connection checks before anything is sent on it."""
@@ -65,6 +83,17 @@ _NOT_JSON = object()
 def probe_socket(path, timeout=CONNECT_TIMEOUT):
     """Connect to ``path`` with every check, then close without sending."""
     _Connection.open(path, timeout, checks=SocketChecks.FULL).close()
+
+
+def _unix_socket(path):
+    try:
+        return socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    except OSError as e:
+        if e.errno in _NO_UNIX_SOCKETS:
+            raise CredentialDaemonUnsupportedPlatformError(
+                error_msg=UNSUPPORTED_PLATFORM_MESSAGE
+            ) from e
+        raise _not_running(strip_control_characters(path), _os_error(e)) from e
 
 
 class _Connection:
@@ -89,6 +118,15 @@ class _Connection:
             )
         if isinstance(path, NoSocketPath):
             raise _no_socket(path)
+        sock = _unix_socket(path)
+        try:
+            return cls._check_and_connect(sock, path, timeout, checks)
+        except BaseException:
+            sock.close()
+            raise
+
+    @classmethod
+    def _check_and_connect(cls, sock, path, timeout, checks):
         via_home_socket = isinstance(path, HomeSocketPath)
         if via_home_socket:
             check_home_socket(path)
@@ -102,12 +140,10 @@ class _Connection:
                     f'the socket path {dialed} is too long.'
                 )
             )
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.settimeout(timeout)
         try:
             sock.connect(path)
         except socket.timeout as e:
-            sock.close()
             raise CredentialDaemonTimeoutError(
                 error_msg=(
                     'The credential daemon didn\'t accept the '
@@ -117,12 +153,9 @@ class _Connection:
             ) from e
         except OSError as e:
             # Whatever the reason, a failed connect counts as not running.
-            sock.close()
-            raise CredentialDaemonNotRunningError(
-                error_msg=(
-                    'The credential daemon isn\'t running: can\'t connect '
-                    f'to {dialed}: {_os_error(e)}. {START_REMEDY}'
-                ),
+            raise _not_running(
+                dialed,
+                _os_error(e),
                 situation=_connect_failed_situation(
                     requested, via_home_socket
                 ),
@@ -130,13 +163,9 @@ class _Connection:
         # FULL checks the code signature at every socket on macOS, the system
         # socket too. PEER never does.
         signature = checks is SocketChecks.FULL and checks_code_signature()
-        try:
-            check_peer(sock, path, owner, given=requested)
-            if signature:
-                check_code_signature(sock, path, given=requested)
-        except BaseException:
-            sock.close()
-            raise
+        check_peer(sock, path, owner, given=requested)
+        if signature:
+            check_code_signature(sock, path, given=requested)
         also = ', and its code signature' if signature else ''
         logger.debug(
             'Checked %r: its folders, its owner and the user serving it%s.',

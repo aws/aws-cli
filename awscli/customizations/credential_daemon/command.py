@@ -197,6 +197,8 @@ class CredentialDaemonCommandSupport:
             result = call(client)
         except CredentialDaemonCredentialNotFoundError:
             return Cleared(ClearOutcome.NOT_FOUND)
+        except CredentialDaemonUnsupportedPlatformError:
+            return Cleared(ClearOutcome.UNSUPPORTED_PLATFORM)
         except CredentialDaemonError as e:
             return Cleared(ClearOutcome.FAILED, error=e)
         return Cleared(ClearOutcome.CLEARED, result=result)
@@ -214,12 +216,7 @@ class CredentialDaemonCommandSupport:
     ):
         """Sign out of the sessions the CLI made, whatever they're named."""
         if not self.runs_here():
-            # Such as Windows. Profiles that name a credential, such as a config
-            # copied from a Mac, only warn: signing out can't succeed here.
-            profiles = profiles_using()
-            if profiles:
-                warn_unsupported_platform(profiles)
-            return SweepResult(True, 0, [])
+            return _unsupported_platform_sweep(profiles_using)
         label = f'{what[0].upper()}{what[1:]}s'
         client = None
         try:
@@ -228,6 +225,8 @@ class CredentialDaemonCommandSupport:
             names = [
                 row.name for row in rows if has_session(row) and select(row)
             ]
+        except CredentialDaemonUnsupportedPlatformError:
+            return _unsupported_platform_sweep(profiles_using)
         except CredentialDaemonError as e:
             # With no profile using the daemon, a broken one only warns, so
             # scripts on machines that use it for other tools don't fail.
@@ -316,3 +315,11 @@ class CredentialDaemonCommandSupport:
             f"No profile uses it.{hint}\n",
             sys.stderr,
         )
+
+
+def _unsupported_platform_sweep(profiles_using):
+    # Signing out can't succeed here, so daemon profiles only warn.
+    profiles = profiles_using()
+    if profiles:
+        warn_unsupported_platform(profiles)
+    return SweepResult(True, 0, [])

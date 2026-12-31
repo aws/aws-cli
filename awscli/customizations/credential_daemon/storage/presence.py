@@ -17,6 +17,7 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonTimeoutError,
+    CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
 )
 
@@ -62,7 +63,9 @@ class Presence(Enum):
 
 def detect_presence(error, socket_path):
     """The ``Presence`` shown by the last call's ``error`` and the socket path."""
-    if not credential_daemon_runs_here():
+    if not credential_daemon_runs_here() or isinstance(
+        error, CredentialDaemonUnsupportedPlatformError
+    ):
         return Presence.UNSUPPORTED_PLATFORM
     if error is None:
         return Presence.RUNNING
@@ -208,4 +211,8 @@ class DaemonAvailability:
     def _installed_but_silent(self):
         if self._unavailable is None:
             return False
+        error, _ = self._unavailable
+        if isinstance(error, CredentialDaemonUnsupportedPlatformError):
+            # Unlike Windows, a daemon may be installed: say why it's files.
+            return True
         return not detect_presence(*self._unavailable).absent

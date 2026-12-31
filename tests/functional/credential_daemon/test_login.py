@@ -86,6 +86,7 @@ from tests.utils.credential_daemon import (
     FakeCredentialDaemon,
     identity_credential_name,
 )
+from tests.utils.credential_daemon.made_sockets import unsupported_platform
 from tests.utils.credential_daemon.real import (
     assert_no_approval_requests,
     real_target,
@@ -3698,6 +3699,27 @@ class TestMovingBack:
         assert not browser.called
         assert read_config(aws_dir) == config
         assert fake.credential('ci').kind == KIND_IAM_USER
+
+    @pytest.mark.fake_only
+    @pytest.mark.parametrize('cause', ['no-unix-sockets', 'no-geteuid'])
+    def test_an_unsupported_platform_error_moves_back_as_on_windows(
+        self, fake, aws_dir, capsys, cause
+    ):
+        self.write_keys_profile(fake, aws_dir, 'login.ci')
+        fake.credential('login.ci').kind = KIND_LOGIN
+        with unsupported_platform(cause):
+            _, _, rc = self.login_ci_as_old_session(fake, return_rc=True)
+        assert rc == 0
+        assert fake.calls == []
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert f'login_session = {OLD_SESSION}' in config
+        assert capsys.readouterr().err == (
+            f"warning: profile 'ci' moved to {aws_dir / 'cache'}. Its copy "
+            "in the credential daemon (credential 'login.ci') can't be "
+            'cleared on this platform; clear it on the machine where the '
+            'credential daemon runs.\n'
+        )
 
     @pytest.mark.fake_only
     def test_another_list_failure_refuses_before_the_sign_in(

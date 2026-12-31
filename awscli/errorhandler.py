@@ -16,6 +16,8 @@ import signal
 
 from botocore.exceptions import (
     ClientError,
+    CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     NoCredentialsError,
     NoRegionError,
 )
@@ -125,6 +127,7 @@ def construct_cli_error_handlers_chain(session=None):
         PagerErrorHandler(session),
         InterruptExceptionHandler(),
         ClientErrorHandler(session),
+        CredentialDaemonErrorHandler(session),
         GeneralExceptionHandler(session),
     ]
     return ChainedExceptionHandler(exception_handlers=handlers)
@@ -357,6 +360,22 @@ class PagerErrorHandler(FilteredExceptionHandler):
             f'"aws help config-vars".'
         )
         return {'Code': 'Pager', 'Message': message}
+
+
+class CredentialDaemonErrorHandler(FilteredExceptionHandler):
+    EXCEPTIONS_TO_HANDLE = (
+        CredentialDaemonError,
+        CredentialDaemonInvalidConfigError,
+    )
+    RC = GENERAL_ERROR_RC
+
+    def _extract_error_info(self, exception):
+        if exception.error_code is None:
+            return None
+        return {'Code': exception.error_code, 'Message': str(exception)}
+
+    def _get_formatted_message(self, error_info, exception):
+        return str(exception)
 
 
 class UnknownArgumentErrorHandler(FilteredExceptionHandler):

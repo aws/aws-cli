@@ -16,13 +16,21 @@ import json
 import signal
 from unittest import mock
 
-from botocore.exceptions import ClientError, NoCredentialsError, NoRegionError
+import botocore.exceptions
+import pytest
+from botocore.exceptions import (
+    ClientError,
+    CredentialDaemonError,
+    NoCredentialsError,
+    NoRegionError,
+)
 from ruamel.yaml import YAML
 
 from awscli.arguments import UnknownArgumentError
 from awscli.constants import (
     CLIENT_ERROR_RC,
     CONFIGURATION_ERROR_RC,
+    GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,
 )
 from awscli.customizations.exceptions import (
@@ -867,3 +875,76 @@ class TestNonModeledErrorStructuredFormatting:
         assert rc == 128 + signal.SIGINT
         assert stdout.getvalue() == "\n"
         assert stderr.getvalue() == ""
+
+
+SEP_CODED_ERRORS = [
+    value
+    for value in vars(botocore.exceptions).values()
+    if isinstance(value, type)
+    and issubclass(value, CredentialDaemonError)
+    and value.error_code is not None
+] + [botocore.exceptions.CredentialDaemonInvalidConfigError]
+
+
+class TestCredentialDaemonErrorFormatting:
+    def handle(self, exception, error_format):
+        error_handler = construct_cli_error_handlers_chain(FakeSession())
+        parsed_globals = argparse.Namespace(
+            cli_error_format=error_format, query=None, color='auto'
+        )
+        stderr = io.StringIO()
+        rc = error_handler.handle_exception(
+            exception, io.StringIO(), stderr, parsed_globals=parsed_globals
+        )
+        assert rc == GENERAL_ERROR_RC
+        return stderr.getvalue()
+
+    @pytest.mark.parametrize('error_class', SEP_CODED_ERRORS)
+    def test_json_has_the_sep_code(self, error_class):
+        error = error_class(error_msg='Failed.')
+        assert json.loads(self.handle(error, 'json')) == {
+            'Code': error_class.error_code,
+            'Message': 'Failed.',
+        }
+
+    @pytest.mark.parametrize('error_class', SEP_CODED_ERRORS)
+    @pytest.mark.parametrize('error_format', [None, 'enhanced', 'legacy'])
+    def test_plain_text_formats_are_unchanged(self, error_class, error_format):
+        error = error_class(error_msg='Failed.')
+        assert self.handle(error, error_format) == '\naws: [ERROR]: Failed.\n'
+
+    def test_yaml_has_the_sep_code(self):
+        error = botocore.exceptions.CredentialDaemonReauthRequiredError(
+            error_msg='Sign in again.'
+        )
+        parsed = YAML(typ='safe', pure=True).load(self.handle(error, 'yaml'))
+        assert parsed == {
+            'Code': 'REAUTH_REQUIRED',
+            'Message': 'Sign in again.',
+        }
+
+    def test_text_has_the_sep_code(self):
+        error = botocore.exceptions.CredentialDaemonReauthRequiredError(
+            error_msg='Sign in again.'
+        )
+        assert (
+            self.handle(error, 'text') == 'REAUTH_REQUIRED\tSign in again.\n'
+        )
+
+    def test_table_has_the_sep_code(self):
+        error = botocore.exceptions.CredentialDaemonReauthRequiredError(
+            error_msg='Sign in again.'
+        )
+        assert self.handle(error, 'table') == (
+            '---------------------------------------\n'
+            '|                error                |\n'
+            '+------------------+------------------+\n'
+            '|       Code       |     Message      |\n'
+            '+------------------+------------------+\n'
+            '|  REAUTH_REQUIRED |  Sign in again.  |\n'
+            '+------------------+------------------+\n'
+        )
+
+    def test_an_error_without_a_sep_code_stays_plain_text(self):
+        error = CredentialDaemonError(error_msg='Failed.')
+        assert self.handle(error, 'json') == '\naws: [ERROR]: Failed.\n'

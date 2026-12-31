@@ -14,6 +14,7 @@ import tempfile
 import time
 
 import botocore.credential_daemon
+import botocore.exceptions
 import botocore.session
 import pytest
 from botocore.credential_daemon.codesign import (
@@ -3513,3 +3514,50 @@ def test_real_check_refuses_this_python():
         with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
             check_code_signature(a, 'socketpair')
     assert 'isn\'t the signed credential daemon (OSStatus' in str(e.value)
+
+
+SEP_ERROR_CODES = {
+    'CredentialDaemonError': None,
+    'CredentialDaemonConnectionError': 'NOT_RUNNING',
+    'CredentialDaemonNotRunningError': 'NOT_RUNNING',
+    'CredentialDaemonTimeoutError': 'NOT_RUNNING',
+    'CredentialDaemonUnsupportedPlatformError': 'UNSUPPORTED_PLATFORM',
+    'CredentialDaemonUntrustedSocketError': 'UNTRUSTED_SOCKET',
+    'CredentialDaemonProtocolError': 'PROTOCOL_ERROR',
+    'CredentialDaemonConnectionLostError': 'PROTOCOL_ERROR',
+    'CredentialDaemonUnsupportedMaterialError': 'UNSUPPORTED_MATERIAL',
+    'CredentialDaemonReauthRequiredError': 'REAUTH_REQUIRED',
+    'CredentialDaemonCredentialNotFoundError': 'CREDENTIAL_NOT_FOUND',
+    'CredentialDaemonRequestRejectedError': 'REQUEST_REJECTED',
+    'CredentialDaemonProviderUnavailableError': 'REQUEST_REJECTED',
+    'CredentialDaemonProviderRefusedError': 'REQUEST_REJECTED',
+    'CredentialDaemonCredentialUnusableError': 'REQUEST_REJECTED',
+    'CredentialDaemonIdentityMismatchError': 'REQUEST_REJECTED',
+    'CredentialDaemonApprovalRequiredError': 'REQUEST_REJECTED',
+}
+
+
+def test_every_credential_daemon_error_has_its_sep_code():
+    classes = {
+        name: value
+        for name, value in vars(botocore.exceptions).items()
+        if isinstance(value, type) and issubclass(value, CredentialDaemonError)
+    }
+    assert {
+        name: cls.error_code for name, cls in classes.items()
+    } == SEP_ERROR_CODES
+
+
+def test_the_sep_code_is_not_the_daemons_code():
+    error = CredentialDaemonRequestRejectedError(
+        error_msg='refused', code='SOMETHING_NEW'
+    )
+    assert error.error_code == 'REQUEST_REJECTED'
+    assert error.code == 'SOMETHING_NEW'
+
+
+def test_invalid_config_has_its_sep_code():
+    assert (
+        botocore.exceptions.CredentialDaemonInvalidConfigError.error_code
+        == 'INVALID_CONFIG'
+    )

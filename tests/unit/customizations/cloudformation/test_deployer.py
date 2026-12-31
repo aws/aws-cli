@@ -175,6 +175,31 @@ class TestDeployer(BaseYAMLTest):
             self.assertEqual(response["Id"], result.changeset_id)
             self.assertEqual("UPDATE", result.changeset_type)
 
+    def test_create_changeset_import_existing_resources(self):
+        stack_name = "stack_name"
+        self.deployer.has_stack = mock.Mock(return_value=False)
+
+        with mock.patch.object(
+            self.deployer._client,
+            "create_change_set",
+            return_value={"Id": "changeset ID"},
+        ) as create_change_set:
+            self.deployer.create_changeset(
+                stack_name,
+                "template",
+                [],
+                [],
+                None,
+                None,
+                None,
+                [],
+                import_existing_resources=True,
+            )
+
+        self.assertTrue(
+            create_change_set.call_args.kwargs["ImportExistingResources"]
+        )
+
     def test_create_changeset_success_s3_bucket(self):
         stack_name = "stack_name"
         template = "template"

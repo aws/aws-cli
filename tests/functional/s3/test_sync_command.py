@@ -259,6 +259,109 @@ class TestSyncCommand(BaseS3TransferCommandTest):
 
         self.assertFalse(os.path.exists(full_path))
 
+    def _run_sync_with_delete(
+        self, dest_keys, unreadable=(), args='', expected_rc=2
+    ):
+        unreadable = [
+            os.path.join(self.files.rootdir, *path.split('/')).rstrip(os.sep)
+            for path in unreadable
+        ]
+        cmdline = (
+            f'{self.prefix} {self.files.rootdir} s3://bucket/ --delete '
+            f'--size-only {args}'
+        )
+        self.parsed_responses = [
+            self.list_objects_response(dest_keys, Size=len('mycontent')),
+            self.empty_response(),
+        ]
+        with mock.patch(
+            'awscli.customizations.s3.filegenerator.is_readable',
+            side_effect=lambda path: path.rstrip(os.sep) not in unreadable,
+        ):
+            return self.run_cmd(cmdline, expected_rc=expected_rc)
+
+    def _deleted_keys(self):
+        return [
+            params['Key']
+            for operation, params in self.operations_called
+            if operation.name == 'DeleteObject'
+        ]
+
+    def test_sync_with_delete_keeps_unreadable_file(self):
+        self.files.create_file('a.txt', 'mycontent')
+        self.files.create_file('locked.txt', 'mycontent')
+        _, stderr, _ = self._run_sync_with_delete(
+            ['a.txt', 'gone.txt', 'locked.txt'], unreadable=['locked.txt']
+        )
+        self.assertEqual(self._deleted_keys(), ['gone.txt'])
+        self.assertIn('not readable', stderr)
+
+    def test_sync_with_delete_keeps_contents_of_unreadable_directory(self):
+        self.files.create_file(os.path.join('locked', 'a.txt'), 'mycontent')
+        self.files.create_file('z.txt', 'mycontent')
+        self._run_sync_with_delete(
+            [
+                'locked-sibling.txt',
+                'locked/a.txt',
+                'locked/sub/b.txt',
+                'z.txt',
+            ],
+            unreadable=['locked'],
+        )
+        self.assertEqual(self._deleted_keys(), ['locked-sibling.txt'])
+
+    def test_sync_with_delete_keeps_nested_unreadable_file(self):
+        self.files.create_file(os.path.join('dir', 'a.txt'), 'mycontent')
+        self.files.create_file(os.path.join('dir', 'b.txt'), 'mycontent')
+        self._run_sync_with_delete(
+            ['b.txt', 'dir/a.txt', 'dir/b.txt'], unreadable=['dir/b.txt']
+        )
+        self.assertEqual(self._deleted_keys(), ['b.txt'])
+
+    def test_sync_with_delete_keeps_all_if_source_is_unreadable(self):
+        self.files.create_file('a.txt', 'mycontent')
+        self._run_sync_with_delete(['a.txt', 'dir/b.txt'], unreadable=[''])
+        self.assertEqual(self._deleted_keys(), [])
+
+    def test_sync_with_delete_dryrun_omits_unreadable_file(self):
+        self.files.create_file('locked.txt', 'mycontent')
+        stdout, _, _ = self._run_sync_with_delete(
+            ['gone.txt', 'locked.txt'],
+            unreadable=['locked.txt'],
+            args='--dryrun',
+        )
+        self.assertIn('delete: s3://bucket/gone.txt', stdout)
+        self.assertNotIn('locked.txt', stdout)
+
+    @skip_if_windows('Symlink tests only supported on mac/linux')
+    def test_sync_with_delete_keeps_contents_of_broken_symlink(self):
+        os.symlink(
+            os.path.join(self.files.rootdir, 'missing'),
+            os.path.join(self.files.rootdir, 'link'),
+        )
+        self._run_sync_with_delete(['gone.txt', 'link', 'link/a.txt'])
+        self.assertEqual(self._deleted_keys(), ['gone.txt'])
+
+    @skip_if_windows('Symlink tests only supported on mac/linux')
+    def test_sync_with_delete_removes_symlink_not_followed(self):
+        target = self.files.create_file('target.txt', 'mycontent')
+        os.symlink(target, os.path.join(self.files.rootdir, 'link.txt'))
+        self._run_sync_with_delete(
+            ['link.txt', 'target.txt'],
+            args='--no-follow-symlinks',
+            expected_rc=0,
+        )
+        self.assertEqual(self._deleted_keys(), ['link.txt'])
+
+    def test_sync_with_delete_keeps_file_that_fails_to_stat(self):
+        self.files.create_file('a.txt', 'mycontent')
+        with mock.patch(
+            'awscli.customizations.s3.filegenerator.get_file_stat',
+            side_effect=OSError(),
+        ):
+            self._run_sync_with_delete(['a.txt', 'gone.txt'], expected_rc=0)
+        self.assertEqual(self._deleted_keys(), ['gone.txt'])
+
     # When a file has been deleted after listing,
     # awscli.customizations.s3.utils.get_file_stat may raise either some kind
     # of OSError, or a ValueError, depending on the environment. In both cases,

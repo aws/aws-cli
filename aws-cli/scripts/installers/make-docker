@@ -2,6 +2,7 @@
 """Script to build a Docker image of the AWS CLI"""
 
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -16,7 +17,6 @@ from utils import (
     run,
     save_to_zip,
     tmp_dir,
-    update_metadata,
 )
 
 ROOT = os.path.dirname(
@@ -60,10 +60,18 @@ def _make_build_context(build_context_dir, exe):
 def _update_exe_metadata(exe):
     with tmp_dir() as tmp:
         extract_zip(exe, tmp)
-        update_metadata(
-            os.path.join(tmp, 'aws', 'dist'),
-            distribution_source=DISTRIBUTION_SOURCE,
-        )
+        # The native CLI reads its metadata from aws-cli-data/ beside the
+        # executable; a bundle without the file is still valid.
+        data_dir = os.path.join(tmp, 'aws', 'dist', 'aws-cli-data')
+        metadata_file = os.path.join(data_dir, 'metadata.json')
+        metadata = {}
+        if os.path.exists(metadata_file):
+            with open(metadata_file) as f:
+                metadata = json.load(f)
+        metadata['distribution_source'] = DISTRIBUTION_SOURCE
+        os.makedirs(data_dir, exist_ok=True)
+        with open(metadata_file, 'w') as f:
+            json.dump(metadata, f)
         save_to_zip(tmp, exe)
 
 

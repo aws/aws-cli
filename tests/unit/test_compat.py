@@ -80,6 +80,9 @@ class TestEnsureText(unittest.TestCase):
         ('\\\\"', '\\\\\\\\\\"'),
         ('foo bar', '"foo bar"'),
         ('foo\tbar', '"foo\tbar"'),
+        ('foo bar\\', '"foo bar\\\\"'),
+        ('foo bar\\\\', '"foo bar\\\\\\\\"'),
+        ('foo\tbar\\', '"foo\tbar\\\\"'),
     ),
 )
 def test_compat_shell_quote_windows(input_string, expected_output):

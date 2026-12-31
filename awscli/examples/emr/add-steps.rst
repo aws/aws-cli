@@ -195,4 +195,28 @@ Output::
         ]
     }
 
+**Example 7: To add a Spark step with an argument that contains quotes or commas**
+
+The following ``add-steps`` example adds a Spark step that passes a SQL query as an argument. In the shorthand syntax, a value in ``Args`` that contains single quotes or commas must be enclosed in double quotes. The entire ``--steps`` value is also quoted for the shell, so the inner double quotes are escaped. ::
+
+    aws emr add-steps \
+        --cluster-id j-XXXXXXXX \
+        --steps "Type=SPARK,Name='Spark program',ActionOnFailure=CONTINUE,Args=[--class,com.example.MyApp,s3://amzn-s3-demo-bucket/my-app.jar,\"SELECT id, name FROM logs WHERE date = '2022-01-01'\"]"
+
+- Required parameters::
+
+    Type, Args
+
+- Optional parameters::
+
+    Name, ActionOnFailure
+
+Output::
+
+    {
+        "StepIds":[
+            "s-XXXXXXXX"
+        ]
+    }
+
 For more information, see `Submit work to an Amazon EMR cluster <https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-work-with-steps.html>`__ in the *Amazon EMR Management Guide*.

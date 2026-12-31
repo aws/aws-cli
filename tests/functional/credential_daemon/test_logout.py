@@ -39,6 +39,7 @@ from tests.utils.credential_daemon import (
     FakeCredentialDaemon,
     identity_credential_name,
 )
+from tests.utils.credential_daemon.made_sockets import unsupported_platform
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 OLD_SESSION = 'arn:aws:sts::123456789012:assumed-role/Admin/old'
@@ -923,6 +924,56 @@ class TestAll:
         err = capsys.readouterr().err
         assert "Sessions in the credential daemon weren't cleared" in err
         assert 'warning' not in err
+
+    @pytest.mark.parametrize('cause', ['no-unix-sockets', 'no-geteuid'])
+    @pytest.mark.parametrize(
+        'profiles, expected_err',
+        [
+            ({'dev': {}}, ''),
+            (
+                {'dev': {'credential_daemon': 'login.dev'}},
+                "warning: profile 'dev' uses the credential daemon, which "
+                "isn't available on this platform; its credentials can't be "
+                'cleared here.\n',
+            ),
+        ],
+        ids=['no-daemon-profiles', 'daemon-profile'],
+    )
+    def test_an_unsupported_platform_error_is_as_on_windows(
+        self, fake, capsys, cause, profiles, expected_err
+    ):
+        with unsupported_platform(cause):
+            assert logout(fake, profiles, all_=True) == 0
+        assert capsys.readouterr().err == expected_err
+        assert fake.calls == []
+
+    @pytest.mark.parametrize('cause', ['no-unix-sockets', 'no-geteuid'])
+    @pytest.mark.parametrize(
+        'sso',
+        [
+            {},
+            {
+                'sso_session': 'acme',
+                'sso_account_id': '111111111111',
+                'sso_role_name': 'Admin',
+            },
+        ],
+        ids=['login', 'sso'],
+    )
+    def test_one_profile_with_an_unsupported_platform_error_warns(
+        self, fake, capsys, cause, sso
+    ):
+        fake.seed('login.dev', tags=CLI_TAGS)
+        profiles = {'dev': {'credential_daemon': 'login.dev', **sso}}
+        with unsupported_platform(cause):
+            assert logout(fake, profiles) == 0
+        assert capsys.readouterr().err == (
+            "warning: profile 'dev' uses the credential daemon, which isn't "
+            "available on this platform; its credentials can't be cleared "
+            'here.\n'
+        )
+        assert fake.calls == []
+        assert fake.credential('login.dev').status == ACTIVE
 
     def test_a_hung_daemon_doesnt_stop_the_files_sweep(
         self, fake, tmp_path, capsys

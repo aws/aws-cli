@@ -13,6 +13,7 @@ from botocore.credential_daemon.config import (
 from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
+    CredentialDaemonUnsupportedPlatformError,
 )
 
 from awscli.customizations.credential_daemon.command import (
@@ -152,6 +153,9 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
             warn_unsupported_platform([profile])
             return True
         unlisted = self._sso_sessions.get(name)
+        if isinstance(unlisted, CredentialDaemonUnsupportedPlatformError):
+            warn_unsupported_platform([profile])
+            return True
         if isinstance(unlisted, CredentialDaemonError):
             # It may be an SSO session, which aws logout must not sign out.
             self.report_uncleared(
@@ -173,6 +177,9 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
                 f"for profile '{profile}'\n",
                 sys.stderr,
             )
+            return True
+        except CredentialDaemonUnsupportedPlatformError:
+            warn_unsupported_platform([profile])
             return True
         except CredentialDaemonError as e:
             if is_logout_unsupported(e):

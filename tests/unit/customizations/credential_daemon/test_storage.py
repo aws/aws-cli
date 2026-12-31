@@ -38,6 +38,7 @@ from awscli.customizations.credential_daemon.storage.lines import (
     OLDER_SDKS_URL,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
+    Availability,
     DaemonAvailability,
     Presence,
     credential_daemon_absent,
@@ -982,6 +983,19 @@ class TestCredentialStorage:
         ]
         assert timeout.default == DEFAULT_TIMEOUT
 
+    def test_an_unsupported_platform_error_is_said_before_files(self):
+        from botocore.exceptions import (
+            CredentialDaemonUnsupportedPlatformError,
+        )
+
+        error = CredentialDaemonUnsupportedPlatformError(error_msg='x')
+        client = mock.Mock(socket_path='/nowhere.sock')
+        client.list_credentials.side_effect = error
+        availability = DaemonAvailability(client)
+        assert availability.check() == Availability(
+            available=False, discovery_notes=True, unusable=error
+        )
+
     def test_sso_profile_answer_is_read_from_the_profile(
         self, config_file, capsys
     ):
@@ -1689,6 +1703,19 @@ class TestDetectPresence:
             return_value=False,
         ):
             presence = detect_presence(error, None)
+        assert presence is Presence.UNSUPPORTED_PLATFORM
+        assert presence.absent
+
+    @skip_if_windows
+    def test_an_unsupported_platform_error_where_it_runs(self, tmp_path):
+        from botocore.exceptions import (
+            CredentialDaemonUnsupportedPlatformError,
+        )
+
+        path = tmp_path / 'd.sock'
+        path.write_text('')
+        error = CredentialDaemonUnsupportedPlatformError(error_msg='x')
+        presence = detect_presence(error, str(path))
         assert presence is Presence.UNSUPPORTED_PLATFORM
         assert presence.absent
 

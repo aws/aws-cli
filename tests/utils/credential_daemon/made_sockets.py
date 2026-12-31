@@ -1,10 +1,12 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import contextlib
+import errno
 import os
 import socket
 from unittest import mock
 
+import botocore.credential_daemon.host
 import botocore.credential_daemon.transport
 
 
@@ -44,3 +46,16 @@ def no_unix_sockets(error_number):
 def recorded_sockets():
     """Record the sockets the daemon client makes in ``.made``."""
     return _patched(_SocketModule())
+
+
+@contextlib.contextmanager
+def unsupported_platform(cause):
+    """Make the daemon client raise its unsupported-platform error."""
+    if cause == 'no-unix-sockets':
+        with no_unix_sockets(errno.EAFNOSUPPORT):
+            yield
+    else:
+        with mock.patch.object(
+            botocore.credential_daemon.host.os, 'geteuid', side_effect=OSError
+        ):
+            yield

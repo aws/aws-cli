@@ -345,16 +345,20 @@ def _windows_argv_quote(s):
                 num_backslashes = 0
             buff.append(character)
 
-    # There may be some leftover backslashes if they were on the trailing
-    # end, so they're added back in here.
-    if num_backslashes > 0:
-        buff.append('\\' * num_backslashes)
-
     new_s = ''.join(buff)
     if ' ' in new_s or '\t' in new_s:
         # If there are any spaces or tabs then the string needs to be double
-        # quoted.
+        # quoted. Trailing backslashes must be doubled when we append a
+        # closing double quote — without doubling, a trailing backslash
+        # would escape the closing quote.
+        if num_backslashes > 0:
+            new_s += '\\' * (num_backslashes * 2)
         return f'"{new_s}"'
+
+    # There may be some leftover backslashes if they were on the trailing
+    # end, so they're added back in here.
+    if num_backslashes > 0:
+        new_s += '\\' * num_backslashes
     return new_s
 
 

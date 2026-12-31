@@ -101,6 +101,10 @@ from awscli.customizations.credential_daemon.sockets import (
 from tests import mock
 from tests.markers import skip_if_windows
 from tests.utils.credential_daemon.long_socket import listen_at_long_path
+from tests.utils.credential_daemon.made_sockets import (
+    no_unix_sockets,
+    recorded_sockets,
+)
 from tests.utils.credential_daemon.skips import (
     skip_if_root,
     skip_unless_linux,
@@ -900,6 +904,139 @@ class TestWindowsDaemonSocket:
         assert str(e.value) == (
             'The credential daemon isn\'t available on this platform.'
         )
+
+
+NO_UNIX_SOCKET_ERRNOS = [
+    name
+    for name in (
+        'EAFNOSUPPORT',
+        'EPROTONOSUPPORT',
+        'ESOCKTNOSUPPORT',
+        'EPFNOSUPPORT',
+    )
+    if hasattr(errno, name)
+]
+
+
+@skip_if_windows
+class TestNoUnixSockets:
+    """A runtime with AF_UNIX whose socket() call fails, as in a sandbox."""
+
+    @pytest.mark.parametrize('name', NO_UNIX_SOCKET_ERRNOS)
+    def test_a_socket_that_cant_be_made_is_an_unsupported_platform(
+        self, private_dir, name
+    ):
+        path = private_dir / 'd.sock'
+        with listen(path) as server:
+            with (
+                no_unix_sockets(getattr(errno, name)),
+                pytest.raises(CredentialDaemonUnsupportedPlatformError) as e,
+            ):
+                _Connection.open(str(path), 1)
+            assert_never_connected(server)
+        assert str(e.value) == (
+            'The credential daemon isn\'t available on this platform.'
+        )
+        assert isinstance(e.value.__cause__, OSError)
+        assert e.value.__cause__.errno == getattr(errno, name)
+
+    @pytest.mark.parametrize(
+        'case', ['link-loop', 'socket-in-open-folder', 'dangling-home-link']
+    )
+    def test_it_is_raised_before_any_check(self, private_dir, case):
+        if case == 'link-loop':
+            path = private_dir / 'd.sock'
+            path.symlink_to(path)
+            given = str(path)
+        elif case == 'socket-in-open-folder':
+            path = private_dir / 'open' / 'd.sock'
+            path.parent.mkdir()
+            listen(path).close()
+            path.parent.chmod(0o777)
+            given = str(path)
+        else:
+            path = private_dir / 'credential-daemon.sock'
+            path.symlink_to(private_dir / 'missing.sock')
+            given = HomeSocketPath(path)
+        with (
+            no_unix_sockets(errno.EAFNOSUPPORT),
+            mock.patch(f'{CD}.trust.os.lstat', wraps=os.lstat) as lstat,
+            mock.patch(
+                f'{CD}.transport.check_home_socket', wraps=check_home_socket
+            ) as home_check,
+            pytest.raises(CredentialDaemonUnsupportedPlatformError),
+        ):
+            _Connection.open(given, 1)
+        lstat.assert_not_called()
+        home_check.assert_not_called()
+
+    @pytest.mark.parametrize('name', ['EMFILE', 'ENOBUFS', 'ENOMEM'])
+    def test_any_other_error_making_the_socket_is_not_running(
+        self, private_dir, name
+    ):
+        path = private_dir / 'd.sock'
+        number = getattr(errno, name)
+        with listen(path) as server:
+            with (
+                no_unix_sockets(number),
+                pytest.raises(CredentialDaemonNotRunningError) as e,
+            ):
+                _Connection.open(str(path), 1)
+            assert_never_connected(server)
+        assert str(e.value) == (
+            'The credential daemon isn\'t running: can\'t connect to '
+            f'{path}: {os.strerror(number)}. {START_REMEDY}'
+        )
+        assert e.value.__cause__.errno == number
+
+    def test_the_not_running_message_strips_control_characters(
+        self, private_dir
+    ):
+        path = private_dir / 'd\x1b[2K.sock'
+        with (
+            no_unix_sockets(errno.EMFILE),
+            pytest.raises(CredentialDaemonNotRunningError) as e,
+        ):
+            _Connection.open(str(path), 1)
+        assert f'connect to {private_dir}/d[2K.sock: ' in str(e.value)
+
+
+@skip_if_windows
+class TestFailedOpenClosesTheSocket:
+    @pytest.mark.parametrize(
+        'case', ['open-folder', 'not-a-socket', 'refused', 'peer']
+    )
+    def test_the_socket_is_closed(self, private_dir, case):
+        path = private_dir / 'd.sock'
+        server = None
+        peer = mock.patch(f'{CD}.transport.check_peer')
+        if case == 'open-folder':
+            path = private_dir / 'open' / 'd.sock'
+            path.parent.mkdir()
+            listen(path).close()
+            path.parent.chmod(0o777)
+        elif case == 'not-a-socket':
+            path.write_text('')
+        elif case == 'refused':
+            listen(path).close()
+        else:
+            server = listen(path)
+            peer = mock.patch(
+                f'{CD}.transport.check_peer',
+                side_effect=CredentialDaemonUntrustedSocketError(
+                    error_msg='x'
+                ),
+            )
+        with (
+            recorded_sockets() as sockets,
+            peer,
+            pytest.raises(CredentialDaemonConnectionError),
+        ):
+            _Connection.open(str(path), 1)
+        if server is not None:
+            server.close()
+        assert len(sockets.made) == 1
+        assert sockets.made[0].fileno() == -1
 
 
 class TestSunPathOverflow:

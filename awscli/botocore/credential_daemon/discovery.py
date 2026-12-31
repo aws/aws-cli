@@ -185,12 +185,13 @@ def _untrusted(shown, reason, situation=None):
     )
 
 
-def _not_running(shown, reason):
+def _not_running(shown, reason, situation=None):
     return CredentialDaemonNotRunningError(
         error_msg=(
             'The credential daemon isn\'t running: can\'t connect to '
             f'{shown}: {reason}. {START_REMEDY}'
-        )
+        ),
+        situation=situation,
     )
 
 

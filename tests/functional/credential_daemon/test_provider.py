@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import contextlib
+import errno
 import functools
 import json
 import os
@@ -95,6 +96,7 @@ from tests.utils.credential_daemon import (
     UNRECOGNIZED_KEY_PREFIX,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.made_sockets import no_unix_sockets
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 DEV_PROFILE = '''
@@ -3161,6 +3163,28 @@ class TestCommands(BaseAWSCommandParamsTest):
         )
         self.assertIn(f"isn't running: can't connect to {socket_path}", stderr)
         self.assertIn(START_HINT, stderr)
+        self.assertFalse(botocore.endpoint.Endpoint.make_request.called)
+
+    def test_a_socket_that_cant_be_made_fails_as_an_unsupported_platform(
+        self,
+    ):
+        del self.environ['AWS_ACCESS_KEY_ID']
+        del self.environ['AWS_SECRET_ACCESS_KEY']
+        self.fake.seed('dev')
+        with no_unix_sockets(errno.EAFNOSUPPORT) as sockets:
+            _, stderr, _ = self.run_cmd(
+                'sts get-caller-identity --profile dev', expected_rc=255
+            )
+        self.assertEqual(
+            stderr,
+            "\naws: [ERROR]: The credential daemon isn't available on this "
+            "platform, so profile 'dev' can't be used here. To use it on this "
+            'machine, use files for it: remove credential_daemon from the '
+            'profile and any credential_storage = daemon (or set it to file), '
+            "then sign in again or enter its keys with 'aws configure'.\n",
+        )
+        self.assertEqual(sockets.made, [(socket.AF_UNIX, socket.SOCK_STREAM)])
+        self.assertEqual(credential_gets(self.fake), [])
         self.assertFalse(botocore.endpoint.Endpoint.make_request.called)
 
     def test_debug_output_of_a_reply_that_isnt_json_has_no_secret(self):

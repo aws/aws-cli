@@ -341,6 +341,29 @@ class TestRunInstances(BaseAWSCommandParamsTest):
         }
         self.assert_run_instances_call(args, result)
 
+    def test_private_ip_address_is_not_repeated_in_network_interfaces(self):
+        args = ' --image-id ami-foobar --count 1 '
+        args += '--private-ip-address 10.0.0.200 '
+        args += (
+            '--network-interfaces DeviceIndex=0,PrivateIpAddresses='
+            '[{PrivateIpAddress=10.0.0.200},{PrivateIpAddress=10.0.0.201}]'
+        )
+        result = {
+            'NetworkInterfaces': [
+                {
+                    'DeviceIndex': 0,
+                    'PrivateIpAddresses': [
+                        {'PrivateIpAddress': '10.0.0.200', 'Primary': True},
+                        {'PrivateIpAddress': '10.0.0.201'},
+                    ],
+                }
+            ],
+            'ImageId': 'ami-foobar',
+            'MaxCount': 1,
+            'MinCount': 1,
+        }
+        self.assert_run_instances_call(args, result)
+
     def test_private_ip_address_alone(self):
         args = ' --image-id ami-foobar --count 1 '
         args += '--private-ip-address 10.0.0.200'

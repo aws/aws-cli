@@ -130,6 +130,8 @@ def _fix_args(params, **kwargs):
                     addr
                     for addr in interface.get('PrivateIpAddresses', [])
                     if not addr.get('Primary')
+                    and addr.get('PrivateIpAddress')
+                    != ip_addr['PrivateIpAddress']
                 ]
                 interface['PrivateIpAddresses'] = [
                     ip_addr,

@@ -25,6 +25,7 @@ from awscli.autoprompt.doc import DocsGetter
 from awscli.autoprompt.factory import PromptToolkitFactory
 from awscli.autoprompt.logger import PromptToolkitHandler
 from awscli.autoprompt.output import OutputGetter
+from awscli.compat import compat_shell_split
 from awscli.logger import (
     LOG_FORMAT,
     RedactingFormatter,
@@ -249,7 +250,7 @@ class PromptToolkitPrompter:
         # Here, we display the command to be run so that the user knows what
         # command caused the output that they're seeing.
         sys.stdout.write(f'> aws {cmd_line_text}\n')
-        return shlex.split(cmd_line_text)
+        return compat_shell_split(cmd_line_text)
 
 
 class PromptToolkitCompleter(Completer):

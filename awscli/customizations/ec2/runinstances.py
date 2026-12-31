@@ -126,7 +126,15 @@ def _fix_args(params, **kwargs):
                     'PrivateIpAddress': params['PrivateIpAddress'],
                     'Primary': True,
                 }
-                interface['PrivateIpAddresses'] = [ip_addr]
+                secondary_ip_addrs = [
+                    addr
+                    for addr in interface.get('PrivateIpAddresses', [])
+                    if not addr.get('Primary')
+                ]
+                interface['PrivateIpAddresses'] = [
+                    ip_addr,
+                    *secondary_ip_addrs,
+                ]
                 del params['PrivateIpAddress']
             if 'Ipv6AddressCount' in params:
                 interface['Ipv6AddressCount'] = params['Ipv6AddressCount']

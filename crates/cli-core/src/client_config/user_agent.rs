@@ -610,19 +610,17 @@ pub fn distribution() -> Option<Distribution> {
 /// ported.
 pub fn read_distribution(paths: &[&Path]) -> Distribution {
     use std::io::Read;
+    let fs = localfs::invocation();
     for path in paths {
-        if !std::fs::metadata(path).is_ok_and(|m| m.is_file()) {
+        if !fs.is_file(path) {
             continue;
         }
-        let mut options = std::fs::OpenOptions::new();
-        options.read(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.custom_flags(libc::O_NONBLOCK);
-        }
+        let options = localfs::ReadOptions {
+            non_blocking: cfg!(unix),
+            ..crate::local_files::NAMED
+        };
         let mut bytes = Vec::new();
-        let loaded = options.open(path).and_then(|file| {
+        let loaded = fs.open_read(path, options).and_then(|file| {
             file.take(OS_RELEASE_BYTES_MAX as u64)
                 .read_to_end(&mut bytes)
         });

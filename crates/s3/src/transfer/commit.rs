@@ -1,5 +1,5 @@
 use super::{delete_file_best_effort, path_holds_nul};
-use std::{fs, io, path::Path};
+use std::{io, path::Path};
 
 /// Why a completed download could not be committed, and which of upstream's
 /// calls failed.
@@ -32,7 +32,7 @@ pub(super) fn commit_temp_file(
             removing_destination: remove_destination,
         });
     }
-    if remove_destination && let Err(error) = fs::remove_file(destination) {
+    if remove_destination && let Err(error) = localfs::invocation().remove(destination) {
         let error = delete_error_name(destination, &error);
         if error != crate::local_error::FILE_NOT_FOUND {
             delete_file_best_effort(temp);
@@ -42,13 +42,16 @@ pub(super) fn commit_temp_file(
             });
         }
     }
-    fs::rename(temp, destination).map_err(|error| {
-        delete_file_best_effort(temp);
-        CommitFailure {
-            error: rename_error_name(&error),
-            removing_destination: false,
-        }
-    })
+    let replace = Some(localfs::LinkAtWriteTarget::Replace);
+    localfs::invocation()
+        .rename(temp, destination, replace)
+        .map_err(|error| {
+            delete_file_best_effort(temp);
+            CommitFailure {
+                error: rename_error_name(&error),
+                removing_destination: false,
+            }
+        })
 }
 
 #[cfg(unix)]
@@ -83,7 +86,9 @@ fn delete_error_name(path: &Path, error: &io::Error) -> &'static str {
     match error.raw_os_error() {
         Some(libc::EPERM)
             if !cfg!(target_os = "linux")
-                && fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir()) =>
+                && localfs::invocation()
+                    .symlink_metadata(path)
+                    .is_ok_and(|metadata| metadata.is_dir()) =>
         {
             crate::local_error::IS_DIR
         }

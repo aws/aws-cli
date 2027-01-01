@@ -119,14 +119,16 @@ impl Overrides {
 
     pub(crate) fn load(data: &Path) -> Result<Self, Error> {
         let directory = data.join(DIRECTORY_NAME);
-        match std::fs::symlink_metadata(&directory) {
+        let fs = localfs::invocation();
+        match fs.symlink_metadata(&directory) {
             Ok(_) => {}
             Err(error) if files::is_absent(&error) => return Ok(Self::EMPTY),
             Err(error) => return Err(Error::new(directory, error)),
         }
         files::check_directory(&directory).map_err(|problem| Error::new(&directory, problem))?;
-        let listing =
-            std::fs::read_dir(&directory).map_err(|error| Error::new(&directory, error))?;
+        let listing = fs
+            .read_dir(&directory)
+            .map_err(|error| Error::new(&directory, error))?;
         let mut overrides = Self::EMPTY;
         for item in listing {
             let item = item.map_err(|error| Error::new(&directory, error))?;

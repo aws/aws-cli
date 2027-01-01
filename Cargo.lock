@@ -13,13 +13,13 @@ name = "aws-cli"
 version = "0.1.0"
 dependencies = [
  "awscli-argparse",
- "awscli-config",
  "build-support",
  "cli-core",
  "cli-data",
  "cli-router",
  "crt",
  "crt-sys",
+ "localfs",
  "pyload",
  "python-fallback",
  "s3",
@@ -66,13 +66,14 @@ dependencies = [
  "awscli-config",
  "cli-data",
  "libc",
+ "localfs",
 ]
 
 [[package]]
 name = "cli-data"
 version = "0.1.0"
 dependencies = [
- "libc",
+ "localfs",
  "serde",
  "serde_json",
 ]
@@ -103,6 +104,7 @@ version = "0.1.0"
 dependencies = [
  "awscli-config",
  "cli-core",
+ "localfs",
  "serde_json",
 ]
 
@@ -195,6 +197,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2"
 
 [[package]]
+name = "localfs"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -262,6 +271,7 @@ dependencies = [
  "credentials",
  "crt",
  "libc",
+ "localfs",
  "numa",
  "pyload",
 ]

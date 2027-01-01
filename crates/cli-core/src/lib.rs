@@ -7,6 +7,7 @@ pub mod command;
 pub mod endpoint_config;
 pub mod installation;
 pub mod interrupt;
+pub mod local_files;
 pub mod output;
 #[cfg(unix)]
 mod passwd;

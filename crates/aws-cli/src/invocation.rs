@@ -32,6 +32,12 @@ enum Outcome {
 pub fn run() -> io::Result<crate::HostExitStatus> {
     let env = SnapshotEnv::capture();
     crate::bootstrap::prepare(&env)?;
+    let files = match cli_core::local_files::bootstrap(&env) {
+        Ok(files) => files,
+        Err(violation) => return report_file_policy_failure(&violation),
+    };
+    // Set once per process; a second run in the same process keeps the first.
+    let _ = localfs::install(files);
     let install_data = match install_data() {
         Ok(data) => data,
         Err(error) => return report_install_data_failure(&error),
@@ -60,6 +66,17 @@ fn report_install_data_failure(error: &cli_data::Error) -> io::Result<crate::Hos
     )?;
     Ok(cli_error::exit_status(cli_error::Category::Configuration) as crate::HostExitStatus)
 }
+/// An `AWS_CLI_FILE_SYMLINKS` that names no mode is refused before anything
+/// else runs, as a configuration error.
+fn report_file_policy_failure(
+    violation: &localfs::PolicyViolation,
+) -> io::Result<crate::HostExitStatus> {
+    cli_error::render_startup_failure(
+        &mut TextStream::new(io::stderr().lock()),
+        format!("{}: {violation}", localfs::SYMLINKS_ENV_VAR).as_bytes(),
+    )?;
+    Ok(cli_error::exit_status(cli_error::Category::Configuration) as crate::HostExitStatus)
+}
 fn route_and_dispatch(
     env: &SnapshotEnv,
     arguments: &[OsString],
@@ -74,9 +91,11 @@ fn route_and_dispatch(
     };
     let mut parsed =
         awscli_argparse::parse_os(argv, &options, &awscli_argparse::tables::TABLES_DEFAULT);
-    let files = shared_config::load(&awscli_config::StdFs, env).map_err(io::Error::other)?;
+    let local = localfs::invocation();
+    let config_files = cli_core::local_files::ConfigFiles(local.clone());
+    let files = shared_config::load(&config_files, env).map_err(io::Error::other)?;
     let boto_config_credentials =
-        shared_config::boto_config_supplies_credentials(&awscli_config::StdFs, env)
+        shared_config::boto_config_supplies_credentials(&config_files, env)
             .map_err(io::Error::other)?;
     // Relative filesystem operations still work after the shell's cwd has been unlinked.
     let directory = std::env::current_dir().unwrap_or_else(|_| ".".into());
@@ -93,7 +112,7 @@ fn route_and_dispatch(
         &unpack::Environment {
             directory: &directory,
             variables: &variables,
-            files: &unpack::FsParamfiles,
+            files: &cli_core::local_files::ParamFiles(local.clone()),
             preferred_encoding: unpack::host_preferred_encoding(),
         },
         &Configuration {

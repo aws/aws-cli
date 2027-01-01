@@ -163,3 +163,24 @@ fn a_walk_drops_links_and_a_root_that_links_to_a_directory() {
         assert!(!policy.drops_root() && policy.drops_operand(), "{name}");
     }
 }
+
+#[test]
+fn only_the_skip_mode_narrows_a_followed_walk() {
+    let operand = std::env::temp_dir().join("dest");
+    let skipped = LinkPolicy::from_flag(false, &operand);
+    for mode in SymlinkMode::ALL {
+        let expected = if mode == SymlinkMode::Skip {
+            skipped.clone()
+        } else {
+            LinkPolicy::Follow
+        };
+        assert_eq!(
+            LinkPolicy::from_flag_and_mode(true, mode, &operand),
+            expected
+        );
+        assert_eq!(
+            LinkPolicy::from_flag_and_mode(false, mode, &operand),
+            skipped
+        );
+    }
+}

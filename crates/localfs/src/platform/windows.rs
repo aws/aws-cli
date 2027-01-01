@@ -5,9 +5,9 @@ use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 
 /// A symbolic link's tag, the one `os.path.islink` reports.
-pub(super) const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
+pub(crate) const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
 /// A junction's tag, which s3handler's `is_link` adds.
-pub(super) const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
+pub(crate) const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
 
 /// The right to read a file's attributes, all the query needs.
 const FILE_READ_ATTRIBUTES: u32 = 0x80;
@@ -65,7 +65,7 @@ unsafe extern "system" {
 /// is looked up in its directory's listing, as CPython looks it up. None
 /// for a path that is no reparse point, or that neither finds, which
 /// CPython's link tests report as no link.
-pub(super) fn reparse_tag(path: &Path) -> Option<u32> {
+pub(crate) fn reparse_tag(path: &Path) -> Option<u32> {
     let file = match std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
@@ -116,4 +116,16 @@ fn listed_reparse_tag(path: &Path) -> Option<u32> {
     // SAFETY: `find` is the search handle the call just opened.
     unsafe { FindClose(find) };
     (data.file_attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0).then_some(data.reparse_tag)
+}
+
+/// Whether `path` is a link as `test` counts them.
+pub(crate) fn is_link(path: &Path, test: crate::fs::LinkTest) -> bool {
+    matches!(
+        (reparse_tag(path), test),
+        (Some(IO_REPARSE_TAG_SYMLINK), _)
+            | (
+                Some(IO_REPARSE_TAG_MOUNT_POINT),
+                crate::fs::LinkTest::Redirect
+            )
+    )
 }

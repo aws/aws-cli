@@ -51,7 +51,7 @@ pub(crate) fn is_absent(error: &io::Error) -> bool {
 }
 
 pub(crate) fn check_directory(path: &Path) -> Result<(), Problem> {
-    if !fs::metadata(path)?.is_dir() {
+    if !localfs::invocation().metadata(path)?.is_dir() {
         return Err(Problem::NotDirectory);
     }
     Ok(())
@@ -60,19 +60,19 @@ pub(crate) fn check_directory(path: &Path) -> Result<(), Problem> {
 pub(crate) fn read_file(path: &Path, max: usize) -> Result<Vec<u8>, Problem> {
     // Windows cannot open a directory as a file, so a directory is told
     // apart by its path's metadata there.
+    let fs = localfs::invocation();
     #[cfg(not(unix))]
-    if !fs::metadata(path)?.is_file() {
+    if !fs.metadata(path)?.is_file() {
         return Err(Problem::NotFile);
     }
-    let mut options = fs::OpenOptions::new();
-    options.read(true);
-    // Opens without waiting on a FIFO or a terminal.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY);
-    }
-    let file = options.open(path)?;
+    // Opens without waiting on a FIFO or a terminal. The CLI ships these
+    // files, so a link is followed whatever the symlink mode.
+    let options = localfs::ReadOptions {
+        follow: localfs::Follow::Always,
+        non_blocking: cfg!(unix),
+        no_ctty: cfg!(unix),
+    };
+    let file = fs.open_read(path, options)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
         return Err(Problem::NotFile);

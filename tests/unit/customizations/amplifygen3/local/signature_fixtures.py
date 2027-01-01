@@ -52,6 +52,7 @@ NOW = datetime(2026, 11, 6, tzinfo=timezone.utc)
 TARGET_INDEX = b'{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}'
 digest_of = _registry.digest_of
 TARGET_DIGEST = digest_of(TARGET_INDEX)
+TARGET_SIZE = len(TARGET_INDEX)
 TARGET_MEDIA_TYPE = _registry.OCI_INDEX
 
 CODE_SIGNING = "1.3.6.1.5.5.7.3.3"
@@ -325,7 +326,7 @@ def protected_header(**changes):
 
 
 def payload(
-    digest=TARGET_DIGEST, size=len(TARGET_INDEX), media_type=TARGET_MEDIA_TYPE
+    digest=TARGET_DIGEST, size=TARGET_SIZE, media_type=TARGET_MEDIA_TYPE
 ):
     return {
         "targetArtifact": {

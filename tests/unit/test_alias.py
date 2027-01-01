@@ -53,6 +53,18 @@ class TestAliasLoader(unittest.TestCase):
     def tearDown(self):
         self.files.remove_all()
 
+    def test_default_alias_file_is_resolved_on_creation(self):
+        self.files.create_file(
+            os.path.join('.aws', 'cli', 'alias'),
+            '[toplevel]\nmy-alias = my-alias-value\n',
+        )
+        home = self.files.rootdir
+        with mock.patch.dict(os.environ, {'HOME': home, 'USERPROFILE': home}):
+            alias_interface = AliasLoader()
+        self.assertEqual(
+            alias_interface.get_aliases(), {'my-alias': 'my-alias-value'}
+        )
+
     def test_get_aliases_non_existent_file(self):
         nonexistent_file = os.path.join(self.files.rootdir, 'no-exists')
         alias_interface = AliasLoader(nonexistent_file)

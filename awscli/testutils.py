@@ -572,7 +572,9 @@ class BaseCLIWireResponseTest(unittest.TestCase):
             self.send_patch.stop()
             self.send_is_patched = False
 
-    def patch_send(self, status_code=200, headers={}, content=b''):
+    def patch_send(self, status_code=200, headers=None, content=b''):
+        if headers is None:
+            headers = {}
         if self.send_is_patched:
             self.send_patch.stop()
             self.send_is_patched = False

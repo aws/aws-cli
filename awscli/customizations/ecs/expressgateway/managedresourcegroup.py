@@ -31,7 +31,7 @@ class ManagedResourceGroup:
         self,
         resource_type=None,
         identifier=None,
-        resources=[],
+        resources=(),
         status=None,
         reason=None,
     ):

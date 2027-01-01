@@ -67,6 +67,7 @@ _ENV = 'preview'
 _DEPLOYMENT_ID = 'd-abc123'
 _UPLOAD_ID = 'upload-xyz'
 _UPLOAD_URL = 'https://s3.example.com/presigned'
+_DIST_MIGRATIONS_DIR = os.path.join('dist', 'migrations')
 
 # The standard npm build block emitted when no framework is detected. The
 # install command reflects a directory with no package-lock.json, which is
@@ -1947,7 +1948,7 @@ class TestPrebuiltMigrationsDir(unittest.TestCase):
         config_data,
         prebuilt='',
         cloud_backend='READY',
-        missing_dirs=(os.path.join('dist', 'migrations'),),
+        missing_dirs=(_DIST_MIGRATIONS_DIR,),
     ):
         """Deploy with *config_data* as amplify.jsonc, against an app whose
         stored backend status is *cloud_backend* (None: no backend). Every

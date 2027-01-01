@@ -41,17 +41,16 @@ class InvalidAliasException(Exception):
 
 
 class AliasLoader:
-    def __init__(
-        self,
-        alias_filename=os.path.expanduser(
-            os.path.join('~', '.aws', 'cli', 'alias')
-        ),
-    ):
+    def __init__(self, alias_filename=None):
         """Interface for loading and interacting with alias file
 
         :param alias_filename: The name of the file to load aliases from.
-            This file must be an INI file.
+            This file must be an INI file. Defaults to ~/.aws/cli/alias.
         """
+        if alias_filename is None:
+            alias_filename = os.path.expanduser(
+                os.path.join('~', '.aws', 'cli', 'alias')
+            )
         self._filename = alias_filename
         self._aliases = None
 

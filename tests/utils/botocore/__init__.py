@@ -611,7 +611,7 @@ def patch_load_service_model(
     monkeypatch.setattr(loader, 'load_service_model', mock_load_service_model)
 
 
-def get_checksum_cls(algorithm=DEFAULT_CHECKSUM_ALGORITHM.lower()):
+def get_checksum_cls(algorithm=None):
     """
     This pass through is grabbing our internally supported list of checksums
     to ensure we stay in sync, while not exposing them publicly.
@@ -619,4 +619,6 @@ def get_checksum_cls(algorithm=DEFAULT_CHECKSUM_ALGORITHM.lower()):
     Returns a checksum algorithm class. The default checksum class is used
     if one isn't specified.
     """
+    if algorithm is None:
+        algorithm = DEFAULT_CHECKSUM_ALGORITHM.lower()
     return _CHECKSUM_CLS[algorithm]

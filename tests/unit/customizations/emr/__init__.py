@@ -39,8 +39,10 @@ class EMRBaseAWSCommandParamsTest(BaseAWSCommandParamsTest):
         self.patcher_update_config.stop()
 
     def assert_error_msg(
-        self, cmd, exception_class_name, error_msg_kwargs={}, rc=255
+        self, cmd, exception_class_name, error_msg_kwargs=None, rc=255
     ):
+        if error_msg_kwargs is None:
+            error_msg_kwargs = {}
         exception_class = getattr(exceptions, exception_class_name)
         error_msg = f"\naws: [ERROR]: An error occurred (ParamValidation): {exception_class.fmt.format(**error_msg_kwargs)}\n"
         result = self.run_cmd(cmd, rc)

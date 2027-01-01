@@ -40,7 +40,8 @@ class ECSDeploy(BasicCommand):
         "complete. This command will exit with a return code of 255 if the "
         "deployment does not succeed within 30 minutes by default or "
         "up to 10 minutes more than your deployment group's configured wait "
-        "time (max of 6 hours)."
+        "time (max of 6 hours). Use --wait-for-traffic-reroute to include "
+        "traffic-shifting time in this calculation."
     )
 
     ARG_TABLE = [
@@ -112,6 +113,17 @@ class ECSDeploy(BasicCommand):
             ),
             'required': False,
         },
+        {
+            'name': 'wait-for-traffic-reroute',
+            'help_text': (
+                "Include the configured traffic-shifting time in the "
+                "deployment wait timeout. This option calls CodeDeploy "
+                "GetDeploymentConfig and requires the "
+                "codedeploy:GetDeploymentConfig IAM permission."
+            ),
+            'action': 'store_true',
+            'required': False,
+        },
     ]
 
     MSG_TASK_DEF_REGISTERED = (
@@ -144,9 +156,14 @@ class ECSDeploy(BasicCommand):
             config=config.Config(user_agent_extra=self.USER_AGENT_EXTRA),
         )
 
-        self._validate_code_deploy_resources(codedeploy_client)
+        wait_for_traffic_reroute = parsed_args.wait_for_traffic_reroute
+        self._validate_code_deploy_resources(
+            codedeploy_client, wait_for_traffic_reroute
+        )
 
-        self.wait_time = self._cd_validator.get_deployment_wait_time()
+        self.wait_time = self._cd_validator.get_deployment_wait_time(
+            include_traffic_reroute=wait_for_traffic_reroute
+        )
 
         self.task_def_arn = self._register_task_def(
             register_task_def_kwargs, ecs_client_wrapper
@@ -222,9 +239,13 @@ class ECSDeploy(BasicCommand):
 
         return task_def_arn
 
-    def _validate_code_deploy_resources(self, client):
+    def _validate_code_deploy_resources(
+        self, client, wait_for_traffic_reroute=False
+    ):
         validator = CodeDeployValidator(client, self.resources)
-        validator.describe_cd_resources()
+        validator.describe_cd_resources(
+            include_traffic_reroute=wait_for_traffic_reroute
+        )
         validator.validate_all()
         self._cd_validator = validator
 
@@ -345,7 +366,7 @@ class CodeDeployValidator:
         self._client = cd_client
         self._resource_names = resources
 
-    def describe_cd_resources(self):
+    def describe_cd_resources(self, include_traffic_reroute=False):
         try:
             self.app_details = self._client.get_application(
                 applicationName=self._resource_names['app_name']
@@ -366,7 +387,29 @@ class CodeDeployValidator:
                 action='describe Code Deploy deployment group', error=e
             )
 
-    def get_deployment_wait_time(self):
+        if include_traffic_reroute:
+            deployment_group_info = self.deployment_group_details[
+                'deploymentGroupInfo'
+            ]
+            deployment_config_name = deployment_group_info.get(
+                'deploymentConfigName'
+            )
+            if not deployment_config_name:
+                raise exceptions.InvalidTrafficRoutingConfigurationError(
+                    reason='deployment group has no deployment configuration'
+                )
+            try:
+                self.deployment_config_details = (
+                    self._client.get_deployment_config(
+                        deploymentConfigName=deployment_config_name
+                    )
+                )
+            except ClientError as e:
+                raise exceptions.ServiceClientError(
+                    action='describe Code Deploy deployment config', error=e
+                )
+
+    def get_deployment_wait_time(self, include_traffic_reroute=False):
         if (
             not hasattr(self, 'deployment_group_details')
             or self.deployment_group_details is None
@@ -387,7 +430,62 @@ class CodeDeployValidator:
 
             configured_wait = deploy_ready_wait_min + termination_wait_min
 
+            if include_traffic_reroute:
+                configured_wait += self.get_traffic_rerouting_time()
+
             return configured_wait + TIMEOUT_BUFFER_MIN
+
+    def get_traffic_rerouting_time(self):
+        deployment_config = getattr(self, 'deployment_config_details', {})
+        deployment_config_info = deployment_config.get(
+            'deploymentConfigInfo', {}
+        )
+        routing_config = deployment_config_info.get('trafficRoutingConfig')
+        if not isinstance(routing_config, dict):
+            raise exceptions.InvalidTrafficRoutingConfigurationError(
+                reason='trafficRoutingConfig is missing'
+            )
+
+        routing_type = routing_config.get('type')
+        if routing_type == 'AllAtOnce':
+            return 0
+
+        if routing_type == 'TimeBasedCanary':
+            canary_config = routing_config.get('timeBasedCanary')
+            if not isinstance(canary_config, dict):
+                raise exceptions.InvalidTrafficRoutingConfigurationError(
+                    reason='timeBasedCanary settings are missing'
+                )
+            percentage = canary_config.get('canaryPercentage')
+            interval = canary_config.get('canaryInterval')
+        elif routing_type == 'TimeBasedLinear':
+            linear_config = routing_config.get('timeBasedLinear')
+            if not isinstance(linear_config, dict):
+                raise exceptions.InvalidTrafficRoutingConfigurationError(
+                    reason='timeBasedLinear settings are missing'
+                )
+            percentage = linear_config.get('linearPercentage')
+            interval = linear_config.get('linearInterval')
+        else:
+            raise exceptions.InvalidTrafficRoutingConfigurationError(
+                reason='traffic-routing type is missing or unsupported'
+            )
+
+        if type(percentage) is not int or not 1 <= percentage <= 99:
+            raise exceptions.InvalidTrafficRoutingConfigurationError(
+                reason='traffic percentage must be between 1 and 99'
+            )
+        if type(interval) is not int or interval < 0:
+            raise exceptions.InvalidTrafficRoutingConfigurationError(
+                reason='traffic-shifting interval must be a non-negative integer'
+            )
+
+        if routing_type == 'TimeBasedCanary':
+            return interval
+
+        if routing_type == 'TimeBasedLinear':
+            shift_count = (100 + percentage - 1) // percentage
+            return max(shift_count - 1, 0) * interval
 
     def validate_all(self):
         self.validate_application()

@@ -174,6 +174,69 @@ class TestDeployCommand(BaseAWSCommandParamsTest):
         )
 
         self.assertEqual(stdout, self.expected_stdout)
+        self.assertNotIn(
+            'GetDeploymentConfig',
+            [operation[0].name for operation in self.operations_called],
+        )
+
+    def test_deploy_with_traffic_reroute(self):
+        cmdline = self.PREFIX
+        cmdline += '--service ' + self.service_name
+        cmdline += ' --task-definition ' + self.task_def_file
+        cmdline += ' --codedeploy-appspec ' + self.appspec_file
+        cmdline += ' --wait-for-traffic-reroute'
+
+        deployment_config_name = 'custom-canary-config'
+        self.parsed_responses = self._get_parsed_responses(
+            self.cluster_name,
+            self.application_name,
+            self.deployment_group_name,
+        )
+        self.parsed_responses[2]['deploymentGroupInfo'][
+            'deploymentConfigName'
+        ] = deployment_config_name
+        self.parsed_responses.insert(
+            3,
+            {
+                'deploymentConfigInfo': {
+                    'trafficRoutingConfig': {
+                        'type': 'TimeBasedCanary',
+                        'timeBasedCanary': {
+                            'canaryPercentage': 10,
+                            'canaryInterval': 15,
+                        },
+                    }
+                }
+            },
+        )
+
+        expected_create_deployment_params = (
+            self.mock_deployer._get_create_deploy_request(
+                self.application_name, self.deployment_group_name
+            )
+        )
+        expected_params = self._get_expected_params(
+            self.service_name,
+            self.cluster_name,
+            self.application_name,
+            self.deployment_group_name,
+            expected_create_deployment_params,
+        )
+        expected_params.insert(
+            3,
+            {
+                'operation': 'GetDeploymentConfig',
+                'params': {'deploymentConfigName': deployment_config_name},
+            },
+        )
+
+        stdout, _, _ = self.assert_params_list_for_cmd(
+            cmdline, expected_params, 0
+        )
+
+        self.assertEqual(
+            stdout, self.expected_stdout.replace('30 minutes', '40 minutes')
+        )
 
     def test_deploy_with_default_arns(self):
         cmdline = self.PREFIX
@@ -665,6 +728,7 @@ class TestDeployCommand(BaseAWSCommandParamsTest):
                     'applicationName': app_name,
                     'deploymentGroupName': dgp_name,
                     'computePlatform': 'ECS',
+                    'deploymentConfigName': 'CodeDeployDefault.ECSAllAtOnce',
                     'blueGreenDeploymentConfiguration': {
                         'deploymentReadyOption': {'waitTimeInMinutes': 5},
                         'terminateBlueInstancesOnDeploymentSuccess': {

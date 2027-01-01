@@ -174,3 +174,35 @@ class TestCaseConflictSync:
         captured = capsys.readouterr()
         assert should_sync is False
         assert 'warning: Skipping' in captured.err
+
+    @skip_if_case_sensitive()
+    @pytest.mark.parametrize('on_case_conflict', ['skip', 'warn'])
+    def test_keeps_existing_dest_that_differs_by_case(
+        self, on_case_conflict, lower_file_stat, upper_file_stat
+    ):
+        # The local file is A.txt; the S3 key a.txt resolves to the same file.
+        case_conflict_sync = CaseConflictSync(
+            on_case_conflict=on_case_conflict
+        )
+        case_conflict_sync.determine_should_sync(lower_file_stat, None)
+        assert case_conflict_sync.should_keep_dest('A.txt') is True
+        assert case_conflict_sync.should_keep_dest('a.txt') is True
+        assert case_conflict_sync.should_keep_dest('b.txt') is False
+
+    def test_does_not_keep_dest_without_existing_file(
+        self, no_conflict_file_stat
+    ):
+        case_conflict_sync = CaseConflictSync(on_case_conflict='skip')
+        case_conflict_sync.determine_should_sync(no_conflict_file_stat, None)
+        assert case_conflict_sync.should_keep_dest('foo.txt') is False
+
+    def test_does_not_keep_dest_for_conflicts_only_in_s3(
+        self, lower_file_stat
+    ):
+        # a.txt conflicts with an in-flight download of A.txt, but no local
+        # file exists.
+        case_conflict_sync = CaseConflictSync(
+            on_case_conflict='skip', submitted={'a.txt'}
+        )
+        case_conflict_sync.determine_should_sync(lower_file_stat, None)
+        assert case_conflict_sync.should_keep_dest('a.txt') is False

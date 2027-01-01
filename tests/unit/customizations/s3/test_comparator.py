@@ -292,6 +292,63 @@ class ComparatorTest(unittest.TestCase):
             result_list.append(filename)
         self.assertEqual(result_list, ref_list)
 
+    def test_kept_dest_files_are_not_handled_as_not_at_src(self):
+        self.not_at_src_sync_strategy.determine_should_sync.return_value = True
+        self.not_at_dest_sync_strategy.determine_should_sync.return_value = (
+            False
+        )
+        comparator = Comparator(
+            self.sync_strategy,
+            self.not_at_dest_sync_strategy,
+            self.not_at_src_sync_strategy,
+            should_keep_dest=lambda key: key.startswith('kept'),
+        )
+        # 'gone-a' and 'kept-a' are compared while there are source files
+        # left, 'kept-c' and 'zgone' after the source files are exhausted.
+        src_files = [FileStat(src='', compare_key='kept-b')]
+        dest_files = [
+            FileStat(src='', compare_key=key)
+            for key in ('gone-a', 'kept-a', 'kept-c', 'zgone')
+        ]
+        result = comparator.call(iter(src_files), iter(dest_files))
+        self.assertEqual([f.compare_key for f in result], ['gone-a', 'zgone'])
+        self.assertEqual(
+            self.not_at_src_sync_strategy.determine_should_sync.call_count, 2
+        )
+
+    def test_defers_not_at_src_until_source_is_exhausted(self):
+        self.not_at_src_sync_strategy.determine_should_sync.return_value = True
+        self.not_at_dest_sync_strategy.determine_should_sync.return_value = (
+            False
+        )
+        kept = set()
+
+        def record_kept(src_file, dest_file):
+            kept.add(src_file.compare_key.lower())
+            return False
+
+        self.not_at_dest_sync_strategy.determine_should_sync.side_effect = (
+            record_kept
+        )
+        comparator = Comparator(
+            self.sync_strategy,
+            self.not_at_dest_sync_strategy,
+            self.not_at_src_sync_strategy,
+            should_keep_dest=lambda key: key.lower() in kept,
+            defer_not_at_src=True,
+        )
+        # 'A.txt' sorts before 'a.txt', which is only recorded as kept
+        # once it has been compared.
+        src_files = [FileStat(src='', compare_key='a.txt')]
+        dest_files = [
+            FileStat(src='', compare_key=key)
+            for key in ('A.txt', 'B.txt', 'z.txt')
+        ]
+        result = comparator.call(iter(src_files), iter(dest_files))
+        self.assertEqual(
+            sorted(f.compare_key for f in result), ['B.txt', 'z.txt']
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

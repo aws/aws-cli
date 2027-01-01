@@ -152,6 +152,8 @@ class FileGenerator:
         self.request_parameters = {}
         if request_parameters is not None:
             self.request_parameters = request_parameters
+        self._files = None
+        self._skipped_keys = set()
 
     def call(self, files):
         """
@@ -159,6 +161,7 @@ class FileGenerator:
         ``dir_op`` and ``use_src_name`` flags affect which files are used and
         ensure the proper destination paths and compare keys are formed.
         """
+        self._files = files
         function_table = {'s3': self.list_objects, 'local': self.list_files}
         source = files['src']['path']
         src_type = files['src']['type']
@@ -176,6 +179,27 @@ class FileGenerator:
             }
             self._inject_extra_information(file_stat_kwargs, extra_information)
             yield FileStat(**file_stat_kwargs)
+
+    def is_skipped(self, compare_key):
+        """Whether the compare key is at or beneath a local path that was
+        skipped with a warning, e.g. an unreadable file or directory."""
+        if not self._skipped_keys:
+            return False
+        # An empty key means the root of the operation was skipped.
+        if '' in self._skipped_keys or compare_key in self._skipped_keys:
+            return True
+        end = compare_key.find('/')
+        while end != -1:
+            if compare_key[:end] in self._skipped_keys:
+                return True
+            end = compare_key.find('/', end + 1)
+        return False
+
+    def _record_skipped_path(self, path):
+        if self._files is None:
+            return
+        _, compare_key = find_dest_path_comp_key(self._files, path)
+        self._skipped_keys.add(compare_key.rstrip('/'))
 
     def _inject_extra_information(self, file_stat_kwargs, extra_information):
         src_type = file_stat_kwargs['src_type']
@@ -244,6 +268,7 @@ class FileGenerator:
         try:
             size, last_update = get_file_stat(file_path)
         except (OSError, ValueError):
+            self._record_skipped_path(file_path)
             self.triggers_warning(file_path)
         else:
             last_update = self._validate_update_time(last_update, file_path)
@@ -304,6 +329,7 @@ class FileGenerator:
                 return True
         warning_triggered = self.triggers_warning(path)
         if warning_triggered:
+            self._record_skipped_path(path)
             return True
         return False
 

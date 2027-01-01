@@ -181,11 +181,12 @@ def test_emit_console_hint_omits_empty_url(capsys):
 
 
 def test_console_url_raises_on_empty_inputs():
-    with pytest.raises(ValueError):
+    message = 'partition, region, and function_name are required'
+    with pytest.raises(ValueError, match=message):
         console_url('', 'us-west-2', 'lwtest')
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         console_url('aws', '', 'lwtest')
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         console_url('aws', 'us-west-2', '')
 
 

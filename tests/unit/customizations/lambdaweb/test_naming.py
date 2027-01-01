@@ -84,11 +84,11 @@ def test_log_group_name_uses_web_prefix():
 
 
 def test_naming_raises_on_empty_input():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='account_id must not be empty'):
         bucket_name('', 'us-east-1')
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='region must not be empty'):
         bucket_name('123', '')
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='function_name must not be empty'):
         role_name('')
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='function_name must not be empty'):
         log_group_name('')

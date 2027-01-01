@@ -1436,5 +1436,5 @@ class TestRenameTempFileHandler:
         handler(error=None)
 
         osutil.remove_file.assert_called_once_with('temp')
-        with pytest.raises(OSError):
+        with pytest.raises(OSError, match='Is a directory'):
             coordinator.result()

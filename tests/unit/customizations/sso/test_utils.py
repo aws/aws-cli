@@ -973,7 +973,7 @@ def test_sso_json_dumps_formats_datetimes_as_iso_z():
 
 
 def test_sso_json_dumps_rejects_values_it_cannot_serialize():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='Circular reference detected'):
         _sso_json_dumps({'x': object()})
 
 

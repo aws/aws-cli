@@ -4,7 +4,7 @@ import re
 import signal
 import stat
 import subprocess
-from configparser import RawConfigParser
+from configparser import NoOptionError, RawConfigParser
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -1667,7 +1667,7 @@ password: JgCXIr5xGG
         with open(self.test_pypi_rc_path) as f:
             original_content = f.read()
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(NoOptionError):
             self.test_subject.login()
 
         # We should just leave the pypirc untouched when it's invalid.

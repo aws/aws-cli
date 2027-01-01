@@ -23,6 +23,7 @@ from awscli.customizations.cloudformation import exceptions
 from awscli.customizations.cloudformation.artifact_exporter import (
     mktempfile,
     parse_s3_url,
+    validate_lossless_encoding,
 )
 
 LOG = logging.getLogger(__name__)
@@ -146,7 +147,11 @@ class Deployer:
         # TemplateBody. This is required for large templates.
         if s3_uploader:
             with mktempfile() as temporary_file:
-                temporary_file.write(kwargs.pop('TemplateBody'))
+                template_str = kwargs.pop('TemplateBody')
+                validate_lossless_encoding(
+                    template_str, temporary_file.encoding
+                )
+                temporary_file.write(template_str)
                 temporary_file.flush()
                 url = s3_uploader.upload_with_dedup(
                     temporary_file.name, "template"

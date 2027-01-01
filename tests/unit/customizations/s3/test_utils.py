@@ -111,6 +111,20 @@ def test_convert_human_readable_to_int(size_str, expected):
     assert human_readable_to_int(size_str) == expected
 
 
+@pytest.mark.parametrize(
+    'size_str',
+    (
+        "1.5GB",
+        "MB",
+        "10XB",
+        "1.5",
+    ),
+)
+def test_convert_human_readable_to_int_rejects_invalid_size(size_str):
+    with pytest.raises(ValueError, match="Invalid size value"):
+        human_readable_to_int(size_str)
+
+
 class AppendFilterTest(unittest.TestCase):
     def test_call(self):
         parser = argparse.ArgumentParser()

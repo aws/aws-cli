@@ -50,6 +50,7 @@ from awscli.customizations.agenttoolkit.utils import (
     find_agent_config,
     get_skill_download,
     install_skill,
+    is_dropped_from_catalog,
     list_core_skills,
     read_installed_version,
     resolve_agents,
@@ -95,6 +96,7 @@ class _UpdateResults(
             'failed',
             'installed',
             'failed_installs',
+            'retired',
         ],
     )
 ):
@@ -102,13 +104,13 @@ class _UpdateResults(
 
     ``skipped`` holds ``(skill_name, skill_dir, reason)``, ``failed`` and
     ``failed_installs`` hold ``(skill_name, error)`` for skills that could
-    not be updated or newly installed, and ``installed`` the new core
-    skills.
+    not be updated or newly installed, ``installed`` the new core skills,
+    and ``retired`` the names of skills no longer in the catalog.
     """
 
     @classmethod
     def empty(cls):
-        return cls([], [], [], [], [], [])
+        return cls([], [], [], [], [], [], [])
 
     @property
     def skipped_names(self):
@@ -126,9 +128,11 @@ class _UpdateResults(
         installed = (
             f'{len(self.installed)} installed, ' if self.installed else ''
         )
+        retired = f'{len(self.retired)} retired, ' if self.retired else ''
         return (
             f'{installed}{len(self.updated)} updated, '
             f'{len(self.skipped_names)} skipped, '
+            f'{retired}'
             f'{len(self.failed) + len(self.failed_installs)} failed, '
             f'{len(self.up_to_date)} already up to date'
         )
@@ -158,16 +162,6 @@ HOOK_LOCK_TIMEOUT = 5
 # so a check through one agent covers every agent sharing the root.
 HOOK_CHECK_INTERVAL = datetime.timedelta(hours=24)
 HOOK_RETRY_INTERVAL = datetime.timedelta(hours=1)
-
-
-def _is_dropped_from_catalog(error):
-    """Whether ``error`` means the catalog no longer has the skill."""
-    return (
-        isinstance(error, ClientError)
-        and error.operation_name == 'GetLatestSkillVersion'
-        and error.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
-        == 404
-    )
 
 
 def _is_check_due(last_run, now):
@@ -285,9 +279,15 @@ class UpdateSkillCommand(BasicCommand):
         # Build the client only once we know there is something to update, so
         # local failures are not masked by endpoint or credential errors.
         client = self._create_client(parsed_globals)
-        remote_version, outdated = self._find_outdated(
-            installed_agents, client, skill_name
-        )
+        try:
+            remote_version, outdated = self._find_outdated(
+                installed_agents, client, skill_name
+            )
+        except ClientError as e:
+            if not is_dropped_from_catalog(e):
+                raise
+            self._write_retired([skill_name])
+            return 0
         if not outdated:
             self._stream.write(
                 f'{skill_name} is already up to date ({remote_version}).\n'
@@ -370,6 +370,7 @@ class UpdateSkillCommand(BasicCommand):
             results.skipped_names,
             results.failed_names,
             results.failed_install_names,
+            results.retired,
         )
         if error is None:
             summary = results.summary()
@@ -423,13 +424,19 @@ class UpdateSkillCommand(BasicCommand):
         ):
             self._stream.write('No installed AWS skills found.\n')
             return 0
-        if not (results.updated or results.skipped or results.failed):
+        if not (
+            results.updated
+            or results.skipped
+            or results.failed
+            or results.retired
+        ):
             self._stream.write(
                 'All installed AWS skills are already up to date.\n'
             )
             return 0
         self._stream.write(f'\n{results.summary()}.\n')
         self._write_skipped(results.skipped)
+        self._write_retired(results.retired)
         self._write_failed(results.failed)
         return 1 if results.failed else 0
 
@@ -468,8 +475,10 @@ class UpdateSkillCommand(BasicCommand):
                     client, skill_name, remote_version, outdated, stream
                 )
             except (AgentToolkitServiceError, ClientError) as e:
-                if _is_dropped_from_catalog(e):
-                    # Left as installed and not reported.
+                if is_dropped_from_catalog(e):
+                    # Left as installed, but reported so the user can remove
+                    # the skill the catalog no longer has.
+                    results.retired.append(skill_name)
                     continue
                 results.failed.append((skill_name, e))
                 continue
@@ -555,6 +564,20 @@ class UpdateSkillCommand(BasicCommand):
         self._stream.write(
             'To install the AWS skill there, move the existing path aside and '
             'run "aws agent-toolkit add-skill --skill-name <name>".\n'
+        )
+
+    def _write_retired(self, retired):
+        if not retired:
+            return
+        self._stream.write('\nRetired:\n')
+        for skill_name in retired:
+            self._stream.write(
+                f'  {skill_name} is no longer available in the AWS skill '
+                'catalog.\n'
+            )
+        self._stream.write(
+            'To remove a retired skill, run "aws agent-toolkit remove-skill '
+            '--skill-name <name>".\n'
         )
 
     def _write_failed(self, failed):

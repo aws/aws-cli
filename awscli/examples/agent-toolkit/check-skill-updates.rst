@@ -90,3 +90,27 @@ Output::
     }
 
 For more information, see `Getting started <https://docs.aws.amazon.com/agent-toolkit/latest/userguide/quick-start.html>`__ in the *AWS Agent Toolkit User Guide*.
+
+**Example 5: To check for retired skills**
+
+The following ``check-skill-updates`` example shows an installed skill that is no longer available in the AWS skill catalog. Retired skills are listed even without ``--all``. ::
+
+    aws agent-toolkit check-skill-updates
+
+Output::
+
+    {
+        "skills": [
+            {
+                "agent": "Kiro",
+                "name": "aws-sdk-js-v3-usage",
+                "path": "/Users/username/.kiro/skills/aws-sdk-js-v3-usage/SKILL.md",
+                "installedVersion": "v1",
+                "latestVersion": null,
+                "updateAvailable": false,
+                "retired": true
+            }
+        ]
+    }
+
+For more information, see `Getting started <https://docs.aws.amazon.com/agent-toolkit/latest/userguide/quick-start.html>`__ in the *AWS Agent Toolkit User Guide*.

@@ -375,11 +375,18 @@ def _format_manual_entry(hook_format, handler, path, indent):
 
 
 def format_hook_message(
-    updated, installed, skipped, failed_updates, failed_installs
+    updated,
+    installed,
+    skipped,
+    failed_updates,
+    failed_installs,
+    retired=(),
 ):
-    """Return the one line summary a hook reports, or ``''`` if nothing
-    changed and nothing failed."""
-    if not (updated or installed or failed_updates or failed_installs):
+    """Return the one line summary a hook reports, or ``''`` if there is
+    nothing to report."""
+    if not (
+        updated or installed or failed_updates or failed_installs or retired
+    ):
         return ''
     parts = []
     if updated:
@@ -400,6 +407,14 @@ def format_hook_message(
             f'Could not install {", ".join(failed_installs)}; run '
             f'"aws agent-toolkit add-skill --skill-name {skill_name}" for '
             'details.'
+        )
+    if retired:
+        skill_name = retired[0] if len(retired) == 1 else '<name>'
+        pronoun = 'it' if len(retired) == 1 else 'them'
+        parts.append(
+            f'No longer in the AWS skill catalog: {", ".join(retired)}; '
+            f'run "aws agent-toolkit remove-skill --skill-name {skill_name}" '
+            f'to remove {pronoun}.'
         )
     if skipped:
         parts.append(f'Skipped {", ".join(skipped)}.')

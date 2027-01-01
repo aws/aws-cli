@@ -512,17 +512,45 @@ def _drop_from_catalog(client, dropped):
     client.get_latest_skill_version.side_effect = get_latest_skill_version
 
 
-def test_update_all_leaves_skill_dropped_from_catalog(tmp_path):
+def test_update_all_reports_skill_dropped_from_catalog(tmp_path):
     _install_skill_at_version(tmp_path, '.test-agent', 'aws-gone', 'v1')
     _install_skill_at_version(tmp_path, '.test-agent', 'aws-s3', 'v1')
     client = _make_skill_client()
     _drop_from_catalog(client, 'aws-gone')
     cmd, stream, error_stream = _make_update_command(tmp_path, client)
     assert cmd(args=['--all'], parsed_globals=Mock()) == 0
-    assert 'aws-gone' not in stream.getvalue() + error_stream.getvalue()
-    assert stream.getvalue().endswith(
-        '1 updated, 0 skipped, 0 failed, 0 already up to date.\n'
+    output = stream.getvalue()
+    assert (
+        '1 updated, 0 skipped, 1 retired, 0 failed, 0 already up to date.'
+        in output
     )
+    assert 'Retired:\n' in output
+    assert (
+        '  aws-gone is no longer available in the AWS skill catalog.\n'
+        in output
+    )
+    assert (
+        'To remove a retired skill, run "aws agent-toolkit remove-skill '
+        '--skill-name <name>".\n' in output
+    )
+    assert error_stream.getvalue() == ''
+    marker = _skill_dir(tmp_path, 'aws-gone') / SKILL_METADATA_FILENAME
+    assert json.loads(marker.read_text()) == {'version': 'v1'}
+
+
+def test_update_one_skill_reports_skill_dropped_from_catalog(tmp_path):
+    _install_skill_at_version(tmp_path, '.test-agent', 'aws-gone', 'v1')
+    client = _make_skill_client()
+    _drop_from_catalog(client, 'aws-gone')
+    cmd, stream, error_stream = _make_update_command(tmp_path, client)
+    assert cmd(args=['--skill-name', 'aws-gone'], parsed_globals=Mock()) == 0
+    assert 'Retired:\n' in stream.getvalue()
+    assert (
+        '  aws-gone is no longer available in the AWS skill catalog.\n'
+        in stream.getvalue()
+    )
+    assert error_stream.getvalue() == ''
+    assert not client.get_skill_file.called
     marker = _skill_dir(tmp_path, 'aws-gone') / SKILL_METADATA_FILENAME
     assert json.loads(marker.read_text()) == {'version': 'v1'}
 
@@ -1782,16 +1810,21 @@ def test_hook_killed_mid_run_is_retried_after_retry_interval(
     assert output == 'AWS agent skills updated: aws-s3.\n'
 
 
-def test_hook_leaves_skill_dropped_from_catalog(tmp_path, auto_update_on):
+def test_hook_reports_skill_dropped_from_catalog(tmp_path, auto_update_on):
     _install_skill_at_version(tmp_path, '.test-agent', 'aws-gone', 'v1')
     _install_skill_at_version(tmp_path, '.test-agent', 'aws-s3', 'v2')
     client = _make_skill_client()
     _drop_from_catalog(client, 'aws-gone')
-    assert _run_hook(tmp_path, 'codex', client) == (0, '')
+    assert _run_hook(tmp_path, 'codex', client) == (
+        0,
+        'No longer in the AWS skill catalog: aws-gone; run '
+        '"aws agent-toolkit remove-skill --skill-name aws-gone" to remove '
+        'it.\n',
+    )
     run = _last_run(tmp_path)
     assert run['is_successful'] is True
     assert run['summary'] == (
-        '0 updated, 0 skipped, 0 failed, 1 already up to date'
+        '0 updated, 0 skipped, 1 retired, 0 failed, 1 already up to date'
     )
     marker = _skill_dir(tmp_path, 'aws-gone') / SKILL_METADATA_FILENAME
     assert json.loads(marker.read_text()) == {'version': 'v1'}

@@ -15,6 +15,7 @@ from io import StringIO
 from unittest.mock import Mock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 
 from awscli.customizations.agenttoolkit.agents import (
     SKILL_METADATA_FILENAME,
@@ -31,17 +32,28 @@ from tests.unit.customizations.agenttoolkit.utils import (
 )
 
 
-def _run_check(monkeypatch, agent_configs, args=None, latest_versions=None):
+def _run_check(
+    monkeypatch, agent_configs, args=None, latest_versions=None, dropped=()
+):
     """Run check-skill-updates and return (output, mocks)."""
     if latest_versions is None:
         latest_versions = {}
     stream = StringIO()
     monkeypatch.setattr('sys.stdout', stream)
 
+    def _resolve_latest(_client, name):
+        if name in dropped:
+            raise ClientError(
+                {
+                    'Error': {'Code': '404', 'Message': 'Not Found'},
+                    'ResponseMetadata': {'HTTPStatusCode': 404},
+                },
+                'GetLatestSkillVersion',
+            )
+        return latest_versions[name]
+
     mock_client = Mock()
-    resolve_latest = Mock(
-        side_effect=lambda _client, name: latest_versions[name]
-    )
+    resolve_latest = Mock(side_effect=_resolve_latest)
     with (
         patch(
             'awscli.customizations.agenttoolkit.check_skill_updates.'
@@ -297,6 +309,98 @@ def test_check_skill_updates_shared_skills_dir_reported_once(
     assert len(result['skills']) == 1
     assert result['skills'][0]['agent'] == 'Universal (Codex)'
     assert resolve_latest.call_count == 1
+
+
+def test_check_skill_updates_reports_retired_skill(tmp_path, monkeypatch):
+    make_skill(tmp_path, '.test-agent', 'aws-gone')
+    make_skill(tmp_path, '.test-agent', 'aws-s3')
+    result, resolve_latest, _ = _run_check(
+        monkeypatch,
+        [make_config(tmp_path)],
+        latest_versions={
+            'aws-gone': 'v1',
+            'aws-s3': 'v2',
+        },
+        dropped={'aws-gone'},
+    )
+    assert result == {
+        'skills': [
+            {
+                'agent': 'Test Agent',
+                'name': 'aws-gone',
+                'path': str(
+                    tmp_path
+                    / '.test-agent'
+                    / 'skills'
+                    / 'aws-gone'
+                    / 'SKILL.md'
+                ),
+                'installedVersion': 'v1',
+                'latestVersion': None,
+                'updateAvailable': False,
+                'retired': True,
+            },
+            {
+                'agent': 'Test Agent',
+                'name': 'aws-s3',
+                'path': str(
+                    tmp_path / '.test-agent' / 'skills' / 'aws-s3' / 'SKILL.md'
+                ),
+                'installedVersion': 'v1',
+                'latestVersion': 'v2',
+                'updateAvailable': True,
+            },
+        ]
+    }
+    assert resolve_latest.call_count == 2
+
+
+def test_check_skill_updates_hides_up_to_date_but_not_retired(
+    tmp_path, monkeypatch
+):
+    make_skill(tmp_path, '.test-agent', 'aws-gone')
+    make_skill(tmp_path, '.test-agent', 'aws-s3')
+    result, _, _ = _run_check(
+        monkeypatch,
+        [make_config(tmp_path)],
+        latest_versions={'aws-gone': 'v1', 'aws-s3': 'v1'},
+        dropped={'aws-gone'},
+    )
+    assert [s['name'] for s in result['skills']] == ['aws-gone']
+
+
+def test_check_skill_updates_does_not_mask_other_client_errors(
+    tmp_path, monkeypatch
+):
+    make_skill(tmp_path, '.test-agent', 'aws-s3')
+    stream = StringIO()
+    monkeypatch.setattr('sys.stdout', stream)
+    mock_client = Mock()
+    error = ClientError(
+        {
+            'Error': {'Code': 'AccessDenied', 'Message': 'Denied'},
+            'ResponseMetadata': {'HTTPStatusCode': 403},
+        },
+        'GetLatestSkillVersion',
+    )
+    resolve_latest = Mock(side_effect=error)
+    with (
+        patch(
+            'awscli.customizations.agenttoolkit.check_skill_updates.'
+            'resolve_latest_version',
+            resolve_latest,
+        ),
+        patch(
+            'awscli.customizations.agenttoolkit.check_skill_updates.create_client',
+            return_value=mock_client,
+        ),
+    ):
+        cmd = CheckSkillUpdatesCommand(
+            make_session(), agent_configs=[make_config(tmp_path)]
+        )
+        with pytest.raises(ClientError) as exc_info:
+            cmd(args=[], parsed_globals=make_parsed_globals())
+    assert exc_info.value is error
 
 
 def test_check_skill_updates_invalid_agent(tmp_path, monkeypatch):

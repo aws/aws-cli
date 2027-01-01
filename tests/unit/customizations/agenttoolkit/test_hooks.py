@@ -1014,6 +1014,20 @@ def test_hook_message():
     )
 
 
+def test_hook_message_retired():
+    assert format_hook_message([], [], [], [], [], ['aws-gone']) == (
+        'No longer in the AWS skill catalog: aws-gone; run '
+        '"aws agent-toolkit remove-skill --skill-name aws-gone" to remove it.'
+    )
+    assert format_hook_message(
+        ['aws-s3'], [], [], [], [], ['aws-gone', 'aws-old']
+    ) == (
+        'AWS agent skills updated: aws-s3. No longer in the AWS skill '
+        'catalog: aws-gone, aws-old; run "aws agent-toolkit remove-skill '
+        '--skill-name <name>" to remove them.'
+    )
+
+
 def test_hook_message_failed_installs_point_at_add_skill():
     assert format_hook_message([], [], [], [], ['aws-iam']) == (
         'Could not install aws-iam; run "aws agent-toolkit add-skill '

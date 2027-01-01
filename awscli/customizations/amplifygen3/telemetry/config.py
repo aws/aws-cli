@@ -138,7 +138,7 @@ class TelemetryConfig:
         """
         if self._file_existed:
             return False
-        self.installation_id  # noqa: B018 -- mints the id and writes the file
+        self.installation_id  # mints the id and writes the file
         self._file_existed = os.path.exists(self.config_path)
         return self._file_existed
 

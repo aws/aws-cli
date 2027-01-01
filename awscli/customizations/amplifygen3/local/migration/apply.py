@@ -546,7 +546,7 @@ def warn_security_findings(out):
     try:
         target = LocalDbTarget(_db.stack_connection(_config.load_config()))
         warnings = db_commands_core.security_lint_warnings(target)
-    except Exception as e:  # noqa: BLE001 -- any failure (no Docker, no psql in the image) only skips the lint
+    except Exception as e:  # any failure (no Docker, no psql in the image) only skips the lint
         out.warn(
             db_commands_core.security_lint_skipped(
                 e, "aws amplifygen3 local db lint"

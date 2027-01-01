@@ -37,10 +37,10 @@ class TestListRunsFormatter(unittest.TestCase):
     def test_empty(self):
         self.assert_data_renders_to(
             [],
-            "       Name                                                Scheduled Start      Status                 \n"  # noqa
-            "       ID                                                  Started              Ended              \n"  # noqa
+            "       Name                                                Scheduled Start      Status                 \n"
+            "       ID                                                  Started              Ended              \n"
             "---------------------------------------------------------------------------------------------------\n",
-        )  # noqa
+        )
 
     def test_single_row(self):
         self.assert_data_renders_to(
@@ -54,10 +54,10 @@ class TestListRunsFormatter(unittest.TestCase):
                     '@actualEndTime': 'actualEndTime',
                 }
             ],
-            "       Name                                                Scheduled Start      Status                 \n"  # noqa
-            "       ID                                                  Started              Ended              \n"  # noqa
-            "---------------------------------------------------------------------------------------------------\n"  # noqa
-            "   1.  parent                                              now                  status                 \n"  # noqa
-            "       id                                                  actualStartTime      actualEndTime      \n"  # noqa
+            "       Name                                                Scheduled Start      Status                 \n"
+            "       ID                                                  Started              Ended              \n"
+            "---------------------------------------------------------------------------------------------------\n"
+            "   1.  parent                                              now                  status                 \n"
+            "       id                                                  actualStartTime      actualEndTime      \n"
             "\n",
         )

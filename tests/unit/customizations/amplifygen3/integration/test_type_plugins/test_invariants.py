@@ -203,7 +203,7 @@ class TestRegistryInvariants(unittest.TestCase):
                     plugin.build_resource_configuration_from_user_values(raw)
                 except AmplifyError:
                     pass
-                except Exception as e:  # noqa: BLE001
+                except Exception as e:
                     self.fail(
                         f'plugin {plugin.type_id} build_resource_configuration_from_user_values'
                         f'({raw!r}) raised unmapped {type(e).__name__}: '

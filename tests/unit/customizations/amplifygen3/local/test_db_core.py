@@ -366,7 +366,7 @@ class TestInterruptReachesTheClient(unittest.TestCase):
         ):
             try:
                 _db.run_sql_csv(_CONN, "update t set x = 1")
-            except BaseException as e:  # noqa: BLE001 -- the test inspects it
+            except BaseException as e:  # the test inspects it
                 raised = e
         [client, killer] = calls
         return client, killer, raised

@@ -405,16 +405,16 @@ def build_raw_config(
 
 # Late import — s3.py imports IntegrationTypePlugin from this module,
 # so registration must happen after the class is defined.
-from awscli.customizations.amplifygen3.integration.type_plugins.bedrock import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.bedrock import (  # noqa: E402
     BedrockIntegrationPlugin,
 )
-from awscli.customizations.amplifygen3.integration.type_plugins.custom import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.custom import (  # noqa: E402
     CustomIntegrationPlugin,
 )
-from awscli.customizations.amplifygen3.integration.type_plugins.dsql import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.dsql import (  # noqa: E402
     DsqlIntegrationPlugin,
 )
-from awscli.customizations.amplifygen3.integration.type_plugins.s3 import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.s3 import (  # noqa: E402
     S3IntegrationPlugin,
 )
 

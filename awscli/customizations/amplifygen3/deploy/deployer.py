@@ -764,7 +764,7 @@ class AmplifyDeployer:
             if rollout.get('Status') == 'IN_PROGRESS':
                 return None
             serving = routed_deployment_id(alias.get('RoutingConfig'))
-        except Exception:  # noqa: BLE001
+        except Exception:
             return None
         return serving if serving != failed_id else None
 

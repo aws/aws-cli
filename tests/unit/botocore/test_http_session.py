@@ -489,7 +489,7 @@ class TestURLLib3Session(unittest.TestCase):
         assert 'http://***:***@proxy.com' in str(e.value)
 
     def test_aws_connection_classes_are_used(self):
-        session = URLLib3Session()  # noqa
+        session = URLLib3Session()  # noqa: F841
         # ensure the pool manager is using the correct classes
         http_class = self.pool_manager.pool_classes_by_scheme.get('http')
         self.assertIs(http_class, AWSHTTPConnectionPool)

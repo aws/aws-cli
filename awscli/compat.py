@@ -270,7 +270,7 @@ def compat_input(prompt):
     try:
         # This is unused directly when the user pastes the cross-device
         # verification code, which may be longer than some terminal's buffers
-        import readline  # noqa: F401
+        import readline
 
         return raw_input()
     except ImportError:

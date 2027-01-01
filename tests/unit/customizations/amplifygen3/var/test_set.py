@@ -142,16 +142,16 @@ class _SetHarness:
         # composite rather than a no-op mock.
         self._store = list(self._existing)
 
-        def _list_vars(env):  # noqa: ARG001
+        def _list_vars(env):
             return list(self._store)
 
-        def _get_variable(env, key):  # noqa: ARG001
+        def _get_variable(env, key):
             for variable in self._store:
                 if variable['Key'] == key:
                     return variable
             return None
 
-        def _set_variable(  # noqa: ARG001
+        def _set_variable(
             env,
             key,
             value,

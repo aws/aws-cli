@@ -28,6 +28,7 @@ class Comparator:
         file_not_at_dest_sync_strategy,
         file_not_at_src_sync_strategy,
         should_keep_dest=None,
+        defer_not_at_src=False,
     ):
         # should_keep_dest(compare_key) is True for destination files the
         # source still accounts for, e.g. a skipped file; they aren't deleted.
@@ -35,6 +36,11 @@ class Comparator:
         self._not_at_dest_sync_strategy = file_not_at_dest_sync_strategy
         self._not_at_src_sync_strategy = file_not_at_src_sync_strategy
         self._should_keep_dest = should_keep_dest
+        # If True, destination files not at the source are only handled
+        # after every source file has been compared, because should_keep_dest
+        # may depend on source files compared later, e.g. with --case-conflict
+        # a local A.txt sorts before the S3 key a.txt that resolves to it.
+        self._defer_not_at_src = defer_not_at_src
 
     def call(self, src_files, dest_files):
         """
@@ -80,6 +86,9 @@ class Comparator:
         # :var dest_take: Take the next dest file from the generated files if
         #     true
         dest_take = True
+        # Destination files not at the source, held until the source listing
+        # is exhausted if deferring.
+        deferred = []
         while True:
             try:
                 if (not src_done) and src_take:
@@ -120,8 +129,9 @@ class Comparator:
                 elif compare_keys == 'greater_than':
                     src_take = False
                     dest_take = True
-                    should_sync = self._should_sync_not_at_src(dest_file)
-                    if should_sync:
+                    if self._defer_not_at_src:
+                        deferred.append(dest_file)
+                    elif self._should_sync_not_at_src(dest_file):
                         yield dest_file
 
             elif (not src_done) and dest_done:
@@ -141,6 +151,10 @@ class Comparator:
                     yield dest_file
             else:
                 break
+
+        for dest_file in deferred:
+            if self._should_sync_not_at_src(dest_file):
+                yield dest_file
 
     def _should_sync_not_at_src(self, dest_file):
         if self._should_keep_dest is not None and self._should_keep_dest(

@@ -173,6 +173,112 @@ class TestSyncCommand(BaseS3TransferCommandTest):
 
         self.assertFalse(os.path.exists(full_path))
 
+    def run_upload_sync_with_delete(
+        self, dest_keys, unreadable=(), args='', expected_rc=2
+    ):
+        unreadable = {
+            os.path.join(self.files.rootdir, *path.split('/')).rstrip(os.sep)
+            for path in unreadable
+        }
+        cmdline = (
+            f'{self.prefix} {self.files.rootdir} s3://bucket/ --delete '
+            f'--size-only {args}'
+        )
+        self.parsed_responses = [
+            self.list_objects_response(dest_keys, Size=len('mycontent')),
+        ] + [self.delete_object_response() for _ in dest_keys]
+        with mock.patch(
+            'awscli.customizations.s3.filegenerator.is_readable',
+            side_effect=lambda path: path.rstrip(os.sep) not in unreadable,
+        ):
+            return self.run_cmd(cmdline, expected_rc=expected_rc)
+
+    def deleted_keys(self):
+        return [
+            params['Key']
+            for operation, params in self.operations_called
+            if operation.name == 'DeleteObject'
+        ]
+
+    def test_sync_with_delete_keeps_unreadable_file(self):
+        self.files.create_file('a.txt', 'mycontent')
+        self.files.create_file('locked.txt', 'mycontent')
+        _, stderr, _ = self.run_upload_sync_with_delete(
+            ['a.txt', 'gone.txt', 'locked.txt'], unreadable=['locked.txt']
+        )
+        self.assertIn('locked.txt. File/Directory is not readable', stderr)
+        self.assertEqual(self.deleted_keys(), ['gone.txt'])
+
+    def test_sync_with_delete_keeps_contents_of_unreadable_directory(self):
+        self.files.create_file(os.path.join('locked', 'a.txt'), 'mycontent')
+        self.files.create_file('z.txt', 'mycontent')
+        self.run_upload_sync_with_delete(
+            [
+                'locked-gone.txt',
+                'locked/a.txt',
+                'locked/sub/b.txt',
+                'z.txt',
+            ],
+            unreadable=['locked'],
+        )
+        self.assertEqual(self.deleted_keys(), ['locked-gone.txt'])
+
+    def test_sync_with_delete_keeps_nested_unreadable_file(self):
+        self.files.create_file(os.path.join('dir', 'a.txt'), 'mycontent')
+        self.files.create_file(os.path.join('dir', 'b.txt'), 'mycontent')
+        self.run_upload_sync_with_delete(
+            ['b.txt', 'dir/a.txt', 'dir/b.txt'], unreadable=['dir/b.txt']
+        )
+        self.assertEqual(self.deleted_keys(), ['b.txt'])
+
+    def test_sync_with_delete_keeps_all_if_source_is_unreadable(self):
+        self.files.create_file('a.txt', 'mycontent')
+        self.run_upload_sync_with_delete(
+            ['a.txt', 'dir/b.txt'], unreadable=['']
+        )
+        self.assertEqual(self.deleted_keys(), [])
+
+    def test_sync_with_delete_keeps_file_that_fails_to_stat(self):
+        self.files.create_file('a.txt', 'mycontent')
+        with mock.patch(
+            'awscli.customizations.s3.filegenerator.get_file_stat',
+            side_effect=OSError(),
+        ):
+            self.run_upload_sync_with_delete(
+                ['a.txt', 'gone.txt'], expected_rc=0
+            )
+        self.assertEqual(self.deleted_keys(), ['gone.txt'])
+
+    def test_sync_with_delete_dryrun_omits_unreadable_file(self):
+        self.files.create_file('locked.txt', 'mycontent')
+        stdout, _, _ = self.run_upload_sync_with_delete(
+            ['gone.txt', 'locked.txt'],
+            unreadable=['locked.txt'],
+            args='--dryrun',
+        )
+        self.assertIn('delete: s3://bucket/gone.txt', stdout)
+        self.assertNotIn('delete: s3://bucket/locked.txt', stdout)
+
+    @skip_if_windows('Symlink tests only supported on mac/linux')
+    def test_sync_with_delete_keeps_target_of_broken_symlink(self):
+        os.symlink(
+            os.path.join(self.files.rootdir, 'missing'),
+            os.path.join(self.files.rootdir, 'link'),
+        )
+        self.run_upload_sync_with_delete(['gone.txt', 'link', 'link/a.txt'])
+        self.assertEqual(self.deleted_keys(), ['gone.txt'])
+
+    @skip_if_windows('Symlink tests only supported on mac/linux')
+    def test_sync_with_delete_still_removes_symlink_not_followed(self):
+        target = self.files.create_file('target.txt', 'mycontent')
+        os.symlink(target, os.path.join(self.files.rootdir, 'link.txt'))
+        self.run_upload_sync_with_delete(
+            ['link.txt', 'target.txt'],
+            args='--no-follow-symlinks',
+            expected_rc=0,
+        )
+        self.assertEqual(self.deleted_keys(), ['link.txt'])
+
     # When a file has been deleted after listing,
     # awscli.customizations.s3.utils.get_file_stat may raise either some kind
     # of OSError, or a ValueError, depending on the environment. In both cases,
@@ -838,3 +944,113 @@ class TestSyncCaseConflict(BaseS3TransferCommandTest):
             self.get_object_response(),
         ]
         self.run_cmd(cmd, expected_rc=0)
+
+
+class TestSyncDeleteCaseConflict(BaseS3TransferCommandTest):
+    prefix = 's3 sync '
+
+    def setUp(self):
+        super().setUp()
+        self.lower_key = 'a.txt'
+        self.upper_key = 'A.txt'
+
+    @skip_if_case_sensitive()
+    def test_skip_with_delete_keeps_existing_file(self):
+        local_file = self.files.create_file(self.lower_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict skip"
+        )
+        self.parsed_responses = [self.list_objects_response([self.upper_key])]
+        stdout, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Skipping bucket/{self.upper_key}" in stderr
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'mycontent'
+
+    @skip_if_case_sensitive()
+    def test_warn_with_delete_keeps_downloaded_file(self):
+        local_file = self.files.create_file(self.lower_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict warn"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key]),
+            self.get_object_response(),
+        ]
+        stdout, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Downloading bucket/{self.upper_key}" in stderr
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'foo'
+
+    @skip_if_case_sensitive()
+    def test_skip_with_delete_keeps_existing_file_sorted_first(self):
+        # The local A.txt sorts before the S3 key a.txt that resolves to it.
+        local_file = self.files.create_file(self.upper_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict skip"
+        )
+        self.parsed_responses = [self.list_objects_response([self.lower_key])]
+        stdout, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Skipping bucket/{self.lower_key}" in stderr
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'mycontent'
+
+    @skip_if_case_sensitive()
+    def test_error_with_delete_keeps_existing_file_sorted_first(self):
+        local_file = self.files.create_file(self.upper_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict error"
+        )
+        self.parsed_responses = [self.list_objects_response([self.lower_key])]
+        stdout, stderr, _ = self.run_cmd(cmd, expected_rc=1)
+        assert f"Failed to download bucket/{self.lower_key}" in stderr
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'mycontent'
+
+    def assert_delete_keeps_existing_file_for_glacier_key(
+        self, on_case_conflict, expected_rc
+    ):
+        local_file = self.files.create_file(self.upper_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            f"--delete --case-conflict {on_case_conflict}"
+        )
+        self.parsed_responses = [
+            self.list_objects_response(
+                [self.lower_key], StorageClass='GLACIER'
+            )
+        ]
+        stdout, _, _ = self.run_cmd(cmd, expected_rc=expected_rc)
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'mycontent'
+
+    @skip_if_case_sensitive()
+    def test_skip_with_delete_keeps_existing_file_for_glacier_key(self):
+        # The case conflict is skipped before the glacier check.
+        self.assert_delete_keeps_existing_file_for_glacier_key('skip', 0)
+
+    @skip_if_case_sensitive()
+    def test_warn_with_delete_keeps_existing_file_for_glacier_key(self):
+        self.assert_delete_keeps_existing_file_for_glacier_key('warn', 2)
+
+    def test_skip_with_delete_still_deletes_files_not_at_source(self):
+        self.files.create_file('b.txt', 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict skip"
+        )
+        self.parsed_responses = [
+            self.list_objects_response([self.upper_key]),
+            self.get_object_response(),
+        ]
+        stdout, _, _ = self.run_cmd(cmd, expected_rc=0)
+        assert 'delete:' in stdout
+        assert not os.path.exists(os.path.join(self.files.rootdir, 'b.txt'))

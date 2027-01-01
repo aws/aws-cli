@@ -211,9 +211,9 @@ def test_account_id_endpoint_resolution(
 
     # If we expect an error, assert that the error is raised
     if expected_error:
-        with pytest.raises(EndpointResolutionError) as exc_info:
-            with ClientHTTPStubber(client, strict=True) as http_stubber:
-                http_stubber.add_response()
+        with ClientHTTPStubber(client, strict=True) as http_stubber:
+            http_stubber.add_response()
+            with pytest.raises(EndpointResolutionError) as exc_info:
                 client.mock_operation(MockOpParam='mock-op-param-value')
         assert str(exc_info.value) == expected_error
     else:

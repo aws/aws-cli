@@ -1,6 +1,6 @@
 **Example 1: To respond to a NEW_PASSWORD_REQUIRED challenge**
 
-The following ``respond-to-auth-challenge`` example responds to a NEW_PASSWORD_REQUIRED challenge that `initiate-auth`_ returned. It sets a password for the user ``jane@example.com``. ::
+The following ``respond-to-auth-challenge`` example responds to a NEW_PASSWORD_REQUIRED challenge that ``initiate-auth`` returned. It sets a password for the user ``jane@example.com``. ::
 
     aws cognito-idp respond-to-auth-challenge \
         --client-id 1example23456789 \

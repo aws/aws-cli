@@ -9,6 +9,7 @@ import pytest
 
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.signup import SignupCommand
+from awscli.testutils import BaseAWSHelpOutputTest
 
 DEFAULT_ARGS = Namespace(remote=False, redirect_port=None)
 DEFAULT_GLOBAL_ARGS = Namespace(
@@ -346,3 +347,11 @@ def test_signup_declined_identity_change_writes_nothing(
     assert 'session' in choice.call_args[0][0]
     mock_token_loader.save_token.assert_not_called()
     mock_config_file_writer.update_config.assert_not_called()
+
+
+class TestSignupHelpOutput(BaseAWSHelpOutputTest):
+    def test_signup_help_documents_on_demand_refresh(self):
+        self.driver.main(['signup', 'help'])
+        self.assert_contains('on demand')
+        self.assert_contains('not in a background service')
+        self.assert_contains('aws configure export-credentials')

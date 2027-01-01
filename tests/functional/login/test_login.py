@@ -13,6 +13,7 @@ from awscli.customizations.exceptions import (
     ParamValidationError,
 )
 from awscli.customizations.login.login import LoginCommand
+from awscli.testutils import BaseAWSHelpOutputTest
 
 DEFAULT_ARGS = Namespace(remote=False, redirect_port=None)
 DEFAULT_GLOBAL_ARGS = Namespace(
@@ -792,3 +793,14 @@ def test_login_completes_when_region_prompt_is_declined(
     mock_config_file_writer.update_config.assert_called_once_with(
         _expected_profile(), 'configfile'
     )
+
+
+class TestLoginHelpOutput(BaseAWSHelpOutputTest):
+    def test_login_help_documents_on_demand_refresh(self):
+        self.driver.main(['login', 'help'])
+        self.assert_contains('on demand rather than in a background service')
+        self.assert_contains('fewer than 5 minutes')
+        self.assert_contains(
+            'aws configure export-credentials --profile <name>'
+        )
+        self.assert_contains('aws login')

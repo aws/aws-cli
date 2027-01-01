@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -86,6 +87,7 @@ class CLISessionDatabaseConnection:
     def __init__(self, connection=None, cache_dir=None):
         self._cache_dir = cache_dir or _CACHE_DIR
         self._ensure_cache_dir()
+        self._lock = threading.RLock()
         self._connection = connection or sqlite3.connect(
             self._cache_dir / _DATABASE_FILENAME,
             check_same_thread=False,
@@ -94,18 +96,28 @@ class CLISessionDatabaseConnection:
         self._ensure_database_setup()
 
     def execute(self, query, *parameters):
-        try:
-            return self._connection.execute(query, *parameters)
-        except sqlite3.OperationalError:
-            # Process timed out waiting for database lock.
-            # Return any empty `Cursor` object instead of
-            # raising an exception.
-            LOG.debug(
-                'Failed to execute session database query: %s',
-                query,
-                exc_info=True,
-            )
-            return sqlite3.Cursor(self._connection)
+        with self._lock:
+            try:
+                return self._connection.execute(query, *parameters)
+            except sqlite3.OperationalError:
+                # Process timed out waiting for database lock.
+                # Return any empty `Cursor` object instead of
+                # raising an exception.
+                LOG.debug(
+                    'Failed to execute session database query: %s',
+                    query,
+                    exc_info=True,
+                )
+                return sqlite3.Cursor(self._connection)
+
+    @contextmanager
+    def execute_cursor(self, query, *parameters):
+        with self._lock:
+            cursor = self.execute(query, *parameters)
+            try:
+                yield cursor
+            finally:
+                cursor.close()
 
     def _ensure_cache_dir(self):
         self._cache_dir.mkdir(parents=True, exist_ok=True)
@@ -117,16 +129,18 @@ class CLISessionDatabaseConnection:
         self._try_to_enable_wal()
 
     def _create_session_table(self):
-        self.execute(self._CREATE_TABLE)
+        with self.execute_cursor(self._CREATE_TABLE):
+            pass
 
     def _create_host_id_table(self):
-        self.execute(self._CREATE_HOST_ID_TABLE)
+        with self.execute_cursor(self._CREATE_HOST_ID_TABLE):
+            pass
 
     def _ensure_host_id(self):
-        cur = self.execute(self._CHECK_HOST_ID)
-        host_id_ct = cur.fetchone()[0]
-        if host_id_ct == 0:
-            self.execute(
+        with self.execute_cursor(self._CHECK_HOST_ID) as cur:
+            row = cur.fetchone()
+        if row is not None and row[0] == 0:
+            with self.execute_cursor(
                 self._INSERT_HOST_ID,
                 # Hardcode `0` as primary key to ensure
                 # there's only ever 1 host id in the table.
@@ -134,11 +148,13 @@ class CLISessionDatabaseConnection:
                     0,
                     str(uuid.uuid4()),
                 ),
-            )
+            ):
+                pass
 
     def _try_to_enable_wal(self):
         try:
-            self.execute(self._ENABLE_WAL)
+            with self.execute_cursor(self._ENABLE_WAL):
+                pass
         except sqlite3.Error:
             # This is just a performance enhancement so it is optional. Not all
             # systems will have a sqlite compiled with the WAL enabled.
@@ -158,14 +174,15 @@ class CLISessionDatabaseWriter:
         self._connection = connection
 
     def write(self, data):
-        self._connection.execute(
+        with self._connection.execute_cursor(
             self._WRITE_RECORD,
             (
                 data.key,
                 data.session_id,
                 data.timestamp,
             ),
-        )
+        ):
+            pass
 
 
 class CLISessionDatabaseReader:
@@ -184,15 +201,20 @@ class CLISessionDatabaseReader:
         self._connection = connection
 
     def read(self, key):
-        cursor = self._connection.execute(self._READ_RECORD, (key,))
-        result = cursor.fetchone()
+        with self._connection.execute_cursor(
+            self._READ_RECORD, (key,)
+        ) as cursor:
+            result = cursor.fetchone()
         if result is None:
             return
         return CLISessionData(*result)
 
     def read_host_id(self):
-        cursor = self._connection.execute(self._READ_HOST_ID)
-        return cursor.fetchone()[0]
+        with self._connection.execute_cursor(self._READ_HOST_ID) as cursor:
+            result = cursor.fetchone()
+        if result is None:
+            return
+        return result[0]
 
 
 class CLISessionDatabaseSweeper:
@@ -206,7 +228,10 @@ class CLISessionDatabaseSweeper:
 
     def sweep(self, timestamp):
         try:
-            self._connection.execute(self._DELETE_RECORDS, (timestamp,))
+            with self._connection.execute_cursor(
+                self._DELETE_RECORDS, (timestamp,)
+            ):
+                pass
         except Exception:
             # This is just a background cleanup task. No need to
             # handle it or direct to stderr.

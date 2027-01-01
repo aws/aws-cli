@@ -10,6 +10,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import datetime
+import json
 import tempfile
 
 from awscli.customizations.cloudformation.package import PackageCommand
@@ -92,6 +94,21 @@ class TestPackageCommand(BaseYAMLTest):
                 self.package_command._run_main(
                     self.parsed_args, self.parsed_globals
                 )
+
+    @mock.patch("awscli.customizations.cloudformation.package.Template")
+    def test_export_json_with_dates(self, mock_template):
+        mock_template.return_value.export.return_value = {
+            "Version": datetime.date(2012, 10, 17),
+            "Created": datetime.datetime(2001, 12, 14, 21, 59, 43),
+        }
+
+        self.package_command.s3_uploader = mock.Mock()
+        exported_str = self.package_command._export("template.yaml", True)
+
+        self.assertEqual(
+            json.loads(exported_str),
+            {"Version": "2012-10-17", "Created": "2001-12-14T21:59:43"},
+        )
 
     @mock.patch("awscli.customizations.cloudformation.package.sys.stdout")
     def test_write_output_to_stdout(self, stdoutmock):

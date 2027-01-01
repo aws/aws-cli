@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+import datetime
 import json
 import logging
 import os
@@ -26,6 +27,16 @@ from awscli.customizations.s3uploader import S3Uploader
 
 LOG = logging.getLogger(__name__)
 
+
+
+def _json_default(obj):
+    # The YAML loader turns unquoted dates such as ``2012-10-17`` into date
+    # objects. Write them back as the ISO text they came from.
+    if isinstance(obj, (datetime.date, datetime.datetime)):
+        return obj.isoformat()
+    raise TypeError(
+        f"Object of type {type(obj).__name__} is not JSON serializable"
+    )
 
 class PackageCommand(BasicCommand):
     MSG_PACKAGED_TEMPLATE_WRITTEN = (
@@ -166,7 +177,10 @@ class PackageCommand(BasicCommand):
 
         if use_json:
             exported_str = json.dumps(
-                exported_template, indent=4, ensure_ascii=False
+                exported_template,
+                indent=4,
+                ensure_ascii=False,
+                default=_json_default,
             )
         else:
             exported_str = yaml_dump(exported_template)

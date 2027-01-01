@@ -457,7 +457,7 @@ def connect_to_listener(listener_future):
             f'Stdout from open-tunnel cmd: {cli_runner_result.stdout}\n'
             f'Stderr from open-tunnel cmd: {cli_runner_result.stderr}'
         )
-    assert False, msg
+    pytest.fail(msg)
 
 
 def assert_url(dns_name, url):

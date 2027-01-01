@@ -985,6 +985,62 @@ class TestSyncDeleteCaseConflict(BaseS3TransferCommandTest):
         with open(local_file) as f:
             assert f.read() == 'foo'
 
+    @skip_if_case_sensitive()
+    def test_skip_with_delete_keeps_existing_file_sorted_first(self):
+        # The local A.txt sorts before the S3 key a.txt that resolves to it.
+        local_file = self.files.create_file(self.upper_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict skip"
+        )
+        self.parsed_responses = [self.list_objects_response([self.lower_key])]
+        stdout, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Skipping bucket/{self.lower_key}" in stderr
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'mycontent'
+
+    @skip_if_case_sensitive()
+    def test_error_with_delete_keeps_existing_file_sorted_first(self):
+        local_file = self.files.create_file(self.upper_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict error"
+        )
+        self.parsed_responses = [self.list_objects_response([self.lower_key])]
+        stdout, stderr, _ = self.run_cmd(cmd, expected_rc=1)
+        assert f"Failed to download bucket/{self.lower_key}" in stderr
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'mycontent'
+
+    def assert_delete_keeps_existing_file_for_glacier_key(
+        self, on_case_conflict, expected_rc
+    ):
+        local_file = self.files.create_file(self.upper_key, 'mycontent')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            f"--delete --case-conflict {on_case_conflict}"
+        )
+        self.parsed_responses = [
+            self.list_objects_response(
+                [self.lower_key], StorageClass='GLACIER'
+            )
+        ]
+        stdout, _, _ = self.run_cmd(cmd, expected_rc=expected_rc)
+        assert 'delete:' not in stdout
+        with open(local_file) as f:
+            assert f.read() == 'mycontent'
+
+    @skip_if_case_sensitive()
+    def test_skip_with_delete_keeps_existing_file_for_glacier_key(self):
+        # The case conflict is skipped before the glacier check.
+        self.assert_delete_keeps_existing_file_for_glacier_key('skip', 0)
+
+    @skip_if_case_sensitive()
+    def test_warn_with_delete_keeps_existing_file_for_glacier_key(self):
+        self.assert_delete_keeps_existing_file_for_glacier_key('warn', 2)
+
     def test_skip_with_delete_still_deletes_files_not_at_source(self):
         self.files.create_file('b.txt', 'mycontent')
         cmd = (

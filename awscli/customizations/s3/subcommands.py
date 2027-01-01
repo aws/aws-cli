@@ -1248,6 +1248,8 @@ class CommandArchitecture(object):
                                     sync_strategies[
                                         'file_not_at_dest_sync_strategy'],
                                 ),
+                                defer_not_at_src=(
+                                    self._should_handle_case_conflicts()),
                             )],
                             'file_info_builder': [file_info_builder],
                             's3_handler': [s3_transfer_handler]}

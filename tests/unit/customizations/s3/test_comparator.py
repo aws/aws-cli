@@ -254,6 +254,39 @@ class ComparatorTest(unittest.TestCase):
             self.not_at_src_sync_strategy.determine_should_sync.call_count, 2
         )
 
+    def test_defers_not_at_src_until_source_is_exhausted(self):
+        self.not_at_src_sync_strategy.determine_should_sync.return_value = True
+        self.not_at_dest_sync_strategy.determine_should_sync.return_value = (
+            False
+        )
+        kept = set()
+
+        def record_kept(src_file, dest_file):
+            kept.add(src_file.compare_key.lower())
+            return False
+
+        self.not_at_dest_sync_strategy.determine_should_sync.side_effect = (
+            record_kept
+        )
+        comparator = Comparator(
+            self.sync_strategy,
+            self.not_at_dest_sync_strategy,
+            self.not_at_src_sync_strategy,
+            should_keep_dest=lambda key: key.lower() in kept,
+            defer_not_at_src=True,
+        )
+        # 'A.txt' sorts before 'a.txt', which is only recorded as kept
+        # once it has been compared.
+        src_files = [FileStat(src='', compare_key='a.txt')]
+        dest_files = [
+            FileStat(src='', compare_key=key)
+            for key in ('A.txt', 'B.txt', 'z.txt')
+        ]
+        result = comparator.call(iter(src_files), iter(dest_files))
+        self.assertEqual(
+            sorted(f.compare_key for f in result), ['B.txt', 'z.txt']
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

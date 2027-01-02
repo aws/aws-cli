@@ -223,6 +223,12 @@ class TableFormatter(FullyBufferedFormatter):
             raise ValueError(f"Unknown color option: {args.color}")
 
     def _format_response(self, command_name, response, stream):
+        if (
+            self._scalar_type(response)
+            and response is not None
+            and response != ''
+        ):
+            response = [response]
         if self._build_table(command_name, response):
             try:
                 self.table.render(stream)

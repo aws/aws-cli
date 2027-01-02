@@ -39,6 +39,7 @@ from awscli.customizations.sso.utils import (
     OpenBrowserHandler,
     PrintOnlyHandler,
     _DeadlineOAuthCallbackHandler,
+    _sso_client_creator,
     _sso_json_dumps,
     do_sso_login,
     open_browser_with_original_ld_path,
@@ -194,6 +195,47 @@ class TestDoSSOLogin(unittest.TestCase):
             registration_scopes=None,
             resolved_start_url=None,
         )
+
+    def test_do_sso_login_dualstack_endpoint_selection(self):
+        cases = [
+            (None, 'https://ssoins-abc.portal.us-west-2.app.aws', None, True),
+            (
+                None,
+                'https://aws.mycompany.com',
+                'https://ssoins-abc.portal.us-east-1.app.aws',
+                True,
+            ),
+            (False, 'https://ssoins-abc.portal.us-west-2.app.aws', None, None),
+            (None, 'https://d-abc123.awsapps.com/start', None, None),
+        ]
+        for cfg_val, start_url, resolved, expected in cases:
+            self.setUp()
+            self.session.get_config_variable.return_value = cfg_val
+            kwargs = {'resolved_start_url': resolved} if resolved else {}
+            do_sso_login(
+                session=self.session,
+                sso_region=self.region,
+                parsed_globals=mock.Mock(),
+                start_url=start_url,
+                token_cache=self.token_cache,
+                on_pending_authorization=self.on_pending_authorization_mock,
+                **kwargs,
+            )
+            config = self.session.create_client.call_args[1]['config']
+            self.assertIs(config.use_dualstack_endpoint, expected)
+
+    def test_sso_client_creator_only_modifies_sso_oidc(self):
+        self.session.get_config_variable.return_value = None
+        creator = _sso_client_creator(
+            self.session, 'https://ssoins-abc.portal.us-west-2.app.aws'
+        )
+        creator('sso-oidc')
+        oidc_config = self.session.create_client.call_args[1]['config']
+        self.assertIs(oidc_config.use_dualstack_endpoint, True)
+
+        creator('sso')
+        sso_config = self.session.create_client.call_args[1]['config']
+        self.assertIsNone(sso_config)
 
 
 class BaseHandlerTest(unittest.TestCase):

@@ -35,6 +35,9 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
 
     def set_config_file_contents(self, contents):
         self.files.create_file(self.config_filename, contents)
+        self.reload_config()
+
+    def reload_config(self):
         # Reset the session to pick up the new config file.
         self.driver = create_clidriver()
         self.entry_point = AWSCLIEntryPoint(self.driver)
@@ -226,6 +229,35 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
             "[default]\nregion = us-west-1\n",
             self.get_config_file_contents(),
         )
+
+    def test_set_updates_value_with_different_case(self):
+        self.set_config_file_contents("[default]\nRegion = us-west-2\n")
+        self.run_cmd("configure set region eu-west-1")
+        self.assertEqual(
+            "[default]\nRegion = eu-west-1\n",
+            self.get_config_file_contents(),
+        )
+        self.reload_config()
+        stdout, _, _ = self.run_cmd("configure get region")
+        self.assertEqual(stdout.strip(), "eu-west-1")
+
+    def test_set_nested_value_next_to_different_case_name(self):
+        self.set_config_file_contents(
+            "[default]\ns3 =\n    Max_Concurrent_Requests = 5\n"
+        )
+        self.run_cmd("configure set default.s3.max_concurrent_requests 10")
+        self.assertEqual(
+            "[default]\n"
+            "s3 =\n"
+            "    Max_Concurrent_Requests = 5\n"
+            "    max_concurrent_requests = 10\n",
+            self.get_config_file_contents(),
+        )
+        self.reload_config()
+        stdout, _, _ = self.run_cmd(
+            "configure get default.s3.max_concurrent_requests"
+        )
+        self.assertEqual(stdout.strip(), "10")
 
     def test_set_with_profile_spaces(self):
         self.run_cmd(

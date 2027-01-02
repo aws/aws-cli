@@ -121,10 +121,11 @@ def merge_sso_dualstack_config(session, start_url, config=None):
 
 
 def _sso_client_creator(session, start_url):
-    """Wrap session.create_client to propagate dual-stack SSO config."""
+    """Wrap session.create_client to enable dual-stack on sso-oidc."""
 
     def create_client(service_name, config=None, **kwargs):
-        config = merge_sso_dualstack_config(session, start_url, config)
+        if service_name == 'sso-oidc':
+            config = merge_sso_dualstack_config(session, start_url, config)
         return session.create_client(service_name, config=config, **kwargs)
 
     return create_client

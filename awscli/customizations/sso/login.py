@@ -37,8 +37,9 @@ class LoginCommand(BaseSSOCommand):
         'a given SSO Session and creating multiple profiles does not allow for'
         ' multiple users to be authenticated against the same SSO Session. '
         'When ``sso_start_url`` targets a dual-stack IAM Identity Center '
-        'domain (such as ``*.app.aws``), dual-stack endpoints are used '
-        'automatically unless ``use_dualstack_endpoint`` is explicitly set.'
+        'domain (such as ``*.app.aws``), dual-stack ``sso-oidc`` endpoints '
+        'are used automatically unless ``use_dualstack_endpoint`` is '
+        'explicitly set.'
     )
     ARG_TABLE = LOGIN_ARGS + [
         {

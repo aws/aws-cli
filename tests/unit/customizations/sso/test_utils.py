@@ -31,6 +31,7 @@ from awscli.customizations.sso.utils import (
     OpenBrowserHandler,
     PrintOnlyHandler,
     _DeadlineOAuthCallbackHandler,
+    _sso_client_creator,
     do_sso_login,
     open_browser_with_original_ld_path,
     parse_sso_registration_scopes,
@@ -213,6 +214,19 @@ class TestDoSSOLogin(unittest.TestCase):
             )
             config = self.session.create_client.call_args[1]['config']
             self.assertIs(config.use_dualstack_endpoint, expected)
+
+    def test_sso_client_creator_only_modifies_sso_oidc(self):
+        self.session.get_config_variable.return_value = None
+        creator = _sso_client_creator(
+            self.session, 'https://ssoins-abc.portal.us-west-2.app.aws'
+        )
+        creator('sso-oidc')
+        oidc_config = self.session.create_client.call_args[1]['config']
+        self.assertIs(oidc_config.use_dualstack_endpoint, True)
+
+        creator('sso')
+        sso_config = self.session.create_client.call_args[1]['config']
+        self.assertIsNone(sso_config)
 
 
 class BaseHandlerTest(unittest.TestCase):

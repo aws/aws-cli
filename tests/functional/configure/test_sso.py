@@ -142,36 +142,90 @@ class TestConfigureSSOCommand(BaseSSOTest):
             verify=False,
         )
 
-    def test_configure_sso_dualstack_start_url_uses_dualstack_endpoints(self):
+    def _run_configure_sso_with_dualstack_url(self, sso_region, start_url):
         self.add_oidc_device_responses(
             self.access_token, include_register_response=True
         )
-        captured = []
+        self.parsed_responses.extend(
+            [
+                {
+                    'accountList': [
+                        {
+                            'accountId': '123456789012',
+                            'accountName': 'test',
+                            'emailAddress': 'test@example.com',
+                        }
+                    ]
+                },
+                {
+                    'roleList': [
+                        {
+                            'roleName': 'role',
+                            'accountId': '123456789012',
+                        }
+                    ]
+                },
+            ]
+        )
+        request_urls = []
+        event_emitter = self.driver.session.get_component('event_emitter')
+        event_emitter.register(
+            'before-call',
+            lambda model, params, **kwargs: request_urls.append(
+                (model.service_model.service_name, model.name, params['url'])
+            ),
+        )
         reg_args = {
             'session_name': None,
-            'sso_region': 'us-west-2',
-            'start_url': 'https://ssoins-1234.portal.us-west-2.app.aws',
+            'sso_region': sso_region,
+            'start_url': start_url,
         }
         self.account_and_role_prompt.stop()
         try:
-            with (
-                patch.object(
-                    ConfigureSSOCommand,
-                    '_prompt_for_sso_registration_args',
-                    return_value=reg_args,
-                ),
-                patch.object(
-                    ConfigureSSOCommand,
-                    '_prompt_for_sso_account_and_role',
-                    side_effect=lambda sso, _tok: (
-                        captured.append(sso) or ('123456789012', 'role')
-                    ),
-                ),
+            with patch.object(
+                ConfigureSSOCommand,
+                '_prompt_for_sso_registration_args',
+                return_value=reg_args,
             ):
                 self.run_cmd('configure sso')
         finally:
             self.account_and_role_prompt.start()
+        return request_urls
 
-        self.assertIn('oidc.us-west-2.api.aws', self.last_request_dict['url'])
-        self.assertEqual(len(captured), 1)
-        self.assertIs(captured[0].meta.config.use_dualstack_endpoint, True)
+    def test_configure_sso_dualstack_start_url_uses_dualstack_oidc_only(self):
+        urls = self._run_configure_sso_with_dualstack_url(
+            sso_region='us-west-2',
+            start_url='https://ssoins-1234.portal.us-west-2.app.aws',
+        )
+        oidc_urls = [url for svc, _, url in urls if svc == 'sso-oidc']
+        sso_urls = [url for svc, _, url in urls if svc == 'sso']
+        self.assertTrue(oidc_urls)
+        self.assertTrue(
+            all('oidc.us-west-2.api.aws' in url for url in oidc_urls)
+        )
+        self.assertTrue(sso_urls)
+        self.assertTrue(
+            all(
+                'portal.sso.us-west-2.amazonaws.com' in url for url in sso_urls
+            )
+        )
+
+    def test_configure_sso_fips_govcloud_dualstack_start_url(self):
+        self.set_config_file_content('[default]\nuse_fips_endpoint=true\n')
+        urls = self._run_configure_sso_with_dualstack_url(
+            sso_region='us-gov-west-1',
+            start_url='https://ssoins-1234.portal.us-gov-west-1.app.aws',
+        )
+        oidc_urls = [url for svc, _, url in urls if svc == 'sso-oidc']
+        sso_urls = [url for svc, _, url in urls if svc == 'sso']
+        self.assertTrue(oidc_urls)
+        self.assertTrue(
+            all('oidc-fips.us-gov-west-1.api.aws' in url for url in oidc_urls)
+        )
+        self.assertTrue(sso_urls)
+        self.assertTrue(
+            all(
+                'portal.sso.us-gov-west-1.amazonaws.com' in url
+                for url in sso_urls
+            )
+        )

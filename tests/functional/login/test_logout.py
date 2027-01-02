@@ -52,7 +52,7 @@ def valid_token_structure():
             "secretAccessKey": "test-secret-key",
             "sessionToken": "test-session-token",
             "accountId": "012345678901",
-            "expiresAt": "2025-11-10T12:00:00Z"
+            "expiresAt": "2025-11-10T12:00:00Z",
         },
         "tokenType": "Bearer",
         "clientId": "arn:aws:signin:::devtools/test",
@@ -62,7 +62,7 @@ def valid_token_structure():
             "-----BEGIN EC PRIVATE KEY-----\n"
             "test-key\n"
             "-----END EC PRIVATE KEY-----"
-        )
+        ),
     }
 
 
@@ -102,6 +102,24 @@ class TestLogoutCommand:
         assert (
             "Removed cached login credentials for profile 'login-profile'"
             in captured.out
+        )
+
+    @mock.patch('awscli.customizations.login.logout.os.remove')
+    def test_default_cache_dir_is_resolved_on_creation(
+        self, mock_remove, session, login_cache_dir, login_session_id
+    ):
+        session.profile = 'login-profile'
+        cache_key = generate_login_cache_key(login_session_id)
+        env = {'AWS_LOGIN_CACHE_DIRECTORY': str(login_cache_dir)}
+        with mock.patch.dict(os.environ, env):
+            logout_cmd = LogoutCommand(session=session)
+
+        parsed_args = mock.Mock()
+        parsed_args.all = False
+        logout_cmd._run_main(parsed_args, mock.Mock())
+
+        mock_remove.assert_called_once_with(
+            os.path.join(str(login_cache_dir), f"{cache_key}.json")
         )
 
     @mock.patch('awscli.customizations.login.logout.os.remove')
@@ -174,9 +192,7 @@ class TestLogoutCommand:
 
         non_token_json = {
             "someOtherKey": "value",
-            "anotherKey": {
-                "nestedData": "test"
-            }
+            "anotherKey": {"nestedData": "test"},
         }
         non_token_file = login_cache_dir.join("non_token.json")
         non_token_file.write(json.dumps(non_token_json))
@@ -212,9 +228,7 @@ class TestLogoutCommand:
         captured = capsys.readouterr()
         assert "No cached login session tokens found" in captured.out
 
-    def test_logout_all_when_cache_dir_missing(
-        self, session, tmpdir, capsys
-    ):
+    def test_logout_all_when_cache_dir_missing(self, session, tmpdir, capsys):
         non_existent_cache_dir = tmpdir.join("non_existent_cache")
 
         assert not non_existent_cache_dir.exists()
@@ -242,12 +256,12 @@ class TestLogoutCommand:
                 "secretAccessKey": "test-secret-key",
                 "sessionToken": "test-session-token",
                 "accountId": "012345678901",
-                "expiresAt": "2025-11-10T12:00:00Z"
+                "expiresAt": "2025-11-10T12:00:00Z",
             },
             "tokenType": "Bearer",
             "clientId": "arn:aws:signin:::devtools/test",
             "refreshToken": "test-refresh-token",
-            "idToken": "test-id-token"
+            "idToken": "test-id-token",
         }
 
         malformed_token_file = login_cache_dir.join("malformed_token.json")

@@ -10,8 +10,12 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-from awscli.customizations.amplifygen3.telemetry.config import TelemetryConfig  # noqa: F401
-from awscli.customizations.amplifygen3.telemetry.metric import Metric  # noqa: F401
+from awscli.customizations.amplifygen3.telemetry.config import (
+    TelemetryConfig,
+)
+from awscli.customizations.amplifygen3.telemetry.metric import (
+    Metric,
+)
 from awscli.customizations.amplifygen3.telemetry.recorder import (
     TelemetryRecorder,
-)  # noqa: F401
+)

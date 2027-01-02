@@ -20,8 +20,8 @@ from botocore.session import get_session
 
 from awscli.compat import StringIO
 from awscli.customizations.gamelift.uploadbuild import (
-    parse_tags,
     UploadBuildCommand,
+    parse_tags,
     validate_directory,
     zip_directory,
 )
@@ -169,9 +169,8 @@ class TestGetGameSessionLogCommand(unittest.TestCase):
             self.cmd(self.args, self.global_args)
             self.assertEqual(
                 mock_stderr.getvalue(),
-                'Fail to upload %s. '
-                'The build root directory is empty or does not exist.\n'
-                % (self.build_root),
+                f'Fail to upload {self.build_root}. '
+                'The build root directory is empty or does not exist.\n',
             )
 
     def test_error_message_when_directory_is_not_provided(self):
@@ -188,9 +187,8 @@ class TestGetGameSessionLogCommand(unittest.TestCase):
             self.cmd(self.args, self.global_args)
             self.assertEqual(
                 mock_stderr.getvalue(),
-                'Fail to upload %s. '
-                'The build root directory is empty or does not exist.\n'
-                % (''),
+                'Fail to upload . '
+                'The build root directory is empty or does not exist.\n',
             )
 
     def test_error_message_when_directory_does_not_exist(self):
@@ -209,9 +207,8 @@ class TestGetGameSessionLogCommand(unittest.TestCase):
             self.cmd(self.args, self.global_args)
             self.assertEqual(
                 mock_stderr.getvalue(),
-                'Fail to upload %s. '
-                'The build root directory is empty or does not exist.\n'
-                % (dir_not_exist),
+                f'Fail to upload {dir_not_exist}. '
+                'The build root directory is empty or does not exist.\n',
             )
 
     def test_temporary_file_does_exist_when_fails(self):
@@ -250,27 +247,38 @@ class TestGetGameSessionLogCommand(unittest.TestCase):
     def test_upload_build_when_tags_are_provided(self):
         self.file_creator.create_file('tmpfile', 'Some contents')
         self.args = [
-            '--name', self.build_name, '--build-version', self.build_version,
-            '--build-root', self.build_root,
-            '--tags', 'Environment=Production', 'Team=GameDev'
+            '--name',
+            self.build_name,
+            '--build-version',
+            self.build_version,
+            '--build-root',
+            self.build_root,
+            '--tags',
+            'Environment=Production',
+            'Team=GameDev',
         ]
         self.cmd(self.args, self.global_args)
 
         self.gamelift_client.create_build.assert_called_once_with(
-            Name=self.build_name, Version=self.build_version,
+            Name=self.build_name,
+            Version=self.build_version,
             Tags=[
                 {'Key': 'Environment', 'Value': 'Production'},
-                {'Key': 'Team', 'Value': 'GameDev'}
-            ])
+                {'Key': 'Team', 'Value': 'GameDev'},
+            ],
+        )
 
 
 class TestParseTags(unittest.TestCase):
     def test_parse_tags_with_key_value_pairs(self):
         result = parse_tags(['Key1=Value1', 'Key2=Value2'])
-        self.assertEqual(result, [
-            {'Key': 'Key1', 'Value': 'Value1'},
-            {'Key': 'Key2', 'Value': 'Value2'}
-        ])
+        self.assertEqual(
+            result,
+            [
+                {'Key': 'Key1', 'Value': 'Value1'},
+                {'Key': 'Key2', 'Value': 'Value2'},
+            ],
+        )
 
     def test_parse_tags_with_empty_value(self):
         result = parse_tags(['Key1='])
@@ -282,7 +290,9 @@ class TestParseTags(unittest.TestCase):
 
     def test_parse_tags_with_equals_in_value(self):
         result = parse_tags(['Key1=Value=WithEquals'])
-        self.assertEqual(result, [{'Key': 'Key1', 'Value': 'Value=WithEquals'}])
+        self.assertEqual(
+            result, [{'Key': 'Key1', 'Value': 'Value=WithEquals'}]
+        )
 
     def test_parse_tags_with_none(self):
         result = parse_tags(None)

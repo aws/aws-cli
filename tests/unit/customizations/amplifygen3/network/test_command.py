@@ -38,10 +38,9 @@ activate automatically -- with no change to this file.
 import unittest
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.amplifygen3.network.command import NetworkCommand
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
+from awscli.customizations.amplifygen3.network.command import NetworkCommand
 from awscli.testutils import BaseAWSHelpOutputTest
-
 
 # ---------------------------------------------------------------------------
 # Expected subcommand structure

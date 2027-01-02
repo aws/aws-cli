@@ -30,18 +30,17 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3 import db_commands_core
-from awscli.customizations.amplifygen3.mgmt_http import NoAnswer, request_json
 from awscli.customizations.amplifygen3.local import _config, _db
+from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._shared import fold_accents
 from awscli.customizations.amplifygen3.local.db._leaf import LocalDbTarget
+from awscli.customizations.amplifygen3.mgmt_http import NoAnswer, request_json
 from awscli.customizations.amplifygen3.migration_core import (
-    MIGRATIONS_DIR,
     MIGRATION_PATTERN,
+    MIGRATIONS_DIR,
 )
 from awscli.customizations.amplifygen3.output import json_only, plural
-
 
 __all__ = [
     'LocalApplyCommand',
@@ -547,7 +546,7 @@ def warn_security_findings(out):
     try:
         target = LocalDbTarget(_db.stack_connection(_config.load_config()))
         warnings = db_commands_core.security_lint_warnings(target)
-    except Exception as e:  # noqa: BLE001 -- any failure (no Docker, no psql in the image) only skips the lint
+    except Exception as e:  # any failure (no Docker, no psql in the image) only skips the lint
         out.warn(
             db_commands_core.security_lint_skipped(
                 e, "aws amplifygen3 local db lint"

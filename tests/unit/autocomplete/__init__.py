@@ -70,7 +70,7 @@ class InMemoryIndex(model.ModelIndex):
         if arg_data is not None:
             return model.CLIArgument(*arg_data)
 
-    def get_global_arg_data(self, lineage=[], command_name='aws'):
+    def get_global_arg_data(self, lineage=(), command_name='aws'):
         parent = '.'.join(lineage)
         arg_data = self.index['arg_data'].get(parent, {}).get(command_name, {})
         results = []

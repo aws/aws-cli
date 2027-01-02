@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+import unittest
 from copy import deepcopy
 
 from awscli.testutils import mock
@@ -73,7 +74,8 @@ class TestDisableHBaseBackups(BaseAWSCommandParamsTest):
         args = ' --cluster-id j-ABCD'
         cmdline = self.prefix + args
         expected_error_msg = (
-            '\naws: [ERROR]: An error occurred (ParamValidation): Should specify at least one of --full' + ' and --incremental.\n'
+            '\naws: [ERROR]: An error occurred (ParamValidation): Should specify at least one of --full'
+            + ' and --incremental.\n'
         )
         result = self.run_cmd(cmdline, 252)
 

@@ -11,16 +11,10 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import copy
 import os
-import re
-import sys
+import unittest
 
 from awscli.testutils import BaseAWSCommandParamsTest
-
-if sys.version_info[:2] == (2, 6):
-    from StringIO import StringIO
-
 
 # file is gone in python3, so instead IOBase must be used.
 # Given this test module is the only place that cares about
@@ -37,7 +31,7 @@ class TestGetObject(BaseAWSCommandParamsTest):
     prefix = 's3 cp '
 
     def setUp(self):
-        super(TestGetObject, self).setUp()
+        super().setUp()
         self.file_path = os.path.join(
             os.path.dirname(__file__), 'test_copy_params_data'
         )
@@ -46,7 +40,7 @@ class TestGetObject(BaseAWSCommandParamsTest):
         }
 
     def assert_params(self, cmdline, result):
-        foo = self.assert_params_for_cmd(
+        self.assert_params_for_cmd(
             cmdline, result, expected_rc=0, ignore_params=['Body']
         )
 

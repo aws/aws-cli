@@ -33,8 +33,6 @@ import re
 from collections import OrderedDict
 from typing import (
     Any,
-    Dict,
-    Optional,
     TextIO,
     TypedDict,
 )
@@ -45,7 +43,6 @@ from awscli.customizations.amplifygen3.integration.type_plugins import (
     IntegrationTypePlugin,
     detail_line,
 )
-
 
 # Generic AWS ARN shape:
 #   arn:<partition>:<service>:<region>:<account>:<resource>
@@ -58,14 +55,9 @@ _CUSTOM_ARN_RE = re.compile(
 )
 
 
-CustomRawConfig = TypedDict(
-    'CustomRawConfig',
-    {
-        'id': str,
-        'arn': str,
-    },
-    total=False,
-)
+class CustomRawConfig(TypedDict, total=False):
+    id: str
+    arn: str
 
 
 class CustomResourceConfig(TypedDict, total=False):
@@ -137,8 +129,8 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
         'access to the resource.'
     )
 
-    def connect_arg_table(self) -> 'OrderedDict[str, CustomArgument]':
-        arg_table: 'OrderedDict[str, CustomArgument]' = OrderedDict()
+    def connect_arg_table(self) -> OrderedDict[str, CustomArgument]:
+        arg_table: OrderedDict[str, CustomArgument] = OrderedDict()
         arg_table['integ-env-var'] = CustomArgument(
             name='integ-env-var',
             help_text=(
@@ -180,7 +172,7 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
         )
         return arg_table
 
-    def raw_config_from_args(self, parsed_args) -> Dict[str, Any]:
+    def raw_config_from_args(self, parsed_args) -> dict[str, Any]:
         # The env-var flags feed the command frame's env-var spec,
         # not the resource config, so this type contributes no
         # raw_config keys of its own.
@@ -231,7 +223,7 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
     def build_resource_configuration_from_user_values(
         self,
         raw_config: CustomRawConfig,
-        current_resource_configuration: Optional[Dict[str, Any]] = None,
+        current_resource_configuration: dict[str, Any] | None = None,
     ) -> CustomParsedConfig:
         id_value = raw_config.get('id')
         arn_value = raw_config.get('arn')
@@ -254,7 +246,7 @@ class CustomIntegrationPlugin(IntegrationTypePlugin):
 
     def render_resource_reference(
         self,
-        service_response: Dict[str, Any],
+        service_response: dict[str, Any],
         stream: TextIO,
     ) -> None:
         arn = (

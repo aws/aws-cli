@@ -15,7 +15,6 @@ import base64
 import datetime
 
 import awscli.customizations.ec2.bundleinstance
-from awscli.compat import StringIO
 from awscli.testutils import BaseAWSCommandParamsTest, mock
 
 
@@ -30,7 +29,7 @@ class TestBundleInstance(BaseAWSCommandParamsTest):
     POLICY_SIGNATURE = 'ynxybUMv9YuGbPl7HZ8AFJW/2t0='
 
     def setUp(self):
-        super(TestBundleInstance, self).setUp()
+        super().setUp()
         # This mocks out datetime.datetime.utcnow() so that it always
         # returns the same datetime object.  This is because this value
         # is embedded into the policy file that is generated and we
@@ -45,7 +44,7 @@ class TestBundleInstance(BaseAWSCommandParamsTest):
         mocked_datetime.utcnow.return_value = datetime.datetime(2013, 8, 9)
 
     def tearDown(self):
-        super(TestBundleInstance, self).tearDown()
+        super().tearDown()
         self.datetime_patcher.stop()
 
     def test_no_policy_provided(self):
@@ -77,7 +76,7 @@ class TestBundleInstance(BaseAWSCommandParamsTest):
         policy_signature = 'a5SmoLOxoM0MHpOdC25nE7KIafg='
         args = ' --instance-id i-12345678 --owner-akid AKIAIOSFODNN7EXAMPLE'
         args += ' --owner-sak wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
-        args += ' --bucket mybucket --prefix foobar --policy %s' % base64policy
+        args += f' --bucket mybucket --prefix foobar --policy {base64policy}'
         args_list = (self.prefix + args).split()
         result = {
             'InstanceId': 'i-12345678',
@@ -94,12 +93,8 @@ class TestBundleInstance(BaseAWSCommandParamsTest):
         self.assert_params_for_cmd(args_list, result)
 
     def test_both(self):
-        captured = StringIO()
         json = """{"S3":{"Bucket":"foobar","Prefix":"fiebaz"}}"""
-        args = (
-            ' --instance-id i-12345678 --owner-akid blah --owner-sak blah --storage %s'
-            % json
-        )
+        args = f' --instance-id i-12345678 --owner-akid blah --owner-sak blah --storage {json}'
         args_list = (self.prefix + args).split()
         _, stderr, _ = self.assert_params_for_cmd(args_list, expected_rc=252)
         self.assertIn('Mixing the --storage option', stderr)

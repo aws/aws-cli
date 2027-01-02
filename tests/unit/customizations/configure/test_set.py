@@ -12,7 +12,10 @@
 # language governing permissions and limitations under the License.
 import os
 
+import pytest
+
 from awscli.customizations.configure.set import ConfigureSetCommand
+from awscli.customizations.exceptions import ParamValidationError
 from awscli.testutils import mock, unittest
 
 from . import FakeSession
@@ -269,3 +272,87 @@ class TestConfigureSetCommand(unittest.TestCase):
             'myconfigfile',
         )
 
+
+@pytest.fixture
+def files(tmp_path):
+    return tmp_path / 'config', tmp_path / 'credentials'
+
+
+def _set(files, args, profile=None, profile_variable=None):
+    config, credentials = files
+    session = FakeSession(
+        {'config_file': str(config)},
+        credentials_file=str(credentials),
+        profile=profile,
+    )
+    if profile_variable is not None:
+        session.variables['profile'] = profile_variable
+    return ConfigureSetCommand(session)(args=args, parsed_globals=None)
+
+
+def test_set_creates_subsection_in_new_config_file(files):
+    config, _ = files
+    rc = _set(files, ['sso_region', 'us-west-2', '--sso-session', 'my sess'])
+    assert rc == 0
+    assert (
+        config.read_text()
+        == "[sso-session 'my sess']\nsso_region = us-west-2\n"
+    )
+
+
+def test_set_updates_only_the_named_subsection(files):
+    config, _ = files
+    config.write_text(
+        '[sso-session a]\nsso_region = us-east-1\n\n'
+        '[sso-session b]\nsso_region = us-east-1\n'
+    )
+    _set(files, ['sso_region', 'eu-west-1', '--sso-session', 'b'])
+    assert config.read_text() == (
+        '[sso-session a]\nsso_region = us-east-1\n\n'
+        '[sso-session b]\nsso_region = eu-west-1\n'
+    )
+
+
+def test_set_nested_subsection_property_writes_indented_block(files):
+    config, _ = files
+    _set(files, ['--services', 'svc', 's3.endpoint_url', 'http://localhost'])
+    assert config.read_text() == (
+        '[services svc]\ns3 =\n    endpoint_url = http://localhost\n'
+    )
+
+
+def test_set_deeply_nested_subsection_property_is_rejected(files):
+    config, _ = files
+    with pytest.raises(ParamValidationError, match='Deep nesting'):
+        _set(files, ['--services', 'svc', 'a.b.c', 'v'])
+    assert not config.exists()
+
+
+def test_set_rejects_invalid_subsection_name(files):
+    config, _ = files
+    with pytest.raises(ParamValidationError, match='--sso-session'):
+        _set(files, ['sso_region', 'us-west-2', '--sso-session', '!bad'])
+    assert not config.exists()
+
+
+def test_set_dotted_name_uses_profile_variable_when_session_has_none(files):
+    config, _ = files
+    _set(files, ['emr.instance_profile', 'ip'], profile_variable='dev')
+    assert config.read_text() == (
+        '[profile dev]\nemr =\n    instance_profile = ip\n'
+    )
+
+
+def test_set_dotted_name_falls_back_to_default_profile(files):
+    config, _ = files
+    _set(files, ['emr.instance_profile', 'ip'])
+    assert config.read_text() == (
+        '[default]\nemr =\n    instance_profile = ip\n'
+    )
+
+
+def test_set_credentials_go_to_credentials_file_for_the_profile(files):
+    config, credentials = files
+    _set(files, ['aws_access_key_id', 'AKID'], profile='dev')
+    assert credentials.read_text() == '[dev]\naws_access_key_id = AKID\n'
+    assert not config.exists()

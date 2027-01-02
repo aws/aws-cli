@@ -1000,7 +1000,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     def test_bootstrap_actions_exceed_maximum_error(self):
         cmd = DEFAULT_CMD + ' --bootstrap-actions'
         ba_cmd = ' Path=s3://test/ba1,Name=ba1,Args=arg1,arg2,arg3'
-        for i in range(1, 18):
+        for _i in range(1, 18):
             cmd += ba_cmd
 
         expected_error_msg = (
@@ -1018,7 +1018,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             + ' Name=IMPALA,Args=arg1,arg2 --bootstrap-actions'
         )
         ba_cmd = ' Path=s3://test/ba1,Name=ba1,Args=arg1,arg2,arg3'
-        for i in range(1, 15):
+        for _i in range(1, 15):
             cmd += ba_cmd
         expected_error_msg = (
             '\naws: [ERROR]: An error occurred (ParamValidation): maximum number of '
@@ -1193,9 +1193,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     # Steps test cases
     def test_wrong_step_type_error(self):
         cmd = DEFAULT_CMD + '--steps Type=unknown'
-        expected_error_msg = (
-            '\naws: [ERROR]: An error occurred (ParamValidation): The step type unknown is not supported.\n'
-        )
+        expected_error_msg = '\naws: [ERROR]: An error occurred (ParamValidation): The step type unknown is not supported.\n'
         result = self.run_cmd(cmd, 252)
         self.assertEqual(expected_error_msg, result[1])
 
@@ -1412,7 +1410,8 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     def test_empty_step_args(self):
         cmd = DEFAULT_CMD + '--steps Type=Streaming,Args= '
         expect_error_msg = (
-            '\naws: [ERROR]: An error occurred (ParamValidation): The parameter Args cannot ' 'be an empty list.\n'
+            '\naws: [ERROR]: An error occurred (ParamValidation): The parameter Args cannot '
+            'be an empty list.\n'
         )
         result = self.run_cmd(cmd, 252)
         self.assertEqual(expect_error_msg, result[1])

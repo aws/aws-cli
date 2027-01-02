@@ -36,7 +36,9 @@ from botocore.utils import (
 )
 
 from awscli import __version__ as awscli_version
-from awscli.customizations.assumerole import CACHE_DIR as AWS_CREDS_CACHE_DIR
+from awscli.customizations.assumerole import (
+    CACHE_DIR as AWS_CREDS_CACHE_DIR,  # noqa: F401 - re-exported
+)
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import (
     ConfigurationError,

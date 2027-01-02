@@ -41,16 +41,20 @@ from awscli.customizations.amplifygen3.access_control.utils import (
     read_access_control_or_none,
     render_access_control_change,
     render_identity_provider_detail,
-    resolve_client_secret,
     resolve_app_or_raise,
+    resolve_client_secret,
     run_multi_env,
-    target_envs,
     scrub_secrets,
+    target_envs,
     validate_rule_and_conditions,
 )
 from awscli.customizations.amplifygen3.api import (
     AmplifyApiClient,
     build_access_control_rule,
+)
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_ARG_HELP_TEXT,
+    validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.ci_wait import (
@@ -70,10 +74,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
 )
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import wants_structured_output
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_ARG_HELP_TEXT,
-    validate_aws_credentials,
-)
 from awscli.customizations.amplifygen3.var.prompts import secret_prompt
 from awscli.customizations.amplifygen3.waiter import (
     DEFAULT_TIMEOUT_SECONDS,

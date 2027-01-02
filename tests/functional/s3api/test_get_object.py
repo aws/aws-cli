@@ -12,9 +12,8 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import os
-import re
+import unittest
 
-import awscli.clidriver
 from awscli.compat import StringIO
 from awscli.testutils import BaseAWSCommandParamsTest
 
@@ -23,7 +22,7 @@ class TestGetObject(BaseAWSCommandParamsTest):
     prefix = 's3api get-object'
 
     def setUp(self):
-        super(TestGetObject, self).setUp()
+        super().setUp()
         self.parsed_response = {'Body': StringIO()}
 
     def remove_file_if_exists(self, filename):

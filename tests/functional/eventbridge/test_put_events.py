@@ -32,7 +32,7 @@ class TestPutEventsCommand(BaseAWSCommandParamsTest):
             "--endpoint-id",
             "123abcdefg.abc",
         ]
-        response = self.run_put_events(cmd)
+        self.run_put_events(cmd)
         self.assertEqual(
             self.last_request_dict["url"],
             "https://123abcdefg.abc.endpoint.events.amazonaws.com/",

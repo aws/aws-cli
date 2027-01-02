@@ -48,7 +48,6 @@ from unittest.mock import MagicMock, patch
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.var.backend import VariableBackend
 
-
 _APP = 'my-app'
 _ENV = 'preview'
 _REGION = 'us-east-1'

@@ -46,7 +46,7 @@ class ReSTDocument:
         """
         Write content on a newline.
         """
-        self._write('%s%s\n' % (self.style.spaces(), content))
+        self._write(f'{self.style.spaces()}{content}\n')
 
     def peek_write(self):
         """
@@ -139,7 +139,7 @@ class DocumentStructure(ReSTDocument):
         :param context: A dictionary of data to store with the structure. These
             are only stored per section not the entire structure.
         """
-        super(DocumentStructure, self).__init__(target=target)
+        super().__init__(target=target)
         self._name = name
         self._structure = OrderedDict()
         self._path = [self._name]
@@ -227,7 +227,7 @@ class DocumentStructure(ReSTDocument):
                 for refname, link in self.hrefs.items():
                     self.style.link_target_definition(refname, link)
         value = self.getvalue()
-        for name, section in self._structure.items():
+        for _name, section in self._structure.items():
             value += section.flush_structure()
         return value
 

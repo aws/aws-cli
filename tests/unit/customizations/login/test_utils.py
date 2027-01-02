@@ -11,11 +11,15 @@ from dateutil.tz import tzutc
 from awscli.botocore.exceptions import (
     ClientError,
     LoginAuthorizationCodeError,
+    LoginInsufficientPermissions,
 )
 from awscli.customizations.login.utils import (
+    BaseLoginTokenFetcher,
     CrossDeviceLoginTokenFetcher,
     SameDeviceLoginTokenFetcher,
+    decode_id_token_payload,
 )
+from tests.unit.customizations.login.helpers import make_id_token
 
 ID_TOKEN = (
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhcm46YXdzOnN0czo6MDEyMzQ1'
@@ -246,6 +250,152 @@ def test_cross_device_fetch_token_state_mismatch(
             mock_dt.now.return_value = UTC_NOW
             with pytest.raises(LoginAuthorizationCodeError):
                 mock_cross_device_fetcher.fetch_token()
+
+
+def test_base_fetcher_requires_subclass_to_implement_fetch_token(
+    mock_client, mock_on_pending_auth
+):
+    fetcher = BaseLoginTokenFetcher(
+        mock_client,
+        mock_on_pending_auth,
+        base_uri_builder=fake_get_base_sign_in_uri,
+    )
+
+    with pytest.raises(NotImplementedError):
+        fetcher.fetch_token()
+
+
+def test_exchange_includes_a_generated_dpop_key_when_none_is_given(
+    mock_client, mock_auth_code_fetcher, mock_on_pending_auth
+):
+    fetcher = SameDeviceLoginTokenFetcher(
+        mock_client,
+        mock_auth_code_fetcher,
+        mock_on_pending_auth,
+        base_uri_builder=fake_get_base_sign_in_uri,
+    )
+
+    token, _ = fetcher._exchange_auth_code_for_access_token(
+        'client-id', 'auth_code'
+    )
+
+    assert token['dpopKey'].startswith('-----BEGIN EC PRIVATE KEY-----\n')
+    assert token['dpopKey'].endswith('-----END EC PRIVATE KEY-----\n')
+    assert token['dpopKey'] != EXPECTED_DPOP_KEY
+
+
+def test_exchange_omits_redirect_uri_when_none_is_given(
+    mock_same_device_fetcher, mock_client
+):
+    mock_same_device_fetcher._exchange_auth_code_for_access_token(
+        'client-id', 'auth_code'
+    )
+
+    token_input = mock_client.create_o_auth2_token.call_args[1]['tokenInput']
+    assert 'redirectUri' not in token_input
+
+
+def test_authorization_uri_omits_redirect_uri_when_none_is_given(
+    mock_same_device_fetcher,
+):
+    uri = mock_same_device_fetcher._get_authorization_uri(
+        client_id='client-id',
+        expected_state='state',
+        code_challenge='challenge=',
+        redirect_uri=None,
+    )
+
+    assert 'redirect_uri' not in uri
+
+
+def test_exchange_raises_insufficient_permissions_error(
+    mock_same_device_fetcher, mock_client
+):
+    mock_client.exceptions.AccessDeniedException = ClientError
+    mock_client.create_o_auth2_token.side_effect = ClientError(
+        {
+            'Error': {'Code': 'AccessDeniedException'},
+            'error': 'INSUFFICIENT_PERMISSIONS',
+        },
+        'CreateOAuth2Token',
+    )
+
+    with pytest.raises(LoginInsufficientPermissions):
+        mock_same_device_fetcher._exchange_auth_code_for_access_token(
+            'client-id', 'auth_code'
+        )
+
+
+def test_exchange_reraises_other_access_denied_errors(
+    mock_same_device_fetcher, mock_client
+):
+    mock_client.exceptions.AccessDeniedException = ClientError
+    mock_client.create_o_auth2_token.side_effect = ClientError(
+        {'Error': {'Code': 'AccessDeniedException'}, 'error': 'OTHER'},
+        'CreateOAuth2Token',
+    )
+
+    with pytest.raises(ClientError):
+        mock_same_device_fetcher._exchange_auth_code_for_access_token(
+            'client-id', 'auth_code'
+        )
+
+
+@pytest.mark.parametrize('response', [None, {}])
+def test_exchange_raises_when_response_has_no_token_output(
+    mock_same_device_fetcher, mock_client, response
+):
+    mock_client.create_o_auth2_token.return_value = response
+
+    with pytest.raises(
+        LoginAuthorizationCodeError, match='Failed to retrieve an access token'
+    ):
+        mock_same_device_fetcher._exchange_auth_code_for_access_token(
+            'client-id', 'auth_code'
+        )
+
+
+def test_extract_login_session_requires_sub_claim():
+    id_token = make_id_token(aud='x')
+
+    with pytest.raises(ValueError, match='missing sub'):
+        BaseLoginTokenFetcher._extract_login_session_from_id_token(id_token)
+
+
+@pytest.mark.parametrize('id_token', ['', 'only.two', 'a.b.c.d'])
+def test_decode_id_token_payload_rejects_malformed_token(id_token):
+    with pytest.raises(ValueError, match='cannot extract payload'):
+        decode_id_token_payload(id_token)
+
+
+def test_parse_verification_code_rejects_undecodable_code():
+    with pytest.raises(ValueError, match='Failed to decode'):
+        CrossDeviceLoginTokenFetcher.parse_verification_code(
+            base64.b64encode(b'\xff\xfe')
+        )
+
+
+@pytest.mark.parametrize('query', ['state=abc', 'code=abc', 'foo=bar'])
+def test_parse_verification_code_requires_state_and_code(query):
+    code = base64.b64encode(query.encode('utf-8'))
+
+    with pytest.raises(ValueError, match='auth_code or state'):
+        CrossDeviceLoginTokenFetcher.parse_verification_code(code)
+
+
+@pytest.mark.parametrize(
+    'response, expected', [('pasted-code', 'pasted-code'), ('', None)]
+)
+def test_cross_device_prompt_returns_none_for_empty_input(response, expected):
+    # compat_input is the only way the prompt reads input
+    with mock.patch(
+        'awscli.customizations.login.utils.compat_input',
+        return_value=response,
+    ) as compat_input:
+        result = CrossDeviceLoginTokenFetcher._prompt('Enter code')
+
+    compat_input.assert_called_once_with('Enter code: ')
+    assert result == expected
 
 
 class TestLoginCredentialsLoader:

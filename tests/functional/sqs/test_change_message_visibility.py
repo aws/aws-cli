@@ -11,7 +11,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import awscli.clidriver
+import unittest
+
 from awscli.testutils import BaseAWSCommandParamsTest
 
 
@@ -22,8 +23,8 @@ class TestChangeMessageVisibility(BaseAWSCommandParamsTest):
 
     def test_all_params(self):
         cmdline = self.prefix
-        cmdline += ' --queue-url %s' % self.queue_url
-        cmdline += ' --receipt-handle %s' % self.receipt_handle
+        cmdline += f' --queue-url {self.queue_url}'
+        cmdline += f' --receipt-handle {self.receipt_handle}'
         cmdline += ' --visibility-timeout 30'
         result = {
             'QueueUrl': self.queue_url,

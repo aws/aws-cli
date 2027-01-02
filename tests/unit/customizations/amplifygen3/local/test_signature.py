@@ -28,7 +28,7 @@ TRUST_TEST = f.trust(f.PROFILE)
 def _verify(
     envelope=f.ENVELOPE,
     digest=f.TARGET_DIGEST,
-    size=len(f.TARGET_INDEX),
+    size=f.TARGET_SIZE,
     media_type=f.TARGET_MEDIA_TYPE,
     trusts=TRUST_TEST,
     now=f.NOW,

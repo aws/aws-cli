@@ -192,15 +192,20 @@ class SwiftLogin(BaseLogin):
                     new_contents, new_entry
                 )
 
-            fd = os.open(netrc_path,
-                         os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-           
+            fd = os.open(
+                netrc_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600
+            )
+
             try:
-                os.chmod(netrc_path, 0o600) # Ensure secure perms on pre-existing files
+                os.chmod(
+                    netrc_path, 0o600
+                )  # Ensure secure perms on pre-existing files
             except OSError as e:
-                uni_print('Unable to set file permissions '
-                          'for %s: %s%s' % (netrc_path, e, os.linesep),
-                          sys.stderr)
+                uni_print(
+                    'Unable to set file permissions '
+                    f'for {netrc_path}: {e}{os.linesep}',
+                    sys.stderr,
+                )
 
             with os.fdopen(fd, 'w') as f:
                 f.write(new_contents)
@@ -506,9 +511,7 @@ class NpmLogin(BaseLogin):
 
     def _write_npmrc_value(self, key, value, npmrc_path):
         new_entry = f'{key}={value}'
-        pattern = re.compile(
-            r'^' + re.escape(key) + r'=.*$', re.M
-        )
+        pattern = re.compile(r'^' + re.escape(key) + r'=.*$', re.M)
         if not os.path.isfile(npmrc_path):
             self._create_npmrc_file(npmrc_path, new_entry)
         else:
@@ -518,9 +521,7 @@ class NpmLogin(BaseLogin):
             if pattern.search(contents):
                 new_contents = pattern.sub(lambda _: new_entry, contents)
             else:
-                new_contents = self._append_npmrc_entry(
-                    contents, new_entry
-                )
+                new_contents = self._append_npmrc_entry(contents, new_entry)
 
             dirname = os.path.dirname(npmrc_path) or '.'
             fd, tmp_path = self._create_tmp_file(dirname)
@@ -539,8 +540,9 @@ class NpmLogin(BaseLogin):
             suffix = secrets.token_hex(8)
             tmp_path = os.path.join(dirname, f'.npmrc.tmp.{suffix}')
             try:
-                fd = os.open(tmp_path,
-                             os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                fd = os.open(
+                    tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
+                )
                 return fd, tmp_path
             except FileExistsError:
                 continue
@@ -711,16 +713,21 @@ password: {auth_token}'''
             sys.stdout.write(pypi_rc_str)
             sys.stdout.write(os.linesep)
         else:
-            fd = os.open(self.pypi_rc_path,
-                         os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-          
+            fd = os.open(
+                self.pypi_rc_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600
+            )
+
             try:
-                os.chmod(self.pypi_rc_path, 0o600) # Ensure secure perms on pre-existing files
+                os.chmod(
+                    self.pypi_rc_path, 0o600
+                )  # Ensure secure perms on pre-existing files
             except OSError as e:
-                uni_print('Unable to set file permissions '
-                          'for %s: %s%s' % (self.pypi_rc_path, e, os.linesep), 
-                          sys.stderr)
-            
+                uni_print(
+                    'Unable to set file permissions '
+                    f'for {self.pypi_rc_path}: {e}{os.linesep}',
+                    sys.stderr,
+                )
+
             with os.fdopen(fd, 'w') as fp:
                 fp.write(pypi_rc_str)
 

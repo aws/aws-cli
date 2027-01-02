@@ -13,7 +13,6 @@
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.completion import Completer, DummyCompleter
 from prompt_toolkit.layout import Window
-from prompt_toolkit.widgets import SearchToolbar
 
 from awscli.autoprompt.factory import (
     CLIPromptBuffer,

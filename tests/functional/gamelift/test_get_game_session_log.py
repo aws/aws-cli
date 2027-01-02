@@ -20,7 +20,7 @@ class TestGetGameSessionLog(BaseAWSCommandParamsTest):
     prefix = 'gamelift get-game-session-log'
 
     def setUp(self):
-        super(TestGetGameSessionLog, self).setUp()
+        super().setUp()
         self.files = FileCreator()
         self.filename = os.path.join(self.files.rootdir, 'myfile')
         self.urlopen_patch = mock.patch(
@@ -31,14 +31,14 @@ class TestGetGameSessionLog(BaseAWSCommandParamsTest):
         self.urlopen_mock.return_value = BytesIO(self.contents)
 
     def tearDown(self):
-        super(TestGetGameSessionLog, self).tearDown()
+        super().tearDown()
         self.files.remove_all()
         self.urlopen_patch.stop()
 
     def test_get_game_session_log(self):
         cmdline = self.prefix
         cmdline += ' --game-session-id mysession'
-        cmdline += ' --save-as %s' % self.filename
+        cmdline += f' --save-as {self.filename}'
 
         self.parsed_responses = [{'PreSignedUrl': 'myurl'}]
         stdout, stderr, rc = self.run_cmd(cmdline, expected_rc=0)
@@ -58,6 +58,6 @@ class TestGetGameSessionLog(BaseAWSCommandParamsTest):
         # Ensure the output is as expected
         self.assertIn(
             'Successfully downloaded log archive for game session '
-            'mysession to %s' % self.filename,
+            f'mysession to {self.filename}',
             stdout,
         )

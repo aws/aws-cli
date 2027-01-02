@@ -17,10 +17,17 @@ from pathlib import Path
 
 from awscli.customizations.amplifygen3.local import _dev_server
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3.output import NextStep
 from awscli.customizations.amplifygen3.local._config import (
     load_config,
     not_initialized_error,
+)
+from awscli.customizations.amplifygen3.local._runtime import (
+    RuntimeHelpMixin,
+    ports_outlive_containers,
+    require_runtime_answers,
+    require_runtime_installed,
+    runtime_cli,
+    runtime_name,
 )
 from awscli.customizations.amplifygen3.local._shared import (
     await_port_release,
@@ -29,21 +36,13 @@ from awscli.customizations.amplifygen3.local._shared import (
     port_free,
     recorded_ports,
     remove_config_check,
-    restore_stack_network,
     removed_on_stop,
+    restore_stack_network,
     save_stopped_logs,
     stack_container_name,
     stop_mailpit,
 )
-from awscli.customizations.amplifygen3.local._runtime import (
-    ports_outlive_containers,
-    require_runtime_answers,
-    require_runtime_installed,
-    RuntimeHelpMixin,
-    runtime_cli,
-    runtime_name,
-)
-
+from awscli.customizations.amplifygen3.output import NextStep
 
 __all__ = ['LocalStopCommand']
 

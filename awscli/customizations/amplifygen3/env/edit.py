@@ -85,15 +85,20 @@ from awscli.customizations.amplifygen3.api import (
     AmplifyApiClient,
     normalize_role_permissions_mode,
 )
+from awscli.customizations.amplifygen3.app.utils import (
+    _is_ci_mode,
+    stored_backend_status,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.env.utils import (
     _MAX_BRANCH_PATTERNS,
     _SETTING_DISPLAY_KEYS,
-    SERVICE_TO_FIREWALL_LOG_SCOPE,
-    SERVICE_TO_ROLLOUT_PRESET,
     FIREWALL_LOG_SCOPE_TO_SERVICE,
     PREVIEW_ENV,
     ROLLOUT_PRESETS,
+    SERVICE_TO_FIREWALL_LOG_SCOPE,
+    SERVICE_TO_ROLLOUT_PRESET,
     _app_tracks_git,
     _build_app_config_args,
     _resolve_app_or_exit,
@@ -112,6 +117,11 @@ from awscli.customizations.amplifygen3.exceptions import (
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
+from awscli.customizations.amplifygen3.local._auth_config import (
+    auth_config_warnings,
+    load_auth_config,
+    validate_auth_config,
+)
 from awscli.customizations.amplifygen3.logs.logs import (
     DATABASE_LOG_GATE_HELP,
     _environment_body,
@@ -126,16 +136,6 @@ from awscli.customizations.amplifygen3.logs.s3_buckets import (
     command_partition,
     normalize_s3_bucket_flags,
     prompt_for_buckets,
-)
-from awscli.customizations.amplifygen3.local._auth_config import (
-    app_name_warning,
-    load_auth_config,
-    validate_auth_config,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    _is_ci_mode,
-    stored_backend_status,
-    validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.output import (
     progress_to_stderr,
@@ -202,10 +202,11 @@ def _validate_auth_config_path(value):
             f'--auth-config: {path} is not a valid auth config:\n{detail}'
         )
     # An empty file sets the environment's auth config to the default settings.
-    warning = app_name_warning(load_auth_config(path), default_applies=True)
-    if warning:
+    for warning in auth_config_warnings(
+        load_auth_config(path), default_applies=True
+    ):
         sys.stderr.write(f'Warning: --auth-config {path} {warning}\n')
-        sys.stderr.flush()
+    sys.stderr.flush()
     return str(path)
 
 

@@ -20,7 +20,6 @@ import unittest
 
 from awscli.customizations.amplifygen3 import gen_types_format as fmt
 
-
 # (rule, unformatted type, what Prettier prints for "export type T = <type>")
 TYPE_CASES = [
     (

@@ -10,7 +10,6 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import inspect
 import os
 
 from botocore import xform_name
@@ -258,7 +257,6 @@ class ClientExceptionsDocumenter:
         section.style.new_line()
 
     def _exception_class_name(self, shape):
-        cls_name = self._client.__class__.__name__
         return f'{self._client_class_name}.Client.exceptions.{shape.name}'
 
     def _add_exceptions_list(self, section):

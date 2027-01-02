@@ -98,104 +98,28 @@
                             "type": "endpoint"
                         },
                         {
-                            "documentation": "ACME in the aws partition",
+                            "documentation": "FIPS endpoints are not available for ACME operations",
                             "conditions": [
                                 {
-                                    "fn": "stringEquals",
+                                    "fn": "booleanEquals",
                                     "argv": [
                                         {
-                                            "fn": "getAttr",
-                                            "argv": [
-                                                {
-                                                    "ref": "PartitionResult"
-                                                },
-                                                "name"
-                                            ]
+                                            "ref": "UseFIPS"
                                         },
-                                        "aws"
+                                        true
                                     ]
                                 }
                             ],
-                            "rules": [
-                                {
-                                    "documentation": "FIPS endpoints are not available for ACME operations",
-                                    "conditions": [
-                                        {
-                                            "fn": "booleanEquals",
-                                            "argv": [
-                                                {
-                                                    "ref": "UseFIPS"
-                                                },
-                                                true
-                                            ]
-                                        }
-                                    ],
-                                    "error": "FIPS endpoints are not available for ACME operations",
-                                    "type": "error"
-                                },
-                                {
-                                    "documentation": "ACME standard",
-                                    "conditions": [],
-                                    "endpoint": {
-                                        "url": "https://acm-acme.{Region}.{PartitionResult#dualStackDnsSuffix}"
-                                    },
-                                    "type": "endpoint"
-                                }
-                            ],
-                            "type": "tree"
-                        },
-                        {
-                            "documentation": "ACME in the aws-us-gov partition",
-                            "conditions": [
-                                {
-                                    "fn": "stringEquals",
-                                    "argv": [
-                                        {
-                                            "fn": "getAttr",
-                                            "argv": [
-                                                {
-                                                    "ref": "PartitionResult"
-                                                },
-                                                "name"
-                                            ]
-                                        },
-                                        "aws-us-gov"
-                                    ]
-                                }
-                            ],
-                            "rules": [
-                                {
-                                    "documentation": "FIPS endpoints are not available for ACME operations",
-                                    "conditions": [
-                                        {
-                                            "fn": "booleanEquals",
-                                            "argv": [
-                                                {
-                                                    "ref": "UseFIPS"
-                                                },
-                                                true
-                                            ]
-                                        }
-                                    ],
-                                    "error": "FIPS endpoints are not available for ACME operations",
-                                    "type": "error"
-                                },
-                                {
-                                    "documentation": "ACME standard",
-                                    "conditions": [],
-                                    "endpoint": {
-                                        "url": "https://acm-acme.{Region}.{PartitionResult#dualStackDnsSuffix}"
-                                    },
-                                    "type": "endpoint"
-                                }
-                            ],
-                            "type": "tree"
-                        },
-                        {
-                            "documentation": "ACME operations are only available in the aws and aws-us-gov partitions",
-                            "conditions": [],
-                            "error": "ACME operations are only available in the aws and aws-us-gov partitions",
+                            "error": "FIPS endpoints are not available for ACME operations",
                             "type": "error"
+                        },
+                        {
+                            "documentation": "ACME standard",
+                            "conditions": [],
+                            "endpoint": {
+                                "url": "https://acm-acme.{Region}.{PartitionResult#dualStackDnsSuffix}"
+                            },
+                            "type": "endpoint"
                         }
                     ]
                 },

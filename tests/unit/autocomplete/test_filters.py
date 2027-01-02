@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 from awscli.autocomplete import filters
 from awscli.autocomplete.completer import CompletionResult
-from awscli.testutils import mock, unittest
+from awscli.testutils import unittest
 
 
 class TestFilters(unittest.TestCase):

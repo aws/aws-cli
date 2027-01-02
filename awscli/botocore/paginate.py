@@ -587,7 +587,7 @@ class PageIterator:
                 "Old format starting token does not contain all input "
                 "tokens. Setting the rest, in order, as None."
             )
-            for i in range(len_input_token - len_deprecated_token):
+            for _i in range(len_input_token - len_deprecated_token):
                 deprecated_token.append(None)
         return dict(zip(self._input_token, deprecated_token))
 

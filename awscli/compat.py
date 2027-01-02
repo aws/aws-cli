@@ -17,7 +17,6 @@ import locale
 import logging
 import os
 import os.path
-import platform
 import queue
 import re
 import shlex
@@ -92,7 +91,7 @@ LOG = logging.getLogger(__name__)
 class StdinMissingError(Exception):
     def __init__(self):
         message = 'stdin is required for this operation, but is not available.'
-        super(StdinMissingError, self).__init__(message)
+        super().__init__(message)
 
 
 class NonTranslatedStdout:
@@ -124,7 +123,7 @@ def ensure_text_type(s):
         return s
     if isinstance(s, bytes):
         return s.decode('utf-8')
-    raise ValueError("Expected str, unicode or bytes, received %s." % type(s))
+    raise ValueError(f"Expected str, unicode or bytes, received {type(s)}.")
 
 
 def get_binary_stdin():
@@ -271,7 +270,7 @@ def compat_input(prompt):
     try:
         # This is unused directly when the user pastes the cross-device
         # verification code, which may be longer than some terminal's buffers
-        import readline  # noqa: F401
+        import readline
 
         return raw_input()
     except ImportError:
@@ -355,7 +354,7 @@ def _windows_argv_quote(s):
     if ' ' in new_s or '\t' in new_s:
         # If there are any spaces or tabs then the string needs to be double
         # quoted.
-        return '"%s"' % new_s
+        return f'"{new_s}"'
     return new_s
 
 
@@ -384,7 +383,8 @@ def _windows_cmd_shell_quote(s):
     :return: An escaped string
     """
     return ''.join(
-        f'^{character}' if character in _WIN_CMD_CARET_ESCAPE_CHARS
+        f'^{character}'
+        if character in _WIN_CMD_CARET_ESCAPE_CHARS
         else character
         for character in _windows_cmd_argv_quote(s)
     )
@@ -573,11 +573,11 @@ except ImportError:
             return tuple(m.groups())
 
         # Unknown format... take the first two words
-        l = firstline.strip().split()
-        if l:
-            version = l[0]
-            if len(l) > 1:
-                id = l[1]
+        words = firstline.strip().split()
+        if words:
+            version = words[0]
+            if len(words) > 1:
+                id = words[1]
         return '', version, id
 
     _distributor_id_file_re = re.compile(r"(?:DISTRIB_ID\s*=)\s*(.*)", re.I)

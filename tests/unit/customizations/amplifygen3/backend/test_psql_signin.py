@@ -96,6 +96,32 @@ class TestAddressing(unittest.TestCase):
         self.assertIn("user='o\\'brien'", info)
         self.assertIn("dbname='a\\\\b'", info)
 
+    def test_with_root_cert_replaces_only_sslrootcert(self):
+        fields = psql_signin.connection_fields('h', 'u', 'd')
+        swapped = psql_signin.with_root_cert(fields, '/ca.pem')
+        self.assertEqual(dict(swapped)['sslrootcert'], '/ca.pem')
+        self.assertEqual(
+            {k: v for k, v in swapped if k != 'sslrootcert'},
+            {k: v for k, v in fields if k != 'sslrootcert'},
+        )
+
+    def test_duckdb_attach_is_read_only_and_doubles_quotes_for_sql(self):
+        attach = psql_signin.duckdb_attach_sql("user='o\\'brien'")
+        self.assertEqual(
+            attach,
+            "ATTACH 'user=''o\\''brien''' AS app (TYPE postgres, READ_ONLY)",
+        )
+        self.assertNotIn('password', attach)
+
+    def test_the_psql_powershell_command_is_unchanged(self):
+        self.assertEqual(
+            psql_signin.powershell_connect_command('psql', "host='h'"),
+            'try { $env:PGPASSWORD = ('
+            + psql_signin.token_powershell_command()
+            + "); & psql 'host=''h''' } finally { "
+            'Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }',
+        )
+
 
 class TestChildEnv(unittest.TestCase):
     """The PyInstaller-built CLI points LD_LIBRARY_PATH at its own bundle and
@@ -407,6 +433,7 @@ class TestConnect(unittest.TestCase):
         defaults = {
             'psql': None,
             'print': False,
+            'format': None,
             'remote': False,
             'deployment_id': None,
             'service': None,
@@ -719,6 +746,145 @@ class TestConnect(unittest.TestCase):
         self.assertIn('} finally { Remove-Item Env:PGPASSWORD', out)
         self.assertNotIn('$(', out)
 
+    def test_print_duckdb_attaches_the_branch_and_names_the_mint(self):
+        with patch.object(relay.subprocess, 'call') as call:
+            rc, out = self._run(
+                self._args(print=True, format='duckdb'), profile='dev'
+            )
+        self.assertEqual(rc, 0)
+        call.assert_not_called()
+        psql_signin.mint_access_token.assert_not_called()
+        self.assertNotIn('ASOAminted', out)
+        self.assertTrue(
+            out.startswith('PGPASSWORD="$(aws signin '),
+            out,
+        )
+        self.assertIn('--profile dev', out)
+        words = shlex.split(out)
+        self.assertEqual(words[-3:-1], ['duckdb', '-cmd'])
+        fields = psql_signin.connection_fields(
+            _RELAY['Host'], _RELAY['Username'], _RELAY['DatabaseName']
+        )
+        self.assertEqual(
+            words[-1],
+            psql_signin.duckdb_attach_sql(
+                psql_signin.conninfo_of(
+                    psql_signin.with_root_cert(
+                        fields, psql_signin.get_cert_path(True)
+                    )
+                )
+            ),
+        )
+        self.assertIn("sslmode=''verify-full''", words[-1])
+        self.assertIn('READ_ONLY', words[-1])
+        # DuckDB's libpq reads sslrootcert=system as a file named "system".
+        self.assertNotIn("sslrootcert=''system''", words[-1])
+
+    def test_print_duckdb_verifies_against_the_profiles_ca_bundle(self):
+        self.session.get_config_variable.side_effect = {
+            'ca_bundle': '/etc/corp/ca.pem',
+            'region': _PROFILE_REGION,
+        }.get
+        _, out = self._run(
+            self._args(print=True, format='duckdb'), output='json'
+        )
+        attach = json.loads(out)['attach']
+        self.assertIn("sslrootcert=''/etc/corp/ca.pem''", attach)
+        self.assertIn("sslmode=''verify-full''", attach)
+
+    def test_print_duckdb_falls_back_to_the_bundle_the_cli_trusts(self):
+        with patch.object(
+            psql_signin, 'get_cert_path', return_value='/cli/cacert.pem'
+        ) as cert:
+            _, out = self._run(
+                self._args(print=True, format='duckdb'), output='json'
+            )
+        cert.assert_called_once_with(True)
+        self.assertIn(
+            "sslrootcert=''/cli/cacert.pem''", json.loads(out)['attach']
+        )
+
+    def test_print_psql_keeps_sslrootcert_system(self):
+        _, out = self._run(self._args(print=True), output='json')
+        self.assertIn("sslrootcert='system'", json.loads(out)['conninfo'])
+
+    def test_print_duckdb_mints_in_the_region_the_command_runs_in(self):
+        for region, expected in (
+            (None, _PROFILE_REGION),
+            ('ap-southeast-2', 'ap-southeast-2'),
+        ):
+            for system in ('Linux', 'Windows'):
+                with (
+                    self.subTest(region=region, system=system),
+                    patch.object(
+                        relay.platform, 'system', return_value=system
+                    ),
+                ):
+                    rc, out = self._run(
+                        self._args(print=True, format='duckdb'),
+                        region=region,
+                    )
+                    self.assertEqual(rc, 0)
+                    self.assertIn(f' --region {expected} ', out)
+                    self.assertEqual(out.count('--region'), 1)
+
+    def test_print_duckdb_needs_no_local_psql(self):
+        _db.resolve_psql.side_effect = ConfigError('no psql here')
+        _db.named_psql.side_effect = ConfigError('no psql here')
+        rc, out = self._run(self._args(print=True, format='duckdb'))
+        self.assertEqual(rc, 0)
+        _db.resolve_psql.assert_not_called()
+        _db.named_psql.assert_not_called()
+        self.assertIn(' duckdb -cmd ', out)
+
+    def test_print_duckdb_json_is_structured(self):
+        _, out = self._run(
+            self._args(print=True, format='duckdb'), output='json'
+        )
+        data = json.loads(out)
+        self.assertEqual(data['duckdb'], 'duckdb')
+        self.assertTrue(data['attach'].startswith("ATTACH 'host=''br-"))
+        self.assertTrue(data['passwordCommand'].startswith('aws signin '))
+        self.assertNotIn('psql', data)
+
+    def test_print_duckdb_on_windows_is_a_powershell_command(self):
+        with patch.object(relay.platform, 'system', return_value='Windows'):
+            rc, out = self._run(
+                self._args(print=True, format='duckdb'), profile="o'dev"
+            )
+        self.assertEqual(rc, 0)
+        self.assertNotIn('ASOAminted', out)
+        self.assertTrue(out.startswith('try { $env:PGPASSWORD = (aws signin '))
+        self.assertIn("--profile 'o''dev'", out)
+        self.assertIn("& duckdb -cmd 'ATTACH ''host=''''br-0a1b2c3d.", out)
+        self.assertIn('} finally { Remove-Item Env:PGPASSWORD', out)
+
+    def test_print_format_psql_is_the_plain_print(self):
+        _, plain = self._run(self._args(print=True), profile='dev')
+        _, named = self._run(
+            self._args(print=True, format='psql'), profile='dev'
+        )
+        self.assertEqual(named, plain)
+
+    def test_format_without_print_is_refused(self):
+        for args in (
+            self._args(format='duckdb'),
+            self._args(format='duckdb', service='svc'),
+        ):
+            err = io.StringIO()
+            with (
+                self.subTest(args=args),
+                patch('sys.stderr', err),
+                patch.object(relay.subprocess, 'call') as call,
+            ):
+                rc, _ = self._run(args)
+                self.assertNotEqual(rc, 0)
+                call.assert_not_called()
+                psql_signin.mint_access_token.assert_not_called()
+                self.assertIn(
+                    '--format duckdb applies only to --print', err.getvalue()
+                )
+
     def test_print_json_on_windows_names_a_powershell_mint(self):
         with (
             patch.object(relay.platform, 'system', return_value='Windows'),
@@ -915,7 +1081,14 @@ class TestConnect(unittest.TestCase):
         }
         self.assertIs(names['connect'], BackendDbConnectCommand)
         table = BackendDbConnectCommand(self.session)._build_arg_table()
-        for arg in ('aws-signin', 'remote', 'service', 'print', 'psql'):
+        for arg in (
+            'aws-signin',
+            'remote',
+            'service',
+            'print',
+            'format',
+            'psql',
+        ):
             self.assertIn(arg, table)
 
     def test_connect_has_no_direct_flag(self):

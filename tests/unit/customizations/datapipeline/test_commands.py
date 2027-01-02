@@ -81,7 +81,7 @@ API_DESCRIBE_OBJECTS = [
 ]
 
 JSON_FORMATTER_PATH = 'awscli.formatter.JSONFormatter.__call__'
-LIST_FORMATTER_PATH = 'awscli.customizations.datapipeline.listrunsformatter.ListRunsFormatter.__call__'  # noqa
+LIST_FORMATTER_PATH = 'awscli.customizations.datapipeline.listrunsformatter.ListRunsFormatter.__call__'
 
 
 class TestConvertObjects(unittest.TestCase):
@@ -125,7 +125,7 @@ class FakeParsedArgs:
 
 class TestCommandsRunProperly(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(TestCommandsRunProperly, self).setUp()
+        super().setUp()
         self.query_objects = mock.Mock()
         self.describe_objects = mock.Mock()
         self.client = mock.Mock()

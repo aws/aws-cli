@@ -34,6 +34,7 @@ from awscli.customizations.lambdaweb.role import (
 
 REGION = 'us-east-1'
 ACCOUNT_ID = '123456789012'
+PARTITION = 'aws'
 FUNCTION_NAME = 'my-fn'
 ROLE_NAME = naming.role_name(FUNCTION_NAME)
 ROLE_ARN = f'arn:aws:iam::{ACCOUNT_ID}:role/{ROLE_NAME}'
@@ -84,6 +85,8 @@ def test_ensure_role_user_override_no_mutation():
         result = ensure_role(
             client,
             FUNCTION_NAME,
+            PARTITION,
+            ACCOUNT_ID,
             override_arn=override_arn,
         )
     assert result == override_arn
@@ -105,6 +108,8 @@ def test_ensure_role_user_override_NoSuchEntity_raises_RoleNotFound():
             ensure_role(
                 client,
                 FUNCTION_NAME,
+                PARTITION,
+                ACCOUNT_ID,
                 override_arn=override_arn,
             )
     assert override_arn in str(excinfo.value)
@@ -128,6 +133,8 @@ def test_ensure_role_user_override_AccessDenied_warns_and_returns_arn():
         result = ensure_role(
             client,
             FUNCTION_NAME,
+            PARTITION,
+            ACCOUNT_ID,
             override_arn=override_arn,
         )
 
@@ -145,7 +152,7 @@ def test_ensure_role_get_200_matching_trust_reuses_without_mutation():
         expected_params={'RoleName': ROLE_NAME},
     )
     with stubber:
-        result = ensure_role(client, FUNCTION_NAME)
+        result = ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
     assert result == ROLE_ARN
     stubber.assert_no_pending_responses()
 
@@ -161,7 +168,7 @@ def test_ensure_role_get_200_list_form_service_principal_reuses():
         expected_params={'RoleName': ROLE_NAME},
     )
     with stubber:
-        result = ensure_role(client, FUNCTION_NAME)
+        result = ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
     assert result == ROLE_ARN
     stubber.assert_no_pending_responses()
 
@@ -180,7 +187,7 @@ def test_ensure_role_get_200_composite_service_principal_reuses():
         expected_params={'RoleName': ROLE_NAME},
     )
     with stubber:
-        result = ensure_role(client, FUNCTION_NAME)
+        result = ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
     assert result == ROLE_ARN
     stubber.assert_no_pending_responses()
 
@@ -199,7 +206,7 @@ def test_ensure_role_get_200_list_without_lambda_raises():
     )
     with stubber:
         with pytest.raises(RoleTrustMismatchError) as excinfo:
-            ensure_role(client, FUNCTION_NAME)
+            ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
     assert 'lambda.amazonaws.com' in str(excinfo.value)
     stubber.assert_no_pending_responses()
 
@@ -214,7 +221,7 @@ def test_ensure_role_get_200_different_trust_raises_no_mutation():
     )
     with stubber:
         with pytest.raises(RoleTrustMismatchError) as excinfo:
-            ensure_role(client, FUNCTION_NAME)
+            ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
     message = str(excinfo.value)
     assert 'lambda.amazonaws.com' in message
     assert 'ec2.amazonaws.com' in message
@@ -244,11 +251,13 @@ def test_ensure_role_no_such_entity_creates_and_policies():
         expected_params={
             'RoleName': ROLE_NAME,
             'PolicyName': 'awscli-lambdaweb-logs',
-            'PolicyDocument': policies.execution_role_inline_policy(),
+            'PolicyDocument': policies.execution_role_inline_policy(
+                PARTITION, ACCOUNT_ID, FUNCTION_NAME
+            ),
         },
     )
     with stubber:
-        result = ensure_role(client, FUNCTION_NAME)
+        result = ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
     assert result == ROLE_ARN
     stubber.assert_no_pending_responses()
 
@@ -276,12 +285,14 @@ def test_ensure_role_policy_failure_reports_retained_role():
         expected_params={
             'RoleName': ROLE_NAME,
             'PolicyName': 'awscli-lambdaweb-logs',
-            'PolicyDocument': policies.execution_role_inline_policy(),
+            'PolicyDocument': policies.execution_role_inline_policy(
+                PARTITION, ACCOUNT_ID, FUNCTION_NAME
+            ),
         },
     )
 
     with stubber, pytest.raises(LambdaWebError) as excinfo:
-        ensure_role(client, FUNCTION_NAME)
+        ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
 
     message = str(excinfo.value)
     assert ROLE_NAME in message
@@ -318,7 +329,7 @@ def test_ensure_role_EntityAlreadyExists_refetches():
         expected_params={'RoleName': ROLE_NAME},
     )
     with stubber:
-        result = ensure_role(client, FUNCTION_NAME)
+        result = ensure_role(client, FUNCTION_NAME, PARTITION, ACCOUNT_ID)
     assert result == ROLE_ARN
     stubber.assert_no_pending_responses()
 

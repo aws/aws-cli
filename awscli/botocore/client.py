@@ -10,11 +10,10 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import functools
 import logging
 
 from botocore import (
-    UNSIGNED,  # noqa
+    UNSIGNED,  # noqa: F401
     waiter,
     xform_name,
 )
@@ -31,7 +30,10 @@ from botocore.compress import maybe_compress_request
 # "from botocore.client import UNSIGNED".
 from botocore.config import Config
 from botocore.context import with_current_context
-from botocore.credentials import RefreshableCredentials
+from botocore.credentials import (
+    RefreshableCredentials,
+    invalidate_rejected_credentials,
+)
 from botocore.discovery import (
     EndpointDiscoveryHandler,
     EndpointDiscoveryManager,
@@ -39,7 +41,7 @@ from botocore.discovery import (
 )
 from botocore.docs.docstring import ClientMethodDocstring, PaginatorDocstring
 from botocore.exceptions import (
-    ClientError,  # noqa
+    ClientError,  # noqa: F401
     DataNotFoundError,
     InvalidEndpointDiscoveryConfigurationError,
     OperationNotPageableError,
@@ -57,17 +59,53 @@ from botocore.paginate import Paginator
 from botocore.retries import adaptive, standard
 from botocore.useragent import UserAgentString, register_feature_id
 from botocore.utils import (
+    INVALID_CREDENTIAL_ERROR_CODES,
     CachedProperty,
     EventbridgeSignerSetter,
     S3ControlArnParamHandlerv2,
     S3ExpressIdentityResolver,
     S3RegionRedirectorv2,
     ensure_boolean,
+    get_parsed_error_code,
     get_service_module_name,
 )
 
 logger = logging.getLogger(__name__)
 history_recorder = get_global_history_recorder()
+
+
+class AuthErrorInvalidationHandler:
+    """Invalidates cached credentials after auth-failure responses."""
+
+    def __init__(self, credentials, service_model):
+        self._credentials = credentials
+        self._service_model = service_model
+
+    def register(self, events, service_id):
+        events.register(
+            f'response-received.{service_id}', self.invalidate_on_auth_error
+        )
+
+    def invalidate_on_auth_error(
+        self, parsed_response, context, response_dict, **kwargs
+    ):
+        error_code = get_parsed_error_code(parsed_response)
+        if error_code not in INVALID_CREDENTIAL_ERROR_CODES:
+            return
+        operation_name = response_dict['context']['operation_name']
+        operation_model = self._service_model.operation_model(operation_name)
+        try:
+            invalidate_rejected_credentials(
+                self._credentials,
+                error_code,
+                operation_model,
+                context.get('signing_access_key'),
+            )
+        except Exception:
+            logger.debug(
+                "Failed to invalidate cached credentials after auth error.",
+                exc_info=True,
+            )
 
 
 class ClientCreator:
@@ -176,6 +214,7 @@ class ClientCreator:
         self._register_endpoint_discovery(
             service_client, endpoint_url, client_config
         )
+        self._register_credential_refresh_events(service_client)
         return service_client
 
     def create_client_class(self, service_name):
@@ -311,6 +350,13 @@ class ClientCreator:
             region=client.meta.region_name,
             endpoint_url=endpoint_url,
         ).register(client.meta.events)
+
+    def _register_credential_refresh_events(self, client):
+        service_model = client.meta.service_model
+        service_id = service_model.service_id.hyphenize()
+        AuthErrorInvalidationHandler(
+            client._get_credentials(), service_model
+        ).register(client.meta.events, service_id)
 
     def _register_s3express_events(
         self,
@@ -846,8 +892,8 @@ class BaseClient:
         # configured auth scheme preference, use both to compute the
         # auth type. Otherwise, fallback to auth/auth_type resolution.
         if operation_model.auth and self.meta.config.auth_scheme_preference:
-            preferred_schemes = (
-                self.meta.config.auth_scheme_preference.split(',')
+            preferred_schemes = self.meta.config.auth_scheme_preference.split(
+                ','
             )
             auth_type = resolve_auth_scheme_preference(
                 preferred_schemes, operation_model.auth
@@ -920,9 +966,7 @@ class BaseClient:
         if http.status_code >= 300:
             error_code = parsed_response.get("Error", {}).get("Code")
             # Lookup is a cached dict access; only runs on error path.
-            error_shape = self._service_model.shape_for_error_code(
-                error_code
-            )
+            error_shape = self._service_model.shape_for_error_code(error_code)
             modeled_fields = {'Code', 'Message'}
             if error_shape:
                 modeled_fields |= set(error_shape.members.keys())
@@ -1196,6 +1240,13 @@ class BaseClient:
         return self._exceptions_factory.create_client_exceptions(
             self._service_model
         )
+
+    def _get_credentials(self):
+        """
+        This private interface is subject to abrupt breaking changes, including
+        removal, in any botocore release.
+        """
+        return self._request_signer._credentials
 
 
 class ClientMeta:

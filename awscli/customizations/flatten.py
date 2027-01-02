@@ -47,9 +47,7 @@ class FlattenedArgument(CustomArgument):
         self._property = prop
         self._hydrate = hydrate
         self._hydrate_value = hydrate_value
-        super(FlattenedArgument, self).__init__(
-            name=name, help_text=help_text, required=required
-        )
+        super().__init__(name=name, help_text=help_text, required=required)
 
     @property
     def cli_type_name(self):
@@ -187,7 +185,7 @@ class FlattenArguments:
             overwritten = False
 
             LOG.debug(
-                'Flattening {0} argument {1} into {2}'.format(
+                'Flattening {} argument {} into {}'.format(
                     command.name,
                     name,
                     ', '.join(

@@ -1,0 +1,8 @@
+# Blackbox tests drive the installed `aws` executable and must not depend
+# on its implementation.
+extend = "../../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"awscli".msg = "blackbox tests must not import the implementation"
+"botocore".msg = "blackbox tests must not import the implementation"
+"s3transfer".msg = "blackbox tests must not import the implementation"

@@ -34,7 +34,6 @@ from pathlib import Path
 
 from awscli.customizations.amplifygen3.mgmt_http import request_json
 
-
 __all__ = [
     'DEFAULT_SEED_FILE',
     'resolve_seed_path',

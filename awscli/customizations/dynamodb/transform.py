@@ -13,8 +13,8 @@
 from collections.abc import Mapping, MutableSequence
 
 from awscli.customizations.dynamodb.types import (
-    TypeDeserializer,
-    TypeSerializer,
+    TypeDeserializer,  # noqa: F401 - re-exported
+    TypeSerializer,  # noqa: F401 - re-exported
 )
 
 
@@ -38,7 +38,7 @@ class ParameterTransformer:
     ):
         type_name = model.type_name
         if type_name in ['structure', 'map', 'list']:
-            getattr(self, '_transform_%s' % type_name)(
+            getattr(self, f'_transform_{type_name}')(
                 model, params, transformation, target_shape
             )
 

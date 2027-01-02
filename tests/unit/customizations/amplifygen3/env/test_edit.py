@@ -52,6 +52,9 @@ from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_CONFLICT_RC,
     SERVICE_NOT_FOUND_RC,
 )
+from awscli.customizations.amplifygen3.local._auth_config import (
+    PASSWORD_SIGN_IN_OFF,
+)
 
 # ---------------------------------------------------------------------------
 # Test helpers
@@ -3676,6 +3679,23 @@ class TestBackendSettingsFlags(unittest.TestCase):
         )
         self.assertIn('Auth', kwargs['backend_config'])
 
+    def test_a_password_block_without_enabled_is_sent_with_a_warning(self):
+        with open(self.auth_path, 'w') as f:
+            f.write(
+                '{"appName": "Acme Notes", '
+                '"emailAndPassword": {"minPasswordLength": 10}}'
+            )
+        rc, _, stderr, mock_api_cls, _ = _run(
+            _make_command(),
+            parsed_args=_make_parsed_args(auth_config=self.auth_path),
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn(
+            f'Warning: --auth-config {self.auth_path} {PASSWORD_SIGN_IN_OFF}',
+            stderr,
+        )
+        mock_api_cls.return_value.update_environment.assert_called_once()
+
     def test_invalid_auth_config_fails_before_any_call(self):
         with open(self.auth_path, 'w') as f:
             f.write('{"trustedOrigins": "not-a-list"}')
@@ -3803,7 +3823,7 @@ class TestS3Buckets(unittest.TestCase):
         self.managed.assert_not_called()
 
     def test_s3_delivery_without_a_bucket_fails_before_any_write(self):
-        for key, on, flag, option, wire in _S3_LOG_TYPES:
+        for key, on, _flag, option, _wire in _S3_LOG_TYPES:
             with self.subTest(log_type=key):
                 rc, _, stderr, kwargs = self._invoke(**on)
                 self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
@@ -3826,7 +3846,7 @@ class TestS3Buckets(unittest.TestCase):
         # It lists the app's environments to see whether one already
         # delivers to the managed bucket.
         self.assertIs(self.managed_cls.call_args.args[3], self.api)
-        for key, _, flag, option, wire in _S3_LOG_TYPES:
+        for key, _, _flag, _option, wire in _S3_LOG_TYPES:
             self.assertEqual(kwargs[wire], _managed_arn(key))
             self.assertIn(f'{_managed_arn(key)} (managed bucket)', stdout)
         self.assertNotIn('managed_bucket', kwargs)

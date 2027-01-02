@@ -22,10 +22,8 @@ Region. The CLI does not request model access (see
 
 from typing import (
     Any,
-    Dict,
     Optional,
     TextIO,
-    Tuple,
     TypedDict,
 )
 
@@ -76,7 +74,7 @@ def _invalid_arn(arn: str) -> ValidationError:
     )
 
 
-def _parse_model_arn(arn: str) -> Tuple[str, str]:
+def _parse_model_arn(arn: str) -> tuple[str, str]:
     """Parse a Bedrock model ARN into ``(model_id, region)``.
 
     Two shapes are accepted, matching what the service resolves from
@@ -202,7 +200,7 @@ class BedrockIntegrationPlugin(IntegrationTypePlugin):
     def build_resource_configuration_from_user_values(
         self,
         raw_config: BedrockRawConfig,
-        current_resource_configuration: Optional[Dict[str, Any]] = None,
+        current_resource_configuration: Optional[dict[str, Any]] = None,
     ) -> BedrockParsedConfig:
         # The region comes from a full ARN, or from the frame, or from
         # the stored record on an edit. A bare --id carries none of
@@ -245,7 +243,7 @@ class BedrockIntegrationPlugin(IntegrationTypePlugin):
 
     def render_resource_reference(
         self,
-        service_response: Dict[str, Any],
+        service_response: dict[str, Any],
         stream: TextIO,
     ) -> None:
         model_id = (

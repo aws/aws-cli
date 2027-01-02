@@ -11,7 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 from prompt_toolkit.application import get_app
-from prompt_toolkit.filters import Condition, has_focus
+from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.keys import Keys
 
@@ -132,7 +132,7 @@ def get_default_keybindings():
         event.app.layout.focus(save_dialogue)
 
     @kb.add(Keys.F4, filter=error_bar_enabled)
-    def show_details(event):
+    def toggle_error_bar(event):
         event.app.error_bar_visible = not event.app.error_bar_visible
 
     return kb

@@ -184,6 +184,23 @@
       ],
       "documentation":"<p>Create a new predictive inbox placement test. Predictive inbox placement tests can help you predict how your messages will be handled by various email providers around the world. When you perform a predictive inbox placement test, you provide a sample message that contains the content that you plan to send to your customers. Amazon SES then sends that message to special email addresses spread across several major email providers. After about 24 hours, the test is complete, and you can use the <code>GetDeliverabilityTestReport</code> operation to view the results of the test.</p>"
     },
+    "CreateDnsSetupUrl":{
+      "name":"CreateDnsSetupUrl",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/email/identities/{EmailIdentity}/dns-setup-url"
+      },
+      "input":{"shape":"CreateDnsSetupUrlRequest"},
+      "output":{"shape":"CreateDnsSetupUrlResponse"},
+      "errors":[
+        {"shape":"NotFoundException"},
+        {"shape":"DnsSetupNotSupportedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServiceErrorException"}
+      ],
+      "documentation":"<p>Returns a DNS setup URL that you open at the DNS provider of a domain identity to review and approve the DNS records that Amazon SES recommends. Amazon SES doesn't write any DNS records itself. Your DNS provider publishes them only after you approve them there.</p> <p>To choose which record sets to request, supply the matching block in the request. You can request the following record sets:</p> <ul> <li> <p> <code>Dkim</code> – Easy DKIM.</p> </li> <li> <p> <code>MailFrom</code> – A custom MAIL FROM domain.</p> </li> <li> <p> <code>Dmarc</code> – Domain-based Message Authentication, Reporting, and Conformance (DMARC).</p> </li> <li> <p> <code>Tracking</code> – Open and click tracking.</p> </li> <li> <p> <code>Bimi</code> – Brand Indicators for Message Identification (BIMI).</p> </li> </ul> <p>You must supply at least one of these blocks. If you don't, the request returns a <code>BadRequestException</code>.</p> <p>For each record set that you request, the <code>SetupRecords</code> field in the response reports whether that set was <code>INCLUDED</code> in the URL or <code>SKIPPED</code>. When a set is skipped, the field also reports the reason.</p> <p>Amazon SES skips a record set for one of the following reasons:</p> <ul> <li> <p>The records already exist, and Amazon SES keeps them.</p> </li> <li> <p>The records would conflict with records that Amazon SES manages, or Amazon SES can't resolve the DNS name.</p> </li> <li> <p>The identity has nothing to publish for the set.</p> </li> <li> <p>The identity doesn't use Easy DKIM for signing.</p> </li> </ul> <p>The response includes <code>SetupUrl</code> only when at least one requested record set is <code>INCLUDED</code>. When no record set is included, the response omits <code>SetupUrl</code> and reports the outcome for each requested set. For manual setup, get the DKIM tokens and MAIL FROM domain from <code>GetEmailIdentity</code>.</p> <p>The <code>EmailIdentity</code> that you specify must be a domain identity in your account. If you specify an email address identity, the request returns a <code>BadRequestException</code>. If the domain identity doesn't exist in your account, the request returns a <code>NotFoundException</code>.</p> <p>If the domain's DNS provider doesn't support automatic setup, the request returns a <code>DnsSetupNotSupportedException</code>.</p>"
+    },
     "CreateEmailIdentity":{
       "name":"CreateEmailIdentity",
       "http":{
@@ -374,7 +391,7 @@
         {"shape":"BadRequestException"},
         {"shape":"ConcurrentModificationException"}
       ],
-      "documentation":"<p>Deletes a contact list and all of the contacts on that list.</p>"
+      "documentation":"<p>Deletes a contact list and all of the contacts on that list.</p> <p>While a configuration set uses the contact list in its <code>ContactListOptions</code>, the request fails.</p>"
     },
     "DeleteCustomVerificationEmailTemplate":{
       "name":"DeleteCustomVerificationEmailTemplate",
@@ -812,6 +829,22 @@
       ],
       "documentation":"<p>Provides information about an export job.</p> <p>When the job status is <code>COMPLETED</code>, the response includes a pre-signed URL in <code>ExportDestination.S3Url</code> that you use to download the export file.</p>"
     },
+    "GetHealth":{
+      "name":"GetHealth",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v2/email/vdm/health"
+      },
+      "input":{"shape":"GetHealthRequest"},
+      "output":{"shape":"GetHealthResponse"},
+      "errors":[
+        {"shape":"NotFoundException"},
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServiceErrorException"}
+      ],
+      "documentation":"<p>Retrieves the health of your Amazon SES account in the current Amazon Web Services Region: a score out of 100, its status, and the state of each vital. For each vital, the response lists the issues that lower its score and the recommendations that fix them.</p>"
+    },
     "GetImportJob":{
       "name":"GetImportJob",
       "http":{
@@ -856,6 +889,22 @@
         {"shape":"BadRequestException"}
       ],
       "documentation":"<p>Displays the multi-region endpoint (global-endpoint) configuration.</p> <p>Only multi-region endpoints (global-endpoints) whose primary region is the AWS-Region where operation is executed can be displayed.</p>"
+    },
+    "GetRecommendation":{
+      "name":"GetRecommendation",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v2/email/vdm/recommendations/{RecommendationId}"
+      },
+      "input":{"shape":"GetRecommendationRequest"},
+      "output":{"shape":"GetRecommendationResponse"},
+      "errors":[
+        {"shape":"NotFoundException"},
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServiceErrorException"}
+      ],
+      "documentation":"<p>Retrieves details about a recommendation for your Amazon SES account in the current Amazon Web Services Region.</p>"
     },
     "GetReputationEntity":{
       "name":"GetReputationEntity",
@@ -1087,6 +1136,22 @@
         {"shape":"BadRequestException"}
       ],
       "documentation":"<p>List the multi-region endpoints (global-endpoints).</p> <p>Only multi-region endpoints (global-endpoints) whose primary region is the AWS-Region where operation is executed will be listed.</p>"
+    },
+    "ListRecommendationEvents":{
+      "name":"ListRecommendationEvents",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/email/vdm/recommendations/{RecommendationId}/events/list"
+      },
+      "input":{"shape":"ListRecommendationEventsRequest"},
+      "output":{"shape":"ListRecommendationEventsResponse"},
+      "errors":[
+        {"shape":"NotFoundException"},
+        {"shape":"BadRequestException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServiceErrorException"}
+      ],
+      "documentation":"<p>Lists the history of a recommendation in your Amazon SES account in the current Amazon Web Services Region: what Amazon SES observed, each decision and change, and what Amazon SES observed after a change.</p>"
     },
     "ListRecommendations":{
       "name":"ListRecommendations",
@@ -1321,7 +1386,7 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"BadRequestException"}
       ],
-      "documentation":"<p>Associate a configuration set with a dedicated IP pool. You can use dedicated IP pools to create groups of dedicated IP addresses for sending specific types of email.</p>"
+      "documentation":"<p>Specify the delivery options for a configuration set. You can associate the configuration set with a dedicated IP pool, and set its TLS policy, maximum delivery time, and shared pool delivery mode.</p>"
     },
     "PutConfigurationSetReputationOptions":{
       "name":"PutConfigurationSetReputationOptions",
@@ -1733,7 +1798,7 @@
         {"shape":"NotFoundException"},
         {"shape":"ConcurrentModificationException"}
       ],
-      "documentation":"<p>Updates contact list metadata. This operation does a complete replacement.</p>"
+      "documentation":"<p>Updates contact list metadata. The request replaces the description and the topics of the contact list. If you don't specify <code>Description</code> or <code>Topics</code>, Amazon SES API v2 removes it from the contact list. The contact attributes schema changes only if you specify <code>AttributesSchema</code>.</p> <p>The request fails if it removes a topic that a configuration set uses in its <code>ContactListOptions</code>, or if it specifies a different <code>SubscriptionManagement</code> value for an existing topic.</p>"
     },
     "UpdateCustomVerificationEmailTemplate":{
       "name":"UpdateCustomVerificationEmailTemplate",
@@ -1779,6 +1844,23 @@
         {"shape":"BadRequestException"}
       ],
       "documentation":"<p>Updates an email template. Email templates enable you to send personalized email to one or more destinations in a single API operation. For more information, see the <a href=\"https://docs.aws.amazon.com/ses/latest/DeveloperGuide/send-personalized-email-api.html\">Amazon SES Developer Guide</a>.</p> <p>You can execute this operation no more than once per second.</p>"
+    },
+    "UpdateRecommendation":{
+      "name":"UpdateRecommendation",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v2/email/vdm/recommendations/{RecommendationId}"
+      },
+      "input":{"shape":"UpdateRecommendationRequest"},
+      "output":{"shape":"UpdateRecommendationResponse"},
+      "errors":[
+        {"shape":"NotFoundException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ConflictException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServiceErrorException"}
+      ],
+      "documentation":"<p>Records your decision on a recommendation in your Amazon SES account in the current Amazon Web Services Region. <code>ACCEPTED</code> lets Amazon SES make the change that the recommendation's action describes. <code>REJECTED</code> declines the change.</p> <p>A successful response confirms that your decision is recorded. Action execution is asynchronous. Use <code>GetRecommendation</code> to check progress. An action status of <code>SUCCESS</code> means the action completed. A recommendation status of <code>FIXED</code> means the success condition has been met.</p> <p>Retry a failed request with the same decision. Repeating a recorded decision preserves it. Retrying <code>ACCEPTED</code> can resume action execution.</p> <p> <code>ConflictException</code> indicates that the decision conflicts with the recommendation's current state. <code>BadRequestException</code> indicates a request with no decision to record, because it omits the optional <code>Status</code>. <code>NotFoundException</code> indicates that the recommendation or action is unavailable.</p>"
     },
     "UpdateReputationEntityCustomerManagedStatus":{
       "name":"UpdateReputationEntityCustomerManagedStatus",
@@ -2001,7 +2083,11 @@
       "type":"list",
       "member":{"shape":"Attachment"}
     },
-    "AttributesData":{"type":"string"},
+    "AttributesData":{
+      "type":"string",
+      "max":1000,
+      "sensitive":true
+    },
     "BadRequestException":{
       "type":"structure",
       "members":{},
@@ -2358,6 +2444,21 @@
       "type":"string",
       "min":1
     },
+    "ConfigurationSetListManagementOptions":{
+      "type":"structure",
+      "required":["ContactListName"],
+      "members":{
+        "ContactListName":{
+          "shape":"ContactListName",
+          "documentation":"<p>The name of the contact list.</p>"
+        },
+        "TopicName":{
+          "shape":"TopicName",
+          "documentation":"<p>The name of the topic.</p>"
+        }
+      },
+      "documentation":"<p>An object that contains the contact list, and optionally the topic, that Amazon SES applies to emails that you send using a configuration set. It has the same members as the <code>ListManagementOptions</code> of a send request.</p>"
+    },
     "ConfigurationSetName":{
       "type":"string",
       "documentation":"<p>The name of a configuration set.</p> <p> <i>Configuration sets</i> are groups of rules that you can apply to the emails you send. You apply a configuration set to an email by including a reference to the configuration set in the headers of the email. When you apply a configuration set to an email, all of the rules in that configuration set are applied to the email.</p>"
@@ -2382,22 +2483,367 @@
         },
         "TopicPreferences":{
           "shape":"TopicPreferenceList",
-          "documentation":"<p>The contact's preference for being opted-in to or opted-out of a topic.</p>"
+          "documentation":"<p>The contact's preference for being opted-in to or opted-out of a topic. This list doesn't include topics whose <code>SubscriptionManagement</code> is <code>DISABLED</code>.</p>"
         },
         "TopicDefaultPreferences":{
           "shape":"TopicPreferenceList",
-          "documentation":"<p>The default topic preferences applied to the contact.</p>"
+          "documentation":"<p>The default topic preferences applied to the contact. This list doesn't include topics whose <code>SubscriptionManagement</code> is <code>DISABLED</code>.</p>"
         },
         "UnsubscribeAll":{
           "shape":"UnsubscribeAll",
           "documentation":"<p>A boolean value status noting if the contact is unsubscribed from all contact list topics.</p>"
         },
+        "AttributesData":{
+          "shape":"AttributesData",
+          "documentation":"<p>The attribute data attached to the contact. In a <code>ListContacts</code> response, this value contains only the attributes that the request names in <code>AttributesToGet</code>. Without <code>AttributesToGet</code>, <code>ListContacts</code> doesn't return attribute data, even if the request contains an <code>AttributeFilter</code>.</p>"
+        },
         "LastUpdatedTimestamp":{
           "shape":"Timestamp",
           "documentation":"<p>A timestamp noting the last time the contact's information was updated.</p>"
+        },
+        "ContactExpiryTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at or after which Amazon SES deletes the contact, unless the contact opts in to a topic or you set <code>DefaultSubscriptionStatus</code> to <code>INHERIT</code>. <code>ListContacts</code> can omit this value, so a missing value doesn't mean that Amazon SES keeps the contact. To check, call <code>GetContact</code>.</p>"
+        },
+        "DefaultSubscriptionStatus":{
+          "shape":"DefaultContactSubscriptionStatus",
+          "documentation":"<p>The default subscription status of the contact. <code>ListContacts</code> can omit this value. A missing value means that the value isn't known. It doesn't mean <code>INHERIT</code>.</p>"
         }
       },
       "documentation":"<p>A contact is the end-user who is receiving the email.</p>"
+    },
+    "ContactAttributeBooleanExpression":{
+      "type":"structure",
+      "required":[
+        "AttributeName",
+        "Operator"
+      ],
+      "members":{
+        "AttributeName":{
+          "shape":"ContactAttributeName",
+          "documentation":"<p>The name of the attribute.</p>"
+        },
+        "Operator":{
+          "shape":"ContactAttributeBooleanOperator",
+          "documentation":"<p>The operator to apply. <code>IS_TRUE</code> matches contacts whose attribute is true. <code>IS_FALSE</code> matches contacts that have the attribute and whose attribute is false.</p>"
+        }
+      },
+      "documentation":"<p>An expression that tests the value of a boolean attribute.</p>"
+    },
+    "ContactAttributeBooleanOperator":{
+      "type":"string",
+      "documentation":"<p>The operator to apply to a boolean attribute: <code>IS_TRUE</code> or <code>IS_FALSE</code>.</p>",
+      "enum":[
+        "IS_TRUE",
+        "IS_FALSE"
+      ]
+    },
+    "ContactAttributeDateExpression":{
+      "type":"structure",
+      "required":[
+        "AttributeName",
+        "Operator",
+        "Value"
+      ],
+      "members":{
+        "AttributeName":{
+          "shape":"ContactAttributeName",
+          "documentation":"<p>The name of the attribute.</p>"
+        },
+        "Operator":{
+          "shape":"ContactAttributeDateOperator",
+          "documentation":"<p>The operator to apply. <code>BEFORE</code> matches contacts whose attribute is before <code>Value</code>. <code>AFTER</code> matches contacts whose attribute is after <code>Value</code>.</p>"
+        },
+        "Value":{
+          "shape":"ContactAttributeDateValue",
+          "documentation":"<p>The timestamp to compare the attribute with.</p>"
+        }
+      },
+      "documentation":"<p>An expression that compares a date attribute with a timestamp.</p>"
+    },
+    "ContactAttributeDateOperator":{
+      "type":"string",
+      "documentation":"<p>The operator to apply to a date attribute: <code>BEFORE</code> or <code>AFTER</code>.</p>",
+      "enum":[
+        "BEFORE",
+        "AFTER"
+      ]
+    },
+    "ContactAttributeDateValue":{
+      "type":"timestamp",
+      "documentation":"<p>A timestamp to compare a date attribute with.</p>",
+      "sensitive":true
+    },
+    "ContactAttributeExistenceExpression":{
+      "type":"structure",
+      "required":[
+        "AttributeName",
+        "Operator"
+      ],
+      "members":{
+        "AttributeName":{
+          "shape":"ContactAttributeName",
+          "documentation":"<p>The name of the attribute.</p>"
+        },
+        "Operator":{
+          "shape":"ContactAttributeExistenceOperator",
+          "documentation":"<p>The operator to apply. <code>EXISTS</code> matches contacts that have the attribute. <code>NOT_EXISTS</code> matches contacts that don't have the attribute.</p>"
+        }
+      },
+      "documentation":"<p>An expression that tests whether a contact has an attribute.</p>"
+    },
+    "ContactAttributeExistenceOperator":{
+      "type":"string",
+      "documentation":"<p>The operator that tests whether a contact has an attribute: <code>EXISTS</code> or <code>NOT_EXISTS</code>.</p>",
+      "enum":[
+        "EXISTS",
+        "NOT_EXISTS"
+      ]
+    },
+    "ContactAttributeExpression":{
+      "type":"structure",
+      "members":{
+        "StringExpression":{
+          "shape":"ContactAttributeStringExpression",
+          "documentation":"<p>An expression on an attribute of type <code>STRING</code>.</p>"
+        },
+        "NumberExpression":{
+          "shape":"ContactAttributeNumberExpression",
+          "documentation":"<p>An expression on an attribute of type <code>NUMBER</code>.</p>"
+        },
+        "BooleanExpression":{
+          "shape":"ContactAttributeBooleanExpression",
+          "documentation":"<p>An expression on an attribute of type <code>BOOLEAN</code>.</p>"
+        },
+        "DateExpression":{
+          "shape":"ContactAttributeDateExpression",
+          "documentation":"<p>An expression on an attribute of type <code>DATE</code>.</p>"
+        },
+        "ExistenceExpression":{
+          "shape":"ContactAttributeExistenceExpression",
+          "documentation":"<p>An expression that tests whether a contact has an attribute, for an attribute of any type.</p>"
+        }
+      },
+      "documentation":"<p>An expression on one contact attribute. This is a union type, so you specify exactly one of its members.</p> <p>Every <code>Operator</code> value except <code>NOT_EXISTS</code> matches only contacts that have the attribute. This includes <code>NOT_EQUALS</code>, <code>NOT_CONTAINS</code>, and <code>IS_FALSE</code>. To also match contacts that don't have the attribute, add an <code>ExistenceExpression</code> whose <code>Operator</code> is <code>NOT_EXISTS</code> to the same filter group, and set the <code>LogicalOperator</code> of the filter group to <code>OR</code>.</p> <p>Amazon SES API v2 rejects the request with a <code>BadRequestException</code>, and returns no contacts, if an expression names one of the following attributes:</p> <ul> <li> <p>An attribute that isn't in the contact attributes schema of the contact list. If the contact list has no schema, this applies to every attribute.</p> </li> <li> <p>An attribute whose status is <code>PENDING</code>.</p> </li> <li> <p>An attribute whose type in the schema doesn't match the type of the expression. An <code>ExistenceExpression</code> accepts an attribute of any type.</p> </li> </ul> <p>An attribute name that starts with <code>ses:</code> is an Amazon SES attribute, and the preceding schema rules don't apply to it. The name must be a supported Amazon SES attribute, the expression must match the type of that attribute unless it is an <code>ExistenceExpression</code>, and the attribute must support the <code>Operator</code> value. Otherwise, Amazon SES API v2 rejects the request with a <code>BadRequestException</code>.</p>",
+      "union":true
+    },
+    "ContactAttributeExpressions":{
+      "type":"list",
+      "member":{"shape":"ContactAttributeExpression"},
+      "documentation":"<p>A list of 1 to 30 expressions on contact attributes. A filter can have at most 30 expressions across all of its filter groups.</p>",
+      "max":30,
+      "min":1
+    },
+    "ContactAttributeFilter":{
+      "type":"structure",
+      "required":[
+        "LogicalOperator",
+        "FilterGroups"
+      ],
+      "members":{
+        "LogicalOperator":{
+          "shape":"ContactAttributeLogicalOperator",
+          "documentation":"<p>The operator that combines the filter groups. If the value is <code>AND</code>, a contact must match every filter group. If the value is <code>OR</code>, a contact must match at least one filter group.</p>"
+        },
+        "FilterGroups":{
+          "shape":"ContactAttributeFilterGroups",
+          "documentation":"<p>The filter groups of the filter. You can specify from 1 to 5 filter groups.</p>"
+        }
+      },
+      "documentation":"<p>A filter that selects contacts by the values of their contact attributes. The filter contains from 1 to 5 filter groups, and each filter group contains from 1 to 30 expressions. If the filter contains more than 30 expressions in total across all of its filter groups, or more than 30 <code>CONTAINS</code> values in total, Amazon SES API v2 rejects the request with a <code>BadRequestException</code>.</p>"
+    },
+    "ContactAttributeFilterGroup":{
+      "type":"structure",
+      "required":[
+        "LogicalOperator",
+        "Expressions"
+      ],
+      "members":{
+        "LogicalOperator":{
+          "shape":"ContactAttributeLogicalOperator",
+          "documentation":"<p>The operator that combines the expressions of the filter group. If the value is <code>AND</code>, a contact must match every expression. If the value is <code>OR</code>, a contact must match at least one expression.</p>"
+        },
+        "Expressions":{
+          "shape":"ContactAttributeExpressions",
+          "documentation":"<p>The expressions of the filter group. You can specify from 1 to 30 expressions. The filter can have at most 30 expressions across all of its filter groups.</p>"
+        }
+      },
+      "documentation":"<p>A group of expressions on contact attributes.</p>"
+    },
+    "ContactAttributeFilterGroups":{
+      "type":"list",
+      "member":{"shape":"ContactAttributeFilterGroup"},
+      "documentation":"<p>A list of 1 to 5 filter groups.</p>",
+      "max":5,
+      "min":1
+    },
+    "ContactAttributeLogicalOperator":{
+      "type":"string",
+      "documentation":"<p>The operator that combines filter groups or expressions: <code>AND</code> or <code>OR</code>.</p>",
+      "enum":[
+        "AND",
+        "OR"
+      ]
+    },
+    "ContactAttributeName":{
+      "type":"string",
+      "documentation":"<p>The name of a contact attribute. The name can have from 1 to 64 characters. It can't contain spaces or other separator characters, control or format characters, private-use or unassigned characters, or a dollar sign ($).</p>",
+      "max":64,
+      "min":1,
+      "pattern":"\\A[^\\p{C}\\p{Z}$]+\\z"
+    },
+    "ContactAttributeNumberExpression":{
+      "type":"structure",
+      "required":[
+        "AttributeName",
+        "Operator"
+      ],
+      "members":{
+        "AttributeName":{
+          "shape":"ContactAttributeName",
+          "documentation":"<p>The name of the attribute.</p>"
+        },
+        "Operator":{
+          "shape":"ContactAttributeNumberOperator",
+          "documentation":"<p>The operator to apply. The following are the possible values:</p> <ul> <li> <p> <code>EQUALS</code> – The attribute equals at least one of the <code>Values</code>.</p> </li> <li> <p> <code>NOT_EQUALS</code> – The contact has the attribute, and the attribute equals none of the <code>Values</code>.</p> </li> <li> <p> <code>GREATER_THAN</code>, <code>GREATER_THAN_OR_EQUAL</code>, <code>LESS_THAN</code>, and <code>LESS_THAN_OR_EQUAL</code> – The attribute is greater than, greater than or equal to, less than, or less than or equal to <code>Value</code>, respectively.</p> </li> </ul>"
+        },
+        "Values":{
+          "shape":"ContactAttributeNumberValues",
+          "documentation":"<p>The values to compare the attribute with, for the <code>EQUALS</code> and <code>NOT_EQUALS</code> operators. You can specify from 1 to 10 values.</p>"
+        },
+        "Value":{
+          "shape":"ContactAttributeNumberValue",
+          "documentation":"<p>The value to compare the attribute with, for the <code>GREATER_THAN</code>, <code>GREATER_THAN_OR_EQUAL</code>, <code>LESS_THAN</code>, and <code>LESS_THAN_OR_EQUAL</code> operators.</p>"
+        }
+      },
+      "documentation":"<p>An expression that compares a number attribute with one or more values.</p> <p>For the <code>EQUALS</code> and <code>NOT_EQUALS</code> operators, specify <code>Values</code> and not <code>Value</code>. For the other operators, specify <code>Value</code> and not <code>Values</code>. Amazon SES API v2 rejects any other combination with a <code>BadRequestException</code>.</p>"
+    },
+    "ContactAttributeNumberOperator":{
+      "type":"string",
+      "documentation":"<p>The operator to apply to a number attribute: <code>EQUALS</code>, <code>NOT_EQUALS</code>, <code>GREATER_THAN</code>, <code>GREATER_THAN_OR_EQUAL</code>, <code>LESS_THAN</code>, or <code>LESS_THAN_OR_EQUAL</code>.</p>",
+      "enum":[
+        "EQUALS",
+        "NOT_EQUALS",
+        "GREATER_THAN",
+        "GREATER_THAN_OR_EQUAL",
+        "LESS_THAN",
+        "LESS_THAN_OR_EQUAL"
+      ]
+    },
+    "ContactAttributeNumberValue":{
+      "type":"double",
+      "documentation":"<p>A number value to compare a contact attribute with.</p>",
+      "sensitive":true
+    },
+    "ContactAttributeNumberValues":{
+      "type":"list",
+      "member":{"shape":"ContactAttributeNumberValue"},
+      "documentation":"<p>A list of 1 to 10 number values to compare a contact attribute with.</p>",
+      "max":10,
+      "min":1
+    },
+    "ContactAttributeStringExpression":{
+      "type":"structure",
+      "required":[
+        "AttributeName",
+        "Operator",
+        "Values"
+      ],
+      "members":{
+        "AttributeName":{
+          "shape":"ContactAttributeName",
+          "documentation":"<p>The name of the attribute.</p>"
+        },
+        "Operator":{
+          "shape":"ContactAttributeStringOperator",
+          "documentation":"<p>The operator to apply. The following are the possible values:</p> <ul> <li> <p> <code>EQUALS</code> – The attribute equals at least one of the values.</p> </li> <li> <p> <code>NOT_EQUALS</code> – The contact has the attribute, and the attribute equals none of the values.</p> </li> <li> <p> <code>CONTAINS</code> – The attribute contains at least one of the values. Each value must have at least 3 characters, or Amazon SES API v2 rejects the request with a <code>BadRequestException</code>.</p> </li> <li> <p> <code>NOT_CONTAINS</code> – The contact has the attribute, and the attribute contains none of the values.</p> </li> </ul>"
+        },
+        "Values":{
+          "shape":"ContactAttributeStringValues",
+          "documentation":"<p>The values to compare the attribute with. You can specify from 1 to 10 values, and each value can have from 1 to 256 characters.</p>"
+        }
+      },
+      "documentation":"<p>An expression that compares a string attribute with one or more values.</p>"
+    },
+    "ContactAttributeStringOperator":{
+      "type":"string",
+      "documentation":"<p>The operator to apply to a string attribute: <code>EQUALS</code>, <code>NOT_EQUALS</code>, <code>CONTAINS</code>, or <code>NOT_CONTAINS</code>.</p>",
+      "enum":[
+        "EQUALS",
+        "NOT_EQUALS",
+        "CONTAINS",
+        "NOT_CONTAINS"
+      ]
+    },
+    "ContactAttributeStringValue":{
+      "type":"string",
+      "documentation":"<p>A string value to compare a contact attribute with. The value can have from 1 to 256 characters.</p>",
+      "max":256,
+      "min":1,
+      "sensitive":true
+    },
+    "ContactAttributeStringValues":{
+      "type":"list",
+      "member":{"shape":"ContactAttributeStringValue"},
+      "documentation":"<p>A list of 1 to 10 string values to compare a contact attribute with.</p>",
+      "max":10,
+      "min":1
+    },
+    "ContactAttributeType":{
+      "type":"string",
+      "documentation":"<p>The type of a contact attribute: <code>STRING</code>, <code>NUMBER</code>, <code>BOOLEAN</code>, or <code>DATE</code>.</p>",
+      "enum":[
+        "STRING",
+        "NUMBER",
+        "BOOLEAN",
+        "DATE"
+      ]
+    },
+    "ContactAttributesSchema":{
+      "type":"map",
+      "key":{"shape":"ContactAttributeName"},
+      "value":{"shape":"ContactAttributeType"},
+      "documentation":"<p>The contact attributes schema of a contact list. The schema maps each attribute name to its type: <code>STRING</code>, <code>NUMBER</code>, <code>BOOLEAN</code>, or <code>DATE</code>.</p> <p>If a contact list has a schema, Amazon SES API v2 validates and indexes the attributes of its contacts, and you can filter contacts by these attributes with <code>ListContacts</code>. <code>CreateContact</code>, <code>UpdateContact</code>, and contact list import jobs reject a contact whose attribute data isn't a single JSON object, has a key at any nesting level that isn't in the schema, has a schema attribute whose value isn't of its declared type, or has a nested attribute sent as one dotted key. Attribute values can't be arrays. To store several values, use separate attributes. If a contact list has no schema, Amazon SES API v2 stores the attribute data as you provide it, and doesn't validate or index it.</p> <p>The schema can have a maximum of 20 attributes. An attribute name can have from 1 to 64 characters. It can't contain spaces or other separator characters, control or format characters, private-use or unassigned characters, or a dollar sign ($). It can't start with <code>ses:</code>. An attribute can't be named <code>*</code>, because <code>ListContacts</code> reserves that name in <code>AttributesToGet</code>. Each type must be <code>STRING</code>, <code>NUMBER</code>, <code>BOOLEAN</code>, or <code>DATE</code>. Amazon SES API v2 rejects a schema that doesn't meet these requirements with a <code>BadRequestException</code>.</p> <p>In an attribute name, a period (.) separates nesting levels. For example, <code>address.city</code> names the <code>city</code> value inside <code>address</code>, written as <code>{\"address\": {\"city\": ...}}</code>. A name can have at most 5 levels, a level can't be empty or contain <code>[</code>, <code>]</code>, or <code>\\</code>, and a level can't have whitespace at its start or end. In a schema, a name can't also be the parent of another name, such as <code>address</code> together with <code>address.city</code>.</p>",
+      "max":20
+    },
+    "ContactAttributesSchemaDetail":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "Status"
+      ],
+      "members":{
+        "Type":{
+          "shape":"ContactAttributeType",
+          "documentation":"<p>The type of the attribute: <code>STRING</code>, <code>NUMBER</code>, <code>BOOLEAN</code>, or <code>DATE</code>.</p>"
+        },
+        "Status":{
+          "shape":"ContactAttributesSchemaStatus",
+          "documentation":"<p>The status of the attribute. The following are the possible values:</p> <ul> <li> <p> <code>PENDING</code> – Amazon SES API v2 is indexing the existing contacts of the contact list for this attribute. You can't filter contacts by the attribute yet.</p> </li> <li> <p> <code>ACTIVE</code> – You can filter contacts by the attribute.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The details of an attribute in the contact attributes schema of a contact list.</p>"
+    },
+    "ContactAttributesSchemaDetailsMap":{
+      "type":"map",
+      "key":{"shape":"ContactAttributeName"},
+      "value":{"shape":"ContactAttributesSchemaDetail"},
+      "documentation":"<p>A map of the attributes in the contact attributes schema of a contact list to their details, keyed by attribute name.</p>",
+      "max":20
+    },
+    "ContactAttributesSchemaStatus":{
+      "type":"string",
+      "documentation":"<p>The status of an attribute in the contact attributes schema of a contact list: <code>PENDING</code> or <code>ACTIVE</code>.</p>",
+      "enum":[
+        "PENDING",
+        "ACTIVE"
+      ]
+    },
+    "ContactAttributesToGet":{
+      "type":"list",
+      "member":{"shape":"ContactAttributeName"},
+      "documentation":"<p>A list of up to 20 contact attribute names for <code>ListContacts</code> to return, or the reserved name <code>*</code> alone.</p>",
+      "max":20
     },
     "ContactLanguage":{
       "type":"string",
@@ -2434,6 +2880,10 @@
         "ContactListImportAction":{
           "shape":"ContactListImportAction",
           "documentation":"<p>&gt;The type of action to perform on the addresses. The following are the possible values:</p> <ul> <li> <p>PUT: add the addresses to the contact list. If the record already exists, it will override it with the new value.</p> </li> <li> <p>DELETE: remove the addresses from the contact list.</p> </li> </ul>"
+        },
+        "EmailAddressValidation":{
+          "shape":"EmailAddressValidation",
+          "documentation":"<p>The email address validation options for the import job. Use these options to import only the contacts whose email addresses meet a confidence threshold. You can specify these options only when <code>ContactListImportAction</code> is <code>PUT</code>. Otherwise, Amazon SES API v2 rejects the request with a <code>BadRequestException</code>.</p>"
         }
       },
       "documentation":"<p>An object that contains details about the action of a contact list.</p>"
@@ -2446,6 +2896,21 @@
       ]
     },
     "ContactListName":{"type":"string"},
+    "ContactListOptions":{
+      "type":"structure",
+      "members":{
+        "NoContactListOptions":{
+          "shape":"NoContactListOptions",
+          "documentation":"<p>Specifies that Amazon SES applies no contact list or topic to emails that you send using the configuration set.</p>"
+        },
+        "ListManagementOptions":{
+          "shape":"ConfigurationSetListManagementOptions",
+          "documentation":"<p>The contact list, and optionally the topic, to apply to emails that you send using the configuration set.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the contact list, and optionally the topic, that Amazon SES applies to emails that you send using a configuration set. This is a union type, so you specify exactly one of its members.</p> <p>For each email that you send, the <code>SubscriptionManagement</code> setting of the topic determines whether Amazon SES manages subscriptions for the email.</p> <p>While a configuration set uses a contact list, a <code>DeleteContactList</code> request for that list fails with a <code>BadRequestException</code>. While a configuration set uses a topic, an <code>UpdateContactList</code> request that removes that topic fails with a <code>BadRequestException</code>. To release the list, set each configuration set that uses it to <code>NoContactListOptions</code>, or delete the configuration set. To release the topic, set each configuration set that uses it to <code>NoContactListOptions</code> or to a different topic, or delete the configuration set.</p>",
+      "union":true
+    },
     "Content":{
       "type":"structure",
       "required":["Data"],
@@ -2535,6 +3000,10 @@
         "MessageSecurityOptions":{
           "shape":"MessageSecurityOptions",
           "documentation":"<p>The message security options to apply to the configuration set, such as the signing scheme used for messages that you send with the configuration set.</p>"
+        },
+        "ContactListOptions":{
+          "shape":"ContactListOptions",
+          "documentation":"<p>An object that contains the contact list, and optionally the topic, that Amazon SES applies to emails that you send using the configuration set.</p> <p>If the contact list or the topic that you specify doesn't exist, the request fails with a <code>NotFoundException</code>.</p> <p>When you specify a contact list, Amazon SES API v2 authorizes the request against both the configuration set and the contact list. Your IAM policy must allow <code>ses:CreateConfigurationSet</code> on the contact list's ARN as well as on the configuration set's ARN. Otherwise, the request fails with an <code>AccessDeniedException</code>.</p>"
         }
       },
       "documentation":"<p>A request to create a configuration set.</p>"
@@ -2563,6 +3032,10 @@
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>The tags associated with a contact list.</p>"
+        },
+        "AttributesSchema":{
+          "shape":"ContactAttributesSchema",
+          "documentation":"<p>The contact attributes schema of the contact list. The schema maps each attribute name to its type. If you don't specify a schema, or you specify an empty map, the contact list has no schema. Each attribute that you declare is <code>ACTIVE</code> as soon as the contact list is created.</p> <p>The schema can have a maximum of 20 attributes. An attribute name can have from 1 to 64 characters. It can't contain spaces or other separator characters, control or format characters, private-use or unassigned characters, or a dollar sign ($). It can't start with <code>ses:</code>. An attribute can't be named <code>*</code>, because <code>ListContacts</code> reserves that name in <code>AttributesToGet</code>. Each type must be <code>STRING</code>, <code>NUMBER</code>, <code>BOOLEAN</code>, or <code>DATE</code>. Amazon SES API v2 rejects a schema that doesn't meet these requirements with a <code>BadRequestException</code>.</p> <p>In an attribute name, a period (.) separates nesting levels. For example, <code>address.city</code> names the <code>city</code> value inside <code>address</code>, written as <code>{\"address\": {\"city\": ...}}</code>. A name can have at most 5 levels, a level can't be empty or contain <code>[</code>, <code>]</code>, or <code>\\</code>, and a level can't have whitespace at its start or end. In a schema, a name can't also be the parent of another name, such as <code>address</code> together with <code>address.city</code>.</p>"
         }
       }
     },
@@ -2597,7 +3070,11 @@
         },
         "AttributesData":{
           "shape":"AttributesData",
-          "documentation":"<p>The attribute data attached to a contact.</p>"
+          "documentation":"<p>The attribute data attached to a contact. The value can have a maximum of 1,000 characters.</p> <p>If the contact list has a non-empty contact attributes schema, Amazon SES API v2 rejects the request with a <code>BadRequestException</code> and doesn't create the contact in any of the following cases:</p> <ul> <li> <p>The attribute data isn't a single JSON object. Amazon SES API v2 rejects duplicate keys.</p> </li> <li> <p>The attribute data has a key, at any nesting level, that isn't in the schema.</p> </li> <li> <p>A schema attribute's value isn't of its declared type. Attribute values can't be arrays. To store several values, use separate attributes.</p> </li> <li> <p>A nested schema attribute is sent as one dotted key, such as <code>{\"address.city\": \"Seattle\"}</code> instead of <code>{\"address\": {\"city\": \"Seattle\"}}</code>.</p> </li> </ul> <p>Schema attributes are optional, and a null value counts as an absent attribute.</p>"
+        },
+        "DefaultSubscriptionStatus":{
+          "shape":"DefaultContactSubscriptionStatus",
+          "documentation":"<p>The default subscription status of the contact. If you don't specify a value, the contact uses <code>INHERIT</code>.</p>"
         }
       }
     },
@@ -2719,6 +3196,58 @@
         }
       },
       "documentation":"<p>Information about the predictive inbox placement test that you created.</p>"
+    },
+    "CreateDnsSetupUrlRequest":{
+      "type":"structure",
+      "required":["EmailIdentity"],
+      "members":{
+        "EmailIdentity":{
+          "shape":"Identity",
+          "documentation":"<p>The domain identity that the DNS records apply to. This must be a domain identity in your account.</p>",
+          "location":"uri",
+          "locationName":"EmailIdentity"
+        },
+        "Dkim":{
+          "shape":"DnsSetupDkim",
+          "documentation":"<p>Include this block to request the Easy DKIM CNAME records for the identity.</p>"
+        },
+        "MailFrom":{
+          "shape":"DnsSetupMailFrom",
+          "documentation":"<p>Include this block to request the MX and Sender Policy Framework (SPF) records for the identity's custom MAIL FROM domain.</p>"
+        },
+        "Dmarc":{
+          "shape":"DnsSetupDmarc",
+          "documentation":"<p>Include this block to request a Domain-based Message Authentication, Reporting, and Conformance (DMARC) record for the identity. Amazon SES leaves this record out when a DMARC record already exists at the identity, or at a parent domain whose DMARC policy a receiver would apply.</p>"
+        },
+        "Tracking":{
+          "shape":"DnsSetupTracking",
+          "documentation":"<p>Include this block to request the open and click tracking CNAME record for the identity, at the subdomain that you specify.</p>"
+        },
+        "Bimi":{
+          "shape":"DnsSetupBimi",
+          "documentation":"<p>Include this block to request a Brand Indicators for Message Identification (BIMI) record for the identity, at <code>default._bimi</code> below the domain identity. Amazon SES leaves this record out when a BIMI record already exists there, or is inherited from the identity's organizational domain.</p>"
+        }
+      },
+      "documentation":"<p>A request to create a DNS setup URL for a domain identity. Supply one block for each Domain Name System (DNS) record set that you want to request. You must supply at least one of <code>Dkim</code>, <code>MailFrom</code>, <code>Dmarc</code>, <code>Tracking</code>, or <code>Bimi</code>. If you don't, the request returns a <code>BadRequestException</code>. Every record uses a name at or below the domain identity.</p>"
+    },
+    "CreateDnsSetupUrlResponse":{
+      "type":"structure",
+      "required":["SetupRecords"],
+      "members":{
+        "SetupUrl":{
+          "shape":"DnsSetupUrl",
+          "documentation":"<p>The setup URL to open at the DNS provider to approve the record updates. This field is present only when at least one requested record set is <code>INCLUDED</code>.</p>"
+        },
+        "SetupRecords":{
+          "shape":"DnsSetupRecords",
+          "documentation":"<p>The outcome for each requested record set. There is one entry for each block that you supplied in the request.</p>"
+        },
+        "DnsProvider":{
+          "shape":"DnsSetupProvider",
+          "documentation":"<p>This field contains the name of the DNS provider that Amazon SES identified for the domain.</p>"
+        }
+      },
+      "documentation":"<p>The result of a <code>CreateDnsSetupUrl</code> request. The <code>SetupRecords</code> field reports the outcome for each requested record set. The <code>SetupUrl</code> field is present only when at least one record set is <code>INCLUDED</code>.</p>"
     },
     "CreateEmailIdentityPolicyRequest":{
       "type":"structure",
@@ -3120,6 +3649,14 @@
       },
       "documentation":"<p>Contains information about a dedicated IP pool.</p>"
     },
+    "DefaultContactSubscriptionStatus":{
+      "type":"string",
+      "documentation":"<p>The default subscription status of a contact. It determines the subscription status of the contact for a topic whose <code>SubscriptionManagement</code> is <code>ENABLED</code> and for which the contact has no explicit preference. It also determines whether an email whose <code>ListManagementOptions</code> names the contact list and no topic reaches the contact.</p> <ul> <li> <p> <code>INHERIT</code> – The <code>DefaultSubscriptionStatus</code> of the topic applies, and an email that names no topic reaches the contact.</p> </li> <li> <p> <code>OPT_OUT</code> – Only explicit opt-ins count. A topic for which the contact has no explicit preference is treated as <code>OPT_OUT</code>, an email that names no topic doesn't reach the contact, and <code>TopicDefaultPreferences</code> is empty.</p> </li> </ul> <p> <code>UnsubscribeAll</code> and explicit topic preferences apply with either value. For emails on a topic whose <code>SubscriptionManagement</code> is <code>DISABLED</code>, Amazon SES doesn't check this value. Sending an email never changes this value. The <code>TopicFilter</code> of <code>ListContacts</code> doesn't use this value.</p> <p>A contact that Amazon SES adds to a contact list from an email on a topic whose <code>SubscriptionManagement</code> is <code>DISABLED</code> has the value <code>OPT_OUT</code>. Amazon SES deletes that contact at its <code>ContactExpiryTime</code>, unless you set the value to <code>INHERIT</code> or the contact opts in to a topic.</p>",
+      "enum":[
+        "INHERIT",
+        "OPT_OUT"
+      ]
+    },
     "DefaultDimensionValue":{
       "type":"string",
       "documentation":"<p>The default value of the dimension that is published to Amazon CloudWatch if you don't provide the value of the dimension when you send an email. This value has to meet the following criteria:</p> <ul> <li> <p>It can only contain ASCII letters (a–z, A–Z), numbers (0–9), underscores (_), or dashes (-).</p> </li> <li> <p>It can contain no more than 255 characters.</p> </li> </ul>"
@@ -3497,7 +4034,7 @@
           "documentation":"<p>The shared pool delivery mode for email that you send with the configuration set from shared IP addresses. This setting overrides the shared pool delivery mode of your account. Can be one of the following:</p> <ul> <li> <p> <code>GLOBAL</code> – Amazon SES delivers from your sending Region first and, when it improves your deliverability, also uses Amazon SES shared IP addresses with established sending history in other Amazon Web Services Regions within the same Amazon Web Services partition.</p> </li> <li> <p> <code>REGIONAL</code> – Amazon SES delivers your email only from shared IP addresses in your sending Region.</p> </li> <li> <p> <code>ACCOUNT</code> – The configuration set uses the shared pool delivery mode of your account.</p> </li> </ul> <p>If you don't specify a value, the configuration set uses the shared pool delivery mode of your account.</p>"
         }
       },
-      "documentation":"<p>Used to associate a configuration set with a dedicated IP pool.</p>"
+      "documentation":"<p>The delivery options that apply to email that you send with a configuration set. They include the dedicated IP pool, the TLS policy, the maximum delivery time, and the shared pool delivery mode.</p>"
     },
     "Description":{"type":"string"},
     "Destination":{
@@ -3685,6 +4222,137 @@
         "NOT_STARTED"
       ]
     },
+    "DnsSetupBimi":{
+      "type":"structure",
+      "required":["LogoUrl"],
+      "members":{
+        "LogoUrl":{
+          "shape":"DnsSetupBimiUrl",
+          "documentation":"<p>The HTTPS URL of the brand logo to reference in the BIMI record. This value is required when you request a BIMI record.</p>"
+        },
+        "CertificateUrl":{
+          "shape":"DnsSetupBimiUrl",
+          "documentation":"<p>The HTTPS URL of the Verified Mark Certificate (VMC) to reference in the BIMI record. This value is optional.</p>"
+        }
+      },
+      "documentation":"<p>Requests a BIMI record for the identity, that Amazon SES recommends at <code>default._bimi</code> below the domain identity.</p>"
+    },
+    "DnsSetupBimiUrl":{
+      "type":"string",
+      "documentation":"<p>An HTTPS URL.</p>",
+      "max":512,
+      "min":1
+    },
+    "DnsSetupDkim":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Requests the Easy DKIM CNAME records for the identity. To request these records, include this empty structure in the request.</p>"
+    },
+    "DnsSetupDmarc":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Requests a DMARC record for the identity. To request this record, include this empty structure in the request.</p>"
+    },
+    "DnsSetupMailFrom":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Requests the MX and SPF records for the identity's custom MAIL FROM domain. To request these records, include this empty structure in the request.</p>"
+    },
+    "DnsSetupNotSupportedException":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The DNS provider of the domain doesn't support automatic setup. This can happen because Amazon SES couldn't identify a provider that offers automatic setup for the domain, or the provider it found isn't one Amazon SES supports.</p>",
+      "error":{"httpStatusCode":400},
+      "exception":true
+    },
+    "DnsSetupProvider":{
+      "type":"string",
+      "documentation":"<p>The name of the DNS provider that Amazon SES identified for the domain.</p>"
+    },
+    "DnsSetupRecords":{
+      "type":"structure",
+      "members":{
+        "Dkim":{
+          "shape":"DnsSetupRecordsResult",
+          "documentation":"<p>The outcome for the Easy DKIM record set. This entry is present only when you request DKIM. The value can be one of the following:</p> <ul> <li> <p> <code>INCLUDED</code> – The identity uses Easy DKIM.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>EXTERNAL_KEY</code> – The identity doesn't use Easy DKIM for signing.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>NOT_CONFIGURED</code> – The identity has no DKIM configured.</p> </li> </ul>"
+        },
+        "MailFrom":{
+          "shape":"DnsSetupRecordsResult",
+          "documentation":"<p>The outcome for the custom MAIL FROM record set. This entry is present only when you request MAIL FROM. The value can be one of the following:</p> <ul> <li> <p> <code>INCLUDED</code> – The identity has a custom MAIL FROM domain below the identity.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>NOT_CONFIGURED</code> – The identity has no custom MAIL FROM domain.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>CONFLICT</code> – The custom MAIL FROM domain isn't below the identity.</p> </li> </ul>"
+        },
+        "Dmarc":{
+          "shape":"DnsSetupRecordsResult",
+          "documentation":"<p>The outcome for the DMARC record set. This entry is present only when you request DMARC. The value can be one of the following:</p> <ul> <li> <p> <code>INCLUDED</code> – No DMARC record exists at the identity, or at a parent domain whose DMARC policy a receiver would apply.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>EXISTING_RECORD</code> – A DMARC record already exists there.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>CONFLICT</code> – Amazon SES can't resolve the DNS name.</p> </li> </ul>"
+        },
+        "Tracking":{
+          "shape":"DnsSetupRecordsResult",
+          "documentation":"<p>The outcome for the open and click tracking record set. This entry is present only when you request tracking. The value can be one of the following:</p> <ul> <li> <p> <code>INCLUDED</code> – The tracking subdomain holds no record.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>EXISTING_RECORD</code> – The tracking subdomain already holds a record.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>CONFLICT</code> – The tracking subdomain is the same as the custom MAIL FROM domain, or Amazon SES can't resolve the DNS name.</p> </li> </ul>"
+        },
+        "Bimi":{
+          "shape":"DnsSetupRecordsResult",
+          "documentation":"<p>The outcome for the BIMI record set. This entry is present only when you request BIMI. The value can be one of the following:</p> <ul> <li> <p> <code>INCLUDED</code> – No BIMI record exists at <code>default._bimi</code> below the identity or inherited from its organizational domain.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>EXISTING_RECORD</code> – A BIMI record already exists there.</p> </li> <li> <p> <code>SKIPPED</code> with the reason <code>CONFLICT</code> – Amazon SES can't resolve the DNS name.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The outcome for each requested record set. There is one entry for each block supplied in the request.</p>"
+    },
+    "DnsSetupRecordsOutcome":{
+      "type":"string",
+      "documentation":"<p>Specifies whether the records for a requested set are included in the URL. The value can be one of the following:</p> <ul> <li> <p> <code>INCLUDED</code> – The records for this set are included in the URL.</p> </li> <li> <p> <code>SKIPPED</code> – The records for this set aren't included in the URL. The <code>Reason</code> field explains why.</p> </li> </ul>",
+      "enum":[
+        "INCLUDED",
+        "SKIPPED"
+      ]
+    },
+    "DnsSetupRecordsResult":{
+      "type":"structure",
+      "required":["Outcome"],
+      "members":{
+        "Outcome":{
+          "shape":"DnsSetupRecordsOutcome",
+          "documentation":"<p>Specifies whether the records for this set are included in the URL.</p>"
+        },
+        "Reason":{
+          "shape":"DnsSetupSkipReason",
+          "documentation":"<p>The reason the record set was skipped. This field is present only when <code>Outcome</code> is <code>SKIPPED</code>.</p>"
+        }
+      },
+      "documentation":"<p>The outcome for a single requested record set. The <code>Reason</code> field is present only when <code>Outcome</code> is <code>SKIPPED</code>.</p>"
+    },
+    "DnsSetupSkipReason":{
+      "type":"string",
+      "documentation":"<p>The reason a requested record set was skipped. The value can be one of the following:</p> <ul> <li> <p> <code>EXISTING_RECORD</code> – The name already holds a record, which Amazon SES keeps.</p> </li> <li> <p> <code>CONFLICT</code> – Amazon SES can't include this record set. Check the conditions documented for the requested record set. Correct the conflicting configuration or resolve the DNS lookup problem, then try again.</p> </li> <li> <p> <code>NOT_CONFIGURED</code> – The identity has nothing to publish for this set, for example when it has no custom MAIL FROM domain.</p> </li> <li> <p> <code>EXTERNAL_KEY</code> – The identity doesn't use Easy DKIM for signing, and you manage its DKIM records yourself.</p> </li> </ul>",
+      "enum":[
+        "EXISTING_RECORD",
+        "CONFLICT",
+        "NOT_CONFIGURED",
+        "EXTERNAL_KEY"
+      ]
+    },
+    "DnsSetupSubdomainPrefix":{
+      "type":"string",
+      "documentation":"<p>The subdomain where the open and click tracking record is published, given as one or more DNS labels, such as <code>click</code> or <code>click.mail</code>. Each label is made up of letters, digits, and inner hyphens.</p>",
+      "max":253,
+      "min":1,
+      "pattern":"\\A[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\z"
+    },
+    "DnsSetupTracking":{
+      "type":"structure",
+      "required":["SubdomainPrefix"],
+      "members":{
+        "SubdomainPrefix":{
+          "shape":"DnsSetupSubdomainPrefix",
+          "documentation":"<p>The subdomain where the open and click tracking record is published, below the domain identity.</p>"
+        }
+      },
+      "documentation":"<p>Requests the open and click tracking CNAME record for the identity. Amazon SES recommends this record at <code>SubdomainPrefix</code> below the domain identity.</p>"
+    },
+    "DnsSetupUrl":{
+      "type":"string",
+      "documentation":"<p>The setup URL to open at the DNS provider.</p>",
+      "max":8000,
+      "min":1,
+      "sensitive":true
+    },
     "DnsToken":{"type":"string"},
     "DnsTokenList":{
       "type":"list",
@@ -3869,6 +4537,30 @@
     "EmailAddressList":{
       "type":"list",
       "member":{"shape":"EmailAddress"}
+    },
+    "EmailAddressValidation":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"FeatureStatus",
+          "documentation":"<p>Specifies whether Amazon SES validates the email addresses of the import job. If the value is <code>ENABLED</code>, Amazon SES validates each email address before it imports the contact. If the value is <code>DISABLED</code>, Amazon SES imports the contacts without validation and ignores <code>ConfidenceVerdictThreshold</code>.</p>"
+        },
+        "ConfidenceVerdictThreshold":{
+          "shape":"EmailAddressValidationConfidenceVerdictThreshold",
+          "documentation":"<p>The lowest email address validation confidence for which Amazon SES imports a contact. If you don't specify a value, Amazon SES uses <code>MANAGED</code>.</p>"
+        }
+      },
+      "documentation":"<p>An object that defines the email address validation options for a contact list import job.</p> <p>When validation is enabled, Amazon SES doesn't import a contact whose email address is on the account-level suppression list, or whose email address validation confidence is below <code>ConfidenceVerdictThreshold</code>. Each contact that isn't imported is counted in <code>FailedRecordsCount</code> and listed, with the reason, in the failed records file of the import job.</p> <p>To create an import job with validation enabled, you need permission for <code>ses:GetEmailAddressInsights</code> and <code>ses:GetSuppressedDestination</code>, in addition to <code>ses:CreateImportJob</code>.</p>"
+    },
+    "EmailAddressValidationConfidenceVerdictThreshold":{
+      "type":"string",
+      "documentation":"<p>The lowest email address validation confidence for which Amazon SES imports a contact:</p> <ul> <li> <p> <code>MEDIUM</code> – Imports contacts whose addresses have medium or high delivery likelihood.</p> </li> <li> <p> <code>HIGH</code> – Imports only contacts whose addresses have high delivery likelihood.</p> </li> <li> <p> <code>MANAGED</code> – Amazon SES manages the threshold. Amazon SES imports contacts whose addresses have medium or high delivery likelihood, the same as <code>MEDIUM</code>.</p> </li> </ul>",
+      "enum":[
+        "MEDIUM",
+        "HIGH",
+        "MANAGED"
+      ]
     },
     "EmailContent":{
       "type":"structure",
@@ -4422,6 +5114,10 @@
         "MessageSecurityOptions":{
           "shape":"MessageSecurityOptions",
           "documentation":"<p>The message security options that are applied to the configuration set, such as the signing scheme used for messages that you send with the configuration set.</p>"
+        },
+        "ContactListOptions":{
+          "shape":"ContactListOptions",
+          "documentation":"<p>An object that contains the contact list, and optionally the topic, that Amazon SES applies to emails that you send using the configuration set.</p>"
         }
       },
       "documentation":"<p>Information about a configuration set.</p>"
@@ -4464,6 +5160,10 @@
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>The tags associated with a contact list.</p>"
+        },
+        "AttributesSchemaDetails":{
+          "shape":"ContactAttributesSchemaDetailsMap",
+          "documentation":"<p>The contact attributes schema of the contact list. The map contains the type and the status of each attribute, keyed by attribute name.</p>"
         }
       }
     },
@@ -4501,11 +5201,11 @@
         },
         "TopicPreferences":{
           "shape":"TopicPreferenceList",
-          "documentation":"<p>The contact's preference for being opted-in to or opted-out of a topic.&gt;</p>"
+          "documentation":"<p>The contact's preference for being opted-in to or opted-out of a topic. This list doesn't include topics whose <code>SubscriptionManagement</code> is <code>DISABLED</code>.</p>"
         },
         "TopicDefaultPreferences":{
           "shape":"TopicPreferenceList",
-          "documentation":"<p>The default topic preferences applied to the contact.</p>"
+          "documentation":"<p>The default topic preferences applied to the contact. This list doesn't include topics whose <code>SubscriptionManagement</code> is <code>DISABLED</code>.</p>"
         },
         "UnsubscribeAll":{
           "shape":"UnsubscribeAll",
@@ -4522,6 +5222,14 @@
         "LastUpdatedTimestamp":{
           "shape":"Timestamp",
           "documentation":"<p>A timestamp noting the last time the contact's information was updated.</p>"
+        },
+        "ContactExpiryTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time at or after which Amazon SES deletes the contact, unless the contact opts in to a topic or you set <code>DefaultSubscriptionStatus</code> to <code>INHERIT</code>. If this value is absent, Amazon SES doesn't delete the contact.</p>"
+        },
+        "DefaultSubscriptionStatus":{
+          "shape":"DefaultContactSubscriptionStatus",
+          "documentation":"<p>The default subscription status of the contact.</p>"
         }
       }
     },
@@ -4996,6 +5704,37 @@
       },
       "documentation":"<p>An HTTP 200 response if the request succeeds, or an error message if the request fails.</p>"
     },
+    "GetHealthRequest":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>A request to retrieve the health of your account in the current Amazon Web Services Region.</p>"
+    },
+    "GetHealthResponse":{
+      "type":"structure",
+      "required":[
+        "Status",
+        "Vitals"
+      ],
+      "members":{
+        "Score":{
+          "shape":"HealthScore",
+          "documentation":"<p>The health score, out of 100. It is the sum of the vitals' scores, and the vitals' <code>MaxScore</code> values add up to 100 when fully scored. Absent when Amazon SES has no account health score to report.</p>"
+        },
+        "Status":{
+          "shape":"HealthStatus",
+          "documentation":"<p>The account health status. Amazon SES returns <code>HEALTHY</code>, <code>INFO</code>, <code>WARNING</code>, or <code>INSUFFICIENT_DATA</code>.</p>"
+        },
+        "LastUpdatedTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time when Amazon SES last updated the health of the account.</p>"
+        },
+        "Vitals":{
+          "shape":"HealthVitalList",
+          "documentation":"<p>The deliverability categories that make up your account health score.</p>"
+        }
+      },
+      "documentation":"<p>The health of your account.</p>"
+    },
     "GetImportJobRequest":{
       "type":"structure",
       "required":["JobId"],
@@ -5133,6 +5872,30 @@
       },
       "documentation":"<p>An HTTP 200 response if the request succeeds, or an error message if the request fails.</p>"
     },
+    "GetRecommendationRequest":{
+      "type":"structure",
+      "required":["RecommendationId"],
+      "members":{
+        "RecommendationId":{
+          "shape":"RecommendationId",
+          "documentation":"<p>The ID of the recommendation to retrieve.</p>",
+          "location":"uri",
+          "locationName":"RecommendationId"
+        }
+      },
+      "documentation":"<p>A request to retrieve a recommendation.</p>"
+    },
+    "GetRecommendationResponse":{
+      "type":"structure",
+      "required":["Recommendation"],
+      "members":{
+        "Recommendation":{
+          "shape":"RecommendationDetails",
+          "documentation":"<p>The details of the requested recommendation.</p>"
+        }
+      },
+      "documentation":"<p>The recommendation that you requested.</p>"
+    },
     "GetReputationEntityRequest":{
       "type":"structure",
       "required":[
@@ -5222,6 +5985,10 @@
         "OptimizedSharedDelivery":{
           "shape":"FeatureStatus",
           "documentation":"<p>Specifies the status of your VDM optimized shared delivery. Can be one of the following:</p> <ul> <li> <p> <code>ENABLED</code> – Amazon SES enables optimized shared delivery for your account.</p> </li> <li> <p> <code>DISABLED</code> – Amazon SES disables optimized shared delivery for your account.</p> </li> </ul>"
+        },
+        "ActionMode":{
+          "shape":"RecommendationActionMode",
+          "documentation":"<p>Eligible accounts can set the action mode for recommendations.</p> <ul> <li> <p> <code>MANUAL</code> – Every change waits for you to accept it.</p> </li> <li> <p> <code>AUTO</code> – Amazon SES applies eligible changes itself.</p> </li> </ul> <p>The default for eligible accounts is <code>MANUAL</code>.</p>"
         }
       },
       "documentation":"<p>An object containing additional settings for your VDM configuration as applicable to the Guardian.</p>"
@@ -5235,6 +6002,109 @@
         }
       },
       "documentation":"<p>An object containing additional settings for your VDM configuration as applicable to the Guardian.</p>"
+    },
+    "HealthIssue":{
+      "type":"structure",
+      "required":[
+        "Title",
+        "Points",
+        "RecommendationIds"
+      ],
+      "members":{
+        "Title":{
+          "shape":"RecommendationTitle",
+          "documentation":"<p>The problem, in one line.</p>"
+        },
+        "Points":{
+          "shape":"HealthScore",
+          "documentation":"<p>The number of points this issue deducts from the vital's score.</p>"
+        },
+        "RecommendationIds":{
+          "shape":"RecommendationIdList",
+          "documentation":"<p>Up to 100 IDs of the recommendations that address this problem, one for each affected resource. <code>ListRecommendations</code> with the <code>VITAL</code> and <code>STATUS</code> filters returns all matching recommendations for the vital, including recommendations for other issues.</p>"
+        }
+      },
+      "documentation":"<p>One problem that lowers a vital.</p>"
+    },
+    "HealthIssueList":{
+      "type":"list",
+      "member":{"shape":"HealthIssue"},
+      "max":50
+    },
+    "HealthScore":{
+      "type":"integer",
+      "max":100,
+      "min":0
+    },
+    "HealthStatus":{
+      "type":"string",
+      "documentation":"<p>The status of the account or of a vital. <code>HEALTHY</code> means that there is nothing to fix. <code>INFO</code> means that there are some opportunities to improve. <code>WARNING</code> means that the account needs attention. <code>INSUFFICIENT_DATA</code> means that Amazon SES has insufficient information to assess health. <code>DISABLED</code> is reserved.</p>",
+      "enum":[
+        "HEALTHY",
+        "INFO",
+        "WARNING",
+        "INSUFFICIENT_DATA",
+        "DISABLED"
+      ]
+    },
+    "HealthStatusReason":{
+      "type":"string",
+      "documentation":"<p>Why a vital has the status <code>INSUFFICIENT_DATA</code>. <code>PENDING</code> means that Amazon SES has not evaluated the account yet. <code>STALE</code> means that Amazon SES has no current evaluation of the vital that it can report. <code>NOT_APPLICABLE</code> means that no recommendation type applies to the account for the vital. <code>PROBATION</code> and <code>SHUTDOWN</code> are reserved.</p>",
+      "enum":[
+        "PENDING",
+        "STALE",
+        "NOT_APPLICABLE",
+        "PROBATION",
+        "SHUTDOWN"
+      ]
+    },
+    "HealthVital":{
+      "type":"structure",
+      "required":[
+        "VitalName",
+        "Status",
+        "Issues"
+      ],
+      "members":{
+        "VitalName":{
+          "shape":"HealthVitalName",
+          "documentation":"<p>The name of the vital: <code>READINESS</code>, <code>DELIVERY</code>, or <code>ENGAGEMENT</code>.</p>"
+        },
+        "Status":{
+          "shape":"HealthStatus",
+          "documentation":"<p>The status of the vital. Amazon SES returns <code>HEALTHY</code>, <code>WARNING</code>, or <code>INSUFFICIENT_DATA</code>.</p>"
+        },
+        "Reason":{
+          "shape":"HealthStatusReason",
+          "documentation":"<p>When present, explains why the vital has the status <code>INSUFFICIENT_DATA</code>.</p>"
+        },
+        "Score":{
+          "shape":"HealthScore",
+          "documentation":"<p>The current score for this vital. Absent when <code>Status</code> is <code>INSUFFICIENT_DATA</code>.</p>"
+        },
+        "MaxScore":{
+          "shape":"HealthScore",
+          "documentation":"<p>The maximum possible score for this vital. For a scored vital, the difference between <code>MaxScore</code> and <code>Score</code> is the total points deducted by its issues.</p>"
+        },
+        "Issues":{
+          "shape":"HealthIssueList",
+          "documentation":"<p>The issues that lower the vital, one entry for each problem.</p>"
+        }
+      },
+      "documentation":"<p>An assessment of one aspect of email deliverability. <code>READINESS</code> covers your sending setup, <code>DELIVERY</code> covers whether messages reach recipients' mail servers, and <code>ENGAGEMENT</code> covers how recipients respond to your messages.</p>"
+    },
+    "HealthVitalList":{
+      "type":"list",
+      "member":{"shape":"HealthVital"},
+      "max":3
+    },
+    "HealthVitalName":{
+      "type":"string",
+      "enum":[
+        "READINESS",
+        "DELIVERY",
+        "ENGAGEMENT"
+      ]
     },
     "HostedZone":{"type":"string"},
     "HttpsPolicy":{
@@ -5631,6 +6501,10 @@
         "TopicFilter":{
           "shape":"TopicFilter",
           "documentation":"<p>Used for filtering by a specific topic preference.</p>"
+        },
+        "AttributeFilter":{
+          "shape":"ContactAttributeFilter",
+          "documentation":"<p>The filter that selects contacts by the values of their contact attributes. You can't use this filter together with <code>FilteredStatus</code> or <code>TopicFilter</code>. If you do, Amazon SES API v2 rejects the request with a <code>BadRequestException</code>.</p> <p>This filter selects contacts by their attribute values, so the contacts that it returns reveal those values. A <code>ListContacts</code> request that contains this filter therefore also requires permission for <code>ses:GetContact</code> on the contact list, in addition to <code>ses:ListContacts</code>. Without that permission, the request fails with an <code>AccessDeniedException</code>.</p> <p>This filter doesn't return attribute data. To return attributes, use <code>AttributesToGet</code>.</p>"
         }
       },
       "documentation":"<p>A filter that can be applied to a list of contacts.</p>"
@@ -5656,6 +6530,10 @@
         "NextToken":{
           "shape":"NextToken",
           "documentation":"<p>A string token indicating that there might be additional contacts available to be listed. Use the token provided in the Response to use in the subsequent call to ListContacts with the same parameters to retrieve the next page of contacts.</p>"
+        },
+        "AttributesToGet":{
+          "shape":"ContactAttributesToGet",
+          "documentation":"<p>The names of the contact attributes to return in the <code>AttributesData</code> of each contact. You can specify up to 20 names. You can use this parameter with any filter, or with no filter. If you don't specify this parameter, or if you specify an empty list, <code>ListContacts</code> doesn't return attribute data.</p> <p>To return every attribute in the contact attributes schema of the contact list, specify <code>*</code> as the only name in the list. If the list contains <code>*</code> and any other name, Amazon SES API v2 rejects the request with a <code>BadRequestException</code>.</p> <p>If the contact list has a contact attributes schema, each name other than <code>*</code> must be an attribute in the schema. Otherwise, Amazon SES API v2 rejects the request with a <code>BadRequestException</code>.</p> <p>If the contact list has no schema, each name other than <code>*</code> must still be a valid attribute path, or Amazon SES API v2 rejects the request with a <code>BadRequestException</code>. A period (.) separates nesting levels, so <code>address.city</code> names the <code>city</code> value inside <code>address</code>, never a key that contains a period. A name can have at most 5 levels, and a level can't be empty, contain <code>[</code>, <code>]</code>, or <code>\\</code>, or have whitespace at its start or end. Amazon SES API v2 returns the value at each listed path, nested the same way in <code>AttributesData</code>, and <code>*</code> returns every top-level key of each contact. A stored key that itself contains a period can be returned only with <code>*</code>.</p> <p>A request that specifies one or more names also requires permission for <code>ses:GetContact</code> on the contact list, in addition to <code>ses:ListContacts</code>. Without that permission, the request fails with an <code>AccessDeniedException</code>.</p>"
         }
       }
     },
@@ -6050,6 +6928,50 @@
       "member":{"shape":"PoolName"},
       "documentation":"<p>A list of dedicated IP pools that are associated with your Amazon Web Services account.</p>"
     },
+    "ListRecommendationEventsRequest":{
+      "type":"structure",
+      "required":["RecommendationId"],
+      "members":{
+        "RecommendationId":{
+          "shape":"RecommendationId",
+          "documentation":"<p>The ID of the recommendation whose history you want to list.</p>",
+          "location":"uri",
+          "locationName":"RecommendationId"
+        },
+        "Type":{
+          "shape":"RecommendationEventType",
+          "documentation":"<p>Lists only the events of this type. Without it, the list has every type.</p>"
+        },
+        "SortOrder":{
+          "shape":"SortOrder",
+          "documentation":"<p>The order of the events by <code>Timestamp</code>. The default is <code>DESCENDING</code>, which lists the newest event first.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A token returned from a previous call to <code>ListRecommendationEvents</code> to indicate the position in the list of events.</p>"
+        },
+        "PageSize":{
+          "shape":"MaxItems",
+          "documentation":"<p>The maximum number of events to return in one call. Specify a value between 1 and 100. If the response includes a <code>NextToken</code>, use it to continue listing events.</p>"
+        }
+      },
+      "documentation":"<p>A request to list the history of a recommendation.</p>"
+    },
+    "ListRecommendationEventsResponse":{
+      "type":"structure",
+      "required":["Events"],
+      "members":{
+        "Events":{
+          "shape":"RecommendationEventList",
+          "documentation":"<p>The events on this page. An empty page can still include a <code>NextToken</code>.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A token that indicates that there are additional events to list. To view additional events, issue another request to <code>ListRecommendationEvents</code>, and pass this token in the <code>NextToken</code> parameter. A page can contain fewer events than the page size, or none, and still include a token. The last page has no token.</p>"
+        }
+      },
+      "documentation":"<p>A page of events from the history of a recommendation.</p>"
+    },
     "ListRecommendationFilterValue":{
       "type":"string",
       "max":512,
@@ -6065,12 +6987,13 @@
     },
     "ListRecommendationsFilterKey":{
       "type":"string",
-      "documentation":"<p>The <code>ListRecommendations</code> filter type. This can be one of the following:</p> <ul> <li> <p> <code>TYPE</code> – The recommendation type, with values like <code>DKIM</code>, <code>SPF</code>, <code>DMARC</code>, <code>BIMI</code>, or <code>COMPLAINT</code>.</p> </li> <li> <p> <code>IMPACT</code> – The recommendation impact, with values like <code>HIGH</code> or <code>LOW</code>.</p> </li> <li> <p> <code>STATUS</code> – The recommendation status, with values like <code>OPEN</code> or <code>FIXED</code>.</p> </li> <li> <p> <code>RESOURCE_ARN</code> – The resource affected by the recommendation, with values like <code>arn:aws:ses:us-east-1:123456789012:identity/example.com</code>.</p> </li> </ul>",
+      "documentation":"<p>The <code>ListRecommendations</code> filter type. This can be one of the following:</p> <ul> <li> <p> <code>TYPE</code> – The recommendation type, with values like <code>DKIM</code>, <code>SPF</code>, <code>DMARC</code>, <code>BIMI</code>, or <code>COMPLAINT</code>.</p> </li> <li> <p> <code>IMPACT</code> – The impact of the recommendation on your sending, such as <code>HIGH</code> or <code>LOW</code>.</p> </li> <li> <p> <code>STATUS</code> – The status of the recommendation, such as <code>OPEN</code> or <code>FIXED</code>.</p> </li> <li> <p> <code>RESOURCE_ARN</code> – The resource affected by the recommendation, with values like <code>arn:aws:ses:us-east-1:123456789012:identity/example.com</code>.</p> </li> <li> <p> <code>VITAL</code> – The deliverability category that the recommendation concerns. The categories are <code>READINESS</code>, <code>DELIVERY</code>, and <code>ENGAGEMENT</code>.</p> </li> </ul>",
       "enum":[
         "TYPE",
         "IMPACT",
         "STATUS",
-        "RESOURCE_ARN"
+        "RESOURCE_ARN",
+        "VITAL"
       ]
     },
     "ListRecommendationsRequest":{
@@ -6078,7 +7001,7 @@
       "members":{
         "Filter":{
           "shape":"ListRecommendationsFilter",
-          "documentation":"<p>Filters applied when retrieving recommendations. Can eiter be an individual filter, or combinations of <code>STATUS</code> and <code>IMPACT</code> or <code>STATUS</code> and <code>TYPE</code> </p>"
+          "documentation":"<p>Use a single filter, or combine <code>STATUS</code> with <code>IMPACT</code> or <code>TYPE</code>. See <code>ListRecommendationsFilterKey</code> for the filter keys and their values.</p> <p>Eligible accounts can combine the listed filter keys and use comma-separated <code>STATUS</code> values to match any of the specified statuses. The filter <code>{\"VITAL\":\"DELIVERY\",\"STATUS\":\"OPEN,PENDING_REVIEW\"}</code> matches delivery recommendations with either status.</p>"
         },
         "NextToken":{
           "shape":"NextToken",
@@ -6396,6 +7319,12 @@
         "TEMPORARY_FAILURE"
       ]
     },
+    "MailManagerRuleSetArn":{
+      "type":"string",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:(aws|aws-[a-z-]+):ses:[a-z]{2,4}-[a-z-]+-[0-9]:[0-9]{1,20}:mailmanager-rule-set/rs-[a-z0-9]{24,62}"
+    },
     "MailType":{
       "type":"string",
       "enum":[
@@ -6612,6 +7541,28 @@
       "type":"string",
       "documentation":"<p>The value of the message tag. The message tag value has to meet the following criteria:</p> <ul> <li> <p>It can only contain ASCII letters (a–z, A–Z), numbers (0–9), underscores (_), or dashes (-).</p> </li> <li> <p>It can contain no more than 256 characters.</p> </li> </ul>"
     },
+    "MessageThreading":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"FeatureStatus",
+          "documentation":"<p>Specifies whether message threading is enabled for the configuration set. If the value is <code>ENABLED</code>, Amazon SES API v2 applies message threading to the emails that you send using the configuration set. If the value is <code>DISABLED</code>, Amazon SES API v2 does not apply message threading, and removes any <code>X-SES-CONVERSATION-ID</code> header from your emails. You must specify this value when you create a configuration set that uses message threading.</p>"
+        },
+        "ReplyToLocalPartPrefix":{
+          "shape":"ReplyToLocalPartPrefix",
+          "documentation":"<p>The prefix of the local part of the <code>Reply-To</code> address that Amazon SES API v2 adds to your emails. Amazon SES API v2 adds a hyphen and a unique token after the prefix. For example, the prefix <code>support</code> results in a local part such as <code>support-kNq7z3xQ1FbTvY8m_cPqRs2LwXaHdEuJgVoTiZbK</code>.</p> <p>The prefix can have a maximum of 16 characters. It can contain letters (A-Z, a-z), digits (0-9), hyphens (-), and underscores (_). It must start and end with a letter or a digit. An empty value, or no value, means that the local part has the token only.</p>"
+        },
+        "ReplyToDisplayName":{
+          "shape":"ReplyToDisplayName",
+          "documentation":"<p>The display name that Amazon SES API v2 adds to the <code>Reply-To</code> header of your emails. Email clients show this name next to the reply address. For example, the display name <code>Example Support</code> results in the header <code>Reply-To: Example Support &lt;support-kNq7z3xQ1FbTvY8m_cPqRs2LwXaHdEuJgVoTiZbK@mail.example.com&gt;</code>.</p> <p>The display name can have a maximum of 64 characters. It cannot contain carriage returns, line feeds, double quotes (\"), or backslashes (\\). An empty value, or no value, means that Amazon SES API v2 does not add a display name.</p>"
+        },
+        "ReplyRuleSetArn":{
+          "shape":"MailManagerRuleSetArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Mail Manager rule set that processes the replies to your emails. The rule set must exist in your account, in the same Amazon Web Services Region and partition as the configuration set. For example, <code>arn:aws:ses:us-east-1:123456789012:mailmanager-rule-set/rs-wpdy6onuostm2jc5eluoqv61</code>.</p> <p>You must specify this value when you create a configuration set that uses message threading.</p>"
+        }
+      },
+      "documentation":"<p>An object that defines the message threading options for a configuration set. When message threading is enabled, Amazon SES API v2 does the following for each email that you send with the configuration set:</p> <ul> <li> <p>Replaces the <code>Reply-To</code> header of the email with a unique address. The local part of the address has the format <code>&lt;prefix&gt;-&lt;token&gt;</code>. The <code>&lt;token&gt;</code> is generated by Amazon SES API v2. If you do not specify a prefix, the local part is the token only. The domain of the address is the custom MAIL FROM domain of the email identity that sends the email.</p> </li> <li> <p>Adds an <code>X-SES-CONVERSATION-ID</code> header that identifies the conversation of the email. To add an email to an existing conversation, set this header to the conversation ID of that conversation.</p> </li> </ul> <p>Example: With <code>ReplyToLocalPartPrefix</code> set to <code>support</code> and the custom MAIL FROM domain <code>mail.example.com</code>, the <code>Reply-To</code> address is <code>support-kNq7z3xQ1FbTvY8m_cPqRs2LwXaHdEuJgVoTiZbK@mail.example.com</code>.</p> <p>When a recipient replies to the email, Amazon SES API v2 processes the reply with the Mail Manager rule set that you specify in <code>ReplyRuleSetArn</code>.</p>"
+    },
     "Metric":{
       "type":"string",
       "documentation":"<p>The metric to export, can be one of the following:</p> <ul> <li> <p> <code>SEND</code> - Emails sent eligible for tracking in the VDM dashboard. This excludes emails sent to the mailbox simulator and emails addressed to more than one recipient.</p> </li> <li> <p> <code>COMPLAINT</code> - Complaints received for your account. This excludes complaints from the mailbox simulator, those originating from your account-level suppression list (if enabled), and those for emails addressed to more than one recipient</p> </li> <li> <p> <code>PERMANENT_BOUNCE</code> - Permanent bounces - i.e., feedback received for emails sent to non-existent mailboxes. Excludes bounces from the mailbox simulator, those originating from your account-level suppression list (if enabled), and those for emails addressed to more than one recipient.</p> </li> <li> <p> <code>TRANSIENT_BOUNCE</code> - Transient bounces - i.e., feedback received for delivery failures excluding issues with non-existent mailboxes. Excludes bounces from the mailbox simulator, and those for emails addressed to more than one recipient.</p> </li> <li> <p> <code>OPEN</code> - Unique open events for emails including open trackers. Excludes opens for emails addressed to more than one recipient.</p> </li> <li> <p> <code>CLICK</code> - Unique click events for emails including wrapped links. Excludes clicks for emails addressed to more than one recipient.</p> </li> <li> <p> <code>DELIVERY</code> - Successful deliveries for email sending attempts. Excludes deliveries to the mailbox simulator and for emails addressed to more than one recipient.</p> </li> <li> <p> <code>DELIVERY_OPEN</code> - Successful deliveries for email sending attempts. Excludes deliveries to the mailbox simulator, for emails addressed to more than one recipient, and emails without open trackers.</p> </li> <li> <p> <code>DELIVERY_CLICK</code> - Successful deliveries for email sending attempts. Excludes deliveries to the mailbox simulator, for emails addressed to more than one recipient, and emails without click trackers.</p> </li> <li> <p> <code>DELIVERY_COMPLAINT</code> - Successful deliveries for email sending attempts. Excludes deliveries to the mailbox simulator, for emails addressed to more than one recipient, and emails addressed to recipients hosted by ISPs with which Amazon SES does not have a feedback loop agreement.</p> </li> </ul>",
@@ -6775,6 +7726,11 @@
       "max":5000,
       "min":1,
       "pattern":"^^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+    },
+    "NoContactListOptions":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Specifies that Amazon SES applies no contact list or topic to emails that you send using a configuration set.</p>"
     },
     "NotFoundException":{
       "type":"structure",
@@ -7065,7 +8021,7 @@
       "members":{
         "ConfigurationSetName":{
           "shape":"ConfigurationSetName",
-          "documentation":"<p>The name of the configuration set to associate with a dedicated IP pool.</p>",
+          "documentation":"<p>The name of the configuration set to change the delivery options for.</p>",
           "location":"uri",
           "locationName":"ConfigurationSetName"
         },
@@ -7086,7 +8042,7 @@
           "documentation":"<p>The shared pool delivery mode for email that you send with the configuration set from shared IP addresses. This setting overrides the shared pool delivery mode of your account. Can be one of the following:</p> <ul> <li> <p> <code>GLOBAL</code> – Amazon SES delivers from your sending Region first and, when it improves your deliverability, also uses Amazon SES shared IP addresses with established sending history in other Amazon Web Services Regions within the same Amazon Web Services partition.</p> </li> <li> <p> <code>REGIONAL</code> – Amazon SES delivers your email only from shared IP addresses in your sending Region.</p> </li> <li> <p> <code>ACCOUNT</code> – The configuration set uses the shared pool delivery mode of your account.</p> </li> </ul> <p>If you don't specify a value, the current value doesn't change.</p>"
         }
       },
-      "documentation":"<p>A request to associate a configuration set with a dedicated IP pool.</p>"
+      "documentation":"<p>A request to change the delivery options for a configuration set.</p>"
     },
     "PutConfigurationSetDeliveryOptionsResponse":{
       "type":"structure",
@@ -7530,7 +8486,7 @@
       "members":{
         "ResourceArn":{
           "shape":"AmazonResourceName",
-          "documentation":"<p>The resource affected by the recommendation, with values like <code>arn:aws:ses:us-east-1:123456789012:identity/example.com</code>.</p>"
+          "documentation":"<p>The optional <code>ARN</code> of the resource affected by the recommendation, for example <code>arn:aws:ses:us-east-1:123456789012:identity/example.com</code>.</p>"
         },
         "Type":{
           "shape":"RecommendationType",
@@ -7538,11 +8494,11 @@
         },
         "Description":{
           "shape":"RecommendationDescription",
-          "documentation":"<p>The recommendation description / disambiguator - e.g. <code>DKIM1</code> and <code>DKIM2</code> are different recommendations about your DKIM setup.</p>"
+          "documentation":"<p>A description of the problem or a code identifying the specific issue, such as <code>DKIM1</code> or <code>DKIM2</code>.</p>"
         },
         "Status":{
           "shape":"RecommendationStatus",
-          "documentation":"<p>The recommendation status, with values like <code>OPEN</code> or <code>FIXED</code>.</p>"
+          "documentation":"<p>The status of the recommendation. See <code>RecommendationStatus</code> for possible values.</p>"
         },
         "CreatedTimestamp":{
           "shape":"Timestamp",
@@ -7554,25 +8510,253 @@
         },
         "Impact":{
           "shape":"RecommendationImpact",
-          "documentation":"<p>The recommendation impact, with values like <code>HIGH</code> or <code>LOW</code>.</p>"
+          "documentation":"<p>How much the recommendation affects your sending. Possible values are <code>NONE</code>, <code>LOW</code>, <code>MEDIUM</code>, <code>HIGH</code>, and <code>CRITICAL</code>.</p>"
+        },
+        "RecommendationId":{
+          "shape":"RecommendationId",
+          "documentation":"<p>The ID of the recommendation, when available. Use an ID returned by Amazon SES to call <code>GetRecommendation</code>, <code>UpdateRecommendation</code>, and <code>ListRecommendationEvents</code>. <code>GetHealth</code> also returns IDs for recommendations associated with a health issue. The recommendation ID is the only identifier these operations accept.</p>"
+        },
+        "Title":{
+          "shape":"RecommendationTitle",
+          "documentation":"<p>A one-line summary of the recommendation.</p>"
+        },
+        "Vital":{
+          "shape":"HealthVitalName",
+          "documentation":"<p>The aspect of email deliverability that the recommendation concerns: <code>READINESS</code>, <code>DELIVERY</code>, or <code>ENGAGEMENT</code>.</p>"
         }
       },
-      "documentation":"<p>A recommendation generated for your account.</p>"
+      "documentation":"<p>A recommendation generated for your account.</p> <p> <code>RecommendationId</code>, <code>Title</code>, and <code>Vital</code> are optional fields.</p>"
+    },
+    "RecommendationAction":{
+      "type":"structure",
+      "required":[
+        "Description",
+        "ActionType",
+        "Status"
+      ],
+      "members":{
+        "Description":{
+          "shape":"RecommendationActionDescription",
+          "documentation":"<p>A description of the proposed change.</p>"
+        },
+        "ActionType":{
+          "shape":"RecommendationActionType",
+          "documentation":"<p>Amazon SES returns <code>SES_MANAGED</code> for changes it can make. <code>CUSTOMER_MANAGED</code> is reserved.</p>"
+        },
+        "Status":{
+          "shape":"RecommendationActionStatus",
+          "documentation":"<p>The execution status of the action. Amazon SES returns <code>PENDING</code>, <code>IN_PROGRESS</code>, or <code>SUCCESS</code>. <code>FAILED</code> is reserved. <code>SUCCESS</code> means the action completed. The recommendation becomes <code>FIXED</code> when its success condition is met. The recommendation's status reflects its lifecycle, including any decision you record.</p>"
+        },
+        "Reversibility":{
+          "shape":"RecommendationActionReversibility",
+          "documentation":"<p>Whether the change itself is reversible. Undo through <code>UpdateRecommendation</code> is unavailable, including for actions marked <code>REVERSIBLE</code>.</p>"
+        }
+      },
+      "documentation":"<p>The change that Amazon SES proposes to fix a recommendation.</p>"
+    },
+    "RecommendationActionDescription":{"type":"string"},
+    "RecommendationActionMode":{
+      "type":"string",
+      "enum":[
+        "MANUAL",
+        "AUTO"
+      ]
+    },
+    "RecommendationActionReversibility":{
+      "type":"string",
+      "enum":[
+        "REVERSIBLE",
+        "NOT_REVERSIBLE"
+      ]
+    },
+    "RecommendationActionStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "IN_PROGRESS",
+        "SUCCESS",
+        "FAILED"
+      ]
+    },
+    "RecommendationActionType":{
+      "type":"string",
+      "enum":[
+        "SES_MANAGED",
+        "CUSTOMER_MANAGED"
+      ]
+    },
+    "RecommendationDecision":{
+      "type":"string",
+      "enum":[
+        "ACCEPTED",
+        "REJECTED",
+        "REVERTED"
+      ]
     },
     "RecommendationDescription":{"type":"string"},
+    "RecommendationDetails":{
+      "type":"structure",
+      "required":[
+        "RecommendationId",
+        "Status"
+      ],
+      "members":{
+        "RecommendationId":{
+          "shape":"RecommendationId",
+          "documentation":"<p>The ID of the recommendation.</p>"
+        },
+        "Title":{
+          "shape":"RecommendationTitle",
+          "documentation":"<p>A one-line summary of the recommendation.</p>"
+        },
+        "ResourceArn":{
+          "shape":"AmazonResourceName",
+          "documentation":"<p>The optional <code>ARN</code> of the resource affected by the recommendation.</p>"
+        },
+        "Type":{
+          "shape":"RecommendationType",
+          "documentation":"<p>The recommendation type.</p>"
+        },
+        "Description":{
+          "shape":"RecommendationDescription",
+          "documentation":"<p>A description of the problem and how to address it.</p>"
+        },
+        "Status":{
+          "shape":"RecommendationStatus",
+          "documentation":"<p>The status of the recommendation.</p>"
+        },
+        "Impact":{
+          "shape":"RecommendationImpact",
+          "documentation":"<p>How much the problem affects your sending: <code>NONE</code>, <code>LOW</code>, <code>MEDIUM</code>, <code>HIGH</code>, or <code>CRITICAL</code>.</p>"
+        },
+        "Vital":{
+          "shape":"HealthVitalName",
+          "documentation":"<p>The aspect of email deliverability that the recommendation concerns: <code>READINESS</code>, <code>DELIVERY</code>, or <code>ENGAGEMENT</code>.</p>"
+        },
+        "SuccessCondition":{
+          "shape":"RecommendationSuccessCondition",
+          "documentation":"<p>The condition that must be met for Amazon SES to mark the recommendation <code>FIXED</code>.</p>"
+        },
+        "CreatedTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time when Amazon SES first found the problem.</p>"
+        },
+        "LastUpdatedTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time when the recommendation last changed.</p>"
+        },
+        "Action":{
+          "shape":"RecommendationAction",
+          "documentation":"<p>The optional change that Amazon SES proposes to fix the recommendation.</p>"
+        }
+      },
+      "documentation":"<p>Details about a recommendation, including its deliverability category, success condition, and proposed action.</p>"
+    },
+    "RecommendationEvent":{
+      "type":"structure",
+      "required":[
+        "EventId",
+        "Type",
+        "Timestamp",
+        "Description"
+      ],
+      "members":{
+        "EventId":{
+          "shape":"RecommendationEventId",
+          "documentation":"<p>The ID of the event.</p>"
+        },
+        "Type":{
+          "shape":"RecommendationEventType",
+          "documentation":"<p>The type of the event: <code>EVIDENCE</code>, <code>ACTION</code>, or <code>OUTCOME</code>.</p>"
+        },
+        "Timestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time when the event occurred.</p>"
+        },
+        "Description":{
+          "shape":"RecommendationEventDescription",
+          "documentation":"<p>A sentence that describes the event.</p>"
+        },
+        "Metadata":{
+          "shape":"RecommendationEventMetadata",
+          "documentation":"<p>Data about the event that depends on the recommendation type, such as the email addresses or message IDs in the evidence. Each name has one or more values.</p>"
+        }
+      },
+      "documentation":"<p>An event in the history of a recommendation.</p>"
+    },
+    "RecommendationEventDescription":{"type":"string"},
+    "RecommendationEventId":{"type":"string"},
+    "RecommendationEventList":{
+      "type":"list",
+      "member":{"shape":"RecommendationEvent"}
+    },
+    "RecommendationEventMetadata":{
+      "type":"map",
+      "key":{"shape":"RecommendationEventMetadataName"},
+      "value":{"shape":"RecommendationEventMetadataValues"},
+      "max":20
+    },
+    "RecommendationEventMetadataName":{
+      "type":"string",
+      "max":64,
+      "min":1
+    },
+    "RecommendationEventMetadataValue":{
+      "type":"string",
+      "sensitive":true
+    },
+    "RecommendationEventMetadataValues":{
+      "type":"list",
+      "member":{"shape":"RecommendationEventMetadataValue"},
+      "max":100
+    },
+    "RecommendationEventType":{
+      "type":"string",
+      "documentation":"<p>The type of a recommendation event. <code>EVIDENCE</code> records what Amazon SES observed. <code>ACTION</code> records a decision or a change. <code>OUTCOME</code> records what Amazon SES observed after a change.</p>",
+      "enum":[
+        "EVIDENCE",
+        "ACTION",
+        "OUTCOME"
+      ]
+    },
+    "RecommendationId":{
+      "type":"string",
+      "max":64,
+      "min":1
+    },
+    "RecommendationIdList":{
+      "type":"list",
+      "member":{"shape":"RecommendationId"},
+      "max":100
+    },
     "RecommendationImpact":{
       "type":"string",
       "enum":[
         "LOW",
-        "HIGH"
+        "HIGH",
+        "NONE",
+        "MEDIUM",
+        "CRITICAL"
       ]
     },
     "RecommendationStatus":{
       "type":"string",
+      "documentation":"<p>The status of a recommendation. <code>OPEN</code> means the issue is outstanding. <code>PENDING_REVIEW</code> means a proposed action awaits your decision. <code>ACCEPTED</code> and <code>REJECTED</code> record your decision. <code>MONITORING</code> means that Amazon SES is checking whether the change resolves the issue. <code>FIXED</code> means the issue is resolved. <code>REVERTED</code> is reserved.</p>",
       "enum":[
         "OPEN",
-        "FIXED"
+        "FIXED",
+        "PENDING_REVIEW",
+        "ACCEPTED",
+        "REJECTED",
+        "MONITORING",
+        "REVERTED"
       ]
+    },
+    "RecommendationSuccessCondition":{"type":"string"},
+    "RecommendationTitle":{
+      "type":"string",
+      "max":128,
+      "min":1
     },
     "RecommendationType":{
       "type":"string",
@@ -7622,6 +8806,16 @@
         }
       },
       "documentation":"<p>An object which contains <code>ReplacementTemplateData</code> to be used for a specific <code>BulkEmailEntry</code>.</p>"
+    },
+    "ReplyToDisplayName":{
+      "type":"string",
+      "max":64,
+      "pattern":"\\A[^\\r\\n\"\\\\]*\\z"
+    },
+    "ReplyToLocalPartPrefix":{
+      "type":"string",
+      "max":16,
+      "pattern":"\\A([A-Za-z0-9]([A-Za-z0-9_-]*[A-Za-z0-9])?)?\\z"
     },
     "ReportId":{
       "type":"string",
@@ -7996,7 +9190,7 @@
         },
         "ListManagementOptions":{
           "shape":"ListManagementOptions",
-          "documentation":"<p>An object used to specify a list or topic to which an email belongs, which will be used when a contact chooses to unsubscribe.</p>"
+          "documentation":"<p>An object used to specify a list or topic to which an email belongs, which will be used when a contact chooses to unsubscribe. If the configuration set that the email uses specifies <code>ContactListOptions</code>, this value overrides it for this email.</p>"
         },
         "ConfigurationOverrides":{
           "shape":"ConfigurationOverrides",
@@ -8114,6 +9308,13 @@
         }
       },
       "documentation":"<p>An object that defines an Amazon SNS destination for email events. You can use Amazon SNS to send notifications when certain email events occur.</p>"
+    },
+    "SortOrder":{
+      "type":"string",
+      "enum":[
+        "ASCENDING",
+        "DESCENDING"
+      ]
     },
     "Status":{
       "type":"string",
@@ -8621,6 +9822,10 @@
         "DefaultSubscriptionStatus":{
           "shape":"SubscriptionStatus",
           "documentation":"<p>The default subscription status to be applied to a contact if the contact has not noted their preference for subscribing to a topic.</p>"
+        },
+        "SubscriptionManagement":{
+          "shape":"FeatureStatus",
+          "documentation":"<p>Specifies whether Amazon SES manages subscriptions for the topic. If the value is <code>DISABLED</code>, Amazon SES doesn't add an unsubscribe link or unsubscribe headers for the topic to your emails, and doesn't check subscriptions to the topic before it sends. If you don't specify a value, the topic uses <code>ENABLED</code>.</p> <p>You set this value when you create the topic. An <code>UpdateContactList</code> request that specifies a different value for an existing topic fails. If you don't specify a value, or you specify the stored value, the stored value doesn't change.</p> <p>A topic whose value is <code>DISABLED</code> isn't in <code>TopicDefaultPreferences</code>, and isn't in the <code>TopicPreferences</code> of a <code>GetContact</code> or <code>ListContacts</code> response, even when the contact has an explicit preference for it. Amazon SES still stores that preference.</p>"
         }
       },
       "documentation":"<p>An interest group, theme, or label within a list. Lists can have multiple topics.</p>"
@@ -8682,18 +9887,21 @@
     },
     "TrackingOptions":{
       "type":"structure",
-      "required":["CustomRedirectDomain"],
       "members":{
         "CustomRedirectDomain":{
           "shape":"CustomRedirectDomain",
-          "documentation":"<p>The domain to use for tracking open and click events.</p>"
+          "documentation":"<p>The domain to use for tracking open and click events. This value is optional when you specify <code>MessageThreading</code>.</p>"
         },
         "HttpsPolicy":{
           "shape":"HttpsPolicy",
           "documentation":"<p>The https policy to use for tracking open and click events.</p>"
+        },
+        "MessageThreading":{
+          "shape":"MessageThreading",
+          "documentation":"<p>An object that defines the message threading options for emails that you send using the configuration set. When you enable message threading, Amazon SES API v2 adds a <code>Reply-To</code> header and an <code>X-SES-CONVERSATION-ID</code> header to each email. Replies from your recipients go to the Mail Manager rule set that you specify.</p>"
         }
       },
-      "documentation":"<p>An object that defines the tracking options for a configuration set. When you use the Amazon SES API v2 to send an email, it contains an invisible image that's used to track when recipients open your email. If your email contains links, those links are changed slightly in order to track when recipients click them.</p> <p>These images and links include references to a domain operated by Amazon Web Services. You can optionally configure the Amazon SES to use a domain that you operate for these images and links.</p>"
+      "documentation":"<p>An object that defines the tracking options for a configuration set. When you use the Amazon SES API v2 to send an email, it contains an invisible image that's used to track when recipients open your email. If your email contains links, those links are changed slightly in order to track when recipients click them.</p> <p>These images and links include references to a domain operated by Amazon Web Services. You can optionally configure the Amazon SES to use a domain that you operate for these images and links.</p> <p>This object also holds the message threading options of the configuration set. You must specify <code>CustomRedirectDomain</code>, <code>MessageThreading</code>, or both.</p>"
     },
     "UnsubscribeAll":{"type":"boolean"},
     "UntagResourceRequest":{
@@ -8764,6 +9972,14 @@
         "MessageSecurityOptions":{
           "shape":"MessageSecurityOptions",
           "documentation":"<p>The security options that apply to the MIME message itself for messages sent with the configuration set.</p>"
+        },
+        "TrackingOptions":{
+          "shape":"TrackingOptions",
+          "documentation":"<p>The tracking options to update for the configuration set. Use the <code>MessageThreading</code> member to change the message threading options. You can specify only the message threading members that you want to change. Amazon SES API v2 does not change the members that you omit.</p> <p>To change the custom tracking domain, use <code>PutConfigurationSetTrackingOptions</code>.</p>"
+        },
+        "ContactListOptions":{
+          "shape":"ContactListOptions",
+          "documentation":"<p>An object that contains the contact list, and optionally the topic, that Amazon SES applies to emails that you send using the configuration set. If you specify this value, it replaces the stored value. To stop applying a contact list or topic, specify <code>NoContactListOptions</code>.</p> <p>If the contact list or the topic that you specify doesn't exist, the request fails with a <code>NotFoundException</code>.</p> <p>When you specify a contact list, Amazon SES API v2 authorizes the request against both the configuration set and the contact list. Your IAM policy must allow <code>ses:UpdateConfigurationSet</code> on the contact list's ARN as well as on the configuration set's ARN. Otherwise, the request fails with an <code>AccessDeniedException</code>.</p>"
         }
       },
       "documentation":"<p>A request to update the configuration of an existing configuration set.</p>"
@@ -8790,6 +10006,10 @@
         "Description":{
           "shape":"Description",
           "documentation":"<p>A description of what the contact list is about.</p>"
+        },
+        "AttributesSchema":{
+          "shape":"ContactAttributesSchema",
+          "documentation":"<p>The contact attributes schema of the contact list. The schema maps each attribute name to its type.</p> <ul> <li> <p>If you don't specify this value, Amazon SES API v2 doesn't change the schema.</p> </li> <li> <p>If you specify a map, it replaces the schema of the contact list. A map with the same names and types as the current schema doesn't change the schema.</p> </li> <li> <p>If you specify an empty map, Amazon SES API v2 removes the schema from the contact list.</p> </li> </ul> <p>An attribute that you add, or whose type you change, is <code>PENDING</code> until Amazon SES API v2 indexes the existing contacts of the contact list. You can't use a <code>PENDING</code> attribute in a <code>ListContacts</code> filter. While any attribute is <code>PENDING</code>, a request that changes the schema fails with a <code>ConcurrentModificationException</code>.</p> <p>Adding a schema to a contact list that already has contacts doesn't change those contacts.</p> <p>The schema can have a maximum of 20 attributes. An attribute name can have from 1 to 64 characters. It can't contain spaces or other separator characters, control or format characters, private-use or unassigned characters, or a dollar sign ($). It can't start with <code>ses:</code>. An attribute can't be named <code>*</code>, because <code>ListContacts</code> reserves that name in <code>AttributesToGet</code>. Each type must be <code>STRING</code>, <code>NUMBER</code>, <code>BOOLEAN</code>, or <code>DATE</code>. Amazon SES API v2 rejects a schema that doesn't meet these requirements with a <code>BadRequestException</code>.</p> <p>In an attribute name, a period (.) separates nesting levels. For example, <code>address.city</code> names the <code>city</code> value inside <code>address</code>, written as <code>{\"address\": {\"city\": ...}}</code>. A name can have at most 5 levels, a level can't be empty or contain <code>[</code>, <code>]</code>, or <code>\\</code>, and a level can't have whitespace at its start or end. In a schema, a name can't also be the parent of another name, such as <code>address</code> together with <code>address.city</code>.</p>"
         }
       }
     },
@@ -8826,7 +10046,11 @@
         },
         "AttributesData":{
           "shape":"AttributesData",
-          "documentation":"<p>The attribute data attached to a contact.</p>"
+          "documentation":"<p>The attribute data attached to a contact. The value can have a maximum of 1,000 characters.</p> <p>If the contact list has a non-empty contact attributes schema, Amazon SES API v2 rejects the request with a <code>BadRequestException</code> and doesn't change the contact in any of the following cases:</p> <ul> <li> <p>The attribute data isn't a single JSON object. Amazon SES API v2 rejects duplicate keys.</p> </li> <li> <p>The attribute data has a key, at any nesting level, that isn't in the schema.</p> </li> <li> <p>A schema attribute's value isn't of its declared type. Attribute values can't be arrays. To store several values, use separate attributes.</p> </li> <li> <p>A nested schema attribute is sent as one dotted key, such as <code>{\"address.city\": \"Seattle\"}</code> instead of <code>{\"address\": {\"city\": \"Seattle\"}}</code>.</p> </li> </ul> <p>Schema attributes are optional, and a null value counts as an absent attribute.</p>"
+        },
+        "DefaultSubscriptionStatus":{
+          "shape":"DefaultContactSubscriptionStatus",
+          "documentation":"<p>The default subscription status of the contact. If you don't specify a value, the stored value doesn't change.</p>"
         }
       }
     },
@@ -8935,6 +10159,28 @@
       "type":"structure",
       "members":{},
       "documentation":"<p>If the action is successful, the service sends back an HTTP 200 response with an empty HTTP body.</p>"
+    },
+    "UpdateRecommendationRequest":{
+      "type":"structure",
+      "required":["RecommendationId"],
+      "members":{
+        "RecommendationId":{
+          "shape":"RecommendationId",
+          "documentation":"<p>The ID of the recommendation that you decide on.</p>",
+          "location":"uri",
+          "locationName":"RecommendationId"
+        },
+        "Status":{
+          "shape":"RecommendationDecision",
+          "documentation":"<p>Your decision. Specify <code>ACCEPTED</code> or <code>REJECTED</code>. Omitting <code>Status</code> returns <code>BadRequestException</code>.</p> <p> <code>REVERTED</code> is reserved. Sending it for an existing action returns <code>ConflictException</code>.</p>"
+        }
+      },
+      "documentation":"<p>A request to record your decision on a recommendation. You must specify <code>Status</code>. Omitting it returns <code>BadRequestException</code>.</p>"
+    },
+    "UpdateRecommendationResponse":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>An HTTP 200 response confirms that your decision is recorded. Action execution is asynchronous.</p>"
     },
     "UpdateReputationEntityCustomerManagedStatusRequest":{
       "type":"structure",

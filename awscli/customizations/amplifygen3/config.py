@@ -20,7 +20,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 
-
 _COMMENT_WARNING = (
     "Note: {path} contains comments that will be removed when the "
     "file is updated by the CLI."

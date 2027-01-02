@@ -45,9 +45,9 @@ from awscli.customizations.amplifygen3.env.list import (
     _print_environment_table,
 )
 from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
     AuthError,
     ConfigError,
-    AmplifyError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

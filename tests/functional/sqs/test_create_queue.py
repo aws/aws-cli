@@ -11,7 +11,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import awscli.clidriver
+import unittest
+
 from awscli.testutils import BaseAWSCommandParamsTest
 
 
@@ -21,7 +22,7 @@ class TestCreateQueue(BaseAWSCommandParamsTest):
 
     def test_simple(self):
         cmdline = self.prefix
-        cmdline += ' --queue-name %s' % self.queue_name
+        cmdline += f' --queue-name {self.queue_name}'
         result = {'QueueName': self.queue_name}
         self.assert_params_for_cmd(cmdline, result)
 

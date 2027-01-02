@@ -56,21 +56,21 @@ to the last page. ``backend.list_integration_variables`` adds one
 
 import sys
 
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.app.utils import (
     resolve_app_name,
     validate_aws_credentials,
 )
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
+from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.var.backend import VariableBackend
 from awscli.customizations.amplifygen3.var.masking import (
     mask_value,
     masked_entry,
 )
 from awscli.customizations.amplifygen3.var.utils import (
-    env_arg_table_entry,
     app_arg_table_entry,
+    env_arg_table_entry,
     resolve_region,
     resolve_target_env,
 )

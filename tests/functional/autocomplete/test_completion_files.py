@@ -263,11 +263,11 @@ def _validate_jmespath_expression(
     arg_gen = ArgumentGenerator(use_member_names=True)
     sample_output = arg_gen.generate_skeleton(output_shape)
     search_result = jmespath.search(jmespath_expr, sample_output)
-    assert search_result is not None, (
-        "Expression is blob or another unsupported type"
-    )
+    assert (
+        search_result is not None
+    ), "Expression is blob or another unsupported type"
     assert search_result, f"Expression is broken: {jmespath_expr}"
     sample_arg = search_result[0]
-    assert isinstance(sample_arg, str), (
-        f"Expression not a string: {jmespath_expr}"
-    )
+    assert isinstance(
+        sample_arg, str
+    ), f"Expression not a string: {jmespath_expr}"

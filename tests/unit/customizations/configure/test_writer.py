@@ -41,9 +41,9 @@ class TestConfigFileWriter(unittest.TestCase):
             self.fail(
                 "Config file contents do not match.\n"
                 "Expected contents:\n"
-                "%s\n\n"
+                f"{updated_config_contents}\n\n"
                 "Actual Contents:\n"
-                "%s\n" % (updated_config_contents, new_contents)
+                f"{new_contents}\n"
             )
 
     def test_update_single_existing_value(self):
@@ -163,6 +163,28 @@ class TestConfigFileWriter(unittest.TestCase):
         with open(self.config_filename) as f:
             new_contents = f.read()
         self.assertEqual(new_contents, '[default]\nfoo = value\n')
+
+    def test_update_config_creates_missing_parent_directories(self):
+        filename = os.path.join(self.dirname, 'nested', 'dir', 'config')
+        self.writer.update_config(
+            {'__section__': 'default', 'region': 'us-west-2'}, filename
+        )
+        with open(filename) as f:
+            self.assertEqual(f.read(), '[default]\nregion = us-west-2\n')
+
+    def test_none_value_removes_existing_option(self):
+        self.assert_update_config(
+            '[default]\nfoo = 1\nbar = 2\n',
+            {'__section__': 'default', 'foo': None},
+            '[default]\nbar = 2\n',
+        )
+
+    def test_none_value_for_missing_option_is_not_written(self):
+        self.assert_update_config(
+            '[default]\nfoo = 1\n',
+            {'__section__': 'default', 'bar': None, 'baz': '3'},
+            '[default]\nfoo = 1\nbaz = 3\n',
+        )
 
     @skip_if_windows("Test not valid on windows.")
     def test_permissions_on_new_file(self):
@@ -319,19 +341,25 @@ class TestConfigFileWriter(unittest.TestCase):
         with open(self.config_filename, 'w') as f:
             f.write('[default]\nfoo = bar\n')
         with self.assertRaises(ValueError):
-            self.writer.update_config({'foo': 'bad\nvalue'}, self.config_filename)
+            self.writer.update_config(
+                {'foo': 'bad\nvalue'}, self.config_filename
+            )
 
     def test_carriage_return_in_value_raises(self):
         with open(self.config_filename, 'w') as f:
             f.write('[default]\nfoo = bar\n')
         with self.assertRaises(ValueError):
-            self.writer.update_config({'foo': 'bad\rvalue'}, self.config_filename)
+            self.writer.update_config(
+                {'foo': 'bad\rvalue'}, self.config_filename
+            )
 
     def test_newline_in_key_raises(self):
         with open(self.config_filename, 'w') as f:
             f.write('[default]\nfoo = bar\n')
         with self.assertRaises(ValueError):
-            self.writer.update_config({'bad\nkey': 'value'}, self.config_filename)
+            self.writer.update_config(
+                {'bad\nkey': 'value'}, self.config_filename
+            )
 
     def test_newline_in_section_name_raises(self):
         with open(self.config_filename, 'w') as f:
@@ -339,7 +367,7 @@ class TestConfigFileWriter(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.writer.update_config(
                 {'foo': 'value', '__section__': 'bad\nsection'},
-                self.config_filename
+                self.config_filename,
             )
 
     def test_newline_in_nested_value_raises(self):
@@ -348,7 +376,7 @@ class TestConfigFileWriter(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.writer.update_config(
                 {'__section__': 'default', 's3': {'key': 'bad\nvalue'}},
-                self.config_filename
+                self.config_filename,
             )
 
     @mock.patch('awscli.customizations.configure.writer.warn_if_permissive')

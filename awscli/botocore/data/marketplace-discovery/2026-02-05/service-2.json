@@ -17,6 +17,42 @@
     "uid":"marketplace-discovery-2026-02-05"
   },
   "operations":{
+    "BatchGetOffer":{
+      "name":"BatchGetOffer",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2026-02-05/batchGetOffer",
+        "responseCode":200
+      },
+      "input":{"shape":"BatchGetOfferInput"},
+      "output":{"shape":"BatchGetOfferOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves multiple offers in one call. The operation returns partial results: the offers that were found are in <code>offers</code>, and failures for individual offer IDs are in <code>errors</code>. An empty <code>errors</code> list means that every requested offer was returned.</p>",
+      "readonly":true
+    },
+    "BatchGetProduct":{
+      "name":"BatchGetProduct",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2026-02-05/batchGetProduct",
+        "responseCode":200
+      },
+      "input":{"shape":"BatchGetProductInput"},
+      "output":{"shape":"BatchGetProductOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves multiple products in one call. The operation returns partial results: the products that were found are in <code>products</code>, and failures for individual product IDs are in <code>errors</code>. An empty <code>errors</code> list means that every requested product was returned.</p>",
+      "readonly":true
+    },
     "GetListing":{
       "name":"GetListing",
       "http":{
@@ -93,6 +129,44 @@
       "documentation":"<p>Retrieves the terms attached to an offer, such as pricing terms (usage-based, contract, Bring Your Own License (BYOL), free trial), legal terms, payment schedules, validity terms, support terms, and renewal terms. The operation returns results in pages. Use <code>nextToken</code> to retrieve the next page.</p>",
       "readonly":true
     },
+    "GetPrincipalOffer":{
+      "name":"GetPrincipalOffer",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2026-02-05/getPrincipalOffer",
+        "responseCode":200
+      },
+      "input":{"shape":"GetPrincipalOfferInput"},
+      "output":{"shape":"GetPrincipalOfferOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Provides details about a principal offer, such as the seller of record, availability dates, and badges.</p>",
+      "readonly":true
+    },
+    "GetPrincipalOfferTerms":{
+      "name":"GetPrincipalOfferTerms",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2026-02-05/getPrincipalOfferTerms",
+        "responseCode":200
+      },
+      "input":{"shape":"GetPrincipalOfferTermsInput"},
+      "output":{"shape":"GetPrincipalOfferTermsOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves the terms attached to a principal offer, such as discount pricing terms, validity terms, and legal terms. The operation returns results in pages. Use <code>nextToken</code> to retrieve the next page.</p>",
+      "readonly":true
+    },
     "GetProduct":{
       "name":"GetProduct",
       "http":{
@@ -147,7 +221,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the requested attributes for a listing, including case studies and trust center information. The operation returns results in pages. Use <code>nextToken</code> to retrieve the next page.</p>",
+      "documentation":"<p>Retrieves the requested attributes for a listing, including case studies and trust center information. The operation returns results in pages. Use <code>nextToken</code> to retrieve the next page.</p> <important> <p> <b>Do not depend on the order of attribute types in the response.</b> The order does not follow the order of the values in <code>attributeTypes</code>. The service does not guarantee any order between attribute types, and the order can change without notice. You should identify each entry by the attribute type it contains instead of relying on its position in the list.</p> </important>",
       "readonly":true
     },
     "ListPurchaseOptions":{
@@ -165,7 +239,7 @@
         {"shape":"ValidationException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the purchase options (offers and offer sets) available to you. You can filter results by product, seller, purchase option type, visibility scope, and availability status. The operation returns results in pages. Use <code>nextToken</code> to retrieve the next page.</p> <note> <p>You must include at least one of the following filters in the request: a <code>PRODUCT_ID</code> filter to specify the product for which to retrieve purchase options, or a <code>VISIBILITY_SCOPE</code> filter to retrieve purchase options by visibility.</p> </note>",
+      "documentation":"<p>Retrieves the purchase options (offers, offer sets, and principal offers) available to you. You can filter results by product, seller, purchase option type, visibility scope, and availability status. The operation returns results in pages. Use <code>nextToken</code> to retrieve the next page.</p> <note> <p>You must include at least one of the following filters in the request: a <code>PRODUCT_ID</code> filter to specify the product for which to retrieve purchase options, or a <code>VISIBILITY_SCOPE</code> filter to retrieve purchase options by visibility.</p> </note>",
       "readonly":true
     },
     "SearchFacets":{
@@ -211,7 +285,7 @@
       "members":{
         "message":{"shape":"ExceptionMessage"}
       },
-      "documentation":"<p>You don't have sufficient access to perform this action. Verify that you have the required permissions.</p>",
+      "documentation":"<p>You don't have sufficient access to perform this operation. For the permissions that each operation requires, see <a href=\"https://docs.aws.amazon.com/marketplace/latest/developerguide/discovery-api-access-control.html\">Access control for the AWS Marketplace Discovery API</a> in the <i>AWS Marketplace Developer Guide</i>.</p>",
       "error":{
         "httpStatusCode":403,
         "senderFault":true
@@ -426,13 +500,216 @@
       "type":"list",
       "member":{"shape":"AmazonMachineImageSecurityGroup"}
     },
+    "ApiAccessConfiguration":{
+      "type":"structure",
+      "members":{
+        "registrationWithSeller":{
+          "shape":"ApiRegistrationWithSellerConfiguration",
+          "documentation":"<p>You register with the seller and call the endpoints with credentials that the seller issues.</p>"
+        },
+        "agenticCommerce":{
+          "shape":"ApiAgenticCommerceConfiguration",
+          "documentation":"<p>Your agent pays for each request through a supported payment protocol. You don't register with the seller or use credentials that the seller issues.</p>"
+        }
+      },
+      "documentation":"<p>Describes one way that you can access the endpoints of an API fulfillment option: by registering with the seller, or by paying per request.</p>",
+      "union":true
+    },
+    "ApiAccessConfigurationList":{
+      "type":"list",
+      "member":{"shape":"ApiAccessConfiguration"},
+      "max":5,
+      "min":0
+    },
+    "ApiAgenticCommerceConfiguration":{
+      "type":"structure",
+      "required":[
+        "paymentProtocols",
+        "publicKeySource"
+      ],
+      "members":{
+        "paymentProtocols":{
+          "shape":"ApiPaymentProtocolList",
+          "documentation":"<p>The payment protocols that the endpoints of this fulfillment option accept.</p>"
+        },
+        "publicKeySource":{
+          "shape":"ApiPublicKeySource",
+          "documentation":"<p>The public key that verifies the seller's signed payment quotes.</p>"
+        }
+      },
+      "documentation":"<p>Describes how your agent interacts with the endpoints of this fulfillment option.</p>"
+    },
+    "ApiAuthorizationType":{
+      "type":"string",
+      "documentation":"<p>The type of authorization supported by an API endpoint.</p> <dl> <dt>API_KEY</dt> <dd> <p>API key-based authorization.</p> </dd> <dt>OAUTH2</dt> <dd> <p>OAuth 2.0-based authorization.</p> </dd> <dt>PAYMENT_TOKEN</dt> <dd> <p>Payment token-based authorization for transactions that AI agents initiate.</p> </dd> </dl>",
+      "enum":[
+        "API_KEY",
+        "OAUTH2",
+        "PAYMENT_TOKEN"
+      ]
+    },
+    "ApiAuthorizationTypeList":{
+      "type":"list",
+      "member":{"shape":"ApiAuthorizationType"},
+      "max":25,
+      "min":0
+    },
+    "ApiEndpoint":{
+      "type":"structure",
+      "members":{
+        "name":{
+          "shape":"ApiEndpointNameString",
+          "documentation":"<p>The name of this endpoint.</p>"
+        },
+        "endpointType":{
+          "shape":"ApiEndpointType",
+          "documentation":"<p>The behavior of this endpoint, which determines whether the URL is static or contains placeholder variables.</p>"
+        },
+        "endpointUrl":{
+          "shape":"URL",
+          "documentation":"<p>The URL of this endpoint. It can include Request for Comments (RFC) 6570 Level 1 placeholders when <code>endpointType</code> is <code>DYNAMIC</code>.</p>"
+        },
+        "description":{
+          "shape":"ApiEndpointDescriptionString",
+          "documentation":"<p>A description of this endpoint.</p>"
+        },
+        "authorizationTypes":{
+          "shape":"ApiAuthorizationTypeList",
+          "documentation":"<p>The authorization types supported by this endpoint.</p>"
+        },
+        "integrationProtocols":{
+          "shape":"ApiIntegrationProtocolList",
+          "documentation":"<p>The integration protocols supported by this endpoint.</p>"
+        },
+        "schemas":{
+          "shape":"ApiEndpointSchemaList",
+          "documentation":"<p>The schemas describing this endpoint.</p>"
+        },
+        "endpointUrlParameters":{
+          "shape":"ApiEndpointUrlParameterList",
+          "documentation":"<p>The parameters that define placeholder variables in a dynamic endpoint URL. Required when <code>endpointType</code> is <code>DYNAMIC</code>.</p>"
+        },
+        "estimatedCostDescription":{
+          "shape":"ApiEndpointEstimatedCostDescriptionString",
+          "documentation":"<p>A seller-provided, free-form description of the estimated cost of a request to this endpoint.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about an endpoint through which you access an API fulfillment option, including its URL, authorization types, integration protocols, and schemas.</p>"
+    },
+    "ApiEndpointDescriptionString":{
+      "type":"string",
+      "max":4096,
+      "min":0,
+      "pattern":".*\\S.*"
+    },
+    "ApiEndpointEstimatedCostDescriptionString":{
+      "type":"string",
+      "max":200,
+      "min":0
+    },
+    "ApiEndpointList":{
+      "type":"list",
+      "member":{"shape":"ApiEndpoint"},
+      "max":10,
+      "min":0
+    },
+    "ApiEndpointNameString":{
+      "type":"string",
+      "max":4096,
+      "min":0,
+      "pattern":".*\\S.*"
+    },
+    "ApiEndpointSchema":{
+      "type":"structure",
+      "required":[
+        "endpointSchemaType",
+        "schemaUrl"
+      ],
+      "members":{
+        "endpointSchemaType":{
+          "shape":"ApiEndpointSchemaType",
+          "documentation":"<p>The schema type.</p>"
+        },
+        "schemaUrl":{
+          "shape":"URL",
+          "documentation":"<p>The URL of the schema.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a schema, such as its type and URL, that describes the shape of data exchanged with an endpoint.</p>"
+    },
+    "ApiEndpointSchemaList":{
+      "type":"list",
+      "member":{"shape":"ApiEndpointSchema"},
+      "max":25,
+      "min":0
+    },
+    "ApiEndpointSchemaType":{
+      "type":"string",
+      "documentation":"<p>The type of endpoint schema.</p> <dl> <dt>OPEN_API</dt> <dd> <p>An OpenAPI specification.</p> </dd> <dt>SMITHY_AST</dt> <dd> <p>A Smithy AST specification.</p> </dd> </dl>",
+      "enum":[
+        "OPEN_API",
+        "SMITHY_AST"
+      ]
+    },
+    "ApiEndpointType":{
+      "type":"string",
+      "documentation":"<p>Contains the type of behavior for an endpoint URL, indicating whether the URL is a static literal value or contains dynamic placeholder variables.</p> <dl> <dt>DYNAMIC</dt> <dd> <p>The endpoint URL contains RFC 6570 placeholders that the service resolves at fulfillment time.</p> </dd> <dt>STATIC</dt> <dd> <p>The endpoint URL is a literal URL used directly.</p> </dd> </dl>",
+      "enum":[
+        "STATIC",
+        "DYNAMIC"
+      ]
+    },
+    "ApiEndpointUrlParameter":{
+      "type":"structure",
+      "required":["name"],
+      "members":{
+        "name":{
+          "shape":"ApiEndpointUrlParameterNameString",
+          "documentation":"<p>The name of the parameter. Must match a placeholder in the endpoint URL.</p>"
+        },
+        "description":{
+          "shape":"ApiEndpointUrlParameterDescriptionString",
+          "documentation":"<p>A human-readable description of the parameter.</p>"
+        },
+        "defaultValue":{
+          "shape":"ApiEndpointUrlParameterDefaultValueString",
+          "documentation":"<p>The default value for the parameter if you do not provide one.</p>"
+        }
+      },
+      "documentation":"<p>A parameter that defines a placeholder variable in a dynamic endpoint URL.</p>"
+    },
+    "ApiEndpointUrlParameterDefaultValueString":{
+      "type":"string",
+      "max":1024,
+      "min":0,
+      "pattern":".*\\S.*"
+    },
+    "ApiEndpointUrlParameterDescriptionString":{
+      "type":"string",
+      "max":4096,
+      "min":0,
+      "pattern":".*\\S.*"
+    },
+    "ApiEndpointUrlParameterList":{
+      "type":"list",
+      "member":{"shape":"ApiEndpointUrlParameter"},
+      "max":25,
+      "min":1
+    },
+    "ApiEndpointUrlParameterNameString":{
+      "type":"string",
+      "max":4096,
+      "min":0
+    },
     "ApiFulfillmentOption":{
       "type":"structure",
       "required":[
         "fulfillmentOptionId",
         "fulfillmentOptionType",
         "fulfillmentOptionDisplayName",
-        "awsSupportedServices"
+        "awsSupportedServices",
+        "endpoints",
+        "accessModels"
       ],
       "members":{
         "fulfillmentOptionId":{
@@ -454,9 +731,152 @@
         "awsSupportedServices":{
           "shape":"AwsSupportedServiceList",
           "documentation":"<p>The AWS services supported by this API integration.</p>"
+        },
+        "availableFromTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the fulfillment option became available.</p>"
+        },
+        "apiType":{
+          "shape":"ApiType",
+          "documentation":"<p>The type of API, such as an agent, an MCP server, or a knowledge base.</p>"
+        },
+        "quickLaunch":{
+          "shape":"ApiQuickLaunchStatus",
+          "documentation":"<p>Specifies whether the fulfillment option supports Quick Launch.</p>"
+        },
+        "endpoints":{
+          "shape":"ApiEndpointList",
+          "documentation":"<p>The endpoints for this API fulfillment option.</p>"
+        },
+        "accessModels":{
+          "shape":"ApiAccessConfigurationList",
+          "documentation":"<p>The ways that you can access this fulfillment option.</p>"
         }
       },
       "documentation":"<p>Describes an API-based fulfillment option, where you access the product through an API integration.</p>"
+    },
+    "ApiIntegrationProtocol":{
+      "type":"structure",
+      "required":[
+        "integrationProtocolType",
+        "usageInstructions"
+      ],
+      "members":{
+        "integrationProtocolType":{
+          "shape":"ApiIntegrationProtocolType",
+          "documentation":"<p>The protocol type.</p>"
+        },
+        "usageInstructions":{
+          "shape":"ApiIntegrationProtocolUsageInstructionsString",
+          "documentation":"<p>The instructions for using this protocol with the endpoint.</p>"
+        }
+      },
+      "documentation":"<p>An integration protocol supported by an endpoint.</p>"
+    },
+    "ApiIntegrationProtocolList":{
+      "type":"list",
+      "member":{"shape":"ApiIntegrationProtocol"},
+      "max":25,
+      "min":0
+    },
+    "ApiIntegrationProtocolType":{
+      "type":"string",
+      "documentation":"<p>The type of integration protocol.</p> <dl> <dt>A2A</dt> <dd> <p>Agent-to-Agent protocol.</p> </dd> <dt>MCP</dt> <dd> <p>Model Context Protocol.</p> </dd> </dl>",
+      "enum":[
+        "A2A",
+        "MCP"
+      ]
+    },
+    "ApiIntegrationProtocolUsageInstructionsString":{
+      "type":"string",
+      "max":10000,
+      "min":0,
+      "pattern":".*\\S.*"
+    },
+    "ApiJwksKeySource":{
+      "type":"structure",
+      "required":["jwksUri"],
+      "members":{
+        "jwksUri":{
+          "shape":"URL",
+          "documentation":"<p>The HTTPS URL of the seller's JSON Web Key Set.</p>"
+        }
+      },
+      "documentation":"<p>Describes a JSON Web Key Set (JWKS) that the seller hosts to publish the public key for its signed payment quotes.</p>"
+    },
+    "ApiKmsKeySource":{
+      "type":"structure",
+      "required":[
+        "aliasArn",
+        "roleArn"
+      ],
+      "members":{
+        "aliasArn":{
+          "shape":"KmsAliasArn",
+          "documentation":"<p>The ARN of the AWS KMS alias that identifies the seller's signing key.</p>"
+        },
+        "roleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The ARN of the IAM role in the seller's AWS account.</p>"
+        }
+      },
+      "documentation":"<p>Describes an AWS KMS key in the seller's AWS account that signs the seller's payment quotes.</p>"
+    },
+    "ApiPaymentProtocol":{
+      "type":"string",
+      "documentation":"<p>A payment protocol that an agentic commerce fulfillment option accepts.</p> <dl> <dt>X402</dt> <dd> <p>The x402 protocol.</p> </dd> </dl>",
+      "enum":["X402"]
+    },
+    "ApiPaymentProtocolList":{
+      "type":"list",
+      "member":{"shape":"ApiPaymentProtocol"},
+      "max":10,
+      "min":0
+    },
+    "ApiPublicKeySource":{
+      "type":"structure",
+      "members":{
+        "jwksKeySource":{
+          "shape":"ApiJwksKeySource",
+          "documentation":"<p>The public key is published in a JSON Web Key Set (JWKS) that the seller hosts.</p>"
+        },
+        "kmsKeySource":{
+          "shape":"ApiKmsKeySource",
+          "documentation":"<p>The key pair is held in AWS Key Management Service (AWS KMS) in the seller's AWS account.</p>"
+        }
+      },
+      "documentation":"<p>Identifies the seller's public key that verifies the seller's signed payment quotes.</p>",
+      "union":true
+    },
+    "ApiQuickLaunchStatus":{
+      "type":"string",
+      "documentation":"<p>Specifies whether an API fulfillment option supports Quick Launch.</p> <dl> <dt>DISABLED</dt> <dd> <p>The Quick Launch experience is disabled.</p> </dd> <dt>ENABLED</dt> <dd> <p>The Quick Launch experience is enabled.</p> </dd> </dl>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "ApiRegistrationWithSellerConfiguration":{
+      "type":"structure",
+      "required":["fulfillmentUrl"],
+      "members":{
+        "fulfillmentUrl":{
+          "shape":"URL",
+          "documentation":"<p>The URL of the seller's software registration landing page.</p>"
+        }
+      },
+      "documentation":"<p>Describes how you register with the seller to access the endpoints of an API fulfillment option.</p>"
+    },
+    "ApiType":{
+      "type":"string",
+      "documentation":"<p>The type of an API fulfillment option.</p> <dl> <dt>AGENT</dt> <dd> <p>An API-based agent.</p> </dd> <dt>GUARDRAIL</dt> <dd> <p>An API-based guardrail.</p> </dd> <dt>KNOWLEDGE_BASE</dt> <dd> <p>An API-based knowledge base.</p> </dd> <dt>MCP_SERVER</dt> <dd> <p>An API-based Model Context Protocol (MCP) server.</p> </dd> <dt>OTHER</dt> <dd> <p>An API type that is not one of the defined values.</p> </dd> </dl>",
+      "enum":[
+        "AGENT",
+        "GUARDRAIL",
+        "KNOWLEDGE_BASE",
+        "MCP_SERVER",
+        "OTHER"
+      ]
     },
     "AwsSupportedService":{
       "type":"structure",
@@ -484,6 +904,182 @@
     "AwsSupportedServiceList":{
       "type":"list",
       "member":{"shape":"AwsSupportedService"}
+    },
+    "AwsVpcSseConnectFulfillmentOption":{
+      "type":"structure",
+      "required":[
+        "fulfillmentOptionId",
+        "fulfillmentOptionType",
+        "fulfillmentOptionDisplayName"
+      ],
+      "members":{
+        "fulfillmentOptionId":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionType":{
+          "shape":"FulfillmentOptionType",
+          "documentation":"<p>The category of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionDisplayName":{
+          "shape":"String",
+          "documentation":"<p>A human-readable name for the fulfillment option type.</p>"
+        },
+        "usageInstructions":{
+          "shape":"String",
+          "documentation":"<p>Instructions on how to access and use this fulfillment option.</p>"
+        },
+        "fulfillmentUrl":{
+          "shape":"String",
+          "documentation":"<p>The URL where you complete fulfillment of the product after you subscribe.</p>"
+        }
+      },
+      "documentation":"<p>Describes an AWS VPC SSE Connect fulfillment option.</p>"
+    },
+    "BatchGetError":{
+      "type":"structure",
+      "required":[
+        "identifier",
+        "code",
+        "message"
+      ],
+      "members":{
+        "identifier":{
+          "shape":"String",
+          "documentation":"<p>The ID from the request entry that failed.</p>"
+        },
+        "code":{
+          "shape":"BatchGetErrorCode",
+          "documentation":"<p>The category of the failure.</p>"
+        },
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A human-readable description of the failure.</p>"
+        }
+      },
+      "documentation":"<p>A failure for one ID requested in a batch operation. Match each error to its request entry by <code>identifier</code>, not by position in the list.</p>"
+    },
+    "BatchGetErrorCode":{
+      "type":"string",
+      "documentation":"<p>The category of a failure for one ID in a batch operation.</p> <dl> <dt>RESOURCE_NOT_FOUND</dt> <dd> <p>The requested resource was not found. Don't retry the request for this ID.</p> </dd> <dt>INTERNAL_SERVICE_ERROR</dt> <dd> <p>An internal error occurred for this ID while the rest of the request succeeded. You can retry the request for this ID.</p> </dd> </dl>",
+      "enum":[
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL_SERVICE_ERROR"
+      ]
+    },
+    "BatchGetErrorList":{
+      "type":"list",
+      "member":{"shape":"BatchGetError"},
+      "max":25,
+      "min":0
+    },
+    "BatchGetOfferInput":{
+      "type":"structure",
+      "required":["requests"],
+      "members":{
+        "requests":{
+          "shape":"BatchGetOfferRequestEntryList",
+          "documentation":"<p>The offers to retrieve. Each entry contains an offer ID and its own locale. Offer IDs must be unique within a request.</p>"
+        }
+      }
+    },
+    "BatchGetOfferOutput":{
+      "type":"structure",
+      "required":[
+        "offers",
+        "errors"
+      ],
+      "members":{
+        "offers":{
+          "shape":"BatchGetOfferResultList",
+          "documentation":"<p>The offers that were found. Each item matches the <code>GetOffer</code> output for that offer and includes its own locale.</p>"
+        },
+        "errors":{
+          "shape":"BatchGetErrorList",
+          "documentation":"<p>Failures for individual offer IDs. The list is empty when every requested offer was returned. Each requested offer ID appears either in <code>offers</code> or in <code>errors</code>, never both.</p>"
+        }
+      }
+    },
+    "BatchGetOfferRequestEntry":{
+      "type":"structure",
+      "required":["offerId"],
+      "members":{
+        "locale":{
+          "shape":"Locale",
+          "documentation":"<p>The preferred locale for response content, as a Best Current Practice 47 (BCP 47) language tag or a comma-separated priority list of language tags. See <code>Locale</code> for supported values, constraints, fallback behavior, and the default locale. If you omit this field, the service returns content in the default locale.</p>"
+        },
+        "offerId":{
+          "shape":"OfferId",
+          "documentation":"<p>The unique identifier of the offer to retrieve.</p>"
+        }
+      },
+      "documentation":"<p>A request to retrieve one offer. It takes the same fields as the <code>GetOffer</code> input.</p>"
+    },
+    "BatchGetOfferRequestEntryList":{
+      "type":"list",
+      "member":{"shape":"BatchGetOfferRequestEntry"},
+      "max":25,
+      "min":1
+    },
+    "BatchGetOfferResultList":{
+      "type":"list",
+      "member":{"shape":"GetOfferResult"},
+      "max":25,
+      "min":0
+    },
+    "BatchGetProductInput":{
+      "type":"structure",
+      "required":["requests"],
+      "members":{
+        "requests":{
+          "shape":"BatchGetProductRequestEntryList",
+          "documentation":"<p>The products to retrieve. Each entry contains a product ID and its own locale. Product IDs must be unique within a request.</p>"
+        }
+      }
+    },
+    "BatchGetProductOutput":{
+      "type":"structure",
+      "required":[
+        "products",
+        "errors"
+      ],
+      "members":{
+        "products":{
+          "shape":"BatchGetProductResultList",
+          "documentation":"<p>The products that were found. Each item matches the <code>GetProduct</code> output for that product and includes its own locale.</p>"
+        },
+        "errors":{
+          "shape":"BatchGetErrorList",
+          "documentation":"<p>Failures for individual product IDs. The list is empty when every requested product was returned. Each requested product ID appears either in <code>products</code> or in <code>errors</code>, never both.</p>"
+        }
+      }
+    },
+    "BatchGetProductRequestEntry":{
+      "type":"structure",
+      "required":["productId"],
+      "members":{
+        "locale":{
+          "shape":"Locale",
+          "documentation":"<p>The preferred locale for response content, as a Best Current Practice 47 (BCP 47) language tag or a comma-separated priority list of language tags. See <code>Locale</code> for supported values, constraints, fallback behavior, and the default locale. If you omit this field, the service returns content in the default locale.</p>"
+        },
+        "productId":{
+          "shape":"ProductId",
+          "documentation":"<p>The unique identifier of the product to retrieve.</p>"
+        }
+      },
+      "documentation":"<p>A request to retrieve one product. It takes the same fields as the <code>GetProduct</code> input.</p>"
+    },
+    "BatchGetProductRequestEntryList":{
+      "type":"list",
+      "member":{"shape":"BatchGetProductRequestEntry"},
+      "max":25,
+      "min":1
+    },
+    "BatchGetProductResultList":{
+      "type":"list",
+      "member":{"shape":"GetProductResult"},
+      "max":25,
+      "min":0
     },
     "BillingPeriodType":{
       "type":"string",
@@ -753,6 +1349,34 @@
       "max":4096,
       "min":0
     },
+    "CommitmentTerm":{
+      "type":"structure",
+      "required":[
+        "id",
+        "type",
+        "currencyCode",
+        "totalAmount"
+      ],
+      "members":{
+        "id":{
+          "shape":"TermId",
+          "documentation":"<p>The unique identifier of the term.</p>"
+        },
+        "type":{
+          "shape":"TermType",
+          "documentation":"<p>The category of the term.</p>"
+        },
+        "currencyCode":{
+          "shape":"CurrencyCode",
+          "documentation":"<p>Defines the currency for the prices in this term.</p>"
+        },
+        "totalAmount":{
+          "shape":"BoundedString",
+          "documentation":"<p>The total amount committed for the duration of the agreement, before tax, in the currency given by <code>currencyCode</code>.</p>"
+        }
+      },
+      "documentation":"<p>Describes a commitment term that provides the total pre-tax amount that the buyer commits to spend over the duration of the agreement.</p>"
+    },
     "ConfigurableUpfrontPricingTerm":{
       "type":"structure",
       "required":[
@@ -895,6 +1519,13 @@
       "type":"list",
       "member":{"shape":"ContainerOperatingSystem"}
     },
+    "CountryCode":{
+      "type":"string",
+      "documentation":"<p>An International Organization for Standardization (ISO) 3166-1 alpha-2 country code.</p>",
+      "max":2,
+      "min":2,
+      "pattern":"[A-Z]{2}"
+    },
     "CurrencyCode":{
       "type":"string",
       "max":3,
@@ -931,6 +1562,37 @@
       "type":"list",
       "member":{"shape":"DataArtifact"}
     },
+    "DataAsAServiceFulfillmentOption":{
+      "type":"structure",
+      "required":[
+        "fulfillmentOptionId",
+        "fulfillmentOptionType",
+        "fulfillmentOptionDisplayName"
+      ],
+      "members":{
+        "fulfillmentOptionId":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionType":{
+          "shape":"FulfillmentOptionType",
+          "documentation":"<p>The category of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionDisplayName":{
+          "shape":"String",
+          "documentation":"<p>A human-readable name for the fulfillment option type.</p>"
+        },
+        "usageInstructions":{
+          "shape":"String",
+          "documentation":"<p>Instructions on how to access and use this fulfillment option.</p>"
+        },
+        "fulfillmentUrl":{
+          "shape":"String",
+          "documentation":"<p>The URL where you complete fulfillment of the product after you subscribe.</p>"
+        }
+      },
+      "documentation":"<p>Describes a Data as a Service fulfillment option, where the seller delivers data to you as a service.</p>"
+    },
     "DataExchangeFulfillmentOption":{
       "type":"structure",
       "required":[
@@ -966,6 +1628,33 @@
         "NOT_APPLICABLE"
       ]
     },
+    "DimensionDiscount":{
+      "type":"structure",
+      "required":[
+        "dimensionKey",
+        "displayName",
+        "discountPercentage"
+      ],
+      "members":{
+        "dimensionKey":{
+          "shape":"BoundedString",
+          "documentation":"<p>The key of the dimension that the discount applies to.</p>"
+        },
+        "displayName":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The human-readable name of the dimension.</p>"
+        },
+        "discountPercentage":{
+          "shape":"BoundedString",
+          "documentation":"<p>The discount percentage, from <code>0.00</code> to <code>100.00</code>, with up to two decimal places.</p>"
+        }
+      },
+      "documentation":"<p>The discount for one dimension.</p>"
+    },
+    "DimensionDiscountList":{
+      "type":"list",
+      "member":{"shape":"DimensionDiscount"}
+    },
     "DimensionLabel":{
       "type":"structure",
       "required":[
@@ -998,6 +1687,85 @@
         "Region",
         "SagemakerOption"
       ]
+    },
+    "DiscountAppliesTo":{
+      "type":"structure",
+      "required":["products"],
+      "members":{
+        "products":{
+          "shape":"ProductList",
+          "documentation":"<p>The products that the discount rule applies to.</p>"
+        }
+      },
+      "documentation":"<p>The scope of a discount rule.</p>"
+    },
+    "DiscountPricingTerm":{
+      "type":"structure",
+      "required":[
+        "id",
+        "type",
+        "discounts"
+      ],
+      "members":{
+        "id":{
+          "shape":"TermId",
+          "documentation":"<p>The unique identifier of the term.</p>"
+        },
+        "type":{
+          "shape":"TermType",
+          "documentation":"<p>The category of the term.</p>"
+        },
+        "discounts":{
+          "shape":"DiscountRuleList",
+          "documentation":"<p>The discount rules for this term.</p>"
+        }
+      },
+      "documentation":"<p>Defines a discount pricing term.</p>"
+    },
+    "DiscountProduct":{
+      "type":"structure",
+      "required":[
+        "id",
+        "productName"
+      ],
+      "members":{
+        "id":{
+          "shape":"ProductId",
+          "documentation":"<p>The unique identifier of the product.</p>"
+        },
+        "productName":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The display name of the product.</p>"
+        }
+      },
+      "documentation":"<p>A product that a discount rule applies to.</p>"
+    },
+    "DiscountRule":{
+      "type":"structure",
+      "required":[
+        "appliesTo",
+        "dimensionDiscounts",
+        "priceProtection"
+      ],
+      "members":{
+        "appliesTo":{
+          "shape":"DiscountAppliesTo",
+          "documentation":"<p>The products that the discount rule applies to.</p>"
+        },
+        "dimensionDiscounts":{
+          "shape":"DimensionDiscountList",
+          "documentation":"<p>The discount percentage for each dimension that the rule covers.</p>"
+        },
+        "priceProtection":{
+          "shape":"PriceProtection",
+          "documentation":"<p>Indicates whether price protection is enabled for this discount rule.</p>"
+        }
+      },
+      "documentation":"<p>A discount rule that applies per-dimension discounts to a set of products.</p>"
+    },
+    "DiscountRuleList":{
+      "type":"list",
+      "member":{"shape":"DiscountRule"}
     },
     "DocumentItem":{
       "type":"structure",
@@ -1072,6 +1840,37 @@
         }
       },
       "documentation":"<p>Describes an Amazon Elastic Compute Cloud (Amazon EC2) Image Builder component fulfillment option.</p>"
+    },
+    "EcrPublicFulfillmentOption":{
+      "type":"structure",
+      "required":[
+        "fulfillmentOptionId",
+        "fulfillmentOptionType",
+        "fulfillmentOptionDisplayName"
+      ],
+      "members":{
+        "fulfillmentOptionId":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionType":{
+          "shape":"FulfillmentOptionType",
+          "documentation":"<p>The category of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionDisplayName":{
+          "shape":"String",
+          "documentation":"<p>A human-readable name for the fulfillment option type.</p>"
+        },
+        "usageInstructions":{
+          "shape":"String",
+          "documentation":"<p>Instructions on how to access and use this fulfillment option.</p>"
+        },
+        "fulfillmentUrl":{
+          "shape":"String",
+          "documentation":"<p>The URL where you complete fulfillment of the product after you subscribe.</p>"
+        }
+      },
+      "documentation":"<p>Describes an Amazon Elastic Container Registry (Amazon ECR) Public fulfillment option, where you pull the seller's container images from Amazon ECR Public.</p>"
     },
     "EksAddOnFulfillmentOption":{
       "type":"structure",
@@ -1290,6 +2089,22 @@
         "sageMakerModelFulfillmentOption":{
           "shape":"SageMakerModelFulfillmentOption",
           "documentation":"<p>An Amazon SageMaker model fulfillment option.</p>"
+        },
+        "rtbModuleFulfillmentOption":{
+          "shape":"RtbModuleFulfillmentOption",
+          "documentation":"<p>An AWS RTB Fabric Module fulfillment option for a module that you attach to your AWS RTB Fabric links.</p>"
+        },
+        "ecrPublicFulfillmentOption":{
+          "shape":"EcrPublicFulfillmentOption",
+          "documentation":"<p>An Amazon ECR Public fulfillment option for container images that you pull from Amazon ECR Public.</p>"
+        },
+        "dataAsAServiceFulfillmentOption":{
+          "shape":"DataAsAServiceFulfillmentOption",
+          "documentation":"<p>A Data as a Service fulfillment option for data that the seller delivers to you as a service.</p>"
+        },
+        "awsVpcSseConnectFulfillmentOption":{
+          "shape":"AwsVpcSseConnectFulfillmentOption",
+          "documentation":"<p>An AWS VPC SSE Connect fulfillment option.</p>"
         }
       },
       "documentation":"<p>Describes a fulfillment option for a product. Each element contains exactly one fulfillment option type.</p>",
@@ -1321,7 +2136,7 @@
     },
     "FulfillmentOptionType":{
       "type":"string",
-      "documentation":"<p>The type of a fulfillment option, which is how you deploy or access the product. This field has one of the following values:</p> <dl> <dt>AMAZON_MACHINE_IMAGE</dt> <dd> <p>An Amazon Machine Image (AMI) that you launch on Amazon EC2.</p> </dd> <dt>API</dt> <dd> <p>An API that you call, such as an agent, a guardrail, a knowledge base, or a Model Context Protocol (MCP) server.</p> </dd> <dt>CLOUDFORMATION_TEMPLATE</dt> <dd> <p>An AWS CloudFormation template that you deploy.</p> </dd> <dt>CONTAINER</dt> <dd> <p>A container image.</p> </dd> <dt>DATA_EXCHANGE</dt> <dd> <p>A data set that you access through AWS Data Exchange.</p> </dd> <dt>EC2_IMAGE_BUILDER_COMPONENT</dt> <dd> <p>An EC2 Image Builder component.</p> </dd> <dt>EKS_ADD_ON</dt> <dd> <p>An Amazon EKS add-on.</p> </dd> <dt>HELM</dt> <dd> <p>A Helm chart.</p> </dd> <dt>PROFESSIONAL_SERVICES</dt> <dd> <p>A professional service that the seller delivers to you.</p> </dd> <dt>SAAS</dt> <dd> <p>A Software as a Service (SaaS) product that you access through the seller's website.</p> </dd> <dt>SAGEMAKER_ALGORITHM</dt> <dd> <p>An Amazon SageMaker algorithm.</p> </dd> <dt>SAGEMAKER_MODEL</dt> <dd> <p>An Amazon SageMaker model.</p> </dd> </dl>",
+      "documentation":"<p>The type of a fulfillment option, which is how you deploy or access the product. This field has one of the following values:</p> <dl> <dt>AMAZON_MACHINE_IMAGE</dt> <dd> <p>An Amazon Machine Image (AMI) that you launch on Amazon EC2.</p> </dd> <dt>API</dt> <dd> <p>An API that you call, such as an agent, a guardrail, a knowledge base, or a Model Context Protocol (MCP) server.</p> </dd> <dt>AWS_VPC_SSE_CONNECT</dt> <dd> <p>An AWS VPC SSE Connect fulfillment option.</p> </dd> <dt>CLOUDFORMATION_TEMPLATE</dt> <dd> <p>An AWS CloudFormation template that you deploy.</p> </dd> <dt>CONTAINER</dt> <dd> <p>A container image.</p> </dd> <dt>DATA_AS_A_SERVICE</dt> <dd> <p>A Data as a Service fulfillment option.</p> </dd> <dt>DATA_EXCHANGE</dt> <dd> <p>A data set that you access through AWS Data Exchange.</p> </dd> <dt>EC2_IMAGE_BUILDER_COMPONENT</dt> <dd> <p>An EC2 Image Builder component.</p> </dd> <dt>ECR_PUBLIC</dt> <dd> <p>An Amazon Elastic Container Registry (Amazon ECR) Public fulfillment option.</p> </dd> <dt>EKS_ADD_ON</dt> <dd> <p>An Amazon EKS add-on.</p> </dd> <dt>HELM</dt> <dd> <p>A Helm chart.</p> </dd> <dt>PROFESSIONAL_SERVICES</dt> <dd> <p>A professional service that the seller delivers to you.</p> </dd> <dt>RTB_MODULE</dt> <dd> <p>An AWS RTB Fabric Module fulfillment option.</p> </dd> <dt>SAAS</dt> <dd> <p>A Software as a Service (SaaS) product that you access through the seller's website.</p> </dd> <dt>SAGEMAKER_ALGORITHM</dt> <dd> <p>An Amazon SageMaker algorithm.</p> </dd> <dt>SAGEMAKER_MODEL</dt> <dd> <p>An Amazon SageMaker model.</p> </dd> </dl>",
       "enum":[
         "AMAZON_MACHINE_IMAGE",
         "API",
@@ -1334,7 +2149,11 @@
         "PROFESSIONAL_SERVICES",
         "SAAS",
         "SAGEMAKER_ALGORITHM",
-        "SAGEMAKER_MODEL"
+        "SAGEMAKER_MODEL",
+        "RTB_MODULE",
+        "ECR_PUBLIC",
+        "DATA_AS_A_SERVICE",
+        "AWS_VPC_SSE_CONNECT"
       ]
     },
     "FulfillmentOptionsList":{
@@ -1541,6 +2360,10 @@
           "shape":"AgreementResourceId",
           "documentation":"<p>The identifier of the existing agreement that this offer would replace.</p>"
         },
+        "amendmentAgreementId":{
+          "shape":"AgreementResourceId",
+          "documentation":"<p>The identifier of the existing agreement that this offer would amend.</p>"
+        },
         "pricingModel":{
           "shape":"PricingModel",
           "documentation":"<p>The pricing model that determines how you are charged, such as usage-based, contract, Bring Your Own License (BYOL), or free.</p>"
@@ -1548,8 +2371,83 @@
         "badges":{
           "shape":"PurchaseOptionBadgeList",
           "documentation":"<p>Badges indicating special attributes of the offer, such as private pricing, future-dated, or replacement offer.</p>"
+        },
+        "sellerComplianceDocuments":{
+          "shape":"SellerComplianceDocumentMap",
+          "documentation":"<p>Compliance documents provided by the seller.</p>"
         }
       }
+    },
+    "GetOfferResult":{
+      "type":"structure",
+      "required":[
+        "offerId",
+        "catalog",
+        "sellerOfRecord",
+        "associatedEntities",
+        "agreementProposalId",
+        "pricingModel",
+        "badges"
+      ],
+      "members":{
+        "locale":{
+          "shape":"Locale",
+          "documentation":"<p>The locale of the returned content. This value indicates whether the response contains content in the requested locale or fell back to the default locale. See <code>Locale</code> for details.</p>"
+        },
+        "offerId":{
+          "shape":"OfferId",
+          "documentation":"<p>The unique identifier of the offer.</p>"
+        },
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The name of the catalog that the offer belongs to.</p>"
+        },
+        "offerName":{
+          "shape":"NullableString",
+          "documentation":"<p>The display name of the offer. The seller provides this free-form text.</p>"
+        },
+        "expirationTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time until which you can procure the offer. This value is null for offers that never expire.</p>"
+        },
+        "availableFromTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the offer became available to you.</p>"
+        },
+        "sellerOfRecord":{
+          "shape":"SellerInformation",
+          "documentation":"<p>The entity responsible for selling the product under this offer.</p>"
+        },
+        "associatedEntities":{
+          "shape":"OfferAssociatedEntityList",
+          "documentation":"<p>The products and offer sets associated with this offer.</p>"
+        },
+        "agreementProposalId":{
+          "shape":"AgreementResourceId",
+          "documentation":"<p>An encoded string that you pass when you accept the terms and create an agreement.</p>"
+        },
+        "replacementAgreementId":{
+          "shape":"AgreementResourceId",
+          "documentation":"<p>The identifier of the existing agreement that this offer would replace.</p>"
+        },
+        "amendmentAgreementId":{
+          "shape":"AgreementResourceId",
+          "documentation":"<p>The identifier of the existing agreement that this offer would amend.</p>"
+        },
+        "pricingModel":{
+          "shape":"PricingModel",
+          "documentation":"<p>The pricing model that determines how you are charged, such as usage-based, contract, Bring Your Own License (BYOL), or free.</p>"
+        },
+        "badges":{
+          "shape":"PurchaseOptionBadgeList",
+          "documentation":"<p>Badges indicating special attributes of the offer, such as private pricing, future-dated, or replacement offer.</p>"
+        },
+        "sellerComplianceDocuments":{
+          "shape":"SellerComplianceDocumentMap",
+          "documentation":"<p>Compliance documents provided by the seller.</p>"
+        }
+      },
+      "documentation":"<p>Information about an offer. It has the same fields as the <code>GetOffer</code> output.</p>"
     },
     "GetOfferSetInput":{
       "type":"structure",
@@ -1663,6 +2561,102 @@
         }
       }
     },
+    "GetPrincipalOfferInput":{
+      "type":"structure",
+      "required":["principalOfferId"],
+      "members":{
+        "locale":{"shape":"Locale"},
+        "principalOfferId":{
+          "shape":"PrincipalOfferId",
+          "documentation":"<p>The unique identifier of the principal offer to retrieve.</p>"
+        }
+      }
+    },
+    "GetPrincipalOfferOutput":{
+      "type":"structure",
+      "required":[
+        "principalOfferId",
+        "catalog",
+        "sellerOfRecord",
+        "agreementProposalId",
+        "badges"
+      ],
+      "members":{
+        "locale":{"shape":"Locale"},
+        "principalOfferId":{
+          "shape":"PrincipalOfferId",
+          "documentation":"<p>The unique identifier of the principal offer.</p>"
+        },
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The name of the catalog that the principal offer belongs to.</p>"
+        },
+        "principalOfferName":{
+          "shape":"NullableString",
+          "documentation":"<p>The display name of the principal offer. The seller provides this free-form text.</p>"
+        },
+        "availableFromTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the principal offer became available to you.</p>"
+        },
+        "expirationTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time until which you can accept the principal offer. This value is null for principal offers that never expire.</p>"
+        },
+        "sellerOfRecord":{
+          "shape":"SellerInformation",
+          "documentation":"<p>The entity responsible for selling this principal offer.</p>"
+        },
+        "agreementProposalId":{
+          "shape":"AgreementResourceId",
+          "documentation":"<p>An encoded string that you pass when you accept the terms and create an agreement.</p>"
+        },
+        "badges":{
+          "shape":"PurchaseOptionBadgeList",
+          "documentation":"<p>Badges indicating special attributes of the principal offer, such as private pricing.</p>"
+        }
+      }
+    },
+    "GetPrincipalOfferTermsInput":{
+      "type":"structure",
+      "required":["principalOfferId"],
+      "members":{
+        "locale":{"shape":"Locale"},
+        "principalOfferId":{
+          "shape":"PrincipalOfferId",
+          "documentation":"<p>The unique identifier of the principal offer whose terms to retrieve.</p>"
+        },
+        "maxResults":{
+          "shape":"GetPrincipalOfferTermsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of terms to return in each call. If you omit this field, the default is 10. Use <code>nextToken</code> to retrieve the next page.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>If the service returns <code>nextToken</code>, more results are available. The value of <code>nextToken</code> is a unique pagination token for each page. Make the call again with the returned token to retrieve the next page. Keep all other arguments unchanged. Each pagination token expires after 24 hours. An expired pagination token returns a <code>ValidationException</code>.</p>"
+        }
+      }
+    },
+    "GetPrincipalOfferTermsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":25,
+      "min":1
+    },
+    "GetPrincipalOfferTermsOutput":{
+      "type":"structure",
+      "required":["terms"],
+      "members":{
+        "locale":{"shape":"Locale"},
+        "terms":{
+          "shape":"PrincipalOfferTermsList",
+          "documentation":"<p>The terms attached to the principal offer. Each element contains exactly one term type.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>If the service returns <code>nextToken</code>, more results are available. The value of <code>nextToken</code> is a unique pagination token for each page. Make the call again with the returned token to retrieve the next page. Keep all other arguments unchanged. Each pagination token expires after 24 hours. An expired pagination token returns a <code>ValidationException</code>.</p>"
+        }
+      }
+    },
     "GetProductInput":{
       "type":"structure",
       "required":["productId"],
@@ -1769,6 +2763,104 @@
       }
     },
     "GetProductOutputLongDescriptionString":{
+      "type":"string",
+      "max":32768,
+      "min":0,
+      "pattern":".*\\S.*"
+    },
+    "GetProductResult":{
+      "type":"structure",
+      "required":[
+        "productId",
+        "catalog",
+        "productName",
+        "manufacturer",
+        "deployedOnAws",
+        "shortDescription",
+        "longDescription",
+        "logoThumbnailUrl",
+        "fulfillmentOptionSummaries",
+        "categories",
+        "highlights",
+        "promotionalMedia",
+        "resources",
+        "sellerEngagements",
+        "listingId",
+        "purchaseIndicators"
+      ],
+      "members":{
+        "locale":{
+          "shape":"Locale",
+          "documentation":"<p>The locale of the returned content. This value indicates whether the response contains content in the requested locale or fell back to the default locale. See <code>Locale</code> for details.</p>"
+        },
+        "productId":{
+          "shape":"ProductId",
+          "documentation":"<p>The unique identifier of the product.</p>"
+        },
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The name of the catalog that the product belongs to.</p>"
+        },
+        "productName":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The human-readable display name of the product.</p>"
+        },
+        "manufacturer":{
+          "shape":"SellerInformation",
+          "documentation":"<p>The entity who manufactured the product.</p>"
+        },
+        "deployedOnAws":{
+          "shape":"DeployedOnAwsStatus",
+          "documentation":"<p>Specifies whether the product is deployed on AWS infrastructure.</p>"
+        },
+        "shortDescription":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>A 1–3 sentence summary describing the key aspects of the product.</p>"
+        },
+        "longDescription":{
+          "shape":"GetProductResultLongDescriptionString",
+          "documentation":"<p>A detailed description of what the product does, in paragraph format.</p>"
+        },
+        "logoThumbnailUrl":{
+          "shape":"URL",
+          "documentation":"<p>The URL of the logo thumbnail image for the product.</p>"
+        },
+        "fulfillmentOptionSummaries":{
+          "shape":"FulfillmentOptionSummaryList",
+          "documentation":"<p>A summary of fulfillment options available for deploying or accessing the product, such as Amazon Machine Image (AMI), Software as a Service (SaaS), or Container.</p>"
+        },
+        "categories":{
+          "shape":"CategoryList",
+          "documentation":"<p>The categories that classify this product into logical groups.</p>"
+        },
+        "highlights":{
+          "shape":"HighlightList",
+          "documentation":"<p>A list of key features that the product offers to customers.</p>"
+        },
+        "promotionalMedia":{
+          "shape":"PromotionalMediaList",
+          "documentation":"<p>Embedded promotional media provided by the creator of the product, such as images and videos.</p>"
+        },
+        "resources":{
+          "shape":"ResourceList",
+          "documentation":"<p>Resources that provide further information about using the product or requesting support, such as documentation links, support contacts, and usage instructions.</p>"
+        },
+        "sellerEngagements":{
+          "shape":"SellerEngagementList",
+          "documentation":"<p>The engagement options available to you, such as buying now, requesting a private offer, or requesting a demo.</p>"
+        },
+        "listingId":{
+          "shape":"ListingId",
+          "documentation":"<p>The default listing identifier associated with the product.</p>"
+        },
+        "purchaseIndicators":{
+          "shape":"PurchaseIndicatorList",
+          "documentation":"<p>Indicators describing purchase characteristics of this product, such as whether you can subscribe to it or use it without a subscription. The list is empty when no special purchase conditions apply.</p>"
+        }
+      },
+      "documentation":"<p>Information about a product. It has the same fields as the <code>GetProduct</code> output.</p>"
+    },
+    "GetProductResultLongDescriptionString":{
       "type":"string",
       "max":32768,
       "min":0,
@@ -1889,6 +2981,12 @@
       "max":10,
       "min":0
     },
+    "IamRoleArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"(.)+"
+    },
     "Integer":{
       "type":"integer",
       "box":true
@@ -1902,6 +3000,12 @@
       "error":{"httpStatusCode":500},
       "exception":true,
       "fault":true
+    },
+    "KmsAliasArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"(.)+"
     },
     "LegalDocumentType":{
       "type":"string",
@@ -1996,7 +3100,7 @@
         },
         "attributeTypes":{
           "shape":"ListingAttributeTypeList",
-          "documentation":"<p>The attribute types to retrieve. Specify one or more of the following values:</p> <dl> <dt>CASE_STUDY</dt> <dd> <p>Case studies associated with the listing.</p> </dd> <dt>SPECIALIZATION_DETAIL</dt> <dd> <p>Specializations earned for the listing.</p> </dd> <dt>TRUST_CENTER_CERTIFICATION</dt> <dd> <p>Trust center certifications associated with the listing.</p> </dd> <dt>TRUST_CENTER_CONTROL</dt> <dd> <p>Trust center controls associated with the listing.</p> </dd> <dt>TRUST_CENTER_DOCUMENT</dt> <dd> <p>Trust center documents associated with the listing.</p> </dd> <dt>TRUST_CENTER_FAQ</dt> <dd> <p>The trust center FAQ associated with the listing.</p> </dd> <dt>TRUST_CENTER_SOURCE</dt> <dd> <p>Trust center sources associated with the listing.</p> </dd> <dt>TRUST_CENTER_UPDATE</dt> <dd> <p>Trust center updates associated with the listing.</p> </dd> </dl>"
+          "documentation":"<p>The attribute types to retrieve. Specify one or more of the following values:</p> <dl> <dt>CASE_STUDY</dt> <dd> <p>Case studies associated with the listing.</p> </dd> <dt>SPECIALIZATION_DETAIL</dt> <dd> <p>Specializations earned for the listing.</p> </dd> <dt>TRUST_CENTER_CERTIFICATION</dt> <dd> <p>Trust center certifications associated with the listing.</p> </dd> <dt>TRUST_CENTER_CONTROL</dt> <dd> <p>Trust center controls associated with the listing.</p> </dd> <dt>TRUST_CENTER_DOCUMENT</dt> <dd> <p>Trust center documents associated with the listing.</p> </dd> <dt>TRUST_CENTER_FAQ</dt> <dd> <p>The trust center FAQ associated with the listing.</p> </dd> <dt>TRUST_CENTER_SOURCE</dt> <dd> <p>Trust center sources associated with the listing.</p> </dd> <dt>TRUST_CENTER_UPDATE</dt> <dd> <p>Trust center updates associated with the listing.</p> </dd> </dl> <p>The order of these values does not control the order of attribute types in the response.</p>"
         },
         "maxResults":{
           "shape":"MaxResults",
@@ -2019,7 +3123,7 @@
         },
         "listingAttributes":{
           "shape":"ListingAttributeResultsList",
-          "documentation":"<p>The requested attributes. Each entry contains one attribute type.</p>"
+          "documentation":"<p>The requested attributes. Each entry contains one attribute type.</p> <p>The order of attribute types in this list is not guaranteed.</p>"
         },
         "nextToken":{
           "shape":"NextToken",
@@ -2060,7 +3164,7 @@
       "members":{
         "purchaseOptions":{
           "shape":"PurchaseOptionSummaryList",
-          "documentation":"<p>The purchase options available to you. Each option is either an offer for a single product or an offer set spanning multiple products.</p>"
+          "documentation":"<p>The purchase options available to you. Each option is an offer for a single product, an offer set spanning multiple products, or a principal offer whose terms apply across multiple products.</p>"
         },
         "nextToken":{
           "shape":"NextToken",
@@ -2312,6 +3416,10 @@
         "sellerEngagements":{
           "shape":"SellerEngagementList",
           "documentation":"<p>The seller engagement options available for this listing, such as buying now, requesting a private offer, or requesting a demo.</p>"
+        },
+        "paymentProtocols":{
+          "shape":"PaymentProtocolList",
+          "documentation":"<p>The payment protocols that the listing supports.</p>"
         }
       },
       "documentation":"<p>Summary information about a listing returned by search operations, including the listing name, description, badges, categories, pricing models, reviews, and associated products.</p>"
@@ -2338,7 +3446,7 @@
     },
     "Locale":{
       "type":"string",
-      "documentation":"<p>A Best Current Practice 47 (BCP 47) language tag or comma-separated priority list of language tags that specifies the preferred locale for response content. The field accepts a maximum of two language tags.</p> <p>The service resolves a locale string to the nearest supported locale. If no supported locale matches, the service applies the fallback behavior described in the following lists.</p> <ul> <li> <p> <b>Preferred locale</b> (first tag) – The locale you want the service to return content in.</p> </li> <li> <p> <b>Fallback locale</b> (optional, second tag) – The service default locale (<code>en-US</code> or <code>en</code>). The service returns content in this locale when translated content for the preferred locale is unavailable.</p> </li> </ul> <p>The field is optional. If you omit this field or set it to null, the service returns content in the default locale (<code>en-US</code>).</p> <p>The service supports the following locales:</p> <dl> <dt>en-US</dt> <dd> <p>English (service default, also resolves from <code>en</code>)</p> </dd> <dt>fr</dt> <dd> <p>French</p> </dd> <dt>es</dt> <dd> <p>Spanish</p> </dd> <dt>ko</dt> <dd> <p>Korean</p> </dd> <dt>ja</dt> <dd> <p>Japanese</p> </dd> </dl> <p>The fallback behavior is as follows:</p> <ul> <li> <p>If translated content for the preferred locale is unavailable, the service returns content in the default locale.</p> </li> <li> <p>If the preferred locale is not supported and you provide no fallback, the service returns a <code>ValidationException</code>.</p> </li> <li> <p>If you provide an unsupported locale with the default locale as fallback (for example, <code>xx, en-US</code>), the service returns content in the default locale.</p> </li> </ul> <p>The <code>locale</code> field in Get API responses indicates the locale of the returned content. You can use this field to determine whether the response contains content in the requested locale or the default locale.</p> <p>The following examples show how the field works:</p> <dl> <dt>fr</dt> <dd> <p>Request French content. If unavailable, falls back to <code>en-US</code>.</p> </dd> <dt>fr, en-US</dt> <dd> <p>Request French content with explicit fallback to English.</p> </dd> <dt>en-US</dt> <dd> <p>Request content in the default locale.</p> </dd> </dl>",
+      "documentation":"<p>A Best Current Practice 47 (BCP 47) language tag or comma-separated priority list of language tags that specifies the preferred locale for response content. The field accepts a maximum of two language tags.</p> <p>The service resolves a locale string to the nearest supported locale. A locale string can contain the following tags:</p> <ul> <li> <p> <b>Preferred locale</b> (first tag) – The locale you want the service to return content in.</p> </li> <li> <p> <b>Fallback locale</b> (optional, second tag) – The service default locale (<code>en-US</code> or <code>en</code>). The service returns content in this locale when translated content for the preferred locale is unavailable.</p> </li> </ul> <p>The field is optional. If you omit this field or set it to null, the service returns content in the default locale (<code>en-US</code>).</p> <p>The service supports the following locales:</p> <dl> <dt>en-US</dt> <dd> <p>English (service default, also resolves from <code>en</code>)</p> </dd> <dt>fr</dt> <dd> <p>French</p> </dd> <dt>es</dt> <dd> <p>Spanish</p> </dd> <dt>ko</dt> <dd> <p>Korean</p> </dd> <dt>ja</dt> <dd> <p>Japanese</p> </dd> </dl> <p>The fallback behavior is as follows:</p> <ul> <li> <p>If translated content for the preferred locale is unavailable, the service returns content in the default locale.</p> </li> <li> <p>If the preferred locale is not supported and you provide no fallback, the service returns a <code>ValidationException</code>.</p> </li> <li> <p>If you provide an unsupported locale with the default locale as fallback (for example, <code>xx, en-US</code>), the service returns content in the default locale.</p> </li> </ul> <p>The <code>locale</code> field in Get API responses indicates the locale of the returned content. You can use this field to determine whether the response contains content in the requested locale or the default locale.</p> <p>The following examples show how the field works:</p> <dl> <dt>fr</dt> <dd> <p>Request French content. If unavailable, falls back to <code>en-US</code>.</p> </dd> <dt>fr, en-US</dt> <dd> <p>Request French content with explicit fallback to English.</p> </dd> <dt>en-US</dt> <dd> <p>Request content in the default locale.</p> </dd> </dl>",
       "max":256,
       "min":1,
       "pattern":"[^;,]+(\\s*,\\s*[^;,]+){0,1}"
@@ -2509,7 +3617,8 @@
         "netPaymentTerm":{
           "shape":"NetPaymentTerm",
           "documentation":"<p>A net payment term.</p>"
-        }
+        },
+        "commitmentTerm":{"shape":"CommitmentTerm"}
       },
       "documentation":"<p>A term attached to an offer. Each element contains exactly one term type, such as a pricing term, legal term, or payment schedule term.</p>",
       "union":true
@@ -2517,6 +3626,35 @@
     "OfferTermsList":{
       "type":"list",
       "member":{"shape":"OfferTerm"}
+    },
+    "PaymentProtocol":{
+      "type":"structure",
+      "required":[
+        "paymentProtocolType",
+        "displayName"
+      ],
+      "members":{
+        "paymentProtocolType":{
+          "shape":"PaymentProtocolType",
+          "documentation":"<p>The machine-readable value of the payment protocol.</p>"
+        },
+        "displayName":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The human-readable name of the payment protocol.</p>"
+        }
+      },
+      "documentation":"<p>A payment protocol that a listing supports.</p>"
+    },
+    "PaymentProtocolList":{
+      "type":"list",
+      "member":{"shape":"PaymentProtocol"},
+      "max":10,
+      "min":0
+    },
+    "PaymentProtocolType":{
+      "type":"string",
+      "documentation":"<p>The type of payment protocol.</p> <dl> <dt>X402</dt> <dd> <p>The x402 payment protocol.</p> </dd> </dl>",
+      "enum":["X402"]
     },
     "PaymentScheduleEntry":{
       "type":"structure",
@@ -2629,6 +3767,14 @@
       "documentation":"<p>The pricing adjustment that applies at each renewal cycle, expressed as either a fixed percentage or a percentage range. Exactly one of the following members is present:</p> <dl> <dt>fixedPercentage</dt> <dd> <p>A single fixed percentage applied uniformly at every renewal cycle.</p> </dd> <dt>percentageRange</dt> <dd> <p>A percentage range with minimum, maximum, and default values that bound the price increase at each renewal cycle.</p> </dd> </dl>",
       "union":true
     },
+    "PriceProtection":{
+      "type":"string",
+      "documentation":"<p>Indicates whether price protection is enabled for a discount rule.</p> <dl> <dt>Enabled</dt> <dd> <p>Price protection is enabled.</p> </dd> <dt>Disabled</dt> <dd> <p>Price protection is disabled.</p> </dd> </dl>",
+      "enum":[
+        "Enabled",
+        "Disabled"
+      ]
+    },
     "PricingModel":{
       "type":"structure",
       "required":[
@@ -2699,6 +3845,35 @@
         "UNITS"
       ]
     },
+    "PrincipalOfferId":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[\\w\\-]+"
+    },
+    "PrincipalOfferTerm":{
+      "type":"structure",
+      "members":{
+        "discountPricingTerm":{
+          "shape":"DiscountPricingTerm",
+          "documentation":"<p>A discount pricing term defining per-product, per-dimension discount percentages.</p>"
+        },
+        "validityTerm":{
+          "shape":"ValidityTerm",
+          "documentation":"<p>A validity term specifying the duration or date range of the agreement.</p>"
+        },
+        "legalTerm":{
+          "shape":"LegalTerm",
+          "documentation":"<p>A legal term containing documents proposed to you.</p>"
+        }
+      },
+      "documentation":"<p>A term attached to a principal offer. Each element contains exactly one term type, such as a discount pricing term, validity term, or legal term.</p>",
+      "union":true
+    },
+    "PrincipalOfferTermsList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferTerm"}
+    },
     "ProductId":{
       "type":"string",
       "max":255,
@@ -2727,6 +3902,10 @@
         }
       },
       "documentation":"<p>Summary information about a product, including the identifier, name, and manufacturer.</p>"
+    },
+    "ProductList":{
+      "type":"list",
+      "member":{"shape":"DiscountProduct"}
     },
     "ProfessionalServicesFulfillmentOption":{
       "type":"structure",
@@ -2840,7 +4019,7 @@
     },
     "PurchaseIndicatorType":{
       "type":"string",
-      "documentation":"<p>The type of purchase condition that applies to a product or listing.</p> <dl> <dt>AVAILABLE_FOR_USE_WITHOUT_SUBSCRIPTION</dt> <dd> <p>Indicates the product can be used without a subscription.</p> </dd> <dt>NOT_AVAILABLE_FOR_SUBSCRIPTION</dt> <dd> <p>Indicates the product is not available for new subscriptions.</p> </dd> </dl>",
+      "documentation":"<p>The type of purchase condition that applies to a product or listing. This field has one of the following values:</p> <dl> <dt>AVAILABLE_FOR_USE_WITHOUT_SUBSCRIPTION</dt> <dd> <p>Indicates the product can be used without a subscription.</p> </dd> <dt>NOT_AVAILABLE_FOR_SUBSCRIPTION</dt> <dd> <p>Indicates the product is not available for new subscriptions.</p> </dd> </dl>",
       "enum":[
         "NOT_AVAILABLE_FOR_SUBSCRIPTION",
         "AVAILABLE_FOR_USE_WITHOUT_SUBSCRIPTION"
@@ -2900,12 +4079,13 @@
     },
     "PurchaseOptionBadgeType":{
       "type":"string",
-      "documentation":"<p>The type of a purchase option badge. This field has one of the following values:</p> <dl> <dt>AUTO_RENEW</dt> <dd> <p>The purchase option includes auto-renewal terms that the seller configured.</p> </dd> <dt>FUTURE_DATED</dt> <dd> <p>The purchase option is future-dated.</p> </dd> <dt>PRIVATE_PRICING</dt> <dd> <p>The purchase option has private pricing.</p> </dd> <dt>REPLACEMENT_OFFER</dt> <dd> <p>The purchase option replaces an existing agreement.</p> </dd> </dl>",
+      "documentation":"<p>The type of a purchase option badge. This field has one of the following values:</p> <dl> <dt>AMENDMENT</dt> <dd> <p>The purchase option amends an existing agreement.</p> </dd> <dt>AUTO_RENEW</dt> <dd> <p>The purchase option includes auto-renewal terms that the seller configured.</p> </dd> <dt>FUTURE_DATED</dt> <dd> <p>The purchase option is future-dated.</p> </dd> <dt>PRIVATE_PRICING</dt> <dd> <p>The purchase option has private pricing.</p> </dd> <dt>REPLACEMENT_OFFER</dt> <dd> <p>The purchase option replaces an existing agreement.</p> </dd> </dl>",
       "enum":[
         "PRIVATE_PRICING",
         "FUTURE_DATED",
         "REPLACEMENT_OFFER",
-        "AUTO_RENEW"
+        "AUTO_RENEW",
+        "AMENDMENT"
       ]
     },
     "PurchaseOptionFilter":{
@@ -2917,11 +4097,11 @@
       "members":{
         "filterType":{
           "shape":"PurchaseOptionFilterType",
-          "documentation":"<p>The type of filter to apply. This field has one of the following values:</p> <dl> <dt>AVAILABILITY_STATUS</dt> <dd> <p>Filters by whether the purchase option is available or expired.</p> </dd> <dt>PRODUCT_ID</dt> <dd> <p>Filters by product.</p> </dd> <dt>PURCHASE_OPTION_TYPE</dt> <dd> <p>Filters by offer or offer set.</p> </dd> <dt>SELLER_OF_RECORD_PROFILE_ID</dt> <dd> <p>Filters by seller.</p> </dd> <dt>VISIBILITY_SCOPE</dt> <dd> <p>Filters by visibility.</p> </dd> </dl> <p>See <code>filterValues</code> for the values that each type accepts.</p>"
+          "documentation":"<p>The type of filter to apply. This field has one of the following values:</p> <dl> <dt>AVAILABILITY_STATUS</dt> <dd> <p>Filters by whether the purchase option is available or expired.</p> </dd> <dt>PRODUCT_ID</dt> <dd> <p>Filters by product.</p> </dd> <dt>PURCHASE_OPTION_TYPE</dt> <dd> <p>Filters by offer, offer set, or principal offer.</p> </dd> <dt>SELLER_OF_RECORD_PROFILE_ID</dt> <dd> <p>Filters by seller.</p> </dd> <dt>VISIBILITY_SCOPE</dt> <dd> <p>Filters by visibility.</p> </dd> </dl> <p>See <code>filterValues</code> for the values that each type accepts.</p>"
         },
         "filterValues":{
           "shape":"PurchaseOptionFilterValueList",
-          "documentation":"<p>The values to filter by. Supported values depend on <code>filterType</code>:</p> <dl> <dt>AVAILABILITY_STATUS</dt> <dd> <p>One or more availability statuses to filter by: <code>AVAILABLE</code> or <code>EXPIRED</code>.</p> </dd> <dt>PRODUCT_ID</dt> <dd> <p>One or more product identifiers to filter by.</p> </dd> <dt>PURCHASE_OPTION_TYPE</dt> <dd> <p>One or more purchase option types to filter by: <code>OFFER</code> or <code>OFFERSET</code>.</p> </dd> <dt>SELLER_OF_RECORD_PROFILE_ID</dt> <dd> <p>One or more seller profile identifiers to filter by.</p> </dd> <dt>VISIBILITY_SCOPE</dt> <dd> <p>The visibility scope to filter by: <code>PRIVATE</code>.</p> </dd> </dl> <p>To retrieve private offers and offer sets visible to you, use <code>VISIBILITY_SCOPE</code> with <code>PRIVATE</code>. Within one filter, a result matches if it has any of the values.</p>"
+          "documentation":"<p>The values to filter by. Supported values depend on <code>filterType</code>:</p> <dl> <dt>AVAILABILITY_STATUS</dt> <dd> <p>One or more availability statuses to filter by: <code>AVAILABLE</code> or <code>EXPIRED</code>.</p> </dd> <dt>PRODUCT_ID</dt> <dd> <p>One or more product identifiers to filter by.</p> </dd> <dt>PURCHASE_OPTION_TYPE</dt> <dd> <p>One or more purchase option types to filter by: <code>OFFER</code>, <code>OFFERSET</code>, or <code>PRINCIPAL_OFFER</code>.</p> </dd> <dt>SELLER_OF_RECORD_PROFILE_ID</dt> <dd> <p>One or more seller profile identifiers to filter by.</p> </dd> <dt>VISIBILITY_SCOPE</dt> <dd> <p>The visibility scope to filter by: <code>PRIVATE</code>.</p> </dd> </dl> <p>To retrieve private offers and offer sets visible to you, use <code>VISIBILITY_SCOPE</code> with <code>PRIVATE</code>. Within one filter, a result matches if it has any of the values.</p>"
         }
       },
       "documentation":"<p>A filter used to narrow purchase option results by product, seller, type, visibility, or availability.</p>"
@@ -2974,7 +4154,7 @@
         },
         "purchaseOptionType":{
           "shape":"PurchaseOptionType",
-          "documentation":"<p>The type of purchase option. This field has one of the following values:</p> <dl> <dt>OFFER</dt> <dd> <p>An offer for a single product.</p> </dd> <dt>OFFERSET</dt> <dd> <p>An offer set that bundles offers for several products.</p> </dd> </dl>"
+          "documentation":"<p>The type of purchase option. This field has one of the following values:</p> <dl> <dt>OFFER</dt> <dd> <p>An offer for a single product.</p> </dd> <dt>OFFERSET</dt> <dd> <p>An offer set that bundles offers for several products.</p> </dd> <dt>PRINCIPAL_OFFER</dt> <dd> <p>An offer whose terms apply across multiple products.</p> </dd> </dl>"
         },
         "purchaseOptionName":{
           "shape":"NonEmptyString",
@@ -2998,10 +4178,10 @@
         },
         "associatedEntities":{
           "shape":"PurchaseOptionAssociatedEntityList",
-          "documentation":"<p>The products, offers, and offer sets associated with this purchase option.</p>"
+          "documentation":"<p>The products, offers, and offer sets associated with this purchase option. For <code>PRINCIPAL_OFFER</code> purchase options, this list is empty.</p>"
         }
       },
-      "documentation":"<p>Summary information about a purchase option (offer or offer set) available to you, including the seller, badges, and associated products.</p>"
+      "documentation":"<p>Summary information about a purchase option (offer, offer set, or principal offer) available to you, including the seller and badges.</p>"
     },
     "PurchaseOptionSummaryList":{
       "type":"list",
@@ -3013,7 +4193,8 @@
       "type":"string",
       "enum":[
         "OFFER",
-        "OFFERSET"
+        "OFFERSET",
+        "PRINCIPAL_OFFER"
       ]
     },
     "RateCardConstraintType":{
@@ -3298,6 +4479,37 @@
         }
       },
       "documentation":"<p>A summary of customer reviews available for a listing, aggregated by review source.</p>"
+    },
+    "RtbModuleFulfillmentOption":{
+      "type":"structure",
+      "required":[
+        "fulfillmentOptionId",
+        "fulfillmentOptionType",
+        "fulfillmentOptionDisplayName"
+      ],
+      "members":{
+        "fulfillmentOptionId":{
+          "shape":"String",
+          "documentation":"<p>The unique identifier of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionType":{
+          "shape":"FulfillmentOptionType",
+          "documentation":"<p>The category of the fulfillment option.</p>"
+        },
+        "fulfillmentOptionDisplayName":{
+          "shape":"String",
+          "documentation":"<p>A human-readable name for the fulfillment option type.</p>"
+        },
+        "usageInstructions":{
+          "shape":"String",
+          "documentation":"<p>Instructions on how to access and use this fulfillment option.</p>"
+        },
+        "fulfillmentUrl":{
+          "shape":"String",
+          "documentation":"<p>The URL where you complete fulfillment of the product after you subscribe.</p>"
+        }
+      },
+      "documentation":"<p>Describes an AWS RTB Fabric Module fulfillment option, where you attach the seller's module to your AWS RTB Fabric links.</p>"
     },
     "SaasCloudFormationDeploymentTemplate":{
       "type":"structure",
@@ -3596,6 +4808,7 @@
         "SPECIALIZATION",
         "SPECIALIZATION_CATEGORY",
         "SELLER_ENGAGEMENT",
+        "PAYMENT_PROTOCOL",
         "TRUST_CENTER"
       ]
     },
@@ -3616,7 +4829,7 @@
         },
         "facetTypes":{
           "shape":"FacetTypeList",
-          "documentation":"<p>The facet types to retrieve. If you omit this field or leave it empty, the service returns all available facets.</p>"
+          "documentation":"<p>The facet types to retrieve. If you omit this field or leave it empty, the service returns all available facets. The values for each facet type are as follows:</p> <dl> <dt>AVERAGE_CUSTOMER_RATING</dt> <dd> <p>Average customer ratings. To filter by rating, use <code>MIN_AVERAGE_CUSTOMER_RATING</code> and <code>MAX_AVERAGE_CUSTOMER_RATING</code>.</p> </dd> <dt>CATEGORY</dt> <dd> <p>Category identifiers.</p> </dd> <dt>CERTIFICATES</dt> <dd> <p>Certification identifiers, such as <code>ISO_27001</code> or <code>SOC2_TYPE_2</code>.</p> </dd> <dt>DEPLOYED_ON_AWS</dt> <dd> <p>The single value <code>DEPLOYED_ON_AWS</code>, for listings whose products are deployed on AWS infrastructure.</p> </dd> <dt>FULFILLMENT_OPTION_TYPE</dt> <dd> <p>Fulfillment option types, such as <code>SAAS</code>, <code>AMAZON_MACHINE_IMAGE</code>, or <code>CONTAINER</code>.</p> </dd> <dt>NUMBER_OF_PRODUCTS</dt> <dd> <p> <code>SINGLE_PRODUCT</code> for single-product listings and <code>MULTI_PRODUCT</code> for multi-product solutions.</p> </dd> <dt>PAYMENT_PROTOCOL</dt> <dd> <p> <code>PaymentProtocolType</code> values, such as <code>X402</code>.</p> </dd> <dt>PRICING_MODEL</dt> <dd> <p>Pricing models, such as <code>BYOL</code> or <code>USAGE</code>.</p> </dd> <dt>PRICING_UNIT</dt> <dd> <p>Pricing units, such as <code>USERS</code>, <code>HOSTS</code>, or <code>REQUESTS</code>.</p> </dd> <dt>PUBLISHER</dt> <dd> <p>Publisher identifiers.</p> </dd> <dt>SELLER_ENGAGEMENT</dt> <dd> <p> <code>SellerEngagementType</code> values, such as <code>BUY_NOW</code> or <code>REQUEST_FOR_DEMO</code>.</p> </dd> <dt>SPECIALIZATION</dt> <dd> <p>Specialization identifiers.</p> </dd> <dt>SPECIALIZATION_CATEGORY</dt> <dd> <p>Specialization category identifiers.</p> </dd> <dt>TRUST_CENTER</dt> <dd> <p>The single value <code>HAS_TRUST_CENTER</code>, for listings that have a trust center.</p> </dd> </dl>"
         },
         "nextToken":{
           "shape":"NextToken",
@@ -3658,7 +4871,7 @@
         },
         "filterValues":{
           "shape":"SearchFilterFilterValuesList",
-          "documentation":"<p>The values to filter by. Term filters accept multiple values, and a result matches if it has any of them. Range filters accept a single value. The supported values for each <code>filterType</code> are as follows:</p> <dl> <dt>CATEGORY</dt> <dd> <p>One or more category identifiers. Matches listings in those categories.</p> </dd> <dt>CERTIFICATES</dt> <dd> <p>One or more certification identifiers, such as <code>ISO_27001</code> or <code>SOC2_TYPE_2</code>. Matches listings that hold those certifications.</p> </dd> <dt>DEPLOYED_ON_AWS</dt> <dd> <p>The single value <code>DEPLOYED_ON_AWS</code>. Matches listings whose products are deployed on AWS infrastructure.</p> </dd> <dt>FULFILLMENT_OPTION_TYPE</dt> <dd> <p>One or more fulfillment option types, such as <code>SAAS</code>, <code>AMAZON_MACHINE_IMAGE</code>, or <code>CONTAINER</code>. Matches listings that you can deploy or access in those ways.</p> </dd> <dt>MAX_AVERAGE_CUSTOMER_RATING</dt> <dd> <p>A single rating between <code>0.0</code> and <code>5.0</code>. Matches listings whose average customer rating is at or below that value.</p> </dd> <dt>MIN_AVERAGE_CUSTOMER_RATING</dt> <dd> <p>A single rating between <code>0.0</code> and <code>5.0</code>. Matches listings whose average customer rating is at or above that value.</p> </dd> <dt>NUMBER_OF_PRODUCTS</dt> <dd> <p> <code>SINGLE_PRODUCT</code> or <code>MULTI_PRODUCT</code>. Matches single-product listings or multi-product solutions.</p> </dd> <dt>PRICING_MODEL</dt> <dd> <p>One or more of <code>BYOL</code>, <code>CONTRACT</code>, <code>FREE</code>, and <code>USAGE</code>. Matches listings with offers that use those pricing models.</p> </dd> <dt>PRICING_UNIT</dt> <dd> <p>One or more pricing units, such as <code>USERS</code>, <code>HOSTS</code>, or <code>REQUESTS</code>. Matches listings that bill by those units.</p> </dd> <dt>PRODUCT_ID</dt> <dd> <p>One or more product identifiers. Matches listings that contain those products.</p> </dd> <dt>PUBLISHER</dt> <dd> <p>One or more publisher identifiers. Matches listings from those sellers.</p> </dd> <dt>SELLER_ENGAGEMENT</dt> <dd> <p>One or more <code>SellerEngagementType</code> values, such as <code>BUY_NOW</code> or <code>REQUEST_FOR_DEMO</code>. Matches listings that offer those ways to engage with the seller.</p> </dd> <dt>SPECIALIZATION</dt> <dd> <p>One or more specialization identifiers. Matches listings that earned those specializations.</p> </dd> <dt>SPECIALIZATION_CATEGORY</dt> <dd> <p>One or more specialization category identifiers. Matches listings that earned a category under a specialization.</p> </dd> <dt>TRUST_CENTER</dt> <dd> <p>The single value <code>HAS_TRUST_CENTER</code>. Matches listings that have a trust center.</p> </dd> </dl> <p>Use <code>SearchFacets</code> to retrieve the values available for <code>CATEGORY</code>, <code>PUBLISHER</code>, <code>CERTIFICATES</code>, <code>SPECIALIZATION</code>, and <code>SPECIALIZATION_CATEGORY</code>.</p>"
+          "documentation":"<p>The values to filter by. Term filters accept multiple values, and a result matches if it has any of them. Range filters accept a single value. For filter types that have a facet type of the same name, use <code>SearchFacets</code> to retrieve the available values. The supported values for each <code>filterType</code> are as follows:</p> <dl> <dt>CATEGORY</dt> <dd> <p>One or more category identifiers. Matches listings in those categories.</p> </dd> <dt>CERTIFICATES</dt> <dd> <p>One or more certification identifiers, such as <code>ISO_27001</code> or <code>SOC2_TYPE_2</code>. Matches listings that hold those certifications.</p> </dd> <dt>DEPLOYED_ON_AWS</dt> <dd> <p>The single value <code>DEPLOYED_ON_AWS</code>. Matches listings whose products are deployed on AWS infrastructure.</p> </dd> <dt>FULFILLMENT_OPTION_TYPE</dt> <dd> <p>One or more fulfillment option types, such as <code>SAAS</code>, <code>AMAZON_MACHINE_IMAGE</code>, or <code>CONTAINER</code>. Matches listings that you can deploy or access in those ways.</p> </dd> <dt>MAX_AVERAGE_CUSTOMER_RATING</dt> <dd> <p>A single rating between <code>0.0</code> and <code>5.0</code>. Matches listings whose average customer rating is at or below that value.</p> </dd> <dt>MIN_AVERAGE_CUSTOMER_RATING</dt> <dd> <p>A single rating between <code>0.0</code> and <code>5.0</code>. Matches listings whose average customer rating is at or above that value.</p> </dd> <dt>NUMBER_OF_PRODUCTS</dt> <dd> <p> <code>SINGLE_PRODUCT</code> or <code>MULTI_PRODUCT</code>. Matches single-product listings or multi-product solutions.</p> </dd> <dt>PAYMENT_PROTOCOL</dt> <dd> <p>One or more <code>PaymentProtocolType</code> values, such as <code>X402</code>. Matches listings that support those payment protocols.</p> </dd> <dt>PRICING_MODEL</dt> <dd> <p>One or more of <code>BYOL</code>, <code>CONTRACT</code>, <code>FREE</code>, and <code>USAGE</code>. Matches listings with offers that use those pricing models.</p> </dd> <dt>PRICING_UNIT</dt> <dd> <p>One or more pricing units, such as <code>USERS</code>, <code>HOSTS</code>, or <code>REQUESTS</code>. Matches listings that bill by those units.</p> </dd> <dt>PRODUCT_ID</dt> <dd> <p>One or more product identifiers. Matches listings that contain those products.</p> </dd> <dt>PUBLISHER</dt> <dd> <p>One or more publisher identifiers. Matches listings from those sellers.</p> </dd> <dt>SELLER_ENGAGEMENT</dt> <dd> <p>One or more <code>SellerEngagementType</code> values, such as <code>BUY_NOW</code> or <code>REQUEST_FOR_DEMO</code>. Matches listings that offer those ways to engage with the seller.</p> </dd> <dt>SPECIALIZATION</dt> <dd> <p>One or more specialization identifiers. Matches listings that earned those specializations.</p> </dd> <dt>SPECIALIZATION_CATEGORY</dt> <dd> <p>One or more specialization category identifiers. Matches listings that earned a category under a specialization.</p> </dd> <dt>TRUST_CENTER</dt> <dd> <p>The single value <code>HAS_TRUST_CENTER</code>. Matches listings that have a trust center.</p> </dd> </dl>"
         }
       },
       "documentation":"<p>A filter used to narrow search results by attribute, such as category, pricing model, or fulfillment type.</p>"
@@ -3692,6 +4905,7 @@
         "SPECIALIZATION",
         "SPECIALIZATION_CATEGORY",
         "SELLER_ENGAGEMENT",
+        "PAYMENT_PROTOCOL",
         "TRUST_CENTER"
       ]
     },
@@ -3796,6 +5010,67 @@
     "SelectorType":{
       "type":"string",
       "enum":["Duration"]
+    },
+    "SellerComplianceDocument":{
+      "type":"structure",
+      "required":[
+        "contentType",
+        "value",
+        "documentType"
+      ],
+      "members":{
+        "contentType":{
+          "shape":"ResourceContentType",
+          "documentation":"<p>The format of the document value.</p>"
+        },
+        "value":{
+          "shape":"SellerComplianceDocumentValueString",
+          "documentation":"<p>The document value.</p>"
+        },
+        "displayName":{
+          "shape":"SellerComplianceDocumentDisplayNameString",
+          "documentation":"<p>The document name.</p>"
+        },
+        "documentType":{
+          "shape":"SellerComplianceDocumentType",
+          "documentation":"<p>The type of compliance document.</p>"
+        }
+      },
+      "documentation":"<p>A tax or regulatory compliance document that the seller provides.</p>"
+    },
+    "SellerComplianceDocumentDisplayNameString":{
+      "type":"string",
+      "max":255,
+      "min":1
+    },
+    "SellerComplianceDocumentList":{
+      "type":"list",
+      "member":{"shape":"SellerComplianceDocument"},
+      "documentation":"<p>A list of seller compliance documents.</p>",
+      "max":10,
+      "min":1
+    },
+    "SellerComplianceDocumentMap":{
+      "type":"map",
+      "key":{"shape":"CountryCode"},
+      "value":{"shape":"SellerComplianceDocumentList"},
+      "documentation":"<p>Seller compliance documents, keyed by country code.</p>",
+      "max":10,
+      "min":0
+    },
+    "SellerComplianceDocumentType":{
+      "type":"string",
+      "documentation":"<p>The type of a seller compliance document. This field has one of the following values:</p> <dl> <dt>IN_FORM_41</dt> <dd> <p>A Form 41 tax filing.</p> </dd> <dt>IN_NO_PERMANENT_ESTABLISHMENT_DECLARATION</dt> <dd> <p>A No Permanent Establishment declaration.</p> </dd> <dt>IN_TAX_RESIDENCY_CERTIFICATE</dt> <dd> <p>A tax residency certificate.</p> </dd> </dl>",
+      "enum":[
+        "IN_NO_PERMANENT_ESTABLISHMENT_DECLARATION",
+        "IN_TAX_RESIDENCY_CERTIFICATE",
+        "IN_FORM_41"
+      ]
+    },
+    "SellerComplianceDocumentValueString":{
+      "type":"string",
+      "max":8192,
+      "min":1
     },
     "SellerEngagement":{
       "type":"structure",
@@ -4035,7 +5310,9 @@
         "SupportTerm",
         "ValidityTerm",
         "VariablePaymentTerm",
-        "NetPaymentTerm"
+        "NetPaymentTerm",
+        "DiscountPricingTerm",
+        "CommitmentTerm"
       ]
     },
     "ThrottlingException":{
@@ -4559,13 +5836,30 @@
       },
       "documentation":"<p>Describes a validity term that specifies the duration or date range of an agreement.</p>"
     },
+    "VariablePaymentRequestApprovalStrategy":{
+      "type":"string",
+      "documentation":"<p>The approval strategy for payment requests that the seller submits under a variable payment term. This field has one of the following values:</p> <dl> <dt>AUTO_APPROVE_ON_CREATION</dt> <dd> <p>The payment request is approved when the seller submits it. You don't need to take any action.</p> </dd> <dt>AUTO_APPROVE_ON_EXPIRATION</dt> <dd> <p>The payment request is approved automatically if you don't approve or reject it before the approval period ends.</p> </dd> <dt>WAIT_FOR_APPROVAL</dt> <dd> <p>The payment request is charged only after you approve it.</p> </dd> </dl>",
+      "enum":[
+        "AUTO_APPROVE_ON_CREATION",
+        "AUTO_APPROVE_ON_EXPIRATION",
+        "WAIT_FOR_APPROVAL"
+      ]
+    },
+    "VariablePaymentRequestApprovalStrategyList":{
+      "type":"list",
+      "member":{"shape":"VariablePaymentRequestApprovalStrategy"},
+      "documentation":"<p>A list of payment request approval strategies for a variable payment term.</p>",
+      "max":3,
+      "min":0
+    },
     "VariablePaymentTerm":{
       "type":"structure",
       "required":[
         "id",
         "type",
         "currencyCode",
-        "maxTotalChargeAmount"
+        "maxTotalChargeAmount",
+        "paymentRequestApprovalStrategies"
       ],
       "members":{
         "id":{
@@ -4583,6 +5877,10 @@
         "maxTotalChargeAmount":{
           "shape":"BoundedString",
           "documentation":"<p>The maximum total amount that can be charged under this term.</p>"
+        },
+        "paymentRequestApprovalStrategies":{
+          "shape":"VariablePaymentRequestApprovalStrategyList",
+          "documentation":"<p>The payment request approval strategies that you can choose from when you accept the term. See <code>VariablePaymentRequestApprovalStrategy</code> for the values.</p>"
         }
       },
       "documentation":"<p>Describes a variable payment term with a maximum total charge amount.</p>"

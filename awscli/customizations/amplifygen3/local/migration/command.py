@@ -20,7 +20,6 @@ so the module stays cheap to import.
 
 from awscli.customizations.amplifygen3.base import AmplifyGroupCommand
 
-
 __all__ = ['LocalMigrationCommand']
 
 
@@ -53,7 +52,7 @@ class LocalMigrationCommand(AmplifyGroupCommand):
             {
                 'name': 'create',
                 'command_class': MigrationCreateCommand,
-                'summary': 'Create an empty, timestamped migration file.',
+                'summary': 'Create a timestamped migration file with a commented example.',
             },
             {
                 'name': 'apply',

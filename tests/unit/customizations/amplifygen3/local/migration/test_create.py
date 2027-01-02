@@ -22,15 +22,15 @@ import unittest
 from unittest import mock
 
 from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
+from awscli.customizations.amplifygen3.local._output import (
+    LocalCommandExit,
+    Output,
+)
 from awscli.customizations.amplifygen3.local.migration import (
     apply as apply_mod,
 )
 from awscli.customizations.amplifygen3.local.migration import (
     create as create_mod,
-)
-from awscli.customizations.amplifygen3.local._output import (
-    LocalCommandExit,
-    Output,
 )
 
 
@@ -75,7 +75,40 @@ class TestMigrationCreate(unittest.TestCase):
                 re.match(r"^\d{14}_add_orders_table\.sql$", name), name
             )
             with open(os.path.join(d, "migrations", name)) as f:
-                self.assertEqual(f.read(), "-- Add orders table\n\n")
+                self.assertEqual(
+                    f.read(), create_mod.migration_template("Add orders table")
+                )
+
+    def test_new_file_holds_only_comments(self):
+        # Applied as written, the file must run no SQL: a half-uncommented
+        # example would create a table the user did not ask for.
+        text = create_mod.migration_template("Add orders table")
+        self.assertTrue(text.startswith("-- Add orders table\n"), text)
+        for line in text.splitlines():
+            self.assertTrue(line.startswith("--"), line)
+
+    def test_new_file_carries_the_example_commented_out(self):
+        text = create_mod.migration_template("Add orders table")
+        commented = "".join(
+            f"-- {line}\n" if line else "--\n"
+            for line in create_mod.EXAMPLE_SQL.splitlines()
+        )
+        self.assertIn(commented, text)
+        # The parts a first table needs for the Data API to reach it safely.
+        for part in (
+            "enable row level security",
+            "create policy",
+            "to authenticated",
+            "grant select, insert, update, delete",
+        ):
+            self.assertIn(part, create_mod.EXAMPLE_SQL)
+        self.assertNotIn(" to anon", create_mod.EXAMPLE_SQL)
+
+    def test_a_multi_line_description_stays_a_comment(self):
+        text = create_mod.migration_template("add orders\ndrop table x;")
+        self.assertTrue(
+            text.startswith("-- add orders\n-- drop table x;\n"), text
+        )
 
     def test_accented_letters_keep_their_base_letter_in_the_slug(self):
         with self._run_in() as d:
@@ -98,7 +131,7 @@ class TestMigrationCreate(unittest.TestCase):
             )
 
     def test_invalid_description_errors(self):
-        with self._run_in() as d:
+        with self._run_in():
             for desc in ("---", "日本語", ""):
                 err = self._run_expecting_error(Args(desc))
                 self.assertEqual(err["kind"], "invalid_name")

@@ -24,8 +24,6 @@ import re
 from collections import OrderedDict
 from typing import (
     Any,
-    Dict,
-    Optional,
     TextIO,
     TypedDict,
 )
@@ -36,7 +34,6 @@ from awscli.customizations.amplifygen3.integration.type_plugins import (
     IntegrationTypePlugin,
     detail_line,
 )
-
 
 # Default DatabaseUser when none is supplied via --database-user.
 # Every DSQL cluster has an 'admin' role, so it's the safe default
@@ -123,8 +120,8 @@ class DsqlIntegrationPlugin(IntegrationTypePlugin):
         'IDLE. Required.'
     )
 
-    def connect_arg_table(self) -> 'OrderedDict[str, CustomArgument]':
-        arg_table: 'OrderedDict[str, CustomArgument]' = OrderedDict()
+    def connect_arg_table(self) -> OrderedDict[str, CustomArgument]:
+        arg_table: OrderedDict[str, CustomArgument] = OrderedDict()
         arg_table['database-user'] = CustomArgument(
             name='database-user',
             help_text=(
@@ -176,7 +173,7 @@ class DsqlIntegrationPlugin(IntegrationTypePlugin):
     def build_resource_configuration_from_user_values(
         self,
         raw_config: DsqlRawConfig,
-        current_resource_configuration: Optional[Dict[str, Any]] = None,
+        current_resource_configuration: dict[str, Any] | None = None,
     ) -> DsqlParsedConfig:
         id_value = raw_config.get('id')
         arn_value = raw_config.get('arn')
@@ -228,7 +225,7 @@ class DsqlIntegrationPlugin(IntegrationTypePlugin):
 
     def render_resource_reference(
         self,
-        service_response: Dict[str, Any],
+        service_response: dict[str, Any],
         stream: TextIO,
     ) -> None:
         arn = (

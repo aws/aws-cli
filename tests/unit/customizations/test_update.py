@@ -10,6 +10,7 @@ from unittest import mock
 
 import pytest
 
+import awscli
 from awscli.customizations import update as update_module
 from awscli.customizations.update import (
     UnixUpdateCommand,
@@ -43,6 +44,16 @@ def mock_session():
     # A real session returns None when no plugin overrides an arg value.
     session.emit_first_non_none_response.return_value = None
     return session
+
+
+def test_register_update_command_adds_command_to_main_command_table():
+    event_handlers = mock.Mock()
+
+    update_module.register_update_command(event_handlers)
+
+    event_handlers.register.assert_called_once_with(
+        'building-command-table.main', update_module.UpdateCommand.add_command
+    )
 
 
 class TestUnixUpdateCommand:
@@ -93,6 +104,36 @@ class TestUnixUpdateCommand:
         _, env = self._run(USER_INSTALL)
 
         assert env['AWS_CLI_AGENT_TOOLKIT_HINT_DISABLED'] == 'true'
+
+    def test_install_dir_comes_from_metadata_shipped_with_package(
+        self, monkeypatch, tmp_path
+    ):
+        data_dir = tmp_path / 'data'
+        data_dir.mkdir()
+        (data_dir / update_module.INSTALL_FILENAME).write_text(
+            '{"install_dir": "/opt/aws-cli",'
+            ' "script_install": {"system": false}}'
+        )
+        # _read_install_json builds its path from awscli.__file__.
+        monkeypatch.setattr(awscli, '__file__', str(tmp_path / '__init__.py'))
+
+        _, env = self._run(None)
+
+        assert env['XDG_DATA_HOME'] == '/opt'
+
+    def test_update_fails_when_install_metadata_is_not_shipped(
+        self, monkeypatch, tmp_path
+    ):
+        # _read_install_json builds its path from awscli.__file__.
+        monkeypatch.setattr(awscli, '__file__', str(tmp_path / '__init__.py'))
+        runner = mock.Mock()
+        command = self._command(None, runner=runner)
+
+        with pytest.raises(
+            UpdateError, match='Install-time metadata could not be found'
+        ):
+            command([], global_args())
+        runner.assert_not_called()
 
     def test_no_agent_toolkit_tip_when_hint_disabled(
         self, capsys, monkeypatch
@@ -314,6 +355,37 @@ class TestUnixUpdateCommand:
         cmd, _ = self._run({'install_dir': str(install_dir)})
 
         assert '--system' in cmd
+
+    def test_run_install_runs_script_with_env_and_check(self, monkeypatch):
+        run = mock.Mock()
+        # _run_install calls subprocess.run directly; no injection point.
+        monkeypatch.setattr(update_module.subprocess, 'run', run)
+        command = UnixUpdateCommand(
+            mock_session(), source='exe', install_metadata=USER_INSTALL
+        )
+
+        command._run_install(['bash', 'install'], {'XDG_DATA_HOME': '/x'})
+
+        run.assert_called_once_with(
+            ['bash', 'install'], env={'XDG_DATA_HOME': '/x'}, check=True
+        )
+
+    @skip_if_windows
+    def test_user_install_when_binary_path_is_unknown(
+        self, monkeypatch, tmp_path
+    ):
+        cwd = tmp_path.resolve() / 'cwd'
+        cwd.mkdir()
+        monkeypatch.setattr(
+            UnixUpdateCommand, 'SYSTEM_INSTALL_DIR', str(tmp_path.resolve())
+        )
+        monkeypatch.chdir(cwd)
+        # _is_system_install reads sys.executable directly; no injection point.
+        monkeypatch.setattr(update_module.sys, 'executable', '')
+
+        cmd, _ = self._run({'install_dir': '/usr/local/aws-cli'})
+
+        assert '--system' not in cmd
 
 
 class TestWindowsUpdateCommand:
@@ -609,6 +681,27 @@ class TestWindowsUpdateCommand:
         with pytest.raises(UpdateError, match='system directory'):
             command._get_system_directory()
 
+    def test_returns_system_directory_reported_by_the_os(self, monkeypatch):
+        # _get_system_directory calls ctypes.windll, which only exists on
+        # Windows.
+        monkeypatch.setattr(
+            update_module,
+            'ctypes',
+            _fake_system_directory_ctypes(WINDOWS_SYSTEM_DIR, 19),
+        )
+        command = self._command(USER_INSTALL, system_directory=None)
+
+        assert command._get_system_directory() == WINDOWS_SYSTEM_DIR
+
+    def test_user_install_when_program_files_is_not_set(self, monkeypatch):
+        # The code reads os.environ directly; no injection point.
+        monkeypatch.delenv('ProgramW6432', raising=False)
+        monkeypatch.delenv('ProgramFiles', raising=False)
+
+        _, wrapper = self._run({'install_dir': 'C:\\Users\\me\\AWSCLIV2'})
+
+        assert '-System' not in wrapper
+
     def test_system_install_requires_elevation(self):
         runner = mock.Mock()
         command = self._command(SYSTEM_INSTALL, elevated=False, runner=runner)
@@ -624,6 +717,21 @@ class TestWindowsUpdateCommand:
         monkeypatch.setattr(
             update_module.os, 'environ', {'ProgramW6432': program_files}
         )
+        running_exe = update_module.os.path.join(
+            program_files, 'Amazon', 'AWSCLIV2', 'aws.exe'
+        )
+        monkeypatch.setattr(update_module, 'ctypes', _fake_ctypes(running_exe))
+
+        _, wrapper = self._run(
+            {'install_dir': 'C:\\Program Files\\Amazon\\AWSCLIV2'}
+        )
+
+        assert wrapper.rstrip().endswith('-System')
+
+    def test_system_detected_from_program_files_fallback(self, monkeypatch):
+        program_files = 'C:\\Program Files'
+        monkeypatch.delenv('ProgramW6432', raising=False)
+        monkeypatch.setenv('ProgramFiles', program_files)
         running_exe = update_module.os.path.join(
             program_files, 'Amazon', 'AWSCLIV2', 'aws.exe'
         )

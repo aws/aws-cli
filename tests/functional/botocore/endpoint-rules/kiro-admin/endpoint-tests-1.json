@@ -1,0 +1,220 @@
+{
+    "version": "1.0",
+    "testCases": [
+        {
+            "documentation": "us-east-1 resolves to the regional endpoint",
+            "params": {
+                "Region": "us-east-1"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://management.us-east-1.kiro.dev"
+                }
+            }
+        },
+        {
+            "documentation": "eu-central-1 resolves to the regional endpoint",
+            "params": {
+                "Region": "eu-central-1"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://management.eu-central-1.kiro.dev"
+                }
+            }
+        },
+        {
+            "documentation": "UseDualStack false keeps the regional endpoint",
+            "params": {
+                "Region": "us-east-1",
+                "UseDualStack": false
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://management.us-east-1.kiro.dev"
+                }
+            }
+        },
+        {
+            "documentation": "us-east-1 with UseDualStack resolves to the dual-stack endpoint",
+            "params": {
+                "Region": "us-east-1",
+                "UseDualStack": true
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://dualstack.management.us-east-1.kiro.dev"
+                }
+            }
+        },
+        {
+            "documentation": "eu-central-1 with UseDualStack resolves to the dual-stack endpoint",
+            "params": {
+                "Region": "eu-central-1",
+                "UseDualStack": true
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://dualstack.management.eu-central-1.kiro.dev"
+                }
+            }
+        },
+        {
+            "documentation": "us-west-2 with UseDualStack is an error",
+            "params": {
+                "Region": "us-west-2",
+                "UseDualStack": true
+            },
+            "expect": {
+                "error": "DualStack is enabled but is not supported in this Region"
+            }
+        },
+        {
+            "documentation": "us-gov-west-1 with UseDualStack is an error",
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseDualStack": true
+            },
+            "expect": {
+                "error": "DualStack is enabled but is not supported in this Region"
+            }
+        },
+        {
+            "documentation": "us-west-2 without UseDualStack resolves to the regional endpoint",
+            "params": {
+                "Region": "us-west-2",
+                "UseDualStack": false
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://management.us-west-2.kiro.dev"
+                }
+            }
+        },
+        {
+            "documentation": "An explicit endpoint with UseDualStack is an error",
+            "params": {
+                "Region": "us-east-1",
+                "UseDualStack": true,
+                "Endpoint": "https://example.com"
+            },
+            "expect": {
+                "error": "Invalid Configuration: Dualstack and custom endpoint are not supported"
+            }
+        },
+        {
+            "documentation": "An explicit endpoint without a Region is used as given",
+            "params": {
+                "Endpoint": "https://example.com"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://example.com"
+                }
+            }
+        },
+        {
+            "documentation": "An explicit endpoint with UseDualStack false is used as given",
+            "params": {
+                "Region": "us-east-1",
+                "UseDualStack": false,
+                "Endpoint": "https://example.com"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://example.com"
+                }
+            }
+        },
+        {
+            "documentation": "UseDualStack false without a Region is an error",
+            "params": {
+                "UseDualStack": false
+            },
+            "expect": {
+                "error": "Invalid Configuration: Missing Region"
+            }
+        },
+        {
+            "documentation": "UseDualStack without a Region is an error",
+            "params": {
+                "UseDualStack": true
+            },
+            "expect": {
+                "error": "Invalid Configuration: Missing Region"
+            }
+        },
+        {
+            "documentation": "An explicit endpoint overrides the Region",
+            "params": {
+                "Region": "us-east-1",
+                "Endpoint": "https://example.com"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://example.com"
+                }
+            }
+        },
+        {
+            "documentation": "eusc-de-east-1 is an error because Kiro is not available in the European Sovereign Cloud",
+            "params": {
+                "Region": "eusc-de-east-1"
+            },
+            "expect": {
+                "error": "Kiro Admin is not available in the aws-eusc partition"
+            }
+        },
+        {
+            "documentation": "eusc-de-east-1 with UseDualStack is an error because Kiro is not available in the European Sovereign Cloud",
+            "params": {
+                "Region": "eusc-de-east-1",
+                "UseDualStack": true
+            },
+            "expect": {
+                "error": "Kiro Admin is not available in the aws-eusc partition"
+            }
+        },
+        {
+            "documentation": "An explicit endpoint is used as given in the aws-eusc partition",
+            "params": {
+                "Region": "eusc-de-east-1",
+                "Endpoint": "https://example.com"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://example.com"
+                }
+            }
+        },
+        {
+            "documentation": "An explicit endpoint with UseDualStack in the aws-eusc partition is an error",
+            "params": {
+                "Region": "eusc-de-east-1",
+                "UseDualStack": true,
+                "Endpoint": "https://example.com"
+            },
+            "expect": {
+                "error": "Invalid Configuration: Dualstack and custom endpoint are not supported"
+            }
+        },
+        {
+            "documentation": "us-gov-west-1 resolves to the regional endpoint",
+            "params": {
+                "Region": "us-gov-west-1"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://management.us-gov-west-1.kiro.dev"
+                }
+            }
+        },
+        {
+            "documentation": "Missing Region and endpoint is an error",
+            "params": {},
+            "expect": {
+                "error": "Invalid Configuration: Missing Region"
+            }
+        }
+    ]
+}

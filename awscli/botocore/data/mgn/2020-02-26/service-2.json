@@ -2111,6 +2111,12 @@
       "max":100,
       "min":0
     },
+    "AvailabilityZoneID":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"[a-z]+[0-9](-[a-z0-9]+)*-(az|wlz)[0-9]+"
+    },
     "BandwidthThrottling":{
       "type":"long",
       "max":10000,
@@ -7244,6 +7250,10 @@
         "configuration":{
           "shape":"OperationConfigurationUnion",
           "documentation":"<p>The construct-type-specific behavioral configuration. Returned by Get, and by List when includeConfiguration is true.</p>"
+        },
+        "resourceConfiguration":{
+          "shape":"ResourceConfiguration",
+          "documentation":"<p>Details of the AWS resource that the construct represents.</p>"
         }
       },
       "documentation":"<p>Represents a construct within a mapper segment. A construct is an individual infrastructure component such as a VPC, subnet, security group, route table, or other network resource that is part of the network migration.</p>"
@@ -8268,6 +8278,16 @@
       "max":19,
       "min":19,
       "pattern":"i-[0-9a-zA-Z]{17}"
+    },
+    "ResourceConfiguration":{
+      "type":"structure",
+      "members":{
+        "subnet":{
+          "shape":"SubnetConfiguration",
+          "documentation":"<p>Details of the subnet, if the construct is a subnet.</p>"
+        }
+      },
+      "documentation":"<p>Details of the AWS resource that a mapper segment construct represents.</p>"
     },
     "ResourceNotFoundException":{
       "type":"structure",
@@ -9541,6 +9561,16 @@
       "min":1
     },
     "String":{"type":"string"},
+    "SubnetConfiguration":{
+      "type":"structure",
+      "members":{
+        "availabilityZoneID":{
+          "shape":"AvailabilityZoneID",
+          "documentation":"<p>The ID of the subnet's Availability Zone.</p>"
+        }
+      },
+      "documentation":"<p>Details of a subnet construct.</p>"
+    },
     "SubnetID":{
       "type":"string",
       "max":255,

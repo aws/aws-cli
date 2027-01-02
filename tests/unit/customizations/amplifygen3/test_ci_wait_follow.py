@@ -132,6 +132,13 @@ class TestLogsFollowCap(unittest.TestCase):
         self.mocks['check_env'].return_value = 'preview'
         self.mocks['parse_time'].side_effect = [1000, 2000]
         self.mocks['now_ms'].return_value = 5000
+        # The deadline is read from this clock, so it equals the timeout
+        # however long a loaded runner takes to reach it.
+        p = patch(
+            'awscli.customizations.amplifygen3.logs.get.time', _FakeClock()
+        )
+        p.start()
+        self.addCleanup(p.stop)
 
         self.retriever = MagicMock()
         self.retriever.iter_events.return_value = iter([])
@@ -161,10 +168,6 @@ class TestLogsFollowCap(unittest.TestCase):
             with _CapturedStderr() as err:
                 rc = self.cmd._execute(self._args(timeout, **kwargs), pg)
         return rc, err.text
-
-    def _cap_passed(self):
-        """Seconds between the follow's start and the deadline it got."""
-        return self._deadline_passed() - self._started
 
     def _deadline_passed(self):
         return self.retriever.follow.call_args.kwargs['deadline']
@@ -197,17 +200,15 @@ class TestLogsFollowCap(unittest.TestCase):
         self.assertNotIn('capped at', err)
 
     def test_explicit_timeout_overrides_the_cap_in_ci(self):
-        before = time.monotonic()
         rc, _ = self._run({'CI': 'true'}, timeout='30m')
         self.assertEqual(rc, 0)
         # 30m out, not the 60s cap.
-        self.assertGreater(self._deadline_passed() - before, 1000)
+        self.assertEqual(self._deadline_passed(), 1800)
 
     # Soft SLA: a line shows within 1 minute, 2 for the database log, so a
     # capped tail lasts that long per log type.
 
     def _run_capped(self, log_type):
-        self._started = time.monotonic()
         return self._run({'CI': 'true'}, log_type=log_type)
 
     def test_ci_caps_database_at_two_minutes(self):
@@ -218,7 +219,7 @@ class TestLogsFollowCap(unittest.TestCase):
             'Stopped following logs after 120s (CI or agent cap).',
             err,
         )
-        self.assertAlmostEqual(self._cap_passed(), 120, delta=5)
+        self.assertEqual(self._deadline_passed(), 120)
 
     def test_ci_caps_every_other_log_type_at_one_minute(self):
         for log_type in ('runtime', 'access', 'firewall'):
@@ -228,14 +229,13 @@ class TestLogsFollowCap(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertIn('capped at 60s', err)
                 self.assertIn('after 60s (CI or agent cap)', err)
-                self.assertAlmostEqual(self._cap_passed(), 60, delta=5)
+                self.assertEqual(self._deadline_passed(), 60)
 
     def test_explicit_timeout_overrides_the_database_cap(self):
-        before = time.monotonic()
         rc, err = self._run({'CI': 'true'}, timeout='30s', log_type='database')
         self.assertEqual(rc, 0)
         self.assertNotIn('capped at', err)
-        self.assertAlmostEqual(self._deadline_passed() - before, 30, delta=5)
+        self.assertEqual(self._deadline_passed(), 30)
 
     def test_database_tail_stays_unbounded_outside_ci(self):
         rc, err = self._run({}, log_type='database')

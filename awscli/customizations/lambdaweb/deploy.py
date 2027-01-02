@@ -271,12 +271,16 @@ class LambdaWebDeploy(BasicCommand):
                 role_arn = self._ensure_create_role(
                     parsed_args,
                     region,
+                    partition,
+                    account_id,
                     verify,
                 )
             else:
                 role_arn = self._resolve_update_role(
                     parsed_args,
                     region,
+                    partition,
+                    account_id,
                     verify,
                     existing,
                 )
@@ -562,7 +566,9 @@ class LambdaWebDeploy(BasicCommand):
     def _stdin_is_tty():
         return is_tty(sys.stdin)
 
-    def _ensure_create_role(self, parsed_args, region, verify):
+    def _ensure_create_role(
+        self, parsed_args, region, partition, account_id, verify
+    ):
         """Create / verify the execution role for the create path."""
         iam = create_nested_client(
             self._session,
@@ -577,10 +583,14 @@ class LambdaWebDeploy(BasicCommand):
         return role.ensure_role(
             iam,
             parsed_args.name,
+            partition,
+            account_id,
             override_arn=parsed_args.execution_role_arn,
         )
 
-    def _resolve_update_role(self, parsed_args, region, verify, existing):
+    def _resolve_update_role(
+        self, parsed_args, region, partition, account_id, verify, existing
+    ):
         """Resolve the role for the update path.
 
         With an explicit ``--execution-role-arn`` the iam client is built
@@ -597,6 +607,8 @@ class LambdaWebDeploy(BasicCommand):
             return role.ensure_role(
                 iam,
                 parsed_args.name,
+                partition,
+                account_id,
                 override_arn=parsed_args.execution_role_arn,
             )
         existing_service = existing.get('serviceConfig') or {}

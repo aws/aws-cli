@@ -14,7 +14,6 @@ import copy
 
 from botocore.exceptions import ClientError
 from botocore.stub import Stubber
-from s3transfer.copies import CopySubmissionTask
 from s3transfer.exceptions import S3CopyFailedError
 from s3transfer.manager import TransferConfig, TransferManager
 from s3transfer.utils import MIN_UPLOAD_CHUNKSIZE
@@ -267,10 +266,10 @@ class TestNonMultipartCopy(BaseCopyTest):
             'Bucket': 'mybucket',
             'Key': 'mykey',
             'CopySource': {
-                'Bucket': 'mysourcebucket', 
+                'Bucket': 'mysourcebucket',
                 'Key': 'mysourcekey',
             },
-            "IfNoneMatch": "*"
+            "IfNoneMatch": "*",
         }
 
         self.add_head_object_response(expected_params=expected_head_params)

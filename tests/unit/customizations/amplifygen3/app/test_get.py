@@ -18,16 +18,6 @@ import unittest
 from io import StringIO
 from unittest.mock import MagicMock, patch
 
-from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    AmplifyError,
-    AmplifyThrottledError,
-)
-from awscli.customizations.amplifygen3.exit_codes import (
-    GENERAL_ERROR_RC,
-    PARAM_VALIDATION_ERROR_RC,
-    SERVICE_NOT_FOUND_RC,
-)
 from awscli.customizations.amplifygen3.app.command import AppCommand
 from awscli.customizations.amplifygen3.app.get import (
     GetCommand,
@@ -37,6 +27,16 @@ from awscli.customizations.amplifygen3.app.get import (
 )
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
+)
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
+    AmplifyThrottledError,
+    AuthError,
+)
+from awscli.customizations.amplifygen3.exit_codes import (
+    GENERAL_ERROR_RC,
+    PARAM_VALIDATION_ERROR_RC,
+    SERVICE_NOT_FOUND_RC,
 )
 
 
@@ -59,10 +59,11 @@ def _make_parsed_globals(region='us-east-1', endpoint_url=None, output=None):
     return pg
 
 
-def _make_parsed_args(app=None, config='amplify.jsonc'):
+def _make_parsed_args(app=None, config='amplify.jsonc', include_tags=False):
     args = MagicMock()
     args.app = app
     args.config = config
+    args.include_tags = include_tags
     return args
 
 
@@ -262,7 +263,9 @@ class TestPrintAppDetail(unittest.TestCase):
         # Only the metadata block shares one value column; the Security
         # section and environment table have their own layouts.
         metadata_block = captured.getvalue().partition('\nSecurity\n')[0]
-        kv_lines = [l for l in metadata_block.split('\n') if '  ' in l]
+        kv_lines = [
+            line for line in metadata_block.split('\n') if '  ' in line
+        ]
 
         if kv_lines:
             # All values should start at the same column (rfind the separator)
@@ -734,8 +737,10 @@ class TestGetCommandRunMain(unittest.TestCase):
         self.assertEqual(rc, 0)
         # The URL column should show "-" for this environment
         lines = stdout.split('\n')
-        env_lines = [l for l in lines if 'preview' in l and 'PREVIEW' in l]
-        self.assertTrue(any('-' in l for l in env_lines))
+        env_lines = [
+            line for line in lines if 'preview' in line and 'PREVIEW' in line
+        ]
+        self.assertTrue(any('-' in line for line in env_lines))
 
     def test_json_output_no_stdout_on_error(self):
         api = MagicMock()
@@ -974,12 +979,14 @@ class TestPropertyRendering(unittest.TestCase):
             )
         lines = captured.getvalue().split('\n')
         table_lines = [
-            l for l in lines if 'NAME' in l or 'short' in l or 'very-long' in l
+            line
+            for line in lines
+            if 'NAME' in line or 'short' in line or 'very-long' in line
         ]
         self.assertEqual(len(table_lines), 3)  # header + 2 data rows
         header = table_lines[0]
-        short_row = [l for l in table_lines if 'short' in l][0]
-        long_row = [l for l in table_lines if 'very-long' in l][0]
+        short_row = [row for row in table_lines if 'short' in row][0]
+        long_row = [row for row in table_lines if 'very-long' in row][0]
         # All three columns should start at the same position across all rows
         self.assertEqual(header.index('NAME'), short_row.index('short'))
         self.assertEqual(header.index('NAME'), long_row.index('very-long'))
@@ -1484,3 +1491,74 @@ class TestAppliedBackendSettings(unittest.TestCase):
         self.assertEqual(rc, 0)
         api.get_deployment.assert_not_called()
         self.assertRegex(out, r'\n  production +- +- +- +-\n')
+
+
+class TestIncludeTags(unittest.TestCase):
+    """``--include-tags`` reads the app's tags with ListTagsForResource, and
+    without it no tags are read."""
+
+    def _api(self, tags=None, tags_error=None):
+        api = MagicMock()
+        api.get_app.return_value = dict(_SAMPLE_APP_DICT)
+        api.list_environments.return_value = _SAMPLE_ENVIRONMENTS
+        api.list_aliases.return_value = []
+        if tags_error is not None:
+            api.list_tags_for_resource.side_effect = tags_error
+        else:
+            api.list_tags_for_resource.return_value = tags or {}
+        return api
+
+    def _run(self, api, include_tags, output=None):
+        return TestGetCommandRunMain._run(
+            self,
+            parsed_args=_make_parsed_args(
+                app='my-app', include_tags=include_tags
+            ),
+            parsed_globals=_make_parsed_globals(output=output),
+            api_mock=api,
+        )
+
+    def test_no_tags_call_without_the_flag(self):
+        api = self._api()
+        rc, stdout, _ = self._run(api, include_tags=False)
+        self.assertEqual(rc, 0)
+        api.list_tags_for_resource.assert_not_called()
+        self.assertNotIn('Tags', stdout)
+
+    def test_json_puts_the_tags_on_the_app(self):
+        api = self._api(tags={'team': 'web'})
+        rc, stdout, _ = self._run(api, include_tags=True, output='json')
+        self.assertEqual(rc, 0)
+        api.list_tags_for_resource.assert_called_once_with(
+            _SAMPLE_APP_DICT['AppArn']
+        )
+        self.assertEqual(json.loads(stdout)['App']['Tags'], {'team': 'web'})
+
+    def test_json_has_no_tags_member_without_the_flag(self):
+        rc, stdout, _ = self._run(self._api(), False, output='json')
+        self.assertEqual(rc, 0)
+        self.assertNotIn('Tags', json.loads(stdout)['App'])
+
+    def test_text_ends_with_the_tags_sorted_by_key(self):
+        api = self._api(tags={'team': 'web', 'cost': '1234'})
+        rc, stdout, _ = self._run(api, include_tags=True)
+        self.assertEqual(rc, 0)
+        self.assertTrue(
+            stdout.endswith('\nTags\n  cost:  1234\n  team:  web\n'),
+            stdout,
+        )
+
+    def test_text_says_none_for_an_untagged_app(self):
+        rc, stdout, _ = self._run(self._api(tags={}), include_tags=True)
+        self.assertEqual(rc, 0)
+        self.assertTrue(stdout.endswith('\nTags\n  None\n'), stdout)
+
+    def test_a_failed_tags_call_fails_the_command(self):
+        api = self._api(tags_error=AmplifyError('User is not authorized.'))
+        rc, stdout, stderr = self._run(api, include_tags=True)
+        self.assertEqual(rc, GENERAL_ERROR_RC)
+        self.assertEqual(stdout, '')
+        self.assertIn(
+            "Could not read the tags of app 'my-app': User is not authorized.",
+            stderr,
+        )

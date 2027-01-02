@@ -13,7 +13,6 @@
 import os
 import re
 import shutil
-import sys
 import tempfile
 
 from botocore.session import get_session
@@ -31,6 +30,8 @@ from tests.functional.eks.test_util import (
     describe_cluster_response,
     get_testdata,
 )
+
+DEFAULT_KUBECONFIG = os.path.join(".kube", "config")
 
 
 def sanitize_output(output):
@@ -151,7 +152,7 @@ class TestUpdateKubeconfig(unittest.TestCase):
         self,
         passed_config,
         env_variable_configs,
-        default_config=os.path.join(".kube", "config"),
+        default_config=DEFAULT_KUBECONFIG,
     ):
         """
         Run update-kubeconfig using dry-run,
@@ -201,7 +202,7 @@ class TestUpdateKubeconfig(unittest.TestCase):
         configs,
         passed_config,
         env_variable_configs,
-        default_config=os.path.join(".kube", "config"),
+        default_config=DEFAULT_KUBECONFIG,
         verbose=False,
     ):
         """
@@ -272,7 +273,7 @@ class TestUpdateKubeconfig(unittest.TestCase):
         environment = []
 
         with self.assertRaises(KubeconfigCorruptedError):
-            captured_output = self.assert_cmd_dry(passed, environment)
+            self.assert_cmd_dry(passed, environment)
 
     def test_write_new(self):
         configs = []

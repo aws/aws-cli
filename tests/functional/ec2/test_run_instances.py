@@ -42,7 +42,7 @@ class TestRunInstances(BaseAWSCommandParamsTest):
             with compat_open(tmp.name, 'w') as f:
                 f.write(data)
                 f.flush()
-                args = ' --image-id foo --user-data file://%s' % f.name
+                args = f' --image-id foo --user-data file://{f.name}'
                 result = {
                     'ImageId': 'foo',
                     'MaxCount': 1,
@@ -56,6 +56,14 @@ class TestRunInstances(BaseAWSCommandParamsTest):
         args = ' --image-id ami-foobar --count 5:10'
         result = {'ImageId': 'ami-foobar', 'MaxCount': 10, 'MinCount': 5}
         self.assert_run_instances_call(args, result)
+
+    def test_count_invalid(self):
+        args = (self.prefix + ' --image-id ami-foobar --count foo').split()
+        self.assert_params_for_cmd(
+            args,
+            expected_rc=252,
+            stderr_contains='count parameter should be of form min[:max]',
+        )
 
     def test_count_in_json_only(self):
         input_json = '{"ImageId":"ami-xxxx","MaxCount":9,"MinCount":5}'
@@ -92,7 +100,6 @@ class TestRunInstances(BaseAWSCommandParamsTest):
     def test_secondary_ip_address(self):
         args = ' --image-id ami-foobar --count 1 '
         args += '--secondary-private-ip-addresses 10.0.2.106'
-        args_list = (self.prefix + args).split()
         result = {
             'ImageId': 'ami-foobar',
             'NetworkInterfaces': [

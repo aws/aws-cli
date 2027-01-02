@@ -11,24 +11,24 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import contextlib
-import tempfile
 import io
 import json
 import os
+import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 from datetime import datetime, timezone
 from email.message import Message
 from pathlib import Path
-import unittest.mock
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3.local.migration import (
-    apply as apply_mod,
-)
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
     Output,
+)
+from awscli.customizations.amplifygen3.local.migration import (
+    apply as apply_mod,
 )
 
 
@@ -152,7 +152,7 @@ class TestLocalApply(unittest.TestCase):
                 )
 
     def test_no_migrations_is_success(self):
-        with self._run_in() as d:
+        with self._run_in():
             with patch.object(
                 apply_mod._config,
                 'load_config',
@@ -408,7 +408,7 @@ class TestLocalApply(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 255)
 
     def test_inline_sql_requires_migration_name(self):
-        with self._run_in() as d:
+        with self._run_in():
             with patch.object(
                 apply_mod._config,
                 'load_config',
@@ -606,7 +606,7 @@ class TestLocalApply(unittest.TestCase):
             self.assertEqual(posted, [sql])
 
     def test_inline_write_oserror_routes_to_error(self):
-        with self._run_in() as d:
+        with self._run_in():
             with (
                 patch.object(
                     apply_mod._config,
@@ -629,7 +629,7 @@ class TestLocalApply(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 255)
 
     def test_read_oserror_routes_to_error(self):
-        with self._run_in() as d:
+        with self._run_in():
             with (
                 patch.object(
                     apply_mod._config,

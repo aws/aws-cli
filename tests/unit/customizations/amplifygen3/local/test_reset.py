@@ -29,7 +29,6 @@ from awscli.customizations.amplifygen3.local._output import (
 )
 from awscli.customizations.amplifygen3.output import format_next_steps
 
-
 _RUNNING = {
     'project': {'name': 'demo'},
     'local': {'endpoint': 'http://localhost:8443'},
@@ -205,7 +204,7 @@ class TestLocalReset(unittest.TestCase):
             self.assertEqual(seeded, ['insert into t values (1);'])
 
     def test_seed_flag_without_seed_file_warns_not_errors(self):
-        with self._run_in() as d:
+        with self._run_in():
             with (
                 patch.object(reset_mod, 'load_config', return_value=_RUNNING),
                 patch.object(

@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import pytest
+from prompt_toolkit.data_structures import Size
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
@@ -28,6 +29,17 @@ CTRL_C = '\x03'
 def pipe_input():
     with create_pipe_input() as inp:
         yield inp
+
+
+class _ShortOutput(DummyOutput):
+    def __init__(self):
+        self.written = []
+
+    def get_size(self):
+        return Size(rows=5, columns=40)
+
+    def write(self, data):
+        self.written.append(data)
 
 
 def _run(pipe_input, items, **kwargs):
@@ -97,3 +109,14 @@ def test_ctrl_c_raises_keyboard_interrupt(pipe_input):
     pipe_input.send_text(CTRL_C)
     with pytest.raises(KeyboardInterrupt):
         _run(pipe_input, ['a', 'b'])
+
+
+def test_list_taller_than_terminal_does_not_show_window_too_small(pipe_input):
+    items = [f'item {i}' for i in range(10)]
+    output = _ShortOutput()
+    pipe_input.send_text(DOWN * 9 + SPACE + ENTER)
+    result = multiselect_choice(
+        '', items, pt_input=pipe_input, pt_output=output
+    )
+    assert result == items[:9]
+    assert 'Window too small' not in ''.join(output.written)

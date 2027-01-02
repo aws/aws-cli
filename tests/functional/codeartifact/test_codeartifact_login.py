@@ -1,7 +1,6 @@
 import copy
 import os
 import platform
-import re
 import subprocess
 import time
 from configparser import RawConfigParser

@@ -34,9 +34,9 @@ from awscli.customizations.amplifygen3 import dbexec_core, seed_core
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.db._leaf import (
-    AmplifyOutput,
     PSQL_ARG_HELP,
     PSQL_NOTE,
+    AmplifyOutput,
     aws_signin_argument,
 )
 from awscli.customizations.amplifygen3.backend.db.relay import ensure_signed_in
@@ -53,7 +53,6 @@ from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.pg_container import RuntimeHelpMixin
 from awscli.customizations.amplifygen3.var.utils import resolve_target_env
-
 
 __all__ = ['BackendSeedCommand']
 

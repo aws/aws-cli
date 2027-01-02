@@ -38,9 +38,8 @@ from awscli.customizations.amplifygen3.api import (
     SERVICE_NAME,
     AmplifyApiClient,
 )
-from awscli.customizations.amplifygen3.backend import publishable_key
+from awscli.customizations.amplifygen3.backend import _db, publishable_key
 from awscli.customizations.amplifygen3.backend import utils as backend_utils
-from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.command import BackendCommand
 from awscli.customizations.amplifygen3.backend.publishable_key import (
     PublishableKeyCommand,

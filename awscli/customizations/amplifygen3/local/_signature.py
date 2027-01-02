@@ -488,7 +488,7 @@ _CURVE_PARAMS = {
     ),
     _OID_P384: (
         2**384 - 2**128 - 2**96 + 2**32 - 1,
-        0xB3312FA7E23EE7E4988E056BE3F82D19181D9C6EFE8141120314088F5013875AC656398D8A2ED19D2A85C8EDD3EC2AEF,  # noqa: E501
+        0xB3312FA7E23EE7E4988E056BE3F82D19181D9C6EFE8141120314088F5013875AC656398D8A2ED19D2A85C8EDD3EC2AEF,
     ),
 }
 
@@ -616,7 +616,7 @@ class _Cert:
             self.spki = der[spki[1] : spki[3]]
             self.key_curve = self._curve(spki)
             self.extensions = {}
-            for tag, _, evs, eend in fields[6:]:
+            for tag, _, evs, _eend in fields[6:]:
                 if tag != 0xA3:
                     continue
                 _, seq_vs, _, seq_end = _tlv(der, evs)

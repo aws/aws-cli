@@ -339,6 +339,13 @@ class TransferManagerFactory:
         connect_timeout_ms = _to_crt_connect_timeout_ms(
             botocore_client.meta.config.connect_timeout
         )
+        # Clients for every region share one wrapper, so transfers can raise
+        # credential errors and invalidate rejected credentials.
+        crt_credentials_wrapper = None
+        if params.get('sign_request', True):
+            crt_credentials_wrapper = BotocoreCRTCredentialsWrapper(
+                self._session.get_credentials()
+            )
 
         transfer_manager = CRTTransferManager(
             crt_client_factory=lambda client_region=None: (
@@ -350,12 +357,14 @@ class TransferManagerFactory:
                     bootstrap=bootstrap,
                     use_ssl=use_ssl,
                     connect_timeout_ms=connect_timeout_ms,
+                    crt_credentials_wrapper=crt_credentials_wrapper,
                 )
             ),
             crt_request_serializer=self._create_crt_request_serializer(
                 params, botocore_client
             ),
             transfer_config=self._create_crt_transfer_config(config_kwargs),
+            crt_credentials_wrapper=crt_credentials_wrapper,
         )
         # Clients for redirected regions are created on demand, but create the
         # one for the configured region now. Otherwise invalid client
@@ -381,6 +390,7 @@ class TransferManagerFactory:
         bootstrap=None,
         use_ssl=True,
         connect_timeout_ms=None,
+        crt_credentials_wrapper=None,
     ):
         create_crt_client_kwargs = {
             'region': region,
@@ -393,10 +403,9 @@ class TransferManagerFactory:
         if target_throughput:
             create_crt_client_kwargs['target_throughput'] = target_throughput
         create_crt_client_kwargs.update(config_kwargs)
-        if params.get('sign_request', True):
-            crt_credentials_provider = self._get_crt_credentials_provider()
+        if crt_credentials_wrapper is not None:
             create_crt_client_kwargs['crt_credentials_provider'] = (
-                crt_credentials_provider
+                crt_credentials_wrapper.to_crt_credentials_provider()
             )
         fio_options = {}
         if (val := runtime_config.get('should_stream')) is not None:
@@ -514,11 +523,6 @@ class TransferManagerFactory:
             transfer_config.multipart_chunksize,
         )
         return TransferManager(client, transfer_config)
-
-    def _get_crt_credentials_provider(self):
-        botocore_credentials = self._session.get_credentials()
-        wrapper = BotocoreCRTCredentialsWrapper(botocore_credentials)
-        return wrapper.to_crt_credentials_provider()
 
     def _resolve_region(self, params):
         region = params.get('region')

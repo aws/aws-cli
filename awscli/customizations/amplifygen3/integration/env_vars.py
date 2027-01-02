@@ -57,7 +57,6 @@ validation failure raises :class:`ValidationError` (RC 252).
 
 import os
 from dataclasses import dataclass
-from typing import Tuple
 
 from awscli.customizations.amplifygen3.exceptions import ValidationError
 from awscli.customizations.amplifygen3.integration.types import (
@@ -68,7 +67,6 @@ from awscli.customizations.amplifygen3.integration.types import (
     validate_prefix_shape,
 )
 from awscli.customizations.amplifygen3.var.dotenv import parse_dotenv
-
 
 # Wire field carrying the deployed (prefixed) env-var name.
 DEPLOYED_KEY_FIELD = 'KeyOverride'
@@ -111,7 +109,7 @@ class EnvVar:
 class EnvVarSpec:
     """The validated, ordered set of variables to upsert."""
 
-    variables: Tuple[EnvVar, ...] = ()
+    variables: tuple[EnvVar, ...] = ()
 
     def keys(self):
         """All keys, in wire order."""

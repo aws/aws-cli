@@ -136,7 +136,7 @@ import string
 import threading
 
 import s3transfer.compat
-from botocore.compat import six  # noqa: F401
+from botocore.compat import six
 from botocore.exceptions import IncompleteReadError
 from botocore.vendored.requests.packages.urllib3.exceptions import (
     ReadTimeoutError,

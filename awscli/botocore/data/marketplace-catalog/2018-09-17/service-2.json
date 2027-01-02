@@ -1747,6 +1747,10 @@
           "shape":"OfferSummary",
           "documentation":"<p>An object that contains summary information about the offer.</p>"
         },
+        "PrincipalOfferSummary":{
+          "shape":"PrincipalOfferSummary",
+          "documentation":"<p>An object that contains summary information about the principal offer.</p>"
+        },
         "ResaleAuthorizationSummary":{
           "shape":"ResaleAuthorizationSummary",
           "documentation":"<p>An object that contains summary information about the Resale Authorization.</p>"
@@ -1796,6 +1800,10 @@
           "shape":"OfferFilters",
           "documentation":"<p>A filter for offers.</p>"
         },
+        "PrincipalOfferFilters":{
+          "shape":"PrincipalOfferFilters",
+          "documentation":"<p>A filter for principal offers.</p>"
+        },
         "ContainerProductFilters":{
           "shape":"ContainerProductFilters",
           "documentation":"<p>A filter for container products.</p>"
@@ -1839,6 +1847,10 @@
         "OfferSort":{
           "shape":"OfferSort",
           "documentation":"<p>A sort for offers.</p>"
+        },
+        "PrincipalOfferSort":{
+          "shape":"PrincipalOfferSort",
+          "documentation":"<p>A sort for principal offers.</p>"
         },
         "ContainerProductSort":{
           "shape":"ContainerProductSort",
@@ -3586,6 +3598,352 @@
         "SELF",
         "SHARED"
       ]
+    },
+    "PrincipalOfferAcceptanceStrategyFilter":{
+      "type":"structure",
+      "members":{
+        "ValueList":{
+          "shape":"PrincipalOfferAcceptanceStrategyFilterValueList",
+          "documentation":"<p>Allows filtering on the <code>AcceptanceStrategy</code> of a principal offer with list input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>AcceptanceStrategy</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferAcceptanceStrategyFilterValueList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferAcceptanceStrategyString"},
+      "max":1,
+      "min":1
+    },
+    "PrincipalOfferAcceptanceStrategyString":{
+      "type":"string",
+      "enum":["AutoAcceptance"]
+    },
+    "PrincipalOfferAvailabilityEndDateFilter":{
+      "type":"structure",
+      "members":{
+        "DateRange":{
+          "shape":"PrincipalOfferAvailabilityEndDateFilterDateRange",
+          "documentation":"<p>Allows filtering on the <code>AvailabilityEndDate</code> of a principal offer with date range as input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>AvailabilityEndDate</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferAvailabilityEndDateFilterDateRange":{
+      "type":"structure",
+      "members":{
+        "AfterValue":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>Allows filtering on the <code>AvailabilityEndDate</code> of a principal offer after a date.</p>"
+        },
+        "BeforeValue":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>Allows filtering on the <code>AvailabilityEndDate</code> of a principal offer before a date.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>AvailabilityEndDate</code> of a principal offer with date range as input.</p>"
+    },
+    "PrincipalOfferBuyerAccountsFilter":{
+      "type":"structure",
+      "members":{
+        "WildCardValue":{
+          "shape":"PrincipalOfferBuyerAccountsFilterWildcard",
+          "documentation":"<p>Allows filtering on the <code>BuyerAccounts</code> of a principal offer with wild card input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>BuyerAccounts</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferBuyerAccountsFilterWildcard":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"^(.)+$"
+    },
+    "PrincipalOfferBuyerAccountsList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferBuyerAccountsString"},
+      "max":26,
+      "min":0
+    },
+    "PrincipalOfferBuyerAccountsString":{
+      "type":"string",
+      "max":12,
+      "min":12,
+      "pattern":"^\\d{12}$"
+    },
+    "PrincipalOfferEntityIdFilter":{
+      "type":"structure",
+      "members":{
+        "ValueList":{
+          "shape":"PrincipalOfferEntityIdFilterValueList",
+          "documentation":"<p>Allows filtering on entity id of a principal offer with list input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the entity id of a principal offer.</p>"
+    },
+    "PrincipalOfferEntityIdFilterValueList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferEntityIdString"},
+      "max":10,
+      "min":1
+    },
+    "PrincipalOfferEntityIdString":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9][.a-zA-Z0-9/-]+[a-zA-Z0-9]$"
+    },
+    "PrincipalOfferFilters":{
+      "type":"structure",
+      "members":{
+        "EntityId":{
+          "shape":"PrincipalOfferEntityIdFilter",
+          "documentation":"<p>Allows filtering on <code>EntityId</code> of a principal offer.</p>"
+        },
+        "Name":{
+          "shape":"PrincipalOfferNameFilter",
+          "documentation":"<p>Allows filtering on the <code>Name</code> of a principal offer.</p>"
+        },
+        "ReleaseDate":{
+          "shape":"PrincipalOfferReleaseDateFilter",
+          "documentation":"<p>Allows filtering on the <code>ReleaseDate</code> of a principal offer.</p>"
+        },
+        "AvailabilityEndDate":{
+          "shape":"PrincipalOfferAvailabilityEndDateFilter",
+          "documentation":"<p>Allows filtering on the <code>AvailabilityEndDate</code> of a principal offer.</p>"
+        },
+        "BuyerAccounts":{
+          "shape":"PrincipalOfferBuyerAccountsFilter",
+          "documentation":"<p>Allows filtering on the <code>BuyerAccounts</code> of a principal offer.</p>"
+        },
+        "State":{
+          "shape":"PrincipalOfferStateFilter",
+          "documentation":"<p>Allows filtering on the <code>State</code> of a principal offer.</p>"
+        },
+        "LastModifiedDate":{
+          "shape":"PrincipalOfferLastModifiedDateFilter",
+          "documentation":"<p>Allows filtering on the <code>LastModifiedDate</code> of a principal offer.</p>"
+        },
+        "TargetAgreementId":{
+          "shape":"PrincipalOfferTargetAgreementIdFilter",
+          "documentation":"<p>Allows filtering on the <code>TargetAgreementId</code> of a principal offer.</p>"
+        },
+        "TargetAgreementIntent":{
+          "shape":"PrincipalOfferTargetAgreementIntentFilter",
+          "documentation":"<p>Allows filtering on the <code>TargetAgreementIntent</code> of a principal offer.</p>"
+        },
+        "AcceptanceStrategy":{
+          "shape":"PrincipalOfferAcceptanceStrategyFilter",
+          "documentation":"<p>Allows filtering on the <code>AcceptanceStrategy</code> of a principal offer.</p>"
+        }
+      },
+      "documentation":"<p>Object containing all the filter fields for principal offers entity. Client can add only one wildcard filter and a maximum of 8 filters in a single <code>ListEntities</code> request.</p>"
+    },
+    "PrincipalOfferLastModifiedDateFilter":{
+      "type":"structure",
+      "members":{
+        "DateRange":{
+          "shape":"PrincipalOfferLastModifiedDateFilterDateRange",
+          "documentation":"<p>Allows filtering on the <code>LastModifiedDate</code> of a principal offer with date range as input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>LastModifiedDate</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferLastModifiedDateFilterDateRange":{
+      "type":"structure",
+      "members":{
+        "AfterValue":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>Allows filtering on the <code>LastModifiedDate</code> of a principal offer after a date.</p>"
+        },
+        "BeforeValue":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>Allows filtering on the <code>LastModifiedDate</code> of a principal offer before a date.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>LastModifiedDate</code> of a principal offer with date range as input.</p>"
+    },
+    "PrincipalOfferNameFilter":{
+      "type":"structure",
+      "members":{
+        "ValueList":{
+          "shape":"PrincipalOfferNameFilterValueList",
+          "documentation":"<p>Allows filtering on the <code>Name</code> of a principal offer with list input.</p>"
+        },
+        "WildCardValue":{
+          "shape":"PrincipalOfferNameString",
+          "documentation":"<p>Allows filtering on the <code>Name</code> of a principal offer with wild card input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>Name</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferNameFilterValueList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferNameString"},
+      "max":10,
+      "min":1
+    },
+    "PrincipalOfferNameString":{
+      "type":"string",
+      "max":150,
+      "min":1,
+      "pattern":"^(.)+$"
+    },
+    "PrincipalOfferReleaseDateFilter":{
+      "type":"structure",
+      "members":{
+        "DateRange":{
+          "shape":"PrincipalOfferReleaseDateFilterDateRange",
+          "documentation":"<p>Allows filtering on the <code>ReleaseDate</code> of a principal offer with date range as input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>ReleaseDate</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferReleaseDateFilterDateRange":{
+      "type":"structure",
+      "members":{
+        "AfterValue":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>Allows filtering on the <code>ReleaseDate</code> of principal offers after a date.</p>"
+        },
+        "BeforeValue":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>Allows filtering on the <code>ReleaseDate</code> of principal offers before a date.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>ReleaseDate</code> of a principal offer with date range as input.</p>"
+    },
+    "PrincipalOfferSort":{
+      "type":"structure",
+      "members":{
+        "SortBy":{
+          "shape":"PrincipalOfferSortBy",
+          "documentation":"<p>Allows to sort principal offers.</p>"
+        },
+        "SortOrder":{
+          "shape":"SortOrder",
+          "documentation":"<p>Allows to sort principal offers.</p>"
+        }
+      },
+      "documentation":"<p>Allows to sort principal offers.</p>"
+    },
+    "PrincipalOfferSortBy":{
+      "type":"string",
+      "enum":[
+        "EntityId",
+        "Name",
+        "ReleaseDate",
+        "AvailabilityEndDate",
+        "BuyerAccounts",
+        "State",
+        "LastModifiedDate",
+        "TargetAgreementId",
+        "TargetAgreementIntent",
+        "AcceptanceStrategy"
+      ]
+    },
+    "PrincipalOfferStateFilter":{
+      "type":"structure",
+      "members":{
+        "ValueList":{
+          "shape":"PrincipalOfferStateFilterValueList",
+          "documentation":"<p>Allows filtering on the <code>State</code> of a principal offer with list input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>State</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferStateFilterValueList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferStateString"},
+      "max":2,
+      "min":1
+    },
+    "PrincipalOfferStateString":{
+      "type":"string",
+      "enum":[
+        "Draft",
+        "Released"
+      ]
+    },
+    "PrincipalOfferSummary":{
+      "type":"structure",
+      "members":{
+        "Name":{
+          "shape":"PrincipalOfferNameString",
+          "documentation":"<p>The name of the principal offer.</p>"
+        },
+        "ReleaseDate":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>The release date of the principal offer.</p>"
+        },
+        "AvailabilityEndDate":{
+          "shape":"DateTimeISO8601",
+          "documentation":"<p>The availability end date of the principal offer.</p>"
+        },
+        "BuyerAccounts":{
+          "shape":"PrincipalOfferBuyerAccountsList",
+          "documentation":"<p>The buyer accounts in the principal offer.</p>"
+        },
+        "State":{
+          "shape":"PrincipalOfferStateString",
+          "documentation":"<p>The status of the principal offer.</p>"
+        },
+        "TargetAgreementId":{
+          "shape":"PrincipalOfferTargetAgreementIdString",
+          "documentation":"<p>The target agreement ID of the principal offer.</p>"
+        },
+        "TargetAgreementIntent":{
+          "shape":"PrincipalOfferTargetAgreementIntentString",
+          "documentation":"<p>The target agreement intent of the principal offer.</p>"
+        },
+        "AcceptanceStrategy":{
+          "shape":"PrincipalOfferAcceptanceStrategyString",
+          "documentation":"<p>The acceptance strategy of the principal offer.</p>"
+        }
+      },
+      "documentation":"<p>Summarized information about a principal offer.</p>"
+    },
+    "PrincipalOfferTargetAgreementIdFilter":{
+      "type":"structure",
+      "members":{
+        "ValueList":{
+          "shape":"PrincipalOfferTargetAgreementIdFilterValueList",
+          "documentation":"<p>Allows filtering on the <code>TargetAgreementId</code> of a principal offer with list input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>TargetAgreementId</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferTargetAgreementIdFilterValueList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferTargetAgreementIdString"},
+      "max":10,
+      "min":1
+    },
+    "PrincipalOfferTargetAgreementIdString":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"^(.)+$"
+    },
+    "PrincipalOfferTargetAgreementIntentFilter":{
+      "type":"structure",
+      "members":{
+        "ValueList":{
+          "shape":"PrincipalOfferTargetAgreementIntentFilterValueList",
+          "documentation":"<p>Allows filtering on the <code>TargetAgreementIntent</code> of a principal offer with list input.</p>"
+        }
+      },
+      "documentation":"<p>Allows filtering on the <code>TargetAgreementIntent</code> of a principal offer.</p>"
+    },
+    "PrincipalOfferTargetAgreementIntentFilterValueList":{
+      "type":"list",
+      "member":{"shape":"PrincipalOfferTargetAgreementIntentString"},
+      "max":1,
+      "min":1
+    },
+    "PrincipalOfferTargetAgreementIntentString":{
+      "type":"string",
+      "enum":["Amend"]
     },
     "ProductContentRecommendations":{
       "type":"structure",

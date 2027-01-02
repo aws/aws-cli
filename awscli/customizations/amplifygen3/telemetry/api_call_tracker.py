@@ -13,7 +13,6 @@
 import time
 from collections import defaultdict
 
-
 MAX_LAST_REQUESTS_PER_OPERATION = 3
 
 

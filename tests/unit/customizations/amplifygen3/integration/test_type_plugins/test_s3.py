@@ -197,15 +197,15 @@ class TestAcceptedConfigKeysDefault(unittest.TestCase):
         """A plugin with RAW_CONFIG_TYPE and no override gets the
         default keyset for free."""
         from typing import TypedDict
+
         from awscli.customizations.amplifygen3.integration.type_plugins import (
             IntegrationTypePlugin,
         )
 
-        FakeRawConfig = TypedDict(
-            'FakeRawConfig',
-            {'id': str, 'arn': str, 'tier': str},
-            total=False,
-        )
+        class FakeRawConfig(TypedDict, total=False):
+            id: str
+            arn: str
+            tier: str
 
         class TypedPlugin(IntegrationTypePlugin):
             type_id = 'aws:typed:thing'

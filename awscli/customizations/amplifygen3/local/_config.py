@@ -55,6 +55,14 @@ LOCAL_RESTART_HINT = (
     f"Restart it with '{_STOP}', then '{_RUN}'. 'aws amplifygen3 local logs' shows its "
     "output"
 )
+# The fix for a local database whose applied migrations no longer match the files
+# (one missing, edited or out of order), as the clause after an "or": `local
+# reset` rebuilds it from the files in name order, and it is destructive, so the
+# hint says what it deletes.
+LOCAL_RESET_HINT = (
+    "rebuild the database from the migration files with 'aws amplifygen3 local "
+    "reset' (it deletes local data)"
+)
 STACK_RESTART_STEPS = [
     NextStep(
         "The local backend does not answer; stop it",

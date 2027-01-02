@@ -17,7 +17,6 @@ import tempfile
 from awscli.customizations.cloudformation import exceptions
 from awscli.customizations.cloudformation.deploy import DeployCommand
 from awscli.customizations.cloudformation.deployer import Deployer
-from awscli.customizations.cloudformation.yamlhelper import yaml_parse
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.testutils import mock
 from tests.unit.customizations.cloudformation import BaseYAMLTest
@@ -42,7 +41,7 @@ ChangeSetResult = collections.namedtuple(
 
 class TestDeployCommand(BaseYAMLTest):
     def setUp(self):
-        super(TestDeployCommand, self).setUp()
+        super().setUp()
         self.session = mock.Mock()
         self.session.get_scoped_config.return_value = {}
         self.parsed_args = FakeArgs(
@@ -147,7 +146,7 @@ class TestDeployCommand(BaseYAMLTest):
     def test_invalid_template_file(self):
         self.parsed_args.template_file = "sometemplate"
         with self.assertRaises(exceptions.InvalidTemplatePathError):
-            result = self.deploy_command._run_main(
+            self.deploy_command._run_main(
                 self.parsed_args, parsed_globals=self.parsed_globals
             )
 
@@ -195,7 +194,7 @@ class TestDeployCommand(BaseYAMLTest):
             open_mock(read_data=template_str),
         ) as open_mock:
             with self.assertRaises(exceptions.DeployBucketRequiredError):
-                result = self.deploy_command._run_main(
+                self.deploy_command._run_main(
                     self.parsed_args, parsed_globals=self.parsed_globals
                 )
 
@@ -233,7 +232,7 @@ class TestDeployCommand(BaseYAMLTest):
             s3UploaderObject = mock.Mock()
             s3UploaderMock.return_value = s3UploaderObject
 
-            result = self.deploy_command._run_main(
+            self.deploy_command._run_main(
                 self.parsed_args, parsed_globals=self.parsed_globals
             )
 
@@ -361,7 +360,6 @@ class TestDeployCommand(BaseYAMLTest):
 
     def test_deploy_raise_exception(self):
         stack_name = "stack_name"
-        changeset_id = "some changeset"
         parameters = ["a", "b"]
         template = "cloudformation template"
         capabilities = ["foo", "bar"]

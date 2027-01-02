@@ -11,20 +11,13 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import json
-import locale
-import os
-import re
-import sys
 
-from awscli.compat import StringIO
-from awscli.formatter import Formatter
-from awscli.testutils import BaseAWSCommandParamsTest, mock, unittest
+from awscli.testutils import BaseAWSCommandParamsTest
 
 
 class TestListUsers(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(TestListUsers, self).setUp()
+        super().setUp()
         self.first_parsed_response = {
             'Users': [
                 {
@@ -76,7 +69,7 @@ class TestListUsers(BaseAWSCommandParamsTest):
 
 class TestDescribeChangesets(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(TestDescribeChangesets, self).setUp()
+        super().setUp()
         self.first_parsed_response = {
             'Capabilities': ['CAPABILITY_IAM'],
             'ChangeSetId': (
@@ -150,6 +143,5 @@ class TestDescribeChangesets(BaseAWSCommandParamsTest):
             self.assertEqual(
                 count,
                 actual_count,
-                "%s was found in the output %s times. Expected %s."
-                % (key, actual_count, count),
+                f"{key} was found in the output {actual_count} times. Expected {count}.",
             )

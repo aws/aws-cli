@@ -15,6 +15,7 @@ import logging
 from botocore import model
 
 from awscli.arguments import BaseCLIArgument
+from awscli.customizations.exceptions import ParamValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ class CountArgument(BaseCLIArgument):
                 minstr, maxstr = (value, value)
             parameters['MinCount'] = int(minstr)
             parameters['MaxCount'] = int(maxstr)
-        except:
+        except BaseException:
             msg = (
                 'count parameter should be of '
                 'form min[:max] (e.g. 1 or 1:10)'

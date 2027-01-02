@@ -45,6 +45,7 @@ import unittest
 from unittest.mock import MagicMock, call, patch
 
 from botocore.exceptions import ClientError
+
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -56,7 +57,6 @@ from awscli.customizations.amplifygen3.var.download import VarDownloadCommand
 from awscli.customizations.amplifygen3.var.get import VarGetCommand
 from awscli.customizations.amplifygen3.var.list import VarListCommand
 from awscli.customizations.amplifygen3.var.upload import VarUploadCommand
-
 
 _APP = 'my-app'
 _REGION = 'us-east-1'
@@ -513,7 +513,7 @@ class TestPutResourceConflictSurface(unittest.TestCase):
                 status=409,
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.put_environment_variables(
                 _APP,
                 'preview',

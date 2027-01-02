@@ -4,7 +4,7 @@ import re
 import signal
 import stat
 import subprocess
-from configparser import RawConfigParser
+from configparser import NoOptionError, RawConfigParser
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -441,9 +441,9 @@ class TestSwiftLogin(unittest.TestCase):
     @skip_if_windows("Unix file permissions are not supported on Windows.")
     @mock.patch('awscli.customizations.codeartifact.login.is_macos', False)
     @mock.patch('sys.stderr')
-    @mock.patch('os.chmod', side_effect=OSError(
-        errno.EPERM, 'Operation not permitted'
-    ))
+    @mock.patch(
+        'os.chmod', side_effect=OSError(errno.EPERM, 'Operation not permitted')
+    )
     def test_login_writes_error_when_chmod_fails(
         self, mock_chmod, mock_stderr
     ):
@@ -454,10 +454,10 @@ class TestSwiftLogin(unittest.TestCase):
             f.write(existing_content)
         self.test_subject.login()
         mock_stderr.write.assert_any_call(
-            'Unable to set file permissions for %s: '
-            '[Errno 1] Operation not permitted%s'
-            % (self.test_netrc_path, os.linesep)
+            f'Unable to set file permissions for {self.test_netrc_path}: '
+            f'[Errno 1] Operation not permitted{os.linesep}'
         )
+
 
 class TestNuGetLogin(unittest.TestCase):
     _NUGET_INDEX_URL_FMT = NuGetLogin._NUGET_INDEX_URL_FMT
@@ -1023,7 +1023,9 @@ class TestNpmLogin(unittest.TestCase):
             self.subprocess_utils,
         )
 
-    @mock.patch('awscli.customizations.codeartifact.login.NpmLogin._write_npmrc_value')
+    @mock.patch(
+        'awscli.customizations.codeartifact.login.NpmLogin._write_npmrc_value'
+    )
     def test_login(self, mock_write_npmrc):
         self.test_subject.login()
         expected_calls = [
@@ -1037,7 +1039,9 @@ class TestNpmLogin(unittest.TestCase):
             self.auth_token_key, self.auth_token, mock.ANY
         )
 
-    @mock.patch('awscli.customizations.codeartifact.login.NpmLogin._write_npmrc_value')
+    @mock.patch(
+        'awscli.customizations.codeartifact.login.NpmLogin._write_npmrc_value'
+    )
     def test_login_always_auth_error_ignored(self, mock_write_npmrc):
         """Test login ignores error for always-auth.
 
@@ -1107,29 +1111,25 @@ class TestNpmLogin(unittest.TestCase):
         self.subprocess_utils.assert_not_called()
 
 
-
 class TestNpmWriteNpmrcValue(unittest.TestCase):
-
     def setUp(self):
         self.domain = 'domain'
         self.domain_owner = 'domain-owner'
         self.package_format = 'npm'
         self.repository = 'repository'
         self.auth_token = 'auth-token'
-        self.expiration = (datetime.now(tzlocal()) + relativedelta(hours=10)
-                           + relativedelta(minutes=9)).replace(microsecond=0)
-        self.endpoint = 'https://{domain}-{domainOwner}.codeartifact.aws.' \
-            'a2z.com/{format}/{repository}/'.format(
-                domain=self.domain,
-                domainOwner=self.domain_owner,
-                format=self.package_format,
-                repository=self.repository
-            )
+        self.expiration = (
+            datetime.now(tzlocal())
+            + relativedelta(hours=10)
+            + relativedelta(minutes=9)
+        ).replace(microsecond=0)
+        self.endpoint = (
+            f'https://{self.domain}-{self.domain_owner}.codeartifact.aws.'
+            f'a2z.com/{self.package_format}/{self.repository}/'
+        )
 
         repo_uri = urlparse.urlsplit(self.endpoint)
-        self.auth_token_key = '//{}{}:_authToken'.format(
-            repo_uri.netloc, repo_uri.path
-        )
+        self.auth_token_key = f'//{repo_uri.netloc}{repo_uri.path}:_authToken'
 
         self.file_creator = FileCreator()
         self.test_npmrc_path = self.file_creator.full_path('.npmrc')
@@ -1137,27 +1137,37 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.subprocess_utils = mock.Mock()
 
         self.test_subject = NpmLogin(
-            self.auth_token, self.expiration, self.endpoint,
-            self.domain, self.repository, self.subprocess_utils
+            self.auth_token,
+            self.expiration,
+            self.endpoint,
+            self.domain,
+            self.repository,
+            self.subprocess_utils,
         )
 
     def tearDown(self):
         self.file_creator.remove_all()
 
     def test_creates_new_file_when_not_exists(self):
-        npmrc_path = os.path.join(self.file_creator.rootdir, 'subdir', '.npmrc')
+        npmrc_path = os.path.join(
+            self.file_creator.rootdir, 'subdir', '.npmrc'
+        )
         self.test_subject._write_npmrc_value(
-            self.auth_token_key, self.auth_token, npmrc_path)
+            self.auth_token_key, self.auth_token, npmrc_path
+        )
         self.assertTrue(os.path.isfile(npmrc_path))
-        with open(npmrc_path, 'r') as f:
+        with open(npmrc_path) as f:
             contents = f.read()
         self.assertEqual(
-            contents, '{}={}\n'.format(self.auth_token_key, self.auth_token))
+            contents, f'{self.auth_token_key}={self.auth_token}\n'
+        )
 
     @skip_if_windows("Unix file permissions are not supported on Windows.")
     @mock.patch.object(NpmLogin, 'get_npmrc_path')
     def test_login_sets_secure_permissions_on_new_file(self, mock_path):
-        npmrc_path = os.path.join(self.file_creator.rootdir, 'newdir', '.npmrc')
+        npmrc_path = os.path.join(
+            self.file_creator.rootdir, 'newdir', '.npmrc'
+        )
         mock_path.return_value = npmrc_path
         self.test_subject.login()
         file_mode = os.stat(npmrc_path).st_mode
@@ -1165,25 +1175,29 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
 
     def test_appends_to_existing_file_without_key(self):
         self.file_creator.create_file(
-            '.npmrc', 'registry=https://example.com/\n')
-        self.test_subject._write_npmrc_value(self.auth_token_key, self.auth_token, self.test_npmrc_path)
-        with open(self.test_npmrc_path, 'r') as f:
+            '.npmrc', 'registry=https://example.com/\n'
+        )
+        self.test_subject._write_npmrc_value(
+            self.auth_token_key, self.auth_token, self.test_npmrc_path
+        )
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertIn('registry=https://example.com/', contents)
-        self.assertIn('{}={}'.format(self.auth_token_key, self.auth_token),
-                      contents)
+        self.assertIn(f'{self.auth_token_key}={self.auth_token}', contents)
 
     def test_replaces_existing_key(self):
         self.file_creator.create_file(
             '.npmrc',
             'registry=https://example.com/\n'
-            '{}=old-token\n'.format(self.auth_token_key) +
-            '//host/path/:always-auth=true\n'
+            f'{self.auth_token_key}=old-token\n'
+            + '//host/path/:always-auth=true\n',
         )
-        self.test_subject._write_npmrc_value(self.auth_token_key, 'new-token', self.test_npmrc_path)
-        with open(self.test_npmrc_path, 'r') as f:
+        self.test_subject._write_npmrc_value(
+            self.auth_token_key, 'new-token', self.test_npmrc_path
+        )
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
-        self.assertIn('{}=new-token'.format(self.auth_token_key), contents)
+        self.assertIn(f'{self.auth_token_key}=new-token', contents)
         self.assertNotIn('old-token', contents)
         self.assertIn('registry=https://example.com/', contents)
         self.assertIn('//host/path/:always-auth=true', contents)
@@ -1192,35 +1206,42 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
         self.file_creator.create_file(
             '.npmrc',
             '//other-host/path/:_authToken=other-token\n'
-            '{}=old-token\n'.format(self.auth_token_key)
+            f'{self.auth_token_key}=old-token\n',
         )
-        self.test_subject._write_npmrc_value(self.auth_token_key, 'new-token', self.test_npmrc_path)
-        with open(self.test_npmrc_path, 'r') as f:
+        self.test_subject._write_npmrc_value(
+            self.auth_token_key, 'new-token', self.test_npmrc_path
+        )
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertIn('//other-host/path/:_authToken=other-token', contents)
-        self.assertIn('{}=new-token'.format(self.auth_token_key), contents)
+        self.assertIn(f'{self.auth_token_key}=new-token', contents)
         self.assertNotIn('old-token', contents)
 
     @skip_if_windows("Unix file permissions are not supported on Windows.")
     @mock.patch.object(NpmLogin, 'get_npmrc_path')
     def test_login_adjusts_permissions_on_preexisting_file(self, mock_path):
         mock_path.return_value = self.test_npmrc_path
-        self.file_creator.create_file('.npmrc', 'registry=https://example.com/\n')
+        self.file_creator.create_file(
+            '.npmrc', 'registry=https://example.com/\n'
+        )
         os.chmod(self.test_npmrc_path, 0o644)
         self.test_subject.login()
         file_mode = os.stat(self.test_npmrc_path).st_mode
         self.assertEqual(stat.S_IMODE(file_mode), 0o600)
 
     def test_handles_file_without_trailing_newline(self):
-        self.file_creator.create_file('.npmrc', 'registry=https://example.com/')
-        self.test_subject._write_npmrc_value(self.auth_token_key, self.auth_token, self.test_npmrc_path)
-        with open(self.test_npmrc_path, 'r') as f:
+        self.file_creator.create_file(
+            '.npmrc', 'registry=https://example.com/'
+        )
+        self.test_subject._write_npmrc_value(
+            self.auth_token_key, self.auth_token, self.test_npmrc_path
+        )
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         lines = contents.strip().split('\n')
         self.assertEqual(len(lines), 2)
         self.assertEqual(lines[0], 'registry=https://example.com/')
-        self.assertEqual(
-            lines[1], '{}={}'.format(self.auth_token_key, self.auth_token))
+        self.assertEqual(lines[1], f'{self.auth_token_key}={self.auth_token}')
 
     @mock.patch.object(NpmLogin, 'get_npmrc_path')
     def test_token_not_passed_to_subprocess(self, mock_path):
@@ -1233,23 +1254,31 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
 
     @mock.patch.object(NpmLogin, 'get_npmrc_path')
     def test_dry_run_does_not_write_file(self, mock_path):
-        npmrc_path = os.path.join(self.file_creator.rootdir, 'noexist', '.npmrc')
+        npmrc_path = os.path.join(
+            self.file_creator.rootdir, 'noexist', '.npmrc'
+        )
         mock_path.return_value = npmrc_path
         self.test_subject.login(dry_run=True)
         self.assertFalse(os.path.exists(npmrc_path))
 
     def test_special_chars_in_key_escaped(self):
-        npmrc_path = os.path.join(self.file_creator.rootdir, 'esctest', '.npmrc')
+        npmrc_path = os.path.join(
+            self.file_creator.rootdir, 'esctest', '.npmrc'
+        )
         self.test_subject._write_npmrc_value(
-            self.auth_token_key, self.auth_token, npmrc_path)
-        with open(npmrc_path, 'r') as f:
+            self.auth_token_key, self.auth_token, npmrc_path
+        )
+        with open(npmrc_path) as f:
             contents = f.read()
         self.assertEqual(
-            contents, '{}={}\n'.format(self.auth_token_key, self.auth_token))
+            contents, f'{self.auth_token_key}={self.auth_token}\n'
+        )
 
     def test_get_npmrc_path_respects_env_var(self):
         custom_path = '/tmp/custom/.npmrc'
-        with mock.patch.dict(os.environ, {'NPM_CONFIG_USERCONFIG': custom_path}):
+        with mock.patch.dict(
+            os.environ, {'NPM_CONFIG_USERCONFIG': custom_path}
+        ):
             result = NpmLogin.get_npmrc_path()
         self.assertEqual(result, custom_path)
 
@@ -1262,36 +1291,41 @@ class TestNpmWriteNpmrcValue(unittest.TestCase):
 
     def test_atomic_write_preserves_original_on_replace_failure(self):
         self.file_creator.create_file(
-            '.npmrc', 'registry=https://example.com/\n')
+            '.npmrc', 'registry=https://example.com/\n'
+        )
         original_content = 'registry=https://example.com/\n'
         with mock.patch('os.replace', side_effect=OSError('replace failed')):
             with self.assertRaises(OSError):
                 self.test_subject._write_npmrc_value(
-                    self.auth_token_key, self.auth_token, self.test_npmrc_path)
-        with open(self.test_npmrc_path, 'r') as f:
+                    self.auth_token_key, self.auth_token, self.test_npmrc_path
+                )
+        with open(self.test_npmrc_path) as f:
             contents = f.read()
         self.assertEqual(contents, original_content)
 
     @mock.patch('os.unlink')
     def test_atomic_write_cleans_up_tmp_on_replace_failure(self, mock_unlink):
         self.file_creator.create_file(
-            '.npmrc', 'registry=https://example.com/\n')
+            '.npmrc', 'registry=https://example.com/\n'
+        )
         with mock.patch('os.replace', side_effect=OSError('replace failed')):
             with self.assertRaises(OSError):
                 self.test_subject._write_npmrc_value(
-                    self.auth_token_key, self.auth_token, self.test_npmrc_path)
+                    self.auth_token_key, self.auth_token, self.test_npmrc_path
+                )
         mock_unlink.assert_called_once()
         unlinked_path = mock_unlink.call_args[0][0]
         self.assertIn('.npmrc.tmp.', unlinked_path)
 
     def test_atomic_write_no_tmp_file_left_after_success(self):
         self.file_creator.create_file(
-            '.npmrc', 'registry=https://example.com/\n')
+            '.npmrc', 'registry=https://example.com/\n'
+        )
         dirname = os.path.dirname(self.test_npmrc_path)
         self.test_subject._write_npmrc_value(
-            self.auth_token_key, self.auth_token, self.test_npmrc_path)
-        tmp_files = [f for f in os.listdir(dirname)
-                     if '.npmrc.tmp.' in f]
+            self.auth_token_key, self.auth_token, self.test_npmrc_path
+        )
+        tmp_files = [f for f in os.listdir(dirname) if '.npmrc.tmp.' in f]
         self.assertEqual(tmp_files, [])
 
     @skip_if_windows("Unix file permissions are not supported on Windows.")
@@ -1601,15 +1635,16 @@ password: JgCXIr5xGG
 
     @skip_if_windows("Unix file permissions are not supported on Windows.")
     @mock.patch('sys.stderr')
-    @mock.patch('os.chmod', side_effect=OSError(
-        errno.EPERM, 'Operation not permitted'
-    ))
-    def test_login_writes_error_when_chmod_fails(self, mock_chmod, mock_stderr):
+    @mock.patch(
+        'os.chmod', side_effect=OSError(errno.EPERM, 'Operation not permitted')
+    )
+    def test_login_writes_error_when_chmod_fails(
+        self, mock_chmod, mock_stderr
+    ):
         self.test_subject.login()
         mock_stderr.write.assert_any_call(
-            'Unable to set file permissions for %s: '
-            '[Errno 1] Operation not permitted%s'
-            % (self.test_pypi_rc_path, os.linesep)
+            f'Unable to set file permissions for {self.test_pypi_rc_path}: '
+            f'[Errno 1] Operation not permitted{os.linesep}'
         )
 
     def test_login_existing_invalid_pypi_rc_error(self):
@@ -1632,7 +1667,7 @@ password: JgCXIr5xGG
         with open(self.test_pypi_rc_path) as f:
             original_content = f.read()
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(NoOptionError):
             self.test_subject.login()
 
         # We should just leave the pypirc untouched when it's invalid.

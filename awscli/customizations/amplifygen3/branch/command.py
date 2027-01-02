@@ -25,7 +25,6 @@ from awscli.customizations.amplifygen3.branch.delete import (
 from awscli.customizations.amplifygen3.branch.get import BranchGetCommand
 from awscli.customizations.amplifygen3.branch.list import BranchListCommand
 
-
 __all__ = [
     'BranchCommand',
     'BranchDeleteCommand',

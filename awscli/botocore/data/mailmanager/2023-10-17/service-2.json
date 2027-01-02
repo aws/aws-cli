@@ -1183,6 +1183,60 @@
       "min":1,
       "sensitive":true
     },
+    "AgentCoreHarnessReplyEngine":{
+      "type":"structure",
+      "required":["AgentHarnessArn"],
+      "members":{
+        "AgentHarnessArn":{
+          "shape":"AgentHarnessArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AgentCore harness that generates the reply.</p>"
+        },
+        "HarnessQualifier":{
+          "shape":"AgentHarnessQualifier",
+          "documentation":"<p>The name of the AgentCore harness endpoint. AgentCore uses <code>DEFAULT</code> when you omit this value.</p>"
+        }
+      },
+      "documentation":"<p>The Amazon Bedrock AgentCore harness that generates the reply.</p>"
+    },
+    "AgentCoreRuntimeReplyEngine":{
+      "type":"structure",
+      "required":["AgentRuntimeArn"],
+      "members":{
+        "AgentRuntimeArn":{
+          "shape":"AgentRuntimeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AgentCore Runtime that generates the reply.</p>"
+        },
+        "RuntimeQualifier":{
+          "shape":"AgentRuntimeQualifier",
+          "documentation":"<p>The name of the AgentCore Runtime endpoint. AgentCore uses <code>DEFAULT</code> when you omit this value.</p>"
+        }
+      },
+      "documentation":"<p>The Amazon Bedrock AgentCore Runtime that generates the reply.</p>"
+    },
+    "AgentHarnessArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"arn:aws[a-zA-Z-]*:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:harness/[a-zA-Z][a-zA-Z0-9_]{0,39}-[a-zA-Z0-9]{10}"
+    },
+    "AgentHarnessQualifier":{
+      "type":"string",
+      "max":48,
+      "min":1,
+      "pattern":"[a-zA-Z][a-zA-Z0-9_]{0,47}"
+    },
+    "AgentRuntimeArn":{
+      "type":"string",
+      "max":2048,
+      "min":20,
+      "pattern":"arn:aws[a-zA-Z-]*:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/[a-zA-Z0-9_-]+"
+    },
+    "AgentRuntimeQualifier":{
+      "type":"string",
+      "max":100,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_-]+"
+    },
     "Analysis":{
       "type":"structure",
       "required":[
@@ -1330,6 +1384,24 @@
       "max":66,
       "min":1
     },
+    "ArchiveMessageThread":{
+      "type":"structure",
+      "required":[
+        "Status",
+        "Messages"
+      ],
+      "members":{
+        "Status":{
+          "shape":"ArchiveThreadStatus",
+          "documentation":"<p>Specifies whether <code>Messages</code> holds every archived message of the conversation. Valid values:</p> <ul> <li> <p> <code>COMPLETE</code> – <code>Messages</code> holds every archived message of the conversation.</p> </li> <li> <p> <code>TRUNCATED</code> – The conversation has more archived messages than <code>Messages</code> holds.</p> </li> </ul>"
+        },
+        "Messages":{
+          "shape":"ArchiveThreadMessageList",
+          "documentation":"<p>The entries of the thread, ordered by <code>ReceivedTimestamp</code> and then by <code>ArchivedMessageId</code>. When <code>Status</code> is <code>TRUNCATED</code>, this list holds at most 100 consecutive entries around the requested message.</p>"
+        }
+      },
+      "documentation":"<p>Contains the archived messages that belong to one conversation in one archive, along with status information about completeness.</p>"
+    },
     "ArchiveNameString":{
       "type":"string",
       "max":64,
@@ -1361,6 +1433,10 @@
         "FROM",
         "CC",
         "SUBJECT",
+        "MESSAGE_ID",
+        "IN_REPLY_TO",
+        "REFERENCES",
+        "REPLY_TO",
         "ENVELOPE_TO",
         "ENVELOPE_FROM"
       ]
@@ -1402,6 +1478,57 @@
       },
       "documentation":"<p>Specifies the email attribute to evaluate in a string expression.</p>",
       "union":true
+    },
+    "ArchiveThreadLinkState":{
+      "type":"string",
+      "documentation":"<p>How a thread entry links to its parent. ParentArchivedMessageId is absent for ROOT, UNLINKED, and CONFLICT. This value lets a client tell a conversation root from an entry whose parent is not in this archive or matches more than one archived message, so it can show holes in the tree.</p>",
+      "enum":[
+        "ROOT",
+        "LINKED",
+        "UNLINKED",
+        "CONFLICT"
+      ]
+    },
+    "ArchiveThreadMessage":{
+      "type":"structure",
+      "required":[
+        "ArchivedMessageId",
+        "ReceivedTimestamp",
+        "LinkState"
+      ],
+      "members":{
+        "ArchivedMessageId":{
+          "shape":"ArchivedMessageId",
+          "documentation":"<p>The archived message ID of the entry. You can use this ID with <code>GetArchiveMessage</code> and <code>GetArchiveMessageContent</code>.</p>"
+        },
+        "ParentArchivedMessageId":{
+          "shape":"ArchivedMessageId",
+          "documentation":"<p>The archived message ID of the parent entry. This member is present only when <code>LinkState</code> is <code>LINKED</code>. When the thread <code>Status</code> is <code>TRUNCATED</code>, the parent can be outside <code>Messages</code>.</p>"
+        },
+        "ReceivedTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time that orders the entry in the thread.</p>"
+        },
+        "LinkState":{
+          "shape":"ArchiveThreadLinkState",
+          "documentation":"<p>How the entry relates to its parent entry in the thread. This is a logical parent-child relationship, not a hyperlink. Valid values:</p> <ul> <li> <p> <code>ROOT</code> – The entry has no parent.</p> </li> <li> <p> <code>LINKED</code> – Exactly one entry of the thread is the parent.</p> </li> <li> <p> <code>UNLINKED</code> – The entry has a parent, but no entry of the thread is that parent.</p> </li> <li> <p> <code>CONFLICT</code> – The entry has a parent, and more than one entry of the thread matches it.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Contains information about one archived message in a thread, including its identifier, timestamp, and link state.</p>"
+    },
+    "ArchiveThreadMessageList":{
+      "type":"list",
+      "member":{"shape":"ArchiveThreadMessage"},
+      "max":100,
+      "min":0
+    },
+    "ArchiveThreadStatus":{
+      "type":"string",
+      "documentation":"<p>Whether a thread holds every archived message of the conversation.</p>",
+      "enum":[
+        "COMPLETE",
+        "TRUNCATED"
+      ]
     },
     "ArchivedMessageId":{"type":"string"},
     "ArchivesList":{
@@ -1466,6 +1593,12 @@
       "min":1,
       "pattern":"[\\P{C}\\s]*",
       "sensitive":true
+    },
+    "ConfigurationSetName":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_-]+"
     },
     "ConflictException":{
       "type":"structure",
@@ -2052,6 +2185,18 @@
       "type":"list",
       "member":{"shape":"String"}
     },
+    "EmailReferencesList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "max":100,
+      "min":0
+    },
+    "EmailReplyToList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "max":100,
+      "min":0
+    },
     "Envelope":{
       "type":"structure",
       "members":{
@@ -2405,6 +2550,10 @@
         "Envelope":{
           "shape":"Envelope",
           "documentation":"<p>The SMTP envelope information of the email.</p>"
+        },
+        "Thread":{
+          "shape":"ArchiveMessageThread",
+          "documentation":"<p>The conversation of the message in this archive. This member is absent when the message has no conversation.</p>"
         }
       },
       "documentation":"<p>The response containing details about the requested archived email message.</p>"
@@ -3102,6 +3251,14 @@
         "ARecord":{
           "shape":"IngressPointARecord",
           "documentation":"<p> The DNS A Record that identifies your ingress endpoint. Configure your DNS Mail Exchange (MX) record with this value to route emails to Mail Manager. </p>"
+        },
+        "RuleSetId":{
+          "shape":"RuleSetId",
+          "documentation":"<p>The identifier of the rule set resource associated with the ingress endpoint.</p>"
+        },
+        "TrafficPolicyId":{
+          "shape":"TrafficPolicyId",
+          "documentation":"<p>The identifier of the traffic policy resource associated with the ingress endpoint.</p>"
         }
       },
       "documentation":"<p>The structure of an ingress endpoint resource.</p>"
@@ -3408,6 +3565,17 @@
         "REQUEST_RESPONSE"
       ]
     },
+    "LambdaReplyEngine":{
+      "type":"structure",
+      "required":["FunctionArn"],
+      "members":{
+        "FunctionArn":{
+          "shape":"LambdaFunctionArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Lambda function to invoke.</p>"
+        }
+      },
+      "documentation":"<p>The Amazon Web Services Lambda function that generates the reply.</p>"
+    },
     "LambdaRetryTimeMinutes":{
       "type":"integer",
       "box":true,
@@ -3712,6 +3880,10 @@
     "ListRuleSetsRequest":{
       "type":"structure",
       "members":{
+        "Filter":{
+          "shape":"RuleSetFilter",
+          "documentation":"<p>The filters to apply to the list. Each key is a filter name and each value is a filter value. The only supported key is <code>CONTAINS_ACTION_TYPE</code>. For example, the key <code>CONTAINS_ACTION_TYPE</code> with the value <code>REPLY</code> returns only the rule sets that contain at least one Reply action.</p>"
+        },
         "NextToken":{
           "shape":"PaginationToken",
           "documentation":"<p>If you received a pagination token from a previous call to this API, you can provide it here to continue paginating through the next page of results.</p>"
@@ -4121,6 +4293,73 @@
       },
       "documentation":"<p>This action replaces the email envelope recipients with the given list of recipients. If the condition of this action applies only to a subset of recipients, only those recipients are replaced with the recipients specified in the action. The message contents and headers are unaffected by this action, only the envelope recipients are updated.</p>"
     },
+    "ReplyAction":{
+      "type":"structure",
+      "required":[
+        "RoleArn",
+        "Engine",
+        "FromEmailAddress"
+      ],
+      "members":{
+        "ActionFailurePolicy":{
+          "shape":"ActionFailurePolicy",
+          "documentation":"<p>A policy that states what to do in the case of failure. The action will fail if there are configuration errors. For example, the engine no longer exists.</p>"
+        },
+        "RoleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role to use to invoke the engine and to send the reply.</p>"
+        },
+        "Engine":{
+          "shape":"ReplyEngine",
+          "documentation":"<p>The engine that generates the reply.</p>"
+        },
+        "FromEmailAddress":{
+          "shape":"ReplyFromEmailAddress",
+          "documentation":"<p>The email address that the reply is sent from. You can include a display name. For example, <code>Example Support &lt;support@example.com&gt;</code>. The value can have a maximum of 998 characters and cannot contain carriage returns or line feeds.</p>"
+        },
+        "RetryTimeMinutes":{
+          "shape":"ReplyRetryTimeMinutes",
+          "documentation":"<p>The maximum time in minutes that the email processing can be retried if the reply fails. The maximum value is 2160 minutes (36 hours).</p>"
+        },
+        "ConfigurationSetName":{
+          "shape":"ConfigurationSetName",
+          "documentation":"<p>The name of the Amazon SES configuration set to use when sending the reply.</p>"
+        }
+      },
+      "documentation":"<p>The action to reply to the sender of the email. When executed, this action sends the email to the engine that you specify. The engine generates the reply, or tells the action not to send a reply. The action sends the reply with Amazon SES.</p> <p>The action does not send a reply if the sender of the email is not authenticated, or if the email is an automatic message, such as a bulk or auto-submitted email.</p> <p>A rule can have one Reply action. A rule set can have up to 10 Reply actions.</p>"
+    },
+    "ReplyEngine":{
+      "type":"structure",
+      "members":{
+        "Lambda":{
+          "shape":"LambdaReplyEngine",
+          "documentation":"<p>An Amazon Web Services Lambda function that generates the reply.</p>"
+        },
+        "AgentCoreRuntime":{
+          "shape":"AgentCoreRuntimeReplyEngine",
+          "documentation":"<p>An Amazon Bedrock AgentCore Runtime that generates the reply.</p>"
+        },
+        "AgentCoreHarness":{
+          "shape":"AgentCoreHarnessReplyEngine",
+          "documentation":"<p>An Amazon Bedrock AgentCore harness that generates the reply.</p>"
+        }
+      },
+      "documentation":"<p>The engine that generates the reply. You must specify exactly one member.</p>",
+      "union":true
+    },
+    "ReplyFromEmailAddress":{
+      "type":"string",
+      "max":998,
+      "min":1,
+      "pattern":"[^\\r\\n]*",
+      "sensitive":true
+    },
+    "ReplyRetryTimeMinutes":{
+      "type":"integer",
+      "box":true,
+      "max":2160,
+      "min":0
+    },
     "ResourceNotFoundException":{
       "type":"structure",
       "members":{
@@ -4207,6 +4446,14 @@
           "shape":"String",
           "documentation":"<p>The email message ID this is a reply to.</p>"
         },
+        "ReplyTo":{
+          "shape":"EmailReplyToList",
+          "documentation":"<p>The email addresses in the Reply-To header. The list has at most 100 entries.</p>"
+        },
+        "References":{
+          "shape":"EmailReferencesList",
+          "documentation":"<p>The message IDs in the References header. The list has at most 100 entries.</p>"
+        },
         "XMailer":{
           "shape":"String",
           "documentation":"<p>The user agent that sent the email.</p>"
@@ -4267,7 +4514,7 @@
           "documentation":"<p>The list of actions to execute when the conditions match the incoming email, and none of the \"unless conditions\" match.</p>"
         }
       },
-      "documentation":"<p>A rule contains conditions, \"unless conditions\" and actions. For each envelope recipient of an email, if all conditions match and none of the \"unless conditions\" match, then all of the actions are executed sequentially. If no conditions are provided, the rule always applies and the actions are implicitly executed. If only \"unless conditions\" are provided, the rule applies if the email does not match the evaluation of the \"unless conditions\".</p>"
+      "documentation":"<p>A rule contains conditions, \"unless conditions\" and actions. For each envelope recipient of an email, if all conditions match and none of the \"unless conditions\" match, then all of the actions are executed sequentially. Conditions on <code>TO</code> or <code>CC</code> check the message headers, which are the same for every recipient; use <code>RECIPIENT</code> to evaluate each recipient separately. If no conditions are provided, the rule always applies and the actions are implicitly executed. If only \"unless conditions\" are provided, the rule applies if the email does not match the evaluation of the \"unless conditions\".</p>"
     },
     "RuleAction":{
       "type":"structure",
@@ -4319,6 +4566,10 @@
         "InvokeLambda":{
           "shape":"InvokeLambdaAction",
           "documentation":"<p>This action invokes an Amazon Web Services Lambda function to process the email.</p>"
+        },
+        "Reply":{
+          "shape":"ReplyAction",
+          "documentation":"<p>This action sends a reply to the sender of the email. An engine that you specify generates the reply. The engine is an Amazon Web Services Lambda function or an Amazon Bedrock AgentCore Runtime.</p>"
         }
       },
       "documentation":"<p>The action for a rule to take. Only one of the contained actions can be set.</p>",
@@ -4555,7 +4806,7 @@
       "members":{
         "Attribute":{
           "shape":"RuleAddressListEmailAttribute",
-          "documentation":"<p>The email attribute that needs to be evaluated against the address list.</p>"
+          "documentation":"<p>The email attribute that needs to be evaluated against the address list. <code>RECIPIENT</code> checks each envelope recipient separately. <code>TO</code> and <code>CC</code> check the message headers, which are the same for every recipient, so the condition is true for all recipients if any header address is on the address list.</p>"
         },
         "AddressLists":{
           "shape":"RuleAddressListArnList",
@@ -4638,6 +4889,20 @@
       "documentation":"<p>A rule set contains a list of rules that are evaluated in order. Each rule is evaluated sequentially for each email.</p>"
     },
     "RuleSetArn":{"type":"string"},
+    "RuleSetFilter":{
+      "type":"map",
+      "key":{"shape":"RuleSetFilterKey"},
+      "value":{"shape":"RuleSetFilterValue"}
+    },
+    "RuleSetFilterKey":{
+      "type":"string",
+      "enum":["CONTAINS_ACTION_TYPE"]
+    },
+    "RuleSetFilterValue":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
     "RuleSetId":{
       "type":"string",
       "max":100,
@@ -4839,7 +5104,7 @@
     },
     "S3Bucket":{
       "type":"string",
-      "max":62,
+      "max":63,
       "min":1,
       "pattern":"[a-zA-Z0-9.-]+"
     },
@@ -5240,8 +5505,7 @@
     "TagKey":{
       "type":"string",
       "max":128,
-      "min":1,
-      "pattern":"[a-zA-Z0-9/_\\+=\\.:@\\-]+"
+      "min":1
     },
     "TagKeyList":{
       "type":"list",
@@ -5279,8 +5543,7 @@
     "TagValue":{
       "type":"string",
       "max":256,
-      "min":0,
-      "pattern":"[a-zA-Z0-9/_\\+=\\.:@\\-]*"
+      "min":0
     },
     "TaggableResourceArn":{
       "type":"string",
@@ -5553,7 +5816,11 @@
     "ValidationException":{
       "type":"structure",
       "members":{
-        "Message":{"shape":"ErrorMessage"}
+        "Message":{"shape":"ErrorMessage"},
+        "Reason":{
+          "shape":"ValidationExceptionReason",
+          "documentation":"<p>The reason that the validation failed. This field is present only when the failure has a specific reason. Valid values:</p> <ul> <li> <p> <code>SECRET_NOT_FOUND</code> – The secret with the specified Amazon Resource Name (ARN) does not exist, or it is in a different Region.</p> </li> <li> <p> <code>CANNOT_ACCESS_SECRET</code> – The resource policy of the secret does not allow access to the secret.</p> </li> <li> <p> <code>CANNOT_DECRYPT_SECRET</code> – The KMS key of the secret cannot decrypt the secret.</p> </li> <li> <p> <code>SECRET_HAS_INCORRECT_FORMAT</code> – The content of the secret is in a format that Amazon SES does not understand.</p> </li> </ul>"
+        }
       },
       "documentation":"<p>The request validation has failed. For details, see the accompanying error message.</p>",
       "error":{
@@ -5561,6 +5828,15 @@
         "senderFault":true
       },
       "exception":true
+    },
+    "ValidationExceptionReason":{
+      "type":"string",
+      "enum":[
+        "SECRET_NOT_FOUND",
+        "CANNOT_ACCESS_SECRET",
+        "CANNOT_DECRYPT_SECRET",
+        "SECRET_HAS_INCORRECT_FORMAT"
+      ]
     },
     "VpcEndpointId":{
       "type":"string",

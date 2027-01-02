@@ -78,7 +78,6 @@ class FiltersTest(unittest.TestCase):
         self.assertEqual(matched_files2, self.s3_files)
 
     def test_include(self):
-        patterns = [['include', '*.txt']]
         include_filter = self.create_filter([['include', '*.txt']])
         matched_files = list(include_filter.call(self.local_files))
         self.assertEqual(matched_files, self.local_files)

@@ -123,6 +123,14 @@ class TestTableNameCompleter(unittest.TestCase):
         results = self.completer.complete(parsed)
         self.assertEqual(results, [CompletionResult('mytable', -2)])
 
+    def test_complete_table_name_skips_values_that_would_need_quoting(self):
+        self.mock_client.list_tables.return_value = {
+            'TableNames': ['my table', 'mytable']
+        }
+        parsed = self.parser.parse('aws ddb select ')
+        results = self.completer.complete(parsed)
+        self.assertEqual(results, [CompletionResult('mytable', 0)])
+
     def test_complete_group_name_handles_errors(self):
         self.mock_client.list_tables.side_effect = Exception(
             "Something went wrong."

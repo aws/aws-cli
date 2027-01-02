@@ -13,12 +13,12 @@ until you authorize the commit. ::
 
 Output::
 
-    Authorized commit a1b2c3d for deployment to environment 'preview'. The preview build starts now.
+    Authorized commit a1b2c3d for deployment to environment 'preview'. If its pull-request event was already waiting, the build starts now; otherwise it starts when the event arrives.
       Note: This covers this commit only. A new push to the pull request needs authorizing again.
 
-Authorizing a commit that was already authorized starts no new deployment::
+Authorizing a commit that was already authorized sends its event if one is waiting::
 
-    Commit a1b2c3d was already authorized for environment 'preview'. No new deployment was started.
+    Commit a1b2c3d was already authorized for environment 'preview'. If its pull-request event was waiting, it was sent now and the build starts.
 
 Once the build starts, the deployment appears in
 ``aws amplifygen3 deployment list``.

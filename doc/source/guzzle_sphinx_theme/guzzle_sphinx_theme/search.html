@@ -1,0 +1,14 @@
+{%- extends "basic/search.html" %}
+
+{%- block scripts %}
+  {{ super() }}
+  <script src="{{ pathto('_static/search-focus.js', 1) }}"></script>
+{%- endblock %}
+
+{% block searchbox %}
+  <form id="search-results-form" action="" method="get">
+    <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+    <input type="submit" value="{{ _('search') }}" />
+    <span id="search-progress" style="padding-left: 10px"></span>
+  </form>
+{% endblock %}

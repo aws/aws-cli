@@ -11,7 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-from awscli.customizations.emr import constants, emrutils, exceptions
+from awscli.customizations.emr import constants, emrutils
 from awscli.customizations.exceptions import ParamValidationError
 
 
@@ -24,7 +24,6 @@ def build_applications(region, parsed_applications, ami_version=None):
         app_name = app_config['Name'].lower()
 
         if app_name == constants.HIVE:
-            hive_version = constants.LATEST
             step_list.append(_build_install_hive_step(region=region))
             args = app_config.get('Args')
             if args is not None:
@@ -38,7 +37,6 @@ def build_applications(region, parsed_applications, ami_version=None):
                         )
                     )
         elif app_name == constants.PIG:
-            pig_version = constants.LATEST
             step_list.append(_build_pig_install_step(region=region))
         elif app_name == constants.GANGLIA:
             ba_list.append(
@@ -62,8 +60,8 @@ def build_applications(region, parsed_applications, ami_version=None):
                 )
             else:
                 raise ParamValidationError(
-                    'AMI version %s is not '
-                    'compatible with HBase.' % ami_version
+                    f'AMI version {ami_version} is not '
+                    'compatible with HBase.'
                 )
         elif app_name == constants.IMPALA:
             ba_list.append(

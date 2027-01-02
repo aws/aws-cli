@@ -10,7 +10,6 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import os
 
 from awscli.testutils import BaseAWSCommandParamsTest, FileCreator
 from awscli.utils import dump_yaml_to_str
@@ -18,33 +17,31 @@ from awscli.utils import dump_yaml_to_str
 
 class BaseCLIInputArgumentTest(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(BaseCLIInputArgumentTest, self).setUp()
+        super().setUp()
         self.files = FileCreator()
 
     def tearDown(self):
-        super(BaseCLIInputArgumentTest, self).tearDown()
+        super().tearDown()
         self.files.remove_all()
 
 
 class TestCLIInputJSON(BaseCLIInputArgumentTest):
     def setUp(self):
-        super(TestCLIInputJSON, self).setUp()
+        super().setUp()
         self.input_json = '{"Bucket": "bucket", "Key": "key"}'
         self.input_file = self.files.create_file('foo.json', self.input_json)
 
     def test_cli_input_json_no_exta_args(self):
         # Run a head command using the input json
         cmdline = (
-            's3api head-object --cli-input-json file://%s'
-        ) % self.input_file
+            f's3api head-object --cli-input-json file://{self.input_file}'
+        )
         self.assert_params_for_cmd(
             cmdline, params={'Bucket': 'bucket', 'Key': 'key'}
         )
 
     def test_cli_input_json_can_override_param(self):
-        cmdline = (
-            's3api head-object --key bar --cli-input-json file://%s'
-        ) % self.input_file
+        cmdline = f's3api head-object --key bar --cli-input-json file://{self.input_file}'
         self.assert_params_for_cmd(cmdline, {'Bucket': 'bucket', 'Key': 'bar'})
 
     def test_cli_input_json_not_from_file(self):
@@ -116,7 +113,7 @@ class TestCLIInputYAML(BaseCLIInputArgumentTest):
             's3api',
             'list-objects-v2',
             '--cli-input-yaml',
-            'file://%s' % filename,
+            f'file://{filename}',
         ]
         self.assert_params_for_cmd(
             command, {'Bucket': 'test-bucket', 'EncodingType': 'url'}

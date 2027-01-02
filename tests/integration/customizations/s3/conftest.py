@@ -117,6 +117,6 @@ def _generate_non_dns_compatible_bucket_name():
     # This creates a non DNS compatible bucket name by making two random
     # sequences of characters and joining them with a period and
     # adding a .com at the end.
-    for i in range(2):
+    for _i in range(2):
         name_comp.append(random_chars(10))
     return '.'.join(name_comp + ['com'])

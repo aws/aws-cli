@@ -18,7 +18,8 @@ Grouping every deploy-dependent test here keeps that single deploy
 amortized.
 
 Covers what one deployment provides: a deployment record
-(``deployment list`` / ``get``), ``deploy --no-wait``, and build logs.
+(``deployment list`` / ``get``), ``deploy --no-wait`` and its
+``deployment create`` spelling, and build logs.
 
 Other deploy-dependent groups live in their own files rather than here:
 ``test_cache.py`` (purge / revalidate against the active deployment) and
@@ -138,6 +139,16 @@ class TestDeployDependent(unittest.TestCase):
         assertion is a new deployment exists, not that it succeeded -- the
         fixture already covers the waiting path.
         """
+        self._assert_no_wait_creates_a_deployment('deploy')
+
+    def test_deployment_create_is_deploy_under_its_group(self):
+        """``deployment create`` is ``deploy`` under the ``deployment`` group:
+        the same build, upload and new deployment. Run with ``--no-wait``, as
+        above, so it costs one build and no polling.
+        """
+        self._assert_no_wait_creates_a_deployment('deployment create')
+
+    def _assert_no_wait_creates_a_deployment(self, command):
         before = self._deployment_ids()
 
         prev_cwd = os.getcwd()
@@ -146,8 +157,8 @@ class TestDeployDependent(unittest.TestCase):
         os.chdir(tmp)
         try:
             p = aws(
-                f'amplifygen3 deploy --app {self.app} --env {self.env_name} '
-                f'--no-wait',
+                f'amplifygen3 {command} --app {self.app} '
+                f'--env {self.env_name} --no-wait',
                 env_vars=self.svc_env,
             )
         finally:
@@ -165,7 +176,7 @@ class TestDeployDependent(unittest.TestCase):
         # created one rather than returning early without doing anything.
         self.assertTrue(
             self._deployment_ids() - before,
-            'expected --no-wait to create a new deployment',
+            f'expected {command} --no-wait to create a new deployment',
         )
 
     def test_build_logs_are_available(self):

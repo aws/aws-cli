@@ -436,6 +436,7 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
             "[sso-session my-sso-session]\nsso_region = eu-central-1\n",
             self.get_config_file_contents(),
         )
+
     def test_set_rejects_newline_in_value(self):
         _, stderr, _ = self.run_cmd(
             ["configure", "set", "region", "us-east-1\nus-west-2"],
@@ -477,7 +478,9 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
         contents = self.get_config_file_contents()
         self.assertNotIn("region", contents)
 
-    def test_newline_injection_does_not_set_injected_key_in_parsed_config(self):
+    def test_newline_injection_does_not_set_injected_key_in_parsed_config(
+        self,
+    ):
         # Even if the file were somehow written, the injected key must not be
         # readable back via 'configure get'.
         self.set_config_file_contents("[default]\n")
@@ -487,9 +490,7 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
         )
         # Re-create the driver so it re-reads the (unchanged) config file.
         self.driver = create_clidriver()
-        stdout, _, _ = self.run_cmd(
-            "configure get region", expected_rc=1
-        )
+        stdout, _, _ = self.run_cmd("configure get region", expected_rc=1)
         self.assertEqual(stdout.strip(), "")
 
 

@@ -14,7 +14,6 @@
 import base64
 import contextlib
 import io
-import platform
 import sys
 
 from botocore.compat import json
@@ -33,7 +32,7 @@ class TestGetPasswordData(BaseAWSCommandParamsTest):
     COMMAND = 'iam add-user-to-group --group-name foo --user-name bar'
 
     def setUp(self):
-        super(TestGetPasswordData, self).setUp()
+        super().setUp()
         self.parsed_response = {}
 
     def test_empty_dict_response_prints_nothing(self):
@@ -56,7 +55,7 @@ class TestGetPasswordData(BaseAWSCommandParamsTest):
 
 class TestListUsers(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(TestListUsers, self).setUp()
+        super().setUp()
         self.parsed_response = {
             'Users': [
                 {
@@ -89,7 +88,7 @@ class TestListUsers(BaseAWSCommandParamsTest):
     def test_jmespath_json_response(self):
         jmespath_query = 'Users[*].UserName'
         output = self.run_cmd(
-            'iam list-users --query %s' % jmespath_query, expected_rc=0
+            f'iam list-users --query {jmespath_query}', expected_rc=0
         )[0]
         parsed_output = json.loads(output)
         self.assertEqual(parsed_output, ['testuser-50', 'testuser-51'])
@@ -100,7 +99,7 @@ class TestListUsers(BaseAWSCommandParamsTest):
         # evalutes to 0.
         jmespath_query = '`0`'
         output = self.run_cmd(
-            'iam list-users --query %s' % jmespath_query, expected_rc=0
+            f'iam list-users --query {jmespath_query}', expected_rc=0
         )[0]
         self.assertEqual(output, '0\n')
 
@@ -128,7 +127,6 @@ class TestListUsers(BaseAWSCommandParamsTest):
 class TestFormattersHandleClosedPipes(unittest.TestCase):
     def test_fully_buffered_handles_io_error(self):
         args = mock.Mock(query=None)
-        operation = mock.Mock(can_paginate=False)
         response = '{"Foo": "Bar"}'
         fake_closed_stream = mock.Mock(spec=StringIO)
         fake_closed_stream.flush.side_effect = IOError

@@ -25,7 +25,6 @@ from awscli.customizations.amplifygen3.domain.list import DomainListCommand
 from awscli.customizations.amplifygen3.domain.remove import DomainRemoveCommand
 from awscli.customizations.amplifygen3.domain.verify import DomainVerifyCommand
 
-
 __all__ = [
     'DomainCommand',
     'DomainAddCommand',

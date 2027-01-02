@@ -27,7 +27,6 @@ from awscli.customizations.amplifygen3.env.edit import EnvEditCommand
 from awscli.customizations.amplifygen3.env.get import EnvGetCommand
 from awscli.customizations.amplifygen3.env.list import EnvListCommand
 
-
 __all__ = [
     'EnvCommand',
     'EnvCreateCommand',

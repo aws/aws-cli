@@ -71,7 +71,6 @@ from awscli.customizations.amplifygen3.integration.type_plugins import (
     build_raw_config,
 )
 
-
 # Representative argv per plugin, keyed by ``type_id``. Append flags
 # appear twice so the list-vs-scalar-model path is exercised, and
 # ``--use-admin-user`` is present so a ``store_true`` flag is driven

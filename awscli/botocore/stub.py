@@ -366,7 +366,7 @@ class Stubber:
             return
 
         # Validate the parameters are equal
-        for param, value in expected_params.items():
+        for param, _value in expected_params.items():
             if param not in params or expected_params[param] != params[param]:
                 raise StubAssertionError(
                     operation_name=model.name,

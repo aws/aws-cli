@@ -20,11 +20,11 @@ class TestDescribeVolumes(BaseAWSCommandParamsTest):
     prefix = 'ec2 describe-volumes'
 
     def setUp(self):
-        super(TestDescribeVolumes, self).setUp()
+        super().setUp()
         self.file_creator = FileCreator()
 
     def tearDown(self):
-        super(TestDescribeVolumes, self).tearDown()
+        super().tearDown()
         shutil.rmtree(self.file_creator.rootdir)
 
     def test_max_results_set_by_default(self):
@@ -56,5 +56,5 @@ class TestDescribeVolumes(BaseAWSCommandParamsTest):
             'params.json', json.dumps(params)
         )
 
-        command = self.prefix + ' --cli-input-json file://%s' % file_path
+        command = self.prefix + f' --cli-input-json file://{file_path}'
         self.assert_params_for_cmd(command, params)

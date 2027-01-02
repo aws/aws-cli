@@ -5,9 +5,7 @@ import tempfile
 import zipfile
 from contextlib import closing, contextmanager
 
-import botocore.session
 import pytest
-from botocore.stub import Stubber
 
 from awscli.customizations.cloudformation import exceptions
 from awscli.customizations.cloudformation.artifact_exporter import (
@@ -18,7 +16,6 @@ from awscli.customizations.cloudformation.artifact_exporter import (
     AppSyncResolverRequestTemplateResource,
     AppSyncResolverResponseTemplateResource,
     CloudFormationStackResource,
-    CodeCommitRepositoryS3Resource,
     ElasticBeanstalkApplicationVersion,
     GlueJobCommandScriptLocationResource,
     GraphQLSchemaResource,
@@ -206,7 +203,7 @@ def _helper_verify_export_resources(
 
 class TestArtifactExporter(BaseYAMLTest):
     def setUp(self):
-        super(TestArtifactExporter, self).setUp()
+        super().setUp()
         self.s3_uploader_mock = mock.Mock()
         self.s3_uploader_mock.s3.meta.endpoint_url = (
             "https://s3.some-valid-region.amazonaws.com"
@@ -728,7 +725,6 @@ class TestArtifactExporter(BaseYAMLTest):
         resource_dict = {}
         resource_dict[resource.PROPERTY_NAME] = "/path/to/file"
         parent_dir = "dir"
-        s3_url = "s3://foo/bar"
 
         upload_local_artifacts_mock.side_effect = RuntimeError
         resource_dict = {}
@@ -874,7 +870,6 @@ class TestArtifactExporter(BaseYAMLTest):
         stack_resource = CloudFormationStackResource(self.s3_uploader_mock)
         resource_id = "id"
         property_name = stack_resource.PROPERTY_NAME
-        s3_url = "s3://hello/world"
 
         # Case 3: Path is not a file
         with self.make_temp_dir() as dirname:
@@ -953,7 +948,6 @@ class TestArtifactExporter(BaseYAMLTest):
     def test_export_serverless_application_no_upload_path_is_empty(self):
         stack_resource = ServerlessApplicationResource(self.s3_uploader_mock)
         resource_id = "id"
-        property_name = stack_resource.PROPERTY_NAME
 
         # Case 2: Path is empty
         resource_dict = {}

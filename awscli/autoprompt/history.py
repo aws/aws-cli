@@ -37,7 +37,7 @@ class HistoryDriver(FileHistory):
             return reversed(commands)
         except Exception as e:
             LOG.debug(
-                'Exception on loading prompt history: %s' % e, exc_info=True
+                'Exception on loading prompt history: %s', e, exc_info=True
             )
             return []
 
@@ -56,9 +56,15 @@ class HistoryDriver(FileHistory):
             try:
                 os.chmod(self.filename, 0o600)
             except OSError as e:
-                LOG.debug('Unable to set file permissions for autoprompt history file: %s', e)
+                LOG.debug(
+                    'Unable to set file permissions for autoprompt history file: %s',
+                    e,
+                )
         except Exception as e:
-            LOG.debug('Unable to save autoprompt history (check file permissions): %s', e)
+            LOG.debug(
+                'Unable to save autoprompt history (check file permissions): %s',
+                e,
+            )
 
 
 class HistoryCompleter(Completer):

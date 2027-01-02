@@ -13,6 +13,8 @@
 
 import os
 
+import pytest
+
 from awscli.compat import StringIO
 from awscli.customizations.configure.importer import (
     ConfigureImportCommand,
@@ -291,3 +293,61 @@ class TestCredentialImporter(unittest.TestCase):
             'aws_secret_access_key': 'SAK',
         }
         self.mock_writer.update_config.assert_called_with(profile, file)
+
+
+def _credentials_file_session(credentials_file):
+    config_file = os.path.join(os.path.dirname(credentials_file), 'config')
+    return FakeSession(
+        {'config_file': config_file}, credentials_file=credentials_file
+    )
+
+
+def test_row_with_too_few_columns_is_rejected_when_strict():
+    csv_data = CSV_HEADERS + 'PROFILENAME,PW,AKID\n'
+    with pytest.raises(CredentialParserError) as e:
+        CSVCredentialParser().parse_credentials(csv_data)
+    assert str(e.value) == (
+        'Failed to parse entry #1: Row missing value for header '
+        '"Secret Access key"'
+    )
+
+
+def test_import_writes_profiles_to_credentials_file_and_skips_invalid(
+    tmp_path,
+):
+    credentials = tmp_path / 'aws' / 'credentials'
+    stdout = StringIO()
+    command = ConfigureImportCommand(
+        _credentials_file_session(str(credentials)),
+        csv_parser=CSVCredentialParser(),
+        out_stream=stdout,
+    )
+    csv_data = (
+        CSV_HEADERS
+        + 'good,PW,AKID1,SAK1,https://console.link\n'
+        + 'bad,PW,AKID2\n'
+        + 'other,PW,AKID3,SAK3,https://console.link\n'
+    )
+    rc = command(
+        args=['--csv', csv_data, '--skip-invalid', '--profile-prefix', 'p-'],
+        parsed_globals=None,
+    )
+    assert rc == 0
+    assert credentials.read_text() == (
+        '[p-good]\naws_access_key_id = AKID1\naws_secret_access_key = SAK1\n'
+        '[p-other]\naws_access_key_id = AKID3\naws_secret_access_key = SAK3\n'
+    )
+    assert 'Successfully imported 2 profile(s)' in stdout.getvalue()
+
+
+def test_import_reports_count_on_stdout_by_default(tmp_path, capsys):
+    credentials = tmp_path / 'credentials'
+    command = ConfigureImportCommand(
+        _credentials_file_session(str(credentials))
+    )
+    csv_data = CSV_HEADERS + 'good,PW,AKID1,SAK1,https://console.link\n'
+    command(args=['--csv', csv_data], parsed_globals=None)
+    assert 'Successfully imported 1 profile(s)' in capsys.readouterr().out
+    assert credentials.read_text() == (
+        '[good]\naws_access_key_id = AKID1\naws_secret_access_key = SAK1\n'
+    )

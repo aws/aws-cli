@@ -69,8 +69,16 @@ files by default. If MD5 is not available in the environment, a SHA256 checksum 
    example, ``CodeUri: ../src/my-function``) are supported by design to enable
    monorepo, shared-fragment, and nested-stack layouts.
 
+   When the command zips a folder, it follows symbolic links to files and
+   folders, including links whose targets are outside the folder being
+   packaged. The contents of each link's target are added to the .zip file
+   under the link's name. Artifact folders referenced by the template are therefore
+   trusted build input in the same way as the template itself.
+
    Do not run ``aws cloudformation package`` against templates from sources
-   you do not trust. A malicious template author can cause arbitrary readable
-   files on your machine, such as credentials or other sensitive files, to be
-   uploaded to the configured S3 bucket.
+   you do not trust, or against artifact folders that contain content you do
+   not trust. A malicious template author, or anyone who can add a symbolic
+   link to an artifact folder, can cause arbitrary readable files on your
+   machine, such as credentials or other sensitive files, to be uploaded to
+   the configured S3 bucket.
 

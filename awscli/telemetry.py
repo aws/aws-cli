@@ -28,7 +28,6 @@ from botocore.useragent import UserAgentComponent
 from botocore.utils import ensure_boolean
 
 from awscli.compat import is_windows
-from awscli.utils import add_component_to_user_agent_extra
 
 LOG = logging.getLogger(__name__)
 
@@ -40,6 +39,7 @@ _SESSION_ID_LENGTH = 12
 # opening the session database, whose file locking can be expensive when the
 # database lives on a network filesystem.
 _SESSION_ID_DISABLED_ENV_VAR = 'AWS_CLI_SESSION_ID_DISABLED'
+
 
 def _get_checksum():
     hashlib_params = {"usedforsecurity": False}

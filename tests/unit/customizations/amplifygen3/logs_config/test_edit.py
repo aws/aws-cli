@@ -18,8 +18,8 @@ from io import StringIO
 from unittest.mock import ANY, MagicMock, patch
 
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
     AmplifyError,
+    AuthError,
     SelectionCancelled,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
@@ -1506,7 +1506,7 @@ class TestS3Buckets(_Base):
         return self.mocks['render_summary'].call_args[0][2]
 
     def test_a_bucket_name_is_sent_as_its_arn(self):
-        for key, on, flag, option, wire in _S3_LOG_TYPES:
+        for key, on, flag, _option, wire in _S3_LOG_TYPES:
             with self.subTest(log_type=key):
                 self.mock_api.reset_mock()
                 rc = self.cmd._run_main(
@@ -1533,7 +1533,7 @@ class TestS3Buckets(_Base):
         )
 
     def test_s3_delivery_without_a_bucket_fails_before_any_write(self):
-        for key, on, flag, option, wire in _S3_LOG_TYPES:
+        for key, on, _flag, option, _wire in _S3_LOG_TYPES:
             with self.subTest(log_type=key):
                 self.captured_stderr.truncate(0)
                 rc = self.cmd._run_main(_parsed_args(**on), _parsed_globals())
@@ -1560,7 +1560,7 @@ class TestS3Buckets(_Base):
                 }
             },
         }
-        for key, on, flag, option, wire in _S3_LOG_TYPES:
+        for key, on, flag, _option, wire in _S3_LOG_TYPES:
             with self.subTest(log_type=key):
                 rc = self.cmd._run_main(_parsed_args(**on), _parsed_globals())
                 self.assertEqual(rc, 0)

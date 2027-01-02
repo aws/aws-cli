@@ -1,0 +1,1765 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2025-01-12",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"q",
+    "jsonVersion":"1.0",
+    "protocol":"smithy-rpc-v2-cbor",
+    "protocols":[
+      "smithy-rpc-v2-cbor",
+      "json"
+    ],
+    "serviceFullName":"Kiro Admin",
+    "serviceId":"Kiro Admin",
+    "signatureVersion":"v4",
+    "signingName":"q",
+    "targetPrefix":"KiroControlPlaneQDeveloperService",
+    "uid":"kiro-admin-2025-01-12"
+  },
+  "operations":{
+    "BatchDescribeGroups":{
+      "name":"BatchDescribeGroups",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"BatchDescribeGroupsRequest"},
+      "output":{"shape":"BatchDescribeGroupsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns details for up to 50 groups in the external identity provider connected to your Kiro profile.</p>",
+      "idempotent":true
+    },
+    "BatchDescribeUsers":{
+      "name":"BatchDescribeUsers",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"BatchDescribeUsersRequest"},
+      "output":{"shape":"BatchDescribeUsersResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns details for up to 50 users in the external identity provider connected to your Kiro profile.</p>",
+      "idempotent":true
+    },
+    "CreateAssignment":{
+      "name":"CreateAssignment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateAssignmentRequest"},
+      "output":{"shape":"CreateAssignmentResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Subscribes a user or group to a Kiro subscription tier, or adds a user or group to your account's credit pool. To subscribe a user or group, set <code>subscriptionType</code> to a Kiro tier. To add a user or group to the credit pool, set <code>subscriptionType</code> to <code>CREDIT_POOL</code>. To create the credit pool, set <code>assignmentType</code> to <code>CREATE_POOL</code> and <code>subscriptionType</code> to <code>CREDIT_POOL</code>, and omit <code>principalId</code> and <code>principalType</code>.</p>"
+    },
+    "CreateProfile":{
+      "name":"CreateProfile",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateProfileRequest"},
+      "output":{"shape":"CreateProfileResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Creates a Kiro profile, which you can then use to give the users and groups of an identity source access to Kiro. Creation is asynchronous: the profile status is <code>CREATING</code> until it is <code>ACTIVE</code> or <code>CREATE_FAILED</code>. An account can have one profile.</p>"
+    },
+    "DeleteAssignment":{
+      "name":"DeleteAssignment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteAssignmentRequest"},
+      "output":{"shape":"DeleteAssignmentResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Unsubscribes a user or group from Kiro, or removes them from the credit pool when <code>subscriptionType</code> is <code>CREDIT_POOL</code>. Use <code>deletionMode</code> to choose whether access ends now or at the end of the billing period.</p>"
+    },
+    "DeleteProfile":{
+      "name":"DeleteProfile",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteProfileRequest"},
+      "output":{"shape":"DeleteProfileResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Deletes a Kiro profile, its subscriptions and credit pool, and, for a profile that uses IAM Identity Center, the application that Kiro created for it. Deletion is asynchronous: the profile status is <code>DELETING</code> until the profile is removed or <code>DELETE_FAILED</code>.</p>"
+    },
+    "GetPaymentModelEligibility":{
+      "name":"GetPaymentModelEligibility",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetPaymentModelEligibilityRequest"},
+      "output":{"shape":"GetPaymentModelEligibilityResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns whether your account uses, or would use, a prepaid or postpaid credit pool. Also returns whether another account pays for your account (for example, a member account in consolidated billing), whether credit pooling is available for your account's seller of record, and whether your account can add individual Kiro subscriptions.</p> <p>The result always applies to the account that makes the request.</p>",
+      "readonly":true
+    },
+    "ListAssignments":{
+      "name":"ListAssignments",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListAssignmentsRequest"},
+      "output":{"shape":"ListAssignmentsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the users and groups subscribed to a Kiro tier, or the users and groups in your account's credit pool.</p> <p>Set <code>assignmentCategory</code> to <code>SUBSCRIPTION</code> to list subscribed users and groups across all Kiro tiers. Set it to <code>CREDIT_POOL</code> to list the users and groups in the credit pool. The results are the assignments you created with CreateAssignment. A group is listed once, not expanded into its members.</p>",
+      "readonly":true
+    },
+    "ListCreditPurchases":{
+      "name":"ListCreditPurchases",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListCreditPurchasesRequest"},
+      "output":{"shape":"ListCreditPurchasesResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the credit purchases for the credit pool.</p>",
+      "readonly":true
+    },
+    "ListGroups":{
+      "name":"ListGroups",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListGroupsRequest"},
+      "output":{"shape":"ListGroupsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the groups in the external identity provider connected to your Kiro profile. Pass the ARN of your credit pool instead of the profile ARN to list only the groups in the credit pool. For profiles that use IAM Identity Center, use the Identity Store ListGroups operation instead.</p>",
+      "readonly":true
+    },
+    "ListProfiles":{
+      "name":"ListProfiles",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListProfilesRequest"},
+      "output":{"shape":"ListProfilesResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists one or more Kiro profiles that you have created.</p>",
+      "readonly":true
+    },
+    "ListUsageLimits":{
+      "name":"ListUsageLimits",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListUsageLimitsRequest"},
+      "output":{"shape":"ListUsageLimitsResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the credit usage limits set for the credit pool, its groups, and its users. Each limit is the one currently in effect for its scope.</p>",
+      "readonly":true
+    },
+    "ListUsers":{
+      "name":"ListUsers",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListUsersRequest"},
+      "output":{"shape":"ListUsersResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the users in the external identity provider connected to your Kiro profile. For profiles that use IAM Identity Center, use the Identity Store ListUsers operation instead.</p>",
+      "readonly":true
+    },
+    "SetUsageLimit":{
+      "name":"SetUsageLimit",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SetUsageLimitRequest"},
+      "output":{"shape":"SetUsageLimitResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Sets or removes a credit usage limit for the credit pool, a group, or a user.</p>",
+      "idempotent":true
+    },
+    "UpdateAssignment":{
+      "name":"UpdateAssignment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateAssignmentRequest"},
+      "output":{"shape":"UpdateAssignmentResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Changes the Kiro subscription tier of a user or group that already has a Kiro subscription.</p>"
+    },
+    "UpdateProfile":{
+      "name":"UpdateProfile",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateProfileRequest"},
+      "output":{"shape":"UpdateProfileResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Updates the name, description, code reference configuration, or encryption key of a Kiro profile. The update is asynchronous: the profile status is <code>UPDATING</code> until the update finishes, and then <code>ACTIVE</code>.</p>"
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>You don't have sufficient access to perform this action.</p>",
+      "error":{
+        "httpStatusCode":403,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "AssignmentCategory":{
+      "type":"string",
+      "documentation":"<p>A category of assignment.</p> <ul> <li><code>SUBSCRIPTION</code> - A user or group subscribed to a Kiro tier.</li> <li><code>CREDIT_POOL</code> - A user or group in your account's credit pool.</li> </ul>",
+      "enum":[
+        "SUBSCRIPTION",
+        "CREDIT_POOL"
+      ]
+    },
+    "AssignmentSummary":{
+      "type":"structure",
+      "required":[
+        "principalId",
+        "principalType",
+        "subscriptionType"
+      ],
+      "members":{
+        "principalId":{
+          "shape":"PrincipalId",
+          "documentation":"<p>The ID of the user or group.</p>"
+        },
+        "principalType":{
+          "shape":"PrincipalType",
+          "documentation":"<p>Whether <code>principalId</code> is a user or a group.</p>"
+        },
+        "subscriptionType":{
+          "shape":"SubscriptionType",
+          "documentation":"<p>The subscription tier the user or group is assigned to, or <code>CREDIT_POOL</code>.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the assignment was created. Absent for credit pool assignments and for subscriptions that have no recorded creation time.</p>"
+        },
+        "expiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the subscription ends. Present only for a cancelled subscription, which is removed after this time. Absent for active subscriptions and for credit pool assignments.</p>"
+        },
+        "scheduledSubscriptionType":{
+          "shape":"SubscriptionType",
+          "documentation":"<p>The subscription tier the user or group is scheduled to change to, at <code>scheduledChangeAt</code>. Absent when no change is scheduled, when the new tier is not a Kiro subscription tier, and for credit pool assignments.</p>"
+        },
+        "scheduledChangeAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the scheduled tier change takes effect. Present only together with <code>scheduledSubscriptionType</code>, so absent for credit pool assignments.</p>"
+        }
+      },
+      "documentation":"<p>A user or group assigned to a Kiro subscription tier or to the credit pool.</p>"
+    },
+    "AssignmentSummaryList":{
+      "type":"list",
+      "member":{"shape":"AssignmentSummary"}
+    },
+    "AssignmentType":{
+      "type":"string",
+      "documentation":"<p>The type of a CreateAssignment request.</p>",
+      "enum":[
+        "ASSIGN_PRINCIPAL",
+        "CREATE_POOL"
+      ]
+    },
+    "Base64EncodedPaginationToken":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "pattern":"(?:[A-Za-z0-9\\+/\\-_]{4})*(?:[A-Za-z0-9\\+/\\-_]{2}\\=\\=|[A-Za-z0-9\\+/\\-_]{3}\\=)?"
+    },
+    "BatchDescribeErrorCode":{
+      "type":"string",
+      "documentation":"<p>Why a user or group ID in a batch describe request wasn't described.</p>",
+      "enum":[
+        "NOT_FOUND",
+        "INTERNAL_FAILURE"
+      ]
+    },
+    "BatchDescribeErrorMessage":{
+      "type":"string",
+      "documentation":"<p>A description of why a user or group ID wasn't described.</p>",
+      "max":1024,
+      "min":1
+    },
+    "BatchDescribeGroupsError":{
+      "type":"structure",
+      "required":[
+        "groupId",
+        "code",
+        "message"
+      ],
+      "members":{
+        "groupId":{
+          "shape":"ExternalId",
+          "documentation":"<p>The requested group ID.</p>"
+        },
+        "code":{
+          "shape":"BatchDescribeErrorCode",
+          "documentation":"<p>Why the group wasn't described. <code>NOT_FOUND</code> means the external identity provider has no group with this ID. <code>INTERNAL_FAILURE</code> means the group couldn't be described this time; retry the request for this ID.</p>"
+        },
+        "message":{
+          "shape":"BatchDescribeErrorMessage",
+          "documentation":"<p>A description of why the group wasn't described.</p>"
+        }
+      },
+      "documentation":"<p>A requested group ID that wasn't described.</p>"
+    },
+    "BatchDescribeGroupsErrors":{
+      "type":"list",
+      "member":{"shape":"BatchDescribeGroupsError"},
+      "documentation":"<p>The group IDs that weren't described.</p>",
+      "max":50,
+      "min":0
+    },
+    "BatchDescribeGroupsRequest":{
+      "type":"structure",
+      "required":[
+        "profileArn",
+        "groupIds"
+      ],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of your Kiro profile.</p>"
+        },
+        "groupIds":{
+          "shape":"BatchDescribeGroupsRequestGroupIdsList",
+          "documentation":"<p>The IDs of the groups to describe, up to 50.</p>"
+        }
+      }
+    },
+    "BatchDescribeGroupsRequestGroupIdsList":{
+      "type":"list",
+      "member":{"shape":"ExternalId"},
+      "documentation":"<p>A list of user or group IDs in your external identity provider.</p>",
+      "max":50,
+      "min":0
+    },
+    "BatchDescribeGroupsResponse":{
+      "type":"structure",
+      "required":["groups"],
+      "members":{
+        "groups":{
+          "shape":"Groups",
+          "documentation":"<p>The groups that were found.</p>"
+        },
+        "errors":{
+          "shape":"BatchDescribeGroupsErrors",
+          "documentation":"<p>The requested group IDs that weren't described, one entry for each ID with the reason. Each requested ID is in either <code>groups</code> or <code>errors</code>. Empty when every group was described.</p>"
+        }
+      }
+    },
+    "BatchDescribeUsersError":{
+      "type":"structure",
+      "required":[
+        "userId",
+        "code",
+        "message"
+      ],
+      "members":{
+        "userId":{
+          "shape":"ExternalId",
+          "documentation":"<p>The requested user ID.</p>"
+        },
+        "code":{
+          "shape":"BatchDescribeErrorCode",
+          "documentation":"<p>Why the user wasn't described. <code>NOT_FOUND</code> means the external identity provider has no user with this ID. <code>INTERNAL_FAILURE</code> means the user couldn't be described this time; retry the request for this ID.</p>"
+        },
+        "message":{
+          "shape":"BatchDescribeErrorMessage",
+          "documentation":"<p>A description of why the user wasn't described.</p>"
+        }
+      },
+      "documentation":"<p>A requested user ID that wasn't described.</p>"
+    },
+    "BatchDescribeUsersErrors":{
+      "type":"list",
+      "member":{"shape":"BatchDescribeUsersError"},
+      "documentation":"<p>The user IDs that weren't described.</p>",
+      "max":50,
+      "min":0
+    },
+    "BatchDescribeUsersRequest":{
+      "type":"structure",
+      "required":[
+        "profileArn",
+        "userIds"
+      ],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of your Kiro profile.</p>"
+        },
+        "userIds":{
+          "shape":"BatchDescribeUsersRequestUserIdsList",
+          "documentation":"<p>The IDs of the users to describe, up to 50.</p>"
+        }
+      }
+    },
+    "BatchDescribeUsersRequestUserIdsList":{
+      "type":"list",
+      "member":{"shape":"ExternalId"},
+      "documentation":"<p>A list of user or group IDs in your external identity provider.</p>",
+      "max":50,
+      "min":0
+    },
+    "BatchDescribeUsersResponse":{
+      "type":"structure",
+      "required":["users"],
+      "members":{
+        "users":{
+          "shape":"Users",
+          "documentation":"<p>The users that were found.</p>"
+        },
+        "errors":{
+          "shape":"BatchDescribeUsersErrors",
+          "documentation":"<p>The requested user IDs that weren't described, one entry for each ID with the reason. Each requested ID is in either <code>users</code> or <code>errors</code>. Empty when every user was described.</p>"
+        }
+      }
+    },
+    "Boolean":{
+      "type":"boolean",
+      "box":true
+    },
+    "ClaimKey":{
+      "type":"string",
+      "max":100,
+      "min":1,
+      "sensitive":true
+    },
+    "ClientId":{
+      "type":"string",
+      "documentation":"<p>The client ID of the application registered for Kiro in the identity provider.</p>",
+      "max":255,
+      "min":1,
+      "sensitive":true
+    },
+    "ConflictException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>The request conflicts with the current state of the resource.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "CreateAssignmentRequest":{
+      "type":"structure",
+      "members":{
+        "principalId":{
+          "shape":"PrincipalId",
+          "documentation":"<p>The ID of the user or group. Required unless <code>assignmentType</code> is <code>CREATE_POOL</code>.</p>"
+        },
+        "principalType":{
+          "shape":"PrincipalType",
+          "documentation":"<p>Whether <code>principalId</code> is a user or a group. Required unless <code>assignmentType</code> is <code>CREATE_POOL</code>.</p>"
+        },
+        "subscriptionType":{
+          "shape":"SubscriptionType",
+          "documentation":"<p>The Kiro subscription tier to assign, or <code>CREDIT_POOL</code> to add the user or group to the credit pool.</p>"
+        },
+        "assignmentType":{
+          "shape":"AssignmentType",
+          "documentation":"<p>The type of request. The default is <code>ASSIGN_PRINCIPAL</code>.</p> <ul> <li><code>ASSIGN_PRINCIPAL</code> - Subscribes a user or group, or adds them to the credit pool.</li> <li><code>CREATE_POOL</code> - Creates the credit pool. Use with <code>subscriptionType</code> set to <code>CREDIT_POOL</code>, and don't specify a user or group.</li> </ul>"
+        }
+      }
+    },
+    "CreateAssignmentResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "CreateProfileRequest":{
+      "type":"structure",
+      "required":[
+        "identitySource",
+        "profileName",
+        "referenceTrackerConfiguration"
+      ],
+      "members":{
+        "identitySource":{
+          "shape":"IdentitySource",
+          "documentation":"<p>The identity source whose users and groups can use Kiro through this profile.</p>"
+        },
+        "profileName":{
+          "shape":"ProfileName",
+          "documentation":"<p>The name of the profile.</p>"
+        },
+        "description":{
+          "shape":"ProfileDescription",
+          "documentation":"<p>A description of the profile.</p>"
+        },
+        "referenceTrackerConfiguration":{
+          "shape":"ReferenceTrackerConfiguration",
+          "documentation":"<p>The configuration for code suggestions that match publicly available code.</p>"
+        },
+        "clientToken":{
+          "shape":"IdempotencyToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request with the same client token within 8 hours, Kiro returns the profile that the first request created. If you reuse the token with a different identity source, profile name, or reference tracker configuration, the request fails with a <code>ConflictException</code>. If you don't specify a client token, the AWS SDK generates one.</p>",
+          "idempotencyToken":true
+        },
+        "kmsKeyArn":{
+          "shape":"ResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of a customer managed AWS KMS key that Kiro uses to encrypt the profile's data. Specify a key ARN, not a key ID, alias name, or alias ARN. If you don't specify a key, Kiro uses an AWS owned key.</p>"
+        },
+        "tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to attach to the profile. Each tag is a key-value pair.</p>"
+        }
+      }
+    },
+    "CreateProfileResponse":{
+      "type":"structure",
+      "required":["profileArn"],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile.</p>"
+        }
+      }
+    },
+    "CreditPool":{
+      "type":"structure",
+      "required":["arn"],
+      "members":{
+        "arn":{
+          "shape":"ResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the credit pool.</p>"
+        }
+      },
+      "documentation":"<p>The credit pool that belongs to a Kiro profile.</p>"
+    },
+    "CreditPoolList":{
+      "type":"list",
+      "member":{"shape":"CreditPool"},
+      "max":1,
+      "min":0
+    },
+    "CreditPurchase":{
+      "type":"structure",
+      "required":[
+        "entitlementId",
+        "quantity",
+        "status"
+      ],
+      "members":{
+        "entitlementId":{
+          "shape":"EntitlementId",
+          "documentation":"<p>The ID of the credit purchase.</p>"
+        },
+        "quantity":{
+          "shape":"CreditQuantity",
+          "documentation":"<p>The number of credits bought.</p>"
+        },
+        "status":{
+          "shape":"CreditPurchaseStatus",
+          "documentation":"<p>The status of the purchase.</p>"
+        },
+        "source":{
+          "shape":"CreditPurchaseSource",
+          "documentation":"<p>How the purchase was made.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the credits were bought.</p>"
+        },
+        "expiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when unused credits from this purchase expire.</p>"
+        }
+      },
+      "documentation":"<p>A credit purchase for the credit pool.</p>"
+    },
+    "CreditPurchaseList":{
+      "type":"list",
+      "member":{"shape":"CreditPurchase"}
+    },
+    "CreditPurchaseSource":{
+      "type":"string",
+      "documentation":"<p>How a credit purchase was made.</p> <ul> <li><code>MANUAL</code> - An administrator bought the credits.</li> </ul>",
+      "enum":["MANUAL"]
+    },
+    "CreditPurchaseStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a credit purchase.</p> <ul> <li><code>ACTIVE</code> - The purchased credits are available to the pool.</li> <li><code>CANCELLED</code> - The purchase was cancelled.</li> </ul>",
+      "enum":[
+        "ACTIVE",
+        "CANCELLED"
+      ]
+    },
+    "CreditQuantity":{
+      "type":"long",
+      "documentation":"<p>The number of credits.</p>",
+      "box":true,
+      "min":1
+    },
+    "DeleteAssignmentRequest":{
+      "type":"structure",
+      "members":{
+        "principalId":{
+          "shape":"PrincipalId",
+          "documentation":"<p>The ID of the user or group. Required unless <code>deletionScope</code> is <code>RECONCILE_STALE</code>.</p>"
+        },
+        "principalType":{
+          "shape":"PrincipalType",
+          "documentation":"<p>Whether <code>principalId</code> is a user or a group. Required unless <code>deletionScope</code> is <code>RECONCILE_STALE</code>.</p>"
+        },
+        "deletionMode":{
+          "shape":"DeletionMode",
+          "documentation":"<p>When access ends.</p> <ul> <li><code>IMMEDIATE</code> - Access ends now. Billing continues to the end of the billing period.</li> <li><code>END_OF_PERIOD</code> - Access and billing both end at the end of the billing period.</li> </ul>"
+        },
+        "subscriptionType":{
+          "shape":"SubscriptionType",
+          "documentation":"<p>The subscription type of the assignment to delete. Use <code>CREDIT_POOL</code> to remove the user or group from the credit pool.</p>"
+        },
+        "deletionScope":{
+          "shape":"DeletionScope",
+          "documentation":"<p>The scope of the request. The default is <code>PRINCIPAL</code>.</p> <ul> <li><code>PRINCIPAL</code> - Deletes the assignment for <code>principalId</code>.</li> <li><code>RECONCILE_STALE</code> - Removes the IAM Identity Center application assignments of users and groups in the profile that no longer have a Kiro subscription. Don't specify <code>principalId</code> or <code>principalType</code>.</li> </ul>"
+        }
+      }
+    },
+    "DeleteAssignmentResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeleteProfileRequest":{
+      "type":"structure",
+      "required":["profileArn"],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile to delete.</p>"
+        }
+      }
+    },
+    "DeleteProfileResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeletionMode":{
+      "type":"string",
+      "documentation":"<p>When access ends after an unsubscribe.</p>",
+      "enum":[
+        "IMMEDIATE",
+        "END_OF_PERIOD"
+      ]
+    },
+    "DeletionScope":{
+      "type":"string",
+      "documentation":"<p>The scope of a DeleteAssignment request.</p>",
+      "enum":[
+        "PRINCIPAL",
+        "RECONCILE_STALE"
+      ]
+    },
+    "Double":{
+      "type":"double",
+      "box":true
+    },
+    "EntitlementId":{
+      "type":"string",
+      "documentation":"<p>The ID of a credit purchase for the credit pool.</p>",
+      "max":36,
+      "min":1
+    },
+    "ExternalId":{
+      "type":"string",
+      "documentation":"<p>The ID of a user or group in your external identity provider.</p>",
+      "max":255,
+      "min":1,
+      "pattern":"[\\S\\s]+"
+    },
+    "ExternalIdentityDetails":{
+      "type":"structure",
+      "members":{
+        "issuerUrl":{
+          "shape":"IssuerUrl",
+          "documentation":"<p>The issuer URL of the external identity provider.</p>"
+        },
+        "clientId":{
+          "shape":"ClientId",
+          "documentation":"<p>The client ID of the application registered for Kiro in the identity provider.</p>"
+        },
+        "scimEndpoint":{
+          "shape":"String",
+          "documentation":"<p>The SCIM endpoint your identity provider uses to provision users and groups to Kiro.</p>"
+        },
+        "subscriptionStartType":{
+          "shape":"SubscriptionStartType",
+          "documentation":"<p>How users get a Kiro subscription. If this value is absent, the profile behaves as <code>ADMIN</code>.</p>"
+        },
+        "jitSubscriptionRoleArn":{
+          "shape":"RoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that Kiro assumes to subscribe users when they first sign in.</p>"
+        }
+      },
+      "documentation":"<p>The external identity provider a profile uses.</p>"
+    },
+    "ExternalIdentitySource":{
+      "type":"structure",
+      "required":[
+        "issuerUrl",
+        "clientId"
+      ],
+      "members":{
+        "issuerUrl":{
+          "shape":"IssuerUrl",
+          "documentation":"<p>The issuer URL of the identity provider. For Microsoft Entra ID and Okta, Kiro reads the user claims without extra configuration. For other providers, specify <code>oidcClaimKeys</code> and set <code>subscriptionStartType</code> to <code>JUST_IN_TIME</code>.</p>"
+        },
+        "clientId":{
+          "shape":"ClientId",
+          "documentation":"<p>The client ID of the application you registered for Kiro in the identity provider.</p>"
+        },
+        "subscriptionStartType":{
+          "shape":"SubscriptionStartType",
+          "documentation":"<p>How users get a Kiro subscription. The default is <code>ADMIN</code>.</p> <ul> <li><code>ADMIN</code> - You subscribe users and groups with CreateAssignment.</li> <li><code>JUST_IN_TIME</code> - Users are subscribed the first time they sign in. Requires <code>jitSubscriptionRoleArn</code>.</li> </ul>"
+        },
+        "jitSubscriptionRoleArn":{
+          "shape":"RoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that Kiro assumes to subscribe users when they first sign in. Required when <code>subscriptionStartType</code> is <code>JUST_IN_TIME</code>, and not allowed otherwise. You need <code>iam:PassRole</code> permission for this role.</p>"
+        },
+        "oidcClaimKeys":{
+          "shape":"OIDCClaimKeys",
+          "documentation":"<p>The names of the token claims Kiro reads to identify users. Required for identity providers other than Microsoft Entra ID and Okta.</p>"
+        }
+      },
+      "documentation":"<p>An external OpenID Connect (OIDC) identity provider to use as a profile's identity source.</p>"
+    },
+    "FamilyName":{
+      "type":"string",
+      "documentation":"<p>The user's family name.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"[\\p{L}\\p{M}\\p{S}\\p{N}\\p{P}\\t\\n\\r  　]+",
+      "sensitive":true
+    },
+    "GetPaymentModelEligibilityRequest":{
+      "type":"structure",
+      "members":{}
+    },
+    "GetPaymentModelEligibilityResponse":{
+      "type":"structure",
+      "required":["paymentModel"],
+      "members":{
+        "paymentModel":{
+          "shape":"PaymentModel",
+          "documentation":"<p>How your account pays, or would pay, for its credit pool.</p>"
+        },
+        "isMemberAccount":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether another account pays for this account. <code>true</code> for a member account in consolidated billing, or an account whose billing was transferred to another account. <code>false</code> for an account that pays for itself. Always returned on a successful response.</p>"
+        },
+        "isSorSupported":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether credit pooling is available for your account's seller of record, the AWS entity that bills you.</p>"
+        },
+        "isIndividualSubscriptionAllowed":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether your account can add individual Kiro subscriptions, outside the credit pool, with CreateAssignment. CreateAssignment applies the same rule. When <code>false</code>, give users access through the credit pool. If the field is absent, treat individual subscriptions as not allowed.</p>"
+        }
+      }
+    },
+    "GivenName":{
+      "type":"string",
+      "documentation":"<p>The user's given name.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"[\\p{L}\\p{M}\\p{S}\\p{N}\\p{P}\\t\\n\\r  　]+",
+      "sensitive":true
+    },
+    "Group":{
+      "type":"structure",
+      "required":["groupId"],
+      "members":{
+        "groupId":{
+          "shape":"ExternalId",
+          "documentation":"<p>The group's ID in your external identity provider.</p>"
+        },
+        "name":{
+          "shape":"GroupDisplayName",
+          "documentation":"<p>The group's display name.</p>"
+        }
+      },
+      "documentation":"<p>A group in your external identity provider.</p>"
+    },
+    "GroupDisplayName":{
+      "type":"string",
+      "documentation":"<p>The group's display name.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"[\\p{L}\\p{M}\\p{S}\\p{N}\\p{P}\\t\\n\\r  　]+"
+    },
+    "Groups":{
+      "type":"list",
+      "member":{"shape":"Group"},
+      "documentation":"<p>A list of groups.</p>"
+    },
+    "IdempotencyToken":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "IdentityDetails":{
+      "type":"structure",
+      "members":{
+        "ssoIdentityDetails":{
+          "shape":"SSOIdentityDetails",
+          "documentation":"<p>Set when the profile uses IAM Identity Center.</p>"
+        },
+        "externalIdentityDetails":{
+          "shape":"ExternalIdentityDetails",
+          "documentation":"<p>Set when the profile uses an external identity provider.</p>"
+        }
+      },
+      "documentation":"<p>The identity source of a profile: IAM Identity Center or an external identity provider.</p>",
+      "union":true
+    },
+    "IdentitySource":{
+      "type":"structure",
+      "members":{
+        "ssoIdentitySource":{
+          "shape":"SSOIdentitySource",
+          "documentation":"<p>Use an IAM Identity Center instance.</p>"
+        },
+        "externalIdentitySource":{
+          "shape":"ExternalIdentitySource",
+          "documentation":"<p>Use an external OpenID Connect (OIDC) identity provider.</p>"
+        }
+      },
+      "documentation":"<p>The identity source of a profile. Specify exactly one of the members.</p>",
+      "union":true
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>An unexpected error occurred while processing the request.</p>",
+      "error":{"httpStatusCode":500},
+      "exception":true,
+      "fault":true
+    },
+    "IssuerUrl":{
+      "type":"string",
+      "documentation":"<p>The issuer URL of an OpenID Connect (OIDC) identity provider. Must use HTTPS.</p>",
+      "max":255,
+      "min":1,
+      "pattern":"https://.*",
+      "sensitive":true
+    },
+    "ListAssignmentsRequest":{
+      "type":"structure",
+      "required":["assignmentCategory"],
+      "members":{
+        "assignmentCategory":{
+          "shape":"AssignmentCategory",
+          "documentation":"<p>Which assignments to list: subscriptions to a Kiro tier, or credit pool assignments.</p>"
+        },
+        "maxResults":{
+          "shape":"ListAssignmentsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in one response. The response can contain fewer results even when more are available; use <code>nextToken</code> to get them.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token for the next page of results, from the <code>nextToken</code> of a previous response. Use the same filter values as the request that returned the token.</p>"
+        }
+      }
+    },
+    "ListAssignmentsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListAssignmentsResponse":{
+      "type":"structure",
+      "required":["assignments"],
+      "members":{
+        "assignments":{
+          "shape":"AssignmentSummaryList",
+          "documentation":"<p>The users and groups assigned to a Kiro subscription tier or to the credit pool, according to <code>assignmentCategory</code>.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token to use in a later request to get the next page of results. Absent when there are no more results.</p>"
+        }
+      }
+    },
+    "ListCreditPurchasesRequest":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"CreditPurchaseStatus",
+          "documentation":"<p>Return only purchases with this status.</p>"
+        },
+        "maxResults":{
+          "shape":"ListCreditPurchasesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in one response. The response can contain fewer results even when more are available; use <code>nextToken</code> to get them.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token for the next page of results, from the <code>nextToken</code> of a previous response. Use the same filter values as the request that returned the token.</p>"
+        }
+      }
+    },
+    "ListCreditPurchasesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListCreditPurchasesResponse":{
+      "type":"structure",
+      "required":["creditPurchases"],
+      "members":{
+        "creditPurchases":{
+          "shape":"CreditPurchaseList",
+          "documentation":"<p>The credit purchases for the credit pool that match <code>status</code>, if you specified one.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token to use in a later request to get the next page of results. Absent when there are no more results.</p>"
+        }
+      }
+    },
+    "ListGroupsRequest":{
+      "type":"structure",
+      "required":["profileArn"],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileOrCreditPoolArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of your Kiro profile, or of its credit pool.</p>"
+        },
+        "maxResults":{
+          "shape":"ListGroupsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in one response. The response can contain fewer results even when more are available; use <code>nextToken</code> to get them.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token for the next page of results, from the <code>nextToken</code> of a previous response.</p>"
+        }
+      }
+    },
+    "ListGroupsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListGroupsResponse":{
+      "type":"structure",
+      "required":["groups"],
+      "members":{
+        "groups":{
+          "shape":"Groups",
+          "documentation":"<p>The groups in the external identity provider that is connected to the specified Kiro profile, or in the specified credit pool.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token to use in a later request to get the next page of results. Absent when there are no more results.</p>"
+        }
+      }
+    },
+    "ListProfilesRequest":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"ListProfilesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in one response.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token for the next page of results, from the previous response.</p>"
+        }
+      }
+    },
+    "ListProfilesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListProfilesResponse":{
+      "type":"structure",
+      "required":["profiles"],
+      "members":{
+        "profiles":{
+          "shape":"ProfileList",
+          "documentation":"<p>The Kiro profiles in your AWS account.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token for the next page of results. Absent when there are no more results.</p>"
+        }
+      }
+    },
+    "ListUsageLimitsRequest":{
+      "type":"structure",
+      "members":{
+        "scope":{
+          "shape":"UsageLimitScope",
+          "documentation":"<p>Return only limits set at this scope. If you don't specify a scope, the response includes limits at every scope.</p>"
+        },
+        "scopeId":{
+          "shape":"ListUsageLimitsRequestScopeIdString",
+          "documentation":"<p>Return only the limit for this ID: your AWS account ID for <code>POOL</code>, the group ID for <code>GROUP</code>, or the user ID for <code>USER</code>. Use with <code>scope</code>.</p>"
+        },
+        "resourceType":{
+          "shape":"ResourceType",
+          "documentation":"<p>Return only limits on this resource. If you don't specify a resource type, the response includes limits on every resource.</p>"
+        },
+        "maxResults":{
+          "shape":"ListUsageLimitsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in one response. The response can contain fewer results even when more are available; use <code>nextToken</code> to get them.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token for the next page of results, from the <code>nextToken</code> of a previous response. Use the same filter values as the request that returned the token.</p>"
+        }
+      }
+    },
+    "ListUsageLimitsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":1000,
+      "min":1
+    },
+    "ListUsageLimitsRequestScopeIdString":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "ListUsageLimitsResponse":{
+      "type":"structure",
+      "required":["usageLimits"],
+      "members":{
+        "usageLimits":{
+          "shape":"UsageLimitList",
+          "documentation":"<p>The credit usage limits that match the request filters.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token to use in a later request to get the next page of results. Absent when there are no more results.</p>"
+        }
+      }
+    },
+    "ListUsersRequest":{
+      "type":"structure",
+      "required":["profileArn"],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of your Kiro profile.</p>"
+        },
+        "maxResults":{
+          "shape":"ListUsersRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in one response. The response can contain fewer results even when more are available; use <code>nextToken</code> to get them.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token for the next page of results, from the <code>nextToken</code> of a previous response.</p>"
+        }
+      }
+    },
+    "ListUsersRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListUsersResponse":{
+      "type":"structure",
+      "required":["users"],
+      "members":{
+        "users":{
+          "shape":"Users",
+          "documentation":"<p>The users in the external identity provider that is connected to the specified Kiro profile.</p>"
+        },
+        "nextToken":{
+          "shape":"Base64EncodedPaginationToken",
+          "documentation":"<p>The token to use in a later request to get the next page of results. Absent when there are no more results.</p>"
+        }
+      }
+    },
+    "Name":{
+      "type":"structure",
+      "members":{
+        "familyName":{
+          "shape":"FamilyName",
+          "documentation":"<p>The user's family name.</p>"
+        },
+        "givenName":{
+          "shape":"GivenName",
+          "documentation":"<p>The user's given name.</p>"
+        }
+      },
+      "documentation":"<p>The user's full name.</p>"
+    },
+    "OIDCClaimKeys":{
+      "type":"structure",
+      "required":[
+        "tokenIdClaimKey",
+        "userIdClaimKey",
+        "appClaimKey"
+      ],
+      "members":{
+        "tokenIdClaimKey":{
+          "shape":"ClaimKey",
+          "documentation":"<p>The name of the claim that holds the token's unique ID.</p>"
+        },
+        "userIdClaimKey":{
+          "shape":"ClaimKey",
+          "documentation":"<p>The name of the claim that holds the user's ID, such as <code>sub</code>.</p>"
+        },
+        "appClaimKey":{
+          "shape":"ClaimKey",
+          "documentation":"<p>The name of the claim that holds the application's client ID. Must be <code>aud</code>.</p>"
+        }
+      },
+      "documentation":"<p>The names of the claims in an identity provider's tokens that Kiro reads to identify users.</p>"
+    },
+    "PaymentModel":{
+      "type":"string",
+      "documentation":"<p>How your account pays, or would pay, for its credit pool.</p> <ul> <li><code>POSTPAID</code> - Usage is billed at the end of the billing cycle.</li> <li><code>PREPAID</code> - Seats and credits are bought in advance.</li> </ul>",
+      "enum":[
+        "POSTPAID",
+        "PREPAID"
+      ]
+    },
+    "PrincipalId":{
+      "type":"string",
+      "documentation":"<p>The ID of a user or group: the IAM Identity Center user or group ID, or the ID in your external identity provider.</p>",
+      "max":256,
+      "min":1,
+      "pattern":"[a-zA-Z0-9-]*"
+    },
+    "PrincipalType":{
+      "type":"string",
+      "documentation":"<p>Whether a principal ID is for a user or a group.</p>",
+      "enum":[
+        "USER",
+        "GROUP"
+      ]
+    },
+    "Profile":{
+      "type":"structure",
+      "required":[
+        "arn",
+        "profileName"
+      ],
+      "members":{
+        "arn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile.</p>"
+        },
+        "identityDetails":{
+          "shape":"IdentityDetails",
+          "documentation":"<p>The identity source that the profile's users and groups come from.</p>"
+        },
+        "profileName":{
+          "shape":"ProfileName",
+          "documentation":"<p>The name of the profile.</p>"
+        },
+        "description":{
+          "shape":"ProfileDescription",
+          "documentation":"<p>The description of the profile.</p>"
+        },
+        "status":{
+          "shape":"ProfileStatus",
+          "documentation":"<p>The status of the profile.</p>"
+        },
+        "creditPools":{
+          "shape":"CreditPoolList",
+          "documentation":"<p>The profile's credit pool. Absent until the credit pool is created.</p>"
+        }
+      },
+      "documentation":"<p>A Kiro profile, with its identity source and credit pools.</p>"
+    },
+    "ProfileArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a Kiro profile.</p>",
+      "max":950,
+      "min":0,
+      "pattern":"arn:[-.a-z0-9]{1,63}:(codewhisperer|transform):[-.a-z0-9]{1,63}:\\d{12}:profile\\/([a-zA-Z0-9]{12}|[a-z0-9]{24})"
+    },
+    "ProfileDescription":{
+      "type":"string",
+      "documentation":"<p>A description of a Kiro profile. Contains only letters, numbers, whitespace, hyphens (-), and underscores (_).</p>",
+      "max":256,
+      "min":1,
+      "pattern":"[\\sa-zA-Z0-9_-]*"
+    },
+    "ProfileList":{
+      "type":"list",
+      "member":{"shape":"Profile"}
+    },
+    "ProfileName":{
+      "type":"string",
+      "documentation":"<p>The name of a Kiro profile. Starts with a letter and contains only letters, numbers, hyphens (-), and underscores (_).</p>",
+      "max":100,
+      "min":1,
+      "pattern":"[a-zA-Z][a-zA-Z0-9_-]*"
+    },
+    "ProfileOrCreditPoolArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a Kiro profile or of its credit pool.</p>",
+      "max":950,
+      "min":0,
+      "pattern":"arn:[-.a-z0-9]{1,63}:(codewhisperer|transform):[-.a-z0-9]{1,63}:\\d{12}:profile\\/(([a-zA-Z0-9]){12}|[a-z0-9]{24}|[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})"
+    },
+    "ProfileStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a profile.</p> <ul> <li><code>ACTIVE</code> - The profile is ready to use.</li> <li><code>CREATING</code> - The profile is being created.</li> <li><code>CREATE_FAILED</code> - The profile couldn't be created.</li> <li><code>UPDATING</code> - The profile is being updated.</li> <li><code>UPDATE_FAILED</code> - The profile couldn't be updated.</li> <li><code>DELETING</code> - The profile is being deleted.</li> <li><code>DELETE_FAILED</code> - The profile couldn't be deleted.</li> </ul>",
+      "enum":[
+        "ACTIVE",
+        "CREATING",
+        "CREATE_FAILED",
+        "UPDATING",
+        "UPDATE_FAILED",
+        "DELETING",
+        "DELETE_FAILED"
+      ]
+    },
+    "RecommendationsWithReferencesPreference":{
+      "type":"string",
+      "documentation":"<p>Whether Kiro returns code suggestions that match public code.</p>",
+      "enum":[
+        "BLOCK",
+        "ALLOW"
+      ]
+    },
+    "ReferenceTrackerConfiguration":{
+      "type":"structure",
+      "required":["recommendationsWithReferences"],
+      "members":{
+        "recommendationsWithReferences":{
+          "shape":"RecommendationsWithReferencesPreference",
+          "documentation":"<p>Whether Kiro returns code suggestions that match public code and include a reference to it.</p> <ul> <li><code>ALLOW</code> - Return these suggestions, with their references.</li> <li><code>BLOCK</code> - Don't return these suggestions.</li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for code suggestions that match publicly available code.</p>"
+    },
+    "ResourceArn":{
+      "type":"string",
+      "max":1224,
+      "min":0,
+      "pattern":"arn:([-.a-z0-9]{1,63}:){2}([-.a-z0-9]{0,63}:){2}([a-zA-Z0-9-_:/]){1,1023}"
+    },
+    "ResourceNotFoundException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>The specified resource doesn't exist.</p>",
+      "error":{
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ResourceType":{
+      "type":"string",
+      "documentation":"<p>The resource a usage limit applies to.</p>",
+      "enum":["CREDIT"]
+    },
+    "RoleArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an IAM role.</p>",
+      "max":2048,
+      "min":17,
+      "pattern":"arn:[^:]*:iam::[^:]*:role\\/.{1,576}"
+    },
+    "SSOIdentityDetails":{
+      "type":"structure",
+      "required":["instanceArn"],
+      "members":{
+        "instanceArn":{
+          "shape":"SSOInstanceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM Identity Center instance.</p>"
+        },
+        "ssoRegion":{
+          "shape":"SSORegion",
+          "documentation":"<p>The AWS Region of the IAM Identity Center instance.</p>"
+        }
+      },
+      "documentation":"<p>The IAM Identity Center instance a profile uses.</p>"
+    },
+    "SSOIdentitySource":{
+      "type":"structure",
+      "required":["instanceArn"],
+      "members":{
+        "instanceArn":{
+          "shape":"SSOInstanceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM Identity Center instance.</p>"
+        },
+        "ssoRegion":{
+          "shape":"SSORegion",
+          "documentation":"<p>The AWS Region of the IAM Identity Center instance. Required when you create a profile.</p>"
+        }
+      },
+      "documentation":"<p>An IAM Identity Center instance to use as a profile's identity source.</p>"
+    },
+    "SSOInstanceArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an IAM Identity Center instance.</p>",
+      "max":1224,
+      "min":10,
+      "pattern":"arn:aws(-[a-z]{1,5}){0,3}:sso:::instance/(sso)?ins-[a-zA-Z0-9-.]{16}"
+    },
+    "SSORegion":{
+      "type":"string",
+      "documentation":"<p>An AWS Region code, such as <code>us-east-1</code>.</p>",
+      "max":63,
+      "min":1,
+      "pattern":"[-a-z0-9]{1,63}"
+    },
+    "SetUsageLimitRequest":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "scopeId",
+        "resourceType"
+      ],
+      "members":{
+        "scope":{
+          "shape":"UsageLimitScope",
+          "documentation":"<p>What the limit applies to.</p>"
+        },
+        "scopeId":{
+          "shape":"SetUsageLimitRequestScopeIdString",
+          "documentation":"<p>The ID of what the limit applies to: your AWS account ID for <code>POOL</code>, the group ID for <code>GROUP</code>, or the user ID for <code>USER</code>.</p>"
+        },
+        "resourceType":{
+          "shape":"ResourceType",
+          "documentation":"<p>The resource to limit. Use <code>CREDIT</code>.</p>"
+        },
+        "usageLimit":{
+          "shape":"Double",
+          "documentation":"<p>The limit, in credits. If you don't specify a limit, Kiro removes the existing limit for this scope.</p>"
+        },
+        "clientToken":{
+          "shape":"IdempotencyToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you don't specify one, the AWS SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "SetUsageLimitRequestScopeIdString":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "SetUsageLimitResponse":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "scopeId",
+        "resourceType",
+        "effectiveFrom"
+      ],
+      "members":{
+        "scope":{
+          "shape":"UsageLimitScope",
+          "documentation":"<p>What the limit applies to.</p>"
+        },
+        "scopeId":{
+          "shape":"String",
+          "documentation":"<p>The ID of what the limit applies to.</p>"
+        },
+        "resourceType":{
+          "shape":"ResourceType",
+          "documentation":"<p>The resource that is limited.</p>"
+        },
+        "usageLimit":{
+          "shape":"Double",
+          "documentation":"<p>The limit that was set. Absent if the limit was removed.</p>"
+        },
+        "effectiveFrom":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the change takes effect.</p>"
+        }
+      }
+    },
+    "String":{"type":"string"},
+    "SubscriptionStartType":{
+      "type":"string",
+      "documentation":"<p>How users of an external identity provider get a Kiro subscription.</p>",
+      "enum":[
+        "ADMIN",
+        "JUST_IN_TIME"
+      ]
+    },
+    "SubscriptionType":{
+      "type":"string",
+      "documentation":"<p>A Kiro subscription tier, or <code>CREDIT_POOL</code> for membership in the credit pool.</p> <ul> <li><code>KIRO_PRO</code> - Kiro Pro</li> <li><code>KIRO_PRO_PLUS</code> - Kiro Pro+</li> <li><code>KIRO_POWER</code> - Kiro Power</li> <li><code>KIRO_PRO_MAX</code> - Kiro Pro Max</li> <li><code>CREDIT_POOL</code> - Membership in your account's credit pool, instead of an individual subscription.</li> </ul>",
+      "enum":[
+        "CREDIT_POOL",
+        "KIRO_PRO",
+        "KIRO_PRO_PLUS",
+        "KIRO_POWER",
+        "KIRO_PRO_MAX"
+      ]
+    },
+    "Tag":{
+      "type":"structure",
+      "required":[
+        "key",
+        "value"
+      ],
+      "members":{
+        "key":{
+          "shape":"TagKey",
+          "documentation":"<p>The key of the tag.</p>"
+        },
+        "value":{
+          "shape":"TagValue",
+          "documentation":"<p>The value of the tag.</p>"
+        }
+      },
+      "documentation":"<p>A key-value pair that you attach to a resource.</p>"
+    },
+    "TagKey":{
+      "type":"string",
+      "documentation":"<p>The key of a tag.</p>",
+      "max":128,
+      "min":1
+    },
+    "TagList":{
+      "type":"list",
+      "member":{"shape":"Tag"},
+      "documentation":"<p>The tags to attach to a resource.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagValue":{
+      "type":"string",
+      "documentation":"<p>The value of a tag.</p>",
+      "max":256,
+      "min":0
+    },
+    "ThrottlingException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>The request was denied because of request throttling.</p>",
+      "error":{
+        "httpStatusCode":429,
+        "senderFault":true
+      },
+      "exception":true,
+      "retryable":{"throttling":true}
+    },
+    "Timestamp":{"type":"timestamp"},
+    "UpdateAssignmentRequest":{
+      "type":"structure",
+      "required":[
+        "principalId",
+        "principalType"
+      ],
+      "members":{
+        "principalId":{
+          "shape":"PrincipalId",
+          "documentation":"<p>The ID of the user or group.</p>"
+        },
+        "principalType":{
+          "shape":"PrincipalType",
+          "documentation":"<p>Whether <code>principalId</code> is a user or a group.</p>"
+        },
+        "subscriptionType":{
+          "shape":"SubscriptionType",
+          "documentation":"<p>The new Kiro subscription tier.</p>"
+        }
+      }
+    },
+    "UpdateAssignmentResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateProfileRequest":{
+      "type":"structure",
+      "required":["profileArn"],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile to update.</p>"
+        },
+        "profileName":{
+          "shape":"ProfileName",
+          "documentation":"<p>The new name of the profile. If you don't specify a name, the profile keeps its current name.</p>"
+        },
+        "description":{
+          "shape":"ProfileDescription",
+          "documentation":"<p>The new description of the profile. If you don't specify a description, the profile keeps its current description.</p>"
+        },
+        "referenceTrackerConfiguration":{
+          "shape":"ReferenceTrackerConfiguration",
+          "documentation":"<p>The new configuration for code suggestions that match publicly available code. If you don't specify it, the profile keeps its current configuration.</p>"
+        },
+        "kmsKeyArn":{
+          "shape":"ResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of a customer managed AWS KMS key that Kiro uses to encrypt the profile's data. Specify a key ARN, not a key ID, alias name, or alias ARN. If you don't specify a key, Kiro uses an AWS owned key, even if the profile currently uses a customer managed key. To keep using a customer managed key, specify its ARN in every UpdateProfile request.</p>"
+        }
+      }
+    },
+    "UpdateProfileResponse":{
+      "type":"structure",
+      "required":["profileArn"],
+      "members":{
+        "profileArn":{
+          "shape":"ProfileArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the profile.</p>"
+        }
+      }
+    },
+    "UsageLimitList":{
+      "type":"list",
+      "member":{"shape":"UsageLimitSummary"}
+    },
+    "UsageLimitScope":{
+      "type":"string",
+      "documentation":"<p>What a usage limit applies to: <code>POOL</code> for the whole credit pool, <code>GROUP</code> for the users in a group, or <code>USER</code> for one user.</p>",
+      "enum":[
+        "POOL",
+        "GROUP",
+        "USER"
+      ]
+    },
+    "UsageLimitSummary":{
+      "type":"structure",
+      "required":[
+        "scope",
+        "scopeId",
+        "resourceType",
+        "effectiveFrom"
+      ],
+      "members":{
+        "scope":{
+          "shape":"UsageLimitScope",
+          "documentation":"<p>What the limit applies to.</p>"
+        },
+        "scopeId":{
+          "shape":"String",
+          "documentation":"<p>The ID of what the limit applies to: your AWS account ID for <code>POOL</code>, the group ID for <code>GROUP</code>, or the user ID for <code>USER</code>.</p>"
+        },
+        "resourceType":{
+          "shape":"ResourceType",
+          "documentation":"<p>The resource that is limited.</p>"
+        },
+        "usageLimit":{
+          "shape":"Double",
+          "documentation":"<p>The limit, in credits. Absent when the scope has no limit.</p>"
+        },
+        "effectiveFrom":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the limit took effect.</p>"
+        }
+      },
+      "documentation":"<p>A credit usage limit in effect for the credit pool, a group, or a user.</p>"
+    },
+    "User":{
+      "type":"structure",
+      "required":["userId"],
+      "members":{
+        "userId":{
+          "shape":"ExternalId",
+          "documentation":"<p>The user's ID in your external identity provider.</p>"
+        },
+        "name":{
+          "shape":"UserName",
+          "documentation":"<p>The user name that identifies the user in the external identity provider.</p>"
+        },
+        "fullName":{
+          "shape":"Name",
+          "documentation":"<p>The user's full name.</p>"
+        }
+      },
+      "documentation":"<p>A user in your external identity provider.</p>"
+    },
+    "UserName":{
+      "type":"string",
+      "documentation":"<p>The user name that identifies the user in the external identity provider.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[\\p{L}\\p{M}\\p{S}\\p{N}\\p{P}]+",
+      "sensitive":true
+    },
+    "Users":{
+      "type":"list",
+      "member":{"shape":"User"},
+      "documentation":"<p>A list of users.</p>"
+    },
+    "ValidationException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        },
+        "reason":{
+          "shape":"ValidationExceptionReason",
+          "documentation":"<p>Why the request failed validation.</p>"
+        }
+      },
+      "documentation":"<p>The input fails to satisfy the constraints specified by the service.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ValidationExceptionReason":{
+      "type":"string",
+      "documentation":"<p>Possible reasons a request failed validation.</p>",
+      "enum":[
+        "UnknownOperation",
+        "FieldValidationFailed",
+        "Other",
+        "ExceededResourceLimit"
+      ]
+    }
+  },
+  "documentation":"<p>Use the Kiro Admin API to manage Kiro subscriptions and credit pools for the users and groups in your organization.</p> <p>With the Kiro Admin API, you can:</p> <ul> <li>Create, update, delete, and list your Kiro profiles, and find the identifiers you need for other calls, such as the profile ARN and the credit pool ARN.</li> <li>Subscribe users and groups to a Kiro subscription tier, change their tier, unsubscribe them, and list who is subscribed.</li> <li>Add users and groups to a credit pool and list its members, and set and list credit usage limits for the pool, a group, or a user.</li> <li>Look up the users and groups in the external identity provider connected to your Kiro profile.</li> <li>Check whether your account can use a prepaid or postpaid credit pool, and list your credit purchases.</li> </ul> <p>Users and groups must already exist in IAM Identity Center or in your external identity provider. To manage users and groups in IAM Identity Center, use the Identity Store API.</p> <p>For more information, see <a href=\"https://kiro.dev/docs/enterprise/subscription-management/\">Subscription management</a> in the Kiro documentation.</p>"
+}

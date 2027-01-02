@@ -681,9 +681,9 @@ class TestStopFrontend(unittest.TestCase):
             with self.subTest(state=state):
                 stdout, _, _ = self._stop(self._result(state))
                 warnings = [
-                    json.loads(l)
-                    for l in stdout.splitlines()
-                    if '"warning"' in l
+                    json.loads(line)
+                    for line in stdout.splitlines()
+                    if '"warning"' in line
                 ]
                 self.assertTrue(
                     any('pid 4242' in w['warning'] for w in warnings), stdout

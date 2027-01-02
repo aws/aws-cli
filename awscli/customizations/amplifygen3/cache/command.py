@@ -28,7 +28,6 @@ from awscli.customizations.amplifygen3.cache.revalidate import (
     RevalidateCommand,
 )
 
-
 __all__ = [
     'CacheCommand',
     'PurgeCommand',

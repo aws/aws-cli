@@ -11,6 +11,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import unittest
+
 from awscli.testutils import BaseAWSCommandParamsTest
 
 
@@ -18,7 +20,7 @@ class TestModifyInstanceAttribute(BaseAWSCommandParamsTest):
     prefix = 'ec2 modify-instance-attribute '
 
     def setUp(self):
-        super(TestModifyInstanceAttribute, self).setUp()
+        super().setUp()
         self.expected_result = {
             'InstanceId': 'i-1234',
             'InstanceInitiatedShutdownBehavior': {'Value': 'terminate'},

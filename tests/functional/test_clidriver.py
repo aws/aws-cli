@@ -35,7 +35,7 @@ class RegionCapture:
 
 class TestSession(BaseCLIDriverTest):
     def setUp(self):
-        super(TestSession, self).setUp()
+        super().setUp()
         urllib3_session_send = 'botocore.httpsession.URLLib3Session.send'
         self._urllib3_patch = mock.patch(urllib3_session_send)
         self._send = self._urllib3_patch.start()
@@ -114,7 +114,7 @@ class TestSession(BaseCLIDriverTest):
 
 class TestPlugins(BaseCLIDriverTest):
     def setUp(self):
-        super(TestPlugins, self).setUp()
+        super().setUp()
         self.files = FileCreator()
         self.plugins_site_packages = os.path.join(
             self.files.rootdir, 'site-packages'
@@ -131,7 +131,7 @@ class TestPlugins(BaseCLIDriverTest):
         shutil.copy(self.plugin_filename, self.plugins_site_packages)
 
     def tearDown(self):
-        super(TestPlugins, self).tearDown()
+        super().tearDown()
         self.files.remove_all()
 
     def assert_plugin_loaded(self, clidriver):
@@ -147,16 +147,15 @@ class TestPlugins(BaseCLIDriverTest):
     def test_plugins_loaded_from_specified_path(self):
         self.create_config(
             '[plugins]\n'
-            'cli_legacy_plugin_path = %s\n'
-            'myplugin = %s\n'
-            % (self.plugins_site_packages, self.plugin_module_name)
+            f'cli_legacy_plugin_path = {self.plugins_site_packages}\n'
+            f'myplugin = {self.plugin_module_name}\n'
         )
         clidriver = create_clidriver()
         self.assert_plugin_loaded(clidriver)
 
     def test_plugins_are_not_loaded_when_path_specified(self):
         self.create_config(
-            '[plugins]\n' 'myplugin = %s\n' % self.plugin_module_name
+            '[plugins]\n' f'myplugin = {self.plugin_module_name}\n'
         )
         clidriver = create_clidriver()
         self.assert_plugin_not_loaded(clidriver)
@@ -168,8 +167,8 @@ class TestPlugins(BaseCLIDriverTest):
         )
         self.create_config(
             '[plugins]\n'
-            'cli_legacy_plugin_path = %s\n'
-            'myplugin = %s\n' % (plugin_path, self.plugin_module_name)
+            f'cli_legacy_plugin_path = {plugin_path}\n'
+            f'myplugin = {self.plugin_module_name}\n'
         )
         clidriver = create_clidriver()
         self.assert_plugin_loaded(clidriver)

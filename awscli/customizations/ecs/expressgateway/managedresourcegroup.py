@@ -11,8 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-import sys
-
 from awscli.customizations.ecs.expressgateway.color_utils import ColorUtils
 from awscli.customizations.ecs.expressgateway.managedresource import (
     ManagedResource,
@@ -33,7 +31,7 @@ class ManagedResourceGroup:
         self,
         resource_type=None,
         identifier=None,
-        resources=[],
+        resources=(),
         status=None,
         reason=None,
     ):
@@ -236,7 +234,7 @@ class ManagedResourceGroup:
 
         # For each type, if we have both resources with and without identifiers, keep only those with identifiers
         filtered_resources = []
-        for resource_type, resources in type_groups.items():
+        for _resource_type, resources in type_groups.items():
             resources_with_id = [r for r in resources if r.identifier]
             resources_without_id = [r for r in resources if not r.identifier]
 

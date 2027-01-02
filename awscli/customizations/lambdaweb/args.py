@@ -137,7 +137,8 @@ ARG_TABLE = [
             'Amazon Resource Name (ARN) of an AWS Identity and Access '
             'Management (AWS IAM) execution role. When you create a Web '
             'Function and omit this option, the command creates a role named '
-            '``awscli-lambdaweb-&lt;name&gt;``. When you update a Web Function '
+            '``awscli-lambdaweb-&lt;name&gt;`` that can write logs only to '
+            "the Web Function's own log groups. When you update a Web Function "
             'and omit this option, the command reuses its current role.'
         ),
     },

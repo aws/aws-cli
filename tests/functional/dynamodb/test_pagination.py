@@ -10,14 +10,13 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import json
 
 from awscli.testutils import BaseAWSCommandParamsTest
 
 
 class TestPagination(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(TestPagination, self).setUp()
+        super().setUp()
         self.first_response = {
             "Items": [{"Key": {"B": "MjEzNw=="}}],
             "Count": 1,

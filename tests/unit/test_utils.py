@@ -10,9 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import json
 import os
-import platform
 import shlex
 import signal
 import subprocess
@@ -832,7 +830,7 @@ class TestIsDocumentTypeContainer(BaseShapeTest):
 
 class TestOperationUsesDocumentTypes(BaseShapeTest):
     def setUp(self):
-        super(TestOperationUsesDocumentTypes, self).setUp()
+        super().setUp()
         self.input_shape_definition = {'type': 'structure', 'members': {}}
         self.shapes['Input'] = self.input_shape_definition
         self.output_shape_definition = {'type': 'structure', 'members': {}}
@@ -905,7 +903,7 @@ class TestSafeLineBreakEmitter:
 
 class TestShapeWalker(BaseShapeTest):
     def setUp(self):
-        super(TestShapeWalker, self).setUp()
+        super().setUp()
         self.walker = ShapeWalker()
         self.visitor = ShapeRecordingVisitor()
 

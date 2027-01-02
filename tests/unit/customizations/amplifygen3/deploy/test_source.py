@@ -21,8 +21,8 @@ from awscli.customizations.amplifygen3.deploy.source import (
     resolve_deployment_source,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    ConfigError,
     AmplifyError,
+    ConfigError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (

@@ -1,8 +1,6 @@
-import copy
 import logging
 import os
 
-from botocore import model
 from botocore.compat import OrderedDict
 from botocore.validate import validate_parameters
 
@@ -20,7 +18,6 @@ from awscli.clidocs import OperationDocumentEventHandler
 from awscli.commands import CLICommand, call_command, help_requested
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.help import HelpCommand
-from awscli.schema import SchemaTransformer
 from awscli.utils import add_command_lineage_to_user_agent_extra
 
 LOG = logging.getLogger(__name__)
@@ -229,7 +226,7 @@ class BasicCommand(CLICommand):
             else:
                 return rc
 
-    def _validate_value_against_schema(self, model, value):  # noqa: F811
+    def _validate_value_against_schema(self, model, value):
         validate_parameters(value, model)
 
     def _should_allow_plugins_override(self, param, value):

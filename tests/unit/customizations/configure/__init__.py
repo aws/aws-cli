@@ -28,6 +28,7 @@ class FakeSession:
         credentials=None,
         profile=None,
         available_profiles=None,
+        credentials_file='~/fake_credentials_filename',
     ):
         self.variables = all_variables
         self.profile_does_not_exist = profile_does_not_exist
@@ -45,6 +46,7 @@ class FakeSession:
         self._credentials = credentials
         self.profile = profile
         self.user_agent_extra = ''
+        self._credentials_file = credentials_file
         self._profile_map = {
             name: {} for name in available_profiles if name is not None
         }
@@ -69,7 +71,7 @@ class FakeSession:
         if name == 'credentials_file':
             # The credentials_file var doesn't require a
             # profile to exist.
-            return '~/fake_credentials_filename'
+            return self._credentials_file
         if self.profile_does_not_exist and not name == 'config_file':
             raise ProfileNotFound(profile='foo')
         if methods is not None:

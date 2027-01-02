@@ -12,10 +12,10 @@
 # language governing permissions and limitations under the License.
 """`aws amplifygen3 local run`'s startup wait (`run._wait_healthy`)."""
 
+import http.client
 import io
 import itertools
 import json
-import http.client
 import unittest
 from contextlib import redirect_stderr
 from unittest.mock import MagicMock, patch

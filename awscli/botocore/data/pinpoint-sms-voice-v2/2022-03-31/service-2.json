@@ -32,7 +32,7 @@
         {"shape":"ConflictException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Associates the specified origination identity with a pool.</p> <p>If the origination identity is a phone number and is already associated with another pool, an error is returned. A sender ID can be associated with multiple pools.</p> <p>If the origination identity configuration doesn't match the pool's configuration, an error is returned.</p>"
+      "documentation":"<p>Associates the specified origination identity with a pool.</p> <p>If the origination identity is a phone number or an Amazon Web Services RCS Agent and is already associated with another pool, an error is returned. A sender ID can be associated with multiple pools.</p> <p>If the origination identity configuration doesn't match the pool's configuration, an error is returned.</p>"
     },
     "AssociateProtectConfiguration":{
       "name":"AssociateProtectConfiguration",
@@ -160,7 +160,7 @@
         {"shape":"ConflictException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Creates a new pool and associates the specified origination identity to the pool. A pool can include one or more phone numbers and SenderIds that are associated with your Amazon Web Services account.</p> <p>The new pool inherits its configuration from the specified origination identity. This includes keywords, message type, opt-out list, two-way configuration, and self-managed opt-out configuration. Deletion protection isn't inherited from the origination identity and defaults to false.</p> <p>If the origination identity is a phone number and is already associated with another pool, an error is returned. A sender ID can be associated with multiple pools.</p>"
+      "documentation":"<p>Creates a new pool and associates the specified origination identity to the pool. A pool can include one or more phone numbers and SenderIds that are associated with your Amazon Web Services account.</p> <p>The new pool inherits its configuration from the specified origination identity. This includes keywords, message type, opt-out list, two-way configuration, and self-managed opt-out configuration. Deletion protection isn't inherited from the origination identity and defaults to false.</p> <p>A phone number or an Amazon Web Services RCS Agent can belong to only one pool. If the origination identity you specify already belongs to another pool, this operation returns an error. A sender ID can belong to multiple pools.</p>"
     },
     "CreateProtectConfiguration":{
       "name":"CreateProtectConfiguration",
@@ -2047,7 +2047,7 @@
         },
         "OriginationIdentity":{
           "shape":"PhoneOrSenderIdOrArn",
-          "documentation":"<p>The origination identity to use, such as PhoneNumberId, PhoneNumberArn, SenderId, or SenderIdArn. You can use <a>DescribePhoneNumbers</a> to find the values for PhoneNumberId and PhoneNumberArn, while <a>DescribeSenderIds</a> can be used to get the values for SenderId and SenderIdArn.</p> <important> <p>If you are using a shared End User Messaging SMS resource then you must use the full Amazon Resource Name(ARN).</p> </important>"
+          "documentation":"<p>The origination identity to use, such as PhoneNumberId, PhoneNumberArn, SenderId, SenderIdArn, or an Amazon Web Services RCS Agent ARN. You can use <a>DescribePhoneNumbers</a> to find the values for PhoneNumberId and PhoneNumberArn, <a>DescribeSenderIds</a> to get the values for SenderId and SenderIdArn, and <a>DescribeRcsAgents</a> to get the Amazon Web Services RCS Agent ARN.</p> <important> <p>If you are using a shared End User Messaging SMS resource then you must use the full Amazon Resource Name(ARN).</p> </important>"
         },
         "IsoCountryCode":{
           "shape":"IsoCountryCode",
@@ -8829,6 +8829,7 @@
         "PROVISIONING",
         "COMPLETE",
         "REQUIRES_UPDATES",
+        "ARCHIVED",
         "CLOSED",
         "DELETED"
       ]
@@ -9017,7 +9018,8 @@
         "DENIED",
         "REVOKED",
         "ARCHIVED",
-        "REQUIRES_OFFLINE_REVIEW"
+        "REQUIRES_OFFLINE_REVIEW",
+        "PARTIALLY_APPROVED"
       ]
     },
     "RegistrationVersionStatusHistory":{

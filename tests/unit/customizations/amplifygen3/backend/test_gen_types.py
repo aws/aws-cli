@@ -86,7 +86,7 @@ class TestWiring(unittest.TestCase):
 class TestCloudTargetText(unittest.TestCase):
     def test_run_sql_text_is_tuples_only(self):
         target = _db.CloudDbTarget(dict(_CONN), psql='psql')
-        done = subprocess.CompletedProcess([], 0, stdout='[]\n', stderr='')
+        done = subprocess.CompletedProcess([], 0, stdout=b'[]\n', stderr=b'')
         with patch.object(_db.subprocess, 'run', return_value=done) as run:
             self.assertEqual(target.run_sql_text('select 1'), '[]\n')
         self.assertEqual(

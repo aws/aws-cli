@@ -31,12 +31,10 @@ class LogoutCommand(BasicCommand):
         },
     ]
 
-    def __init__(
-        self,
-        session,
-        cache_dir=get_login_token_cache_directory(),
-    ):
+    def __init__(self, session, cache_dir=None):
         super().__init__(session)
+        if cache_dir is None:
+            cache_dir = get_login_token_cache_directory()
         self._cache_dir = cache_dir
 
     def _run_main(self, parsed_args, parsed_globals):
@@ -114,6 +112,4 @@ class LoginTokenSweeper(BaseCredentialSweeper):
 
     def _should_delete(self, contents):
         access_token = contents.get('accessToken')
-        return (
-            isinstance(access_token, dict) and 'accessKeyId' in access_token
-        )
+        return isinstance(access_token, dict) and 'accessKeyId' in access_token

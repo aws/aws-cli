@@ -40,34 +40,34 @@ from awscli.customizations.amplifygen3.deploy.control import (
     rollout_wait,
 )
 from awscli.customizations.amplifygen3.deploy.get import (
+    _WATCH_BACKSTOP_SECONDS,
     DeploymentGetCommand,
     _active_deployment_id,
     _is_settled,
     _render_deployment_detail,
     _render_env_vars,
-    _ViewPainter,
-    _WATCH_BACKSTOP_SECONDS,
     _settled_note,
+    _ViewPainter,
 )
 from awscli.customizations.amplifygen3.error_category import (
     CUSTOMER_ERROR,
     SERVICE_ERROR,
 )
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
-from awscli.customizations.amplifygen3.telemetry.error_classifier import (
-    Outcome,
-    classify_outcome,
-)
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     IN_PROGRESS_RC,
     SERVICE_NOT_FOUND_RC,
 )
-
-_PATCH_ROOT = 'awscli.customizations.amplifygen3.deploy.get'
+from awscli.customizations.amplifygen3.telemetry.error_classifier import (
+    Outcome,
+    classify_outcome,
+)
 from tests.unit.customizations.amplifygen3.local_tz import (
     utc_local_tz,
 )
+
+_PATCH_ROOT = 'awscli.customizations.amplifygen3.deploy.get'
 
 
 def _make_parsed_args(
@@ -76,6 +76,7 @@ def _make_parsed_args(
     env='Preview',
     config='amplify.jsonc',
     watch=False,
+    include_tags=False,
 ):
     args = MagicMock()
     args.id = id
@@ -85,6 +86,7 @@ def _make_parsed_args(
     # Set explicitly: a bare MagicMock yields a truthy attribute for every
     # name, which would send every snapshot test down the --watch loop.
     args.watch = watch
+    args.include_tags = include_tags
     return args
 
 
@@ -488,7 +490,7 @@ class TestStatusReasonRows(unittest.TestCase):
     def test_reason_code_and_reason_follow_the_status(self):
         block = _render_deployment_detail(_FAILED_MIGRATION)
         lines = block.splitlines()
-        status = next(i for i, l in enumerate(lines) if 'Status:' in l)
+        status = next(i for i, line in enumerate(lines) if 'Status:' in line)
         self.assertEqual(
             lines[status + 1].split(),
             ['Reason', 'code:', 'MIGRATION_FAILED'],
@@ -513,7 +515,7 @@ class TestStatusReasonRows(unittest.TestCase):
             StatusReason='npm ERR! code 1\nnpm ERR! path /app',
         )
         lines = _render_deployment_detail(failed).splitlines()
-        reason = next(i for i, l in enumerate(lines) if 'Reason:' in l)
+        reason = next(i for i, line in enumerate(lines) if 'Reason:' in line)
         value_column = lines[reason].index('npm')
         self.assertEqual(lines[reason + 1].index('npm'), value_column)
         self.assertEqual(lines[reason + 1][:value_column].strip(), '')
@@ -2169,3 +2171,85 @@ class TestBackendConfigBlock(unittest.TestCase):
             model.operation_model('GetDeployment').output_shape,
         )
         self.assertEqual(parsed['Backend'], backend)
+
+
+class TestIncludeTags(unittest.TestCase):
+    """``--include-tags`` adds the deployment's tags; without it they are not
+    read, and a ``--watch`` reads them once per deployment."""
+
+    _ARN = (
+        'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app/'
+        'environment/Preview/deployment/d-canary456'
+    )
+
+    def _deployment(self, arn=_ARN):
+        return dict(_DEPLOYMENT, DeploymentArn=arn)
+
+    def _run(self, include_tags, output=None, tags=None):
+        with patch(
+            f'{_PATCH_ROOT}.read_tags', return_value=tags or {}
+        ) as read_tags:
+            rc, out, _, client_cls, _ = _run(
+                deployment=self._deployment(),
+                alias=_ALIAS_WITH_ROUTING,
+                parsed_args=_make_parsed_args(include_tags=include_tags),
+                parsed_globals=_make_parsed_globals(output=output),
+            )
+        return rc, out, read_tags, client_cls.return_value
+
+    def test_no_tags_read_without_the_flag(self):
+        rc, out, read_tags, _ = self._run(include_tags=False)
+        self.assertEqual(rc, 0)
+        read_tags.assert_not_called()
+        self.assertNotIn('Tags', out)
+
+    def test_tags_are_read_for_the_deployment_arn(self):
+        _, _, read_tags, api = self._run(include_tags=True)
+        read_tags.assert_called_once_with(
+            api, self._ARN, "deployment 'd-canary456'"
+        )
+
+    def test_json_has_the_tags_beside_the_arn(self):
+        rc, out, _, _ = self._run(True, output='json', tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['Tags'], {'team': 'web'})
+
+    def test_text_shows_the_tags_after_the_deployment(self):
+        rc, out, _, _ = self._run(True, tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertIn('\n\nTags\n  team:  web\n', out)
+        self.assertLess(out.index('Deployment id'), out.index('Tags'))
+
+    def _watch(self, deployments, aliases):
+        with patch(
+            f'{_PATCH_ROOT}.read_tags', return_value={'team': 'web'}
+        ) as read_tags:
+            rc, out, _, _, _ = _run_watch(
+                aliases=aliases,
+                deployments=deployments,
+                parsed_args=_make_parsed_args(watch=True, include_tags=True),
+            )
+        return rc, out, read_tags
+
+    def test_a_watch_reads_the_tags_once_per_deployment(self):
+        rc, out, read_tags = self._watch(
+            [self._deployment()],
+            [
+                _IN_PROGRESS_ROLLOUT_ALIAS,
+                _IN_PROGRESS_ROLLOUT_ALIAS,
+                _SETTLED_ROLLOUT_ALIAS,
+            ],
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(read_tags.call_count, 1)
+        self.assertIn('Tags\n  team:  web', out)
+
+    def test_a_watch_reads_them_again_for_another_deployment(self):
+        other = self._ARN.replace('d-canary456', 'd-next78901')
+        _, _, read_tags = self._watch(
+            [self._deployment(), self._deployment(other)],
+            [_IN_PROGRESS_ROLLOUT_ALIAS, _SETTLED_ROLLOUT_ALIAS],
+        )
+        self.assertEqual(
+            [c.args[1] for c in read_tags.call_args_list], [self._ARN, other]
+        )

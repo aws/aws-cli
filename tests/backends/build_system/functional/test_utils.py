@@ -12,9 +12,7 @@
 # language governing permissions and limitations under the License.
 import json
 import os
-import platform
 import sys
-from typing import List
 
 import pytest
 from build_system.utils import (
@@ -103,7 +101,6 @@ def test_parse_requirements(lines, expected):
         (Requirement("foo", ">=1.0", "<2.0"), "1.1", True),
         (Requirement("foo", ">=3.7.1", "<3.7.2"), "3.7.1", True),
         (Requirement("foo", ">=3.7.1", "<3.7.2"), "3.7.2", False),
-        (Requirement("foo", ">=3.7.1", "<3.7.2"), "1.1.1", False),
         (Requirement("foo", ">=3.7.1", "<3.7.2"), "1.1.1", False),
         (Requirement("foo", ">=0.15.0", "<=0.17.21"), "0.14.0", False),
         (Requirement("foo", ">=0.15.0", "<=0.17.21"), "0.14.99999", False),
@@ -245,9 +242,9 @@ class TestUtils:
             ],
         )
 
-    def assert_dir_has_content(self, path: str, expected_files: List[str]):
-        assert set(l.lower() for l in expected_files).issubset(
-            set(l.lower() for l in os.listdir(path))
+    def assert_dir_has_content(self, path: str, expected_files: list[str]):
+        assert set(name.lower() for name in expected_files).issubset(
+            set(name.lower() for name in os.listdir(path))
         )
 
 

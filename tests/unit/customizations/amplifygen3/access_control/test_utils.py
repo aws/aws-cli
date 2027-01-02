@@ -10,9 +10,9 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-from io import StringIO
 import json
 import re
+from io import StringIO
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -57,7 +57,7 @@ def test_parse_equals_operator_translates():
     ],
 )
 def test_parse_prefix_suffix_operators_translate(cli, wire):
-    raw = '[{"key": "email", "operator": "%s", "value": "@amazon.com"}]' % cli
+    raw = f'[{{"key": "email", "operator": "{cli}", "value": "@amazon.com"}}]'
     assert utils.parse_rule_conditions(raw) == [
         {'Key': 'email', 'Operator': wire, 'Value': '@amazon.com'}
     ]

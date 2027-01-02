@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import errno
 import json
+import subprocess
 import unittest
 
 import botocore.session
@@ -182,7 +183,7 @@ class TestExecuteCommand(unittest.TestCase):
             self.describe_tasks_response_fail
         )
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             rc = self.caller.invoke(
                 'ecs',
                 'ExecuteCommand',
@@ -196,14 +197,17 @@ class TestExecuteCommand(unittest.TestCase):
 
     @mock.patch('awscli.customizations.ecs.executecommand.check_call')
     def test_when_check_call_fails(self, mock_check_call):
-        mock_check_call.side_effect = [0, Exception('some Exception')]
+        mock_check_call.side_effect = [
+            0,
+            subprocess.CalledProcessError(1, 'session-manager-plugin'),
+        ]
 
         self.client.execute_command.return_value = (
             self.execute_command_response
         )
         self.client.describe_tasks.return_value = self.describe_tasks_response
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(subprocess.CalledProcessError):
             self.caller.invoke(
                 'ecs',
                 'ExecuteCommand',

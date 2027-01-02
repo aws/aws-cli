@@ -186,8 +186,7 @@ class SessionStubber:
     def assert_no_remaining_responses(self):
         if len(self._responses) != 0:
             raise AssertionError(
-                "The following queued responses are remaining: %s"
-                % self._responses
+                f"The following queued responses are remaining: {self._responses}"
             )
 
     def _capture_aws_request(self, params, model, context, **kwargs):
@@ -238,9 +237,8 @@ class AWSResponse(BaseResponse):
 
     def __repr__(self):
         return (
-            'AWSResponse(service_name=%r, operation_name=%r, '
-            'parsed_response=%r)'
-            % (self._service_name, self._operation_name, self._parsed_response)
+            f'AWSResponse(service_name={self._service_name!r}, operation_name={self._operation_name!r}, '
+            f'parsed_response={self._parsed_response!r})'
         )
 
     def _get_service_model(self):
@@ -317,11 +315,7 @@ class AWSRequest:
         self.http_requests = []
 
     def __repr__(self):
-        return 'AWSRequest(service_name=%r, operation_name=%r, params=%r)' % (
-            self.service_name,
-            self.operation_name,
-            self.params,
-        )
+        return f'AWSRequest(service_name={self.service_name!r}, operation_name={self.operation_name!r}, params={self.params!r})'
 
     def __eq__(self, other):
         return (
@@ -342,12 +336,7 @@ class HTTPRequest:
         self.body = body
 
     def __repr__(self):
-        return 'HTTPRequest(method=%r, url=%r, headers=%r, body=%r)' % (
-            self.method,
-            self.url,
-            self.headers,
-            self.body,
-        )
+        return f'HTTPRequest(method={self.method!r}, url={self.url!r}, headers={self.headers!r}, body={self.body!r})'
 
     def __eq__(self, other):
         return (
@@ -494,8 +483,23 @@ class PromptToolkitAppRunner:
         # redraw of the application. So here we manually invalidate the app
         # to flush out any pending changes to the UI and then wait for those
         # changes to be rendered.
-        self.app.invalidate()
+        self._invalidate_app()
         self._wait_until_app_is_done_rendering()
+
+    def _invalidate_app(self):
+        # Ask the app's own event loop to invalidate rather than calling
+        # app.invalidate() from this thread: invalidate() checks app.loop and
+        # then uses it, so an app that exits in between makes it raise
+        # "RuntimeError: no running event loop" here. On the app's loop, it
+        # cannot shut down in between.
+        loop = self.app.loop
+        if loop is None or loop.is_closed():
+            return
+        try:
+            loop.call_soon_threadsafe(self.app.invalidate)
+        except RuntimeError:
+            # The loop closed after the check above.
+            pass
 
     def _wait_until_app_is_done_rendering(self):
         self._done_rendering_event.wait(self._EVENT_WAIT_TIMEOUT)

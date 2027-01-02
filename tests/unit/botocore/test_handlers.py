@@ -33,18 +33,15 @@ from botocore.docs.params import RequestParamsDocumenter
 from botocore.exceptions import (
     AliasConflictParameterError,
     MD5UnavailableError,
-    MissingServiceIdError,
     ParamValidationError,
 )
 from botocore.hooks import HierarchicalEmitter
-from botocore.loaders import Loader
 from botocore.model import (
     DenormalizedStructureBuilder,
     OperationModel,
     ServiceId,
     ServiceModel,
 )
-from botocore.session import Session
 from botocore.signers import RequestSigner
 from botocore.utils import conditionally_calculate_md5
 

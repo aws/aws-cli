@@ -36,18 +36,17 @@ Help-discovery tests via the real CLI driver (``BaseAWSHelpOutputTest``):
 import unittest
 from unittest.mock import MagicMock, patch
 
+from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.domain.command import (
-    DomainCommand,
     DomainAddCommand,
+    DomainCommand,
     DomainEditCommand,
     DomainGetCommand,
     DomainListCommand,
     DomainRemoveCommand,
     DomainVerifyCommand,
 )
-from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.testutils import BaseAWSHelpOutputTest
-
 
 # ---------------------------------------------------------------------------
 # Expected subcommand structure

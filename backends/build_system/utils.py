@@ -20,13 +20,13 @@ import shutil
 import subprocess
 import sys
 import venv
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable
 
 from constants import BOOTSTRAP_REQUIREMENTS, IS_WINDOWS, ROOT_DIR
 
 PACKAGE_NAME = re.compile(r"(?P<name>[A-Za-z][A-Za-z0-9_\.\-]+)(?P<rest>.+)")
 CONSTRAINT = re.compile(r"(?P<comparison>[=\<\>]+)(?P<version>.+)")
-COMPARISONS: Dict[str, Callable[[List[int], List[int]], bool]] = {
+COMPARISONS: dict[str, Callable[[list[int], list[int]], bool]] = {
     '==': lambda a, b: a == b,
     '>': lambda a, b: a > b,
     '>=': lambda a, b: a >= b,
@@ -168,7 +168,7 @@ def get_install_requires():
         raise flit_core_exception
 
     with cd(ROOT_DIR):
-        requires = flit_core.buildapi.get_requires_for_build_wheel()
+        flit_core.buildapi.get_requires_for_build_wheel()
     # Generation of the auto-complete index requires importing from the
     # awscli package and iterating over the commands from the clidriver. In
     # order to be able to do this, it requires all of the CLI's runtime
@@ -187,7 +187,9 @@ def get_install_requires():
 def get_flit_core_unmet_exception():
     in_venv = sys.prefix != sys.base_prefix
     with open(BOOTSTRAP_REQUIREMENTS) as f:
-        flit_core_req = [l for l in f.read().split('\n') if 'flit_core' in l]
+        flit_core_req = [
+            line for line in f.read().split('\n') if 'flit_core' in line
+        ]
     return UnmetDependenciesException(
         [('flit_core', None, list(parse_requirements(flit_core_req))[0])],
         in_venv,
@@ -202,7 +204,7 @@ class Utils:
     def isdir(self, path: str) -> bool:
         return os.path.isdir(path)
 
-    def listdir(self, path: str) -> List[str]:
+    def listdir(self, path: str) -> list[str]:
         return os.listdir(path)
 
     def islink(self, path: str) -> bool:
@@ -217,7 +219,7 @@ class Utils:
     def symlink(self, src: str, dst: str):
         os.symlink(src, dst)
 
-    def read_file_lines(self, path: str) -> List[str]:
+    def read_file_lines(self, path: str) -> list[str]:
         return open(path).readlines()
 
     def write_file(self, path: str, content: str):
@@ -234,23 +236,23 @@ class Utils:
         with cd(root):
             return glob.glob(pattern, recursive=recursive)
 
-    def run(self, args: List[str], **kwargs: Dict[str, Any]):
+    def run(self, args: list[str], **kwargs: dict[str, Any]):
         return subprocess.run(args, **kwargs)
 
     def copy_file(self, src: str, dst: str):
-        print("Copying file %s -> %s" % (src, dst))
+        print(f"Copying file {src} -> {dst}")
         shutil.copy2(src, dst)
 
     def copy_directory_contents_into(self, src: str, dst: str):
-        print("Copying contents of %s into %s" % (src, dst))
+        print(f"Copying contents of {src} into {dst}")
         shutil.copytree(src, dst, dirs_exist_ok=True)
 
     def copy_directory(self, src: str, dst: str):
-        print("Copying %s -> %s" % (src, dst))
+        print(f"Copying {src} -> {dst}")
         shutil.copytree(src, dst)
 
     def update_metadata(self, dirname, **kwargs):
-        print("Update metadata values %s" % kwargs)
+        print(f"Update metadata values {kwargs}")
         metadata_file = os.path.join(
             dirname, "awscli", "data", "metadata.json"
         )

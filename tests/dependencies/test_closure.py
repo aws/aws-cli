@@ -19,12 +19,11 @@ import re
 import site
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import pytest
 from packaging.requirements import Requirement
 
-_NESTED_STR_DICT = Dict[str, "_NESTED_STR_DICT"]
+_NESTED_STR_DICT = dict[str, "_NESTED_STR_DICT"]
 _ROOT_PATH = Path(__file__).parents[2]
 _LOCKFILE_PATTERN = re.compile(r'^(?P<package>.+)==(?P<version>[^\s\\]+)')
 
@@ -62,7 +61,7 @@ class Package:
                 closure[requirement] = Package(name=requirement.name)
         return closure
 
-    def _get_runtime_requirements(self) -> List[Requirement]:
+    def _get_runtime_requirements(self) -> list[Requirement]:
         req_strings = self._get_distribution(self.name).requires
         if req_strings is None:
             return []
@@ -118,7 +117,7 @@ class Package:
 
 class DependencyClosure:
     def __init__(self) -> None:
-        self._req_to_package: Dict[Requirement, Package] = {}
+        self._req_to_package: dict[Requirement, Package] = {}
 
     def __setitem__(self, key: Requirement, value: Package) -> None:
         self._req_to_package[key] = value
@@ -135,7 +134,7 @@ class DependencyClosure:
     def __len__(self) -> int:
         return len(self._req_to_package)
 
-    def walk(self) -> Iterator[Tuple[Requirement, Package]]:
+    def walk(self) -> Iterator[tuple[Requirement, Package]]:
         for req, package in self._req_to_package.items():
             yield req, package
             yield from package.runtime_dependencies.walk()

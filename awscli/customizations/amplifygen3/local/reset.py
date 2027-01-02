@@ -24,29 +24,27 @@ two commands can't drift; seeding reuses :mod:`awscli.customizations.amplifygen3
 import json
 import urllib.error
 from datetime import datetime, timezone
-from pathlib import Path
 
-from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3 import seed_core
 from awscli.customizations.amplifygen3.error_category import CLI_ERROR
 from awscli.customizations.amplifygen3.error_kinds import http_status_category
-from awscli.customizations.amplifygen3.local.migration import apply as _apply
+from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._config import (
     LOCAL_STATUS_HINT,
     load_config,
     not_initialized_error,
-)
-from awscli.customizations.amplifygen3.output import (
-    NextStep,
-    json_only,
-    plural,
 )
 from awscli.customizations.amplifygen3.local._shared import (
     clear_mailpit_messages,
     container_running,
     stack_container_name,
 )
-
+from awscli.customizations.amplifygen3.local.migration import apply as _apply
+from awscli.customizations.amplifygen3.output import (
+    NextStep,
+    json_only,
+    plural,
+)
 
 __all__ = ['LocalResetCommand']
 

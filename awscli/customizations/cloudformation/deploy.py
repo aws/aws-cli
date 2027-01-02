@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-import functools
 import json
 import logging
 import os
@@ -452,7 +451,7 @@ class DeployCommand(BasicCommand):
         if not isinstance(template_dict.get("Parameters", None), dict):
             return parameter_values
 
-        for key, value in template_dict["Parameters"].items():
+        for key, _value in template_dict["Parameters"].items():
             obj = {"ParameterKey": key}
 
             if key in parameter_overrides:

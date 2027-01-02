@@ -1010,7 +1010,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     def test_bootstrap_actions_exceed_maximum_error(self):
         cmd = DEFAULT_CMD + ' --bootstrap-actions'
         ba_cmd = ' Path=s3://test/ba1,Name=ba1,Args=arg1,arg2,arg3'
-        for i in range(1, 18):
+        for _i in range(1, 18):
             cmd += ba_cmd
 
         expected_error_msg = (
@@ -1024,7 +1024,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     def test_bootstrap_actions_exceed_maximum_with_applications_error(self):
         cmd = DEFAULT_CMD + ' --bootstrap-actions'
         ba_cmd = ' Path=s3://test/ba1,Name=ba1,Args=arg1,arg2,arg3'
-        for i in range(1, 20):
+        for _i in range(1, 20):
             cmd += ba_cmd
         expected_error_msg = (
             '\naws: [ERROR]: An error occurred (ParamValidation): maximum number of '
@@ -1077,9 +1077,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
     # Steps test cases
     def test_wrong_step_type_error(self):
         cmd = DEFAULT_CMD + '--steps Type=unknown'
-        expected_error_msg = (
-            '\naws: [ERROR]: An error occurred (ParamValidation): The step type unknown is not supported.\n'
-        )
+        expected_error_msg = '\naws: [ERROR]: An error occurred (ParamValidation): The step type unknown is not supported.\n'
         result = self.run_cmd(cmd, 252)
         self.assertEqual(expected_error_msg, result[1])
 
@@ -1789,8 +1787,7 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             'ReleaseLabel': 'emr-6.7.0',
             'VisibleToAllUsers': True,
             'Tags': [],
-            'StepExecutionRoleArn':
-                'arn:aws:iam::123456789012:role/MyStepExecutionRole',
+            'StepExecutionRoleArn': 'arn:aws:iam::123456789012:role/MyStepExecutionRole',
         }
         self.assert_params_for_cmd(cmd, result)
 
@@ -1995,7 +1992,9 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
         )
         self.assert_error_msg(cmd, 'InvalidS3LoggingPolicyError', rc=252)
 
-    def test_create_cluster_s3_logging_on_customer_s3only_for_persistent_ui_logs(self):
+    def test_create_cluster_s3_logging_on_customer_s3only_for_persistent_ui_logs(
+        self,
+    ):
         """Test that on-customer-s3only is not allowed for persistent-ui-logs"""
         cmd = (
             self.prefix
@@ -2006,7 +2005,9 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             + '--instance-groups '
             + DEFAULT_INSTANCE_GROUPS_ARG
         )
-        self.assert_error_msg(cmd, 'InvalidS3LoggingPersistentUiLogsPolicyError', rc=252)
+        self.assert_error_msg(
+            cmd, 'InvalidS3LoggingPersistentUiLogsPolicyError', rc=252
+        )
 
     def test_create_cluster_s3_logging_requires_log_uri_for_system_logs(self):
         """Test that LogUri is required when system-logs uses emr-managed"""
@@ -2018,9 +2019,13 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             + '--instance-groups '
             + DEFAULT_INSTANCE_GROUPS_ARG
         )
-        self.assert_error_msg(cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252)
+        self.assert_error_msg(
+            cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252
+        )
 
-    def test_create_cluster_s3_logging_requires_log_uri_for_application_logs(self):
+    def test_create_cluster_s3_logging_requires_log_uri_for_application_logs(
+        self,
+    ):
         """Test that LogUri is required when application-logs uses on-customer-s3only"""
         cmd = (
             self.prefix
@@ -2030,7 +2035,9 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             + '--instance-groups '
             + DEFAULT_INSTANCE_GROUPS_ARG
         )
-        self.assert_error_msg(cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252)
+        self.assert_error_msg(
+            cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252
+        )
 
     def test_create_cluster_s3_logging_requires_log_uri_for_both_logs(self):
         """Test that LogUri is required when both system-logs and application-logs use non-disabled policies"""
@@ -2042,9 +2049,13 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             + '--instance-groups '
             + DEFAULT_INSTANCE_GROUPS_ARG
         )
-        self.assert_error_msg(cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252)
+        self.assert_error_msg(
+            cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252
+        )
 
-    def test_create_cluster_s3_logging_log_uri_not_allowed_when_both_disabled(self):
+    def test_create_cluster_s3_logging_log_uri_not_allowed_when_both_disabled(
+        self,
+    ):
         """Test that LogUri is not allowed when both system-logs and application-logs are disabled"""
         cmd = (
             self.prefix
@@ -2055,7 +2066,9 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             + '--instance-groups '
             + DEFAULT_INSTANCE_GROUPS_ARG
         )
-        self.assert_error_msg(cmd, 'S3LoggingConfigurationLogUriNotAllowedError', rc=252)
+        self.assert_error_msg(
+            cmd, 'S3LoggingConfigurationLogUriNotAllowedError', rc=252
+        )
 
     def test_create_cluster_s3_logging_valid_with_log_uri(self):
         """Test valid S3LoggingConfiguration with LogUri"""
@@ -2142,7 +2155,9 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
         }
         self.assert_params_for_cmd(cmd, result)
 
-    def test_create_cluster_s3_logging_only_persistent_ui_logs_with_log_uri(self):
+    def test_create_cluster_s3_logging_only_persistent_ui_logs_with_log_uri(
+        self,
+    ):
         """Test that specifying only persistent-ui-logs with LogUri succeeds.
 
         Missing log types (system-logs, application-logs) default to
@@ -2174,7 +2189,9 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
         }
         self.assert_params_for_cmd(cmd, result)
 
-    def test_create_cluster_s3_logging_only_persistent_ui_logs_no_log_uri(self):
+    def test_create_cluster_s3_logging_only_persistent_ui_logs_no_log_uri(
+        self,
+    ):
         """Test S3LoggingConfiguration with only persistent-ui-logs requires LogUri.
 
         Missing log types (system-logs, application-logs) default to
@@ -2188,7 +2205,9 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
             + '--instance-groups '
             + DEFAULT_INSTANCE_GROUPS_ARG
         )
-        self.assert_error_msg(cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252)
+        self.assert_error_msg(
+            cmd, 'S3LoggingConfigurationLogUriRequiredError', rc=252
+        )
 
     def test_create_cluster_with_log_encryption_kms_key_id(self):
         test_log_uri = 's3://test/logs'

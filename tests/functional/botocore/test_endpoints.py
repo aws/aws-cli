@@ -103,7 +103,9 @@ def _available_services():
 
 @pytest.mark.validates_models
 @pytest.mark.parametrize("service_name", _available_services())
-def test_client_name_matches_hyphenized_service_id(service_name, record_property):
+def test_client_name_matches_hyphenized_service_id(
+    service_name, record_property
+):
     """Generates tests for each service to verify that the computed service
     named based on the service id matches the service name used to
     create a client (i.e the directory name in botocore/data)

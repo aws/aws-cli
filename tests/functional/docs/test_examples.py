@@ -412,7 +412,7 @@ def check_whitespace(example):
 def check_location(example, command_table):
     path = example.command_path
     table = command_table
-    for i, name in enumerate(path):
+    for i, name in enumerate(path):  # noqa: B007 - i is used after the loop
         if name not in table:
             break
         table = table[name].subcommand_table

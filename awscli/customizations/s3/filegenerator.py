@@ -66,7 +66,7 @@ def is_readable(path):
             return False
     else:
         try:
-            with _open(path, 'r') as fd:
+            with _open(path, 'r'):
                 pass
         except OSError:
             return False
@@ -80,20 +80,18 @@ class FileDecodingError(Exception):
     """Raised when there was an issue decoding the file."""
 
     ADVICE = (
-        "Please check your locale settings.  The filename was decoded as: %s\n"
+        f"Please check your locale settings.  The filename was decoded as: {sys.getfilesystemencoding()}\n"
         "On posix platforms, check the LC_CTYPE environment variable."
-        % (sys.getfilesystemencoding())
     )
 
     def __init__(self, directory, filename):
         self.directory = directory
         self.file_name = filename
         self.error_message = (
-            'There was an error trying to decode the the file %s in '
-            'directory "%s". \n%s'
-            % (repr(self.file_name), self.directory, self.ADVICE)
+            f'There was an error trying to decode the the file {repr(self.file_name)} in '
+            f'directory "{self.directory}". \n{self.ADVICE}'
         )
-        super(FileDecodingError, self).__init__(self.error_message)
+        super().__init__(self.error_message)
 
 
 class FileStat:
@@ -199,8 +197,8 @@ class FileGenerator:
         outputs.  It yields the file's source path, size, and last
         update
         """
-        join, isdir, isfile = os.path.join, os.path.isdir, os.path.isfile
-        error, listdir = os.error, os.listdir
+        join, isdir = os.path.join, os.path.isdir
+        listdir = os.listdir
         if not self.should_ignore_file(path):
             if not dir_op:
                 stats = self._safely_get_file_stats(path)
@@ -236,8 +234,7 @@ class FileGenerator:
                         # means we need to recurse into this sub directory
                         # before yielding the rest of this directory's
                         # contents.
-                        for x in self.list_files(file_path, dir_op):
-                            yield x
+                        yield from self.list_files(file_path, dir_op)
                     else:
                         stats = self._safely_get_file_stats(file_path)
                         if stats:
@@ -408,7 +405,7 @@ class FileGenerator:
             # The key does not exist so we'll raise a more specific
             # error message here.
             response = e.response.copy()
-            response['Error']['Message'] = 'Key "%s" does not exist' % key
+            response['Error']['Message'] = f'Key "{key}" does not exist'
             raise ClientError(response, 'HeadObject')
         response['Size'] = int(response.pop('ContentLength'))
         last_update = parse(response['LastModified'])

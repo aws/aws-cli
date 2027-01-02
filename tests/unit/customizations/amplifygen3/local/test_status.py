@@ -17,8 +17,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from awscli.customizations.amplifygen3.local import _runtime
-from awscli.customizations.amplifygen3.local import _shared
+from awscli.customizations.amplifygen3.local import _runtime, _shared
 from awscli.customizations.amplifygen3.local import status as status_mod
 from awscli.customizations.amplifygen3.local._output import Output
 from awscli.customizations.amplifygen3.output import format_next_steps

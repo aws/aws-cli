@@ -12,7 +12,7 @@ from tests.unit.customizations.cloudformation import BaseYAMLTest
 
 class TestDeployer(BaseYAMLTest):
     def setUp(self):
-        super(TestDeployer, self).setUp()
+        super().setUp()
         client = botocore.session.get_session().create_client(
             'cloudformation', region_name="us-east-1"
         )
@@ -291,14 +291,14 @@ class TestDeployer(BaseYAMLTest):
         capabilities = ["capabilities"]
         role_arn = "arn:aws:iam::1234567890:role"
         notification_arns = ["arn:aws:sns:region:1234567890:notify"]
-        s3_uploader = None
         tags = [{"Key": "key1", "Value": "val1"}]
 
         self.deployer.has_stack = mock.Mock()
         self.deployer.has_stack.return_value = False
 
         self.stub_client.add_client_error(
-                'create_change_set', "Something is wrong", "Service is bad")
+            'create_change_set', "Something is wrong", "Service is bad"
+        )
         with self.stub_client:
             with self.assertRaises(botocore.exceptions.ClientError):
                 self.deployer.create_changeset(
@@ -352,7 +352,8 @@ class TestDeployer(BaseYAMLTest):
         changeset_id = "changeset_id"
 
         self.stub_client.add_client_error(
-                'execute_change_set', "Something is wrong", "Service is bad")
+            'execute_change_set', "Something is wrong", "Service is bad"
+        )
         with self.stub_client:
             with self.assertRaises(botocore.exceptions.ClientError):
                 self.deployer.execute_changeset(changeset_id, stack_name)
@@ -422,7 +423,7 @@ class TestDeployer(BaseYAMLTest):
         self.deployer.wait_for_changeset.side_effect = RuntimeError
 
         with self.assertRaises(RuntimeError):
-            result = self.deployer.create_and_wait_for_changeset(
+            self.deployer.create_and_wait_for_changeset(
                 stack_name,
                 template,
                 parameters,

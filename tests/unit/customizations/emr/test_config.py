@@ -1,3 +1,5 @@
+import unittest
+
 from awscli.customizations.emr.createcluster import CreateCluster
 from awscli.customizations.emr.exceptions import InvalidBooleanConfigError
 from awscli.customizations.emr.ssh import SSH, Get, Put, Socks
@@ -11,10 +13,7 @@ INSTANCE_GROUPS_ARG = (
     'InstanceCount=1,InstanceType=m1.large '
 )
 
-CREATE_CLUSTER_CMD = (
-    "emr create-cluster --ami-version 3.1.0 --instance-groups %s"
-    % INSTANCE_GROUPS_ARG
-)
+CREATE_CLUSTER_CMD = f"emr create-cluster --ami-version 3.1.0 --instance-groups {INSTANCE_GROUPS_ARG}"
 
 DEFAULT_CONFIGS = {
     'service_role': 'my_default_emr_role',
@@ -41,10 +40,10 @@ BAD_CONFIGS = {
 TEST_CLUSTER_ID = "j-227H3PFKLBOBP"
 TEST_SRC_PATH = "/home/my_src"
 
-SSH_CMD = 'emr ssh --cluster-id %s' % TEST_CLUSTER_ID
-SOCKS_CMD = 'emr socks --cluster-id %s' % TEST_CLUSTER_ID
-GET_CMD = 'emr get --cluster-id %s --src %s' % (TEST_CLUSTER_ID, TEST_SRC_PATH)
-PUT_CMD = 'emr put --cluster-id %s --src %s' % (TEST_CLUSTER_ID, TEST_SRC_PATH)
+SSH_CMD = f'emr ssh --cluster-id {TEST_CLUSTER_ID}'
+SOCKS_CMD = f'emr socks --cluster-id {TEST_CLUSTER_ID}'
+GET_CMD = f'emr get --cluster-id {TEST_CLUSTER_ID} --src {TEST_SRC_PATH}'
+PUT_CMD = f'emr put --cluster-id {TEST_CLUSTER_ID} --src {TEST_SRC_PATH}'
 
 CREATE_DEFAULT_ROLES_CMD = 'emr create-default-roles'
 
@@ -92,11 +91,12 @@ class TestCreateCluster(BaseAWSCommandParamsTest):
         self.set_configs(BAD_BOOLEAN_VALUE_CONFIGS)
         cmd = CREATE_CLUSTER_CMD
         expect_error_msg = (
-            "\naws: [ERROR]: An error occurred (ParamValidation): %s\n"
-            % InvalidBooleanConfigError.fmt.format(
-                config_value='False1',
-                config_key='enable_debugging',
-                profile_var_name='default',
+            "\naws: [ERROR]: An error occurred (ParamValidation): {}\n".format(
+                InvalidBooleanConfigError.fmt.format(
+                    config_value='False1',
+                    config_key='enable_debugging',
+                    profile_var_name='default',
+                )
             )
         )
         result = self.run_cmd(cmd, 252)

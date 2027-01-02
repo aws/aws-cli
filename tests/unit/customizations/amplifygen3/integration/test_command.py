@@ -13,19 +13,19 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
+from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 from awscli.customizations.amplifygen3.exit_codes import (
     SERVICE_NOT_FOUND_RC,
 )
 from awscli.customizations.amplifygen3.integration import (
+    AmplifyIntegrationCommand,
     IntegrationConnectCommand,
     IntegrationDeleteCommand,
     IntegrationDisconnectCommand,
     IntegrationGetCommand,
     IntegrationListCommand,
-    AmplifyIntegrationCommand,
 )
 from awscli.customizations.amplifygen3.integration.type_plugins import REGISTRY
-from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
 
 
 class TestScaffold(unittest.TestCase):

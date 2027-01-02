@@ -945,9 +945,9 @@ class TestFlaggedPositionalsThroughTheCli(unittest.TestCase):
         import shlex
 
         line = next(
-            l.strip()
-            for l in text.splitlines()
-            if l.strip().startswith('aws amplifygen3')
+            candidate.strip()
+            for candidate in text.splitlines()
+            if candidate.strip().startswith('aws amplifygen3')
         )
         return shlex.split(line)[1:]
 
@@ -1210,14 +1210,14 @@ class TestAnUnknownSubcommandListsTheGroups(unittest.TestCase):
                     group([typo], argparse.Namespace(help=False))
                 text = str(caught.exception)
                 listed = {
-                    l.split()[0]
-                    for l in text.split('Valid choices:')[1].splitlines()
-                    if l.startswith('  ')
+                    line.split()[0]
+                    for line in text.split('Valid choices:')[1].splitlines()
+                    if line.startswith('  ')
                 }
                 suggested = {
-                    l.strip()[2:]
-                    for l in text.split('Valid choices:')[0].splitlines()
-                    if l.strip().startswith('* ')
+                    line.strip()[2:]
+                    for line in text.split('Valid choices:')[0].splitlines()
+                    if line.strip().startswith('* ')
                 }
                 self.assertLessEqual(suggested, listed, typo)
                 checked += 1

@@ -1,6 +1,61 @@
 {
   "version": 2,
   "waiters": {
+    "BranchAvailable": {
+      "delay": 1,
+      "maxAttempts": 60,
+      "operation": "DescribeBranches",
+      "acceptors": [
+        {
+          "matcher": "pathAll",
+          "argument": "Branches[].Status",
+          "state": "success",
+          "expected": "available"
+        },
+        {
+          "matcher": "pathAny",
+          "argument": "Branches[].Status",
+          "state": "failure",
+          "expected": "deleting"
+        },
+        {
+          "matcher": "pathAny",
+          "argument": "Branches[].Status",
+          "state": "failure",
+          "expected": "failed"
+        },
+        {
+          "matcher": "pathAny",
+          "argument": "Branches[].Status",
+          "state": "failure",
+          "expected": "insufficient-capacity"
+        },
+        {
+          "matcher": "pathAny",
+          "argument": "Branches[].Status",
+          "state": "failure",
+          "expected": "incompatible-network"
+        }
+      ]
+    },
+    "BranchDeleted": {
+      "delay": 1,
+      "maxAttempts": 60,
+      "operation": "DescribeBranches",
+      "acceptors": [
+        {
+          "matcher": "path",
+          "argument": "length(Branches) == `0`",
+          "state": "success",
+          "expected": true
+        },
+        {
+          "matcher": "error",
+          "state": "success",
+          "expected": "BranchNotFoundFault"
+        }
+      ]
+    },
     "DBClusterAvailable": {
       "delay": 30,
       "maxAttempts": 60,
@@ -338,6 +393,55 @@
           "argument": "DBSnapshots[].Status",
           "state": "failure",
           "expected": "resetting-master-credentials"
+        }
+      ]
+    },
+    "DataGroupActive": {
+      "delay": 15,
+      "maxAttempts": 120,
+      "operation": "DescribeDataGroups",
+      "acceptors": [
+        {
+          "matcher": "pathAll",
+          "argument": "DataGroups[].Status",
+          "state": "success",
+          "expected": "active"
+        },
+        {
+          "matcher": "pathAny",
+          "argument": "DataGroups[].Status",
+          "state": "failure",
+          "expected": "create-failed"
+        },
+        {
+          "matcher": "pathAny",
+          "argument": "DataGroups[].Status",
+          "state": "failure",
+          "expected": "inaccessible-encryption-credentials"
+        },
+        {
+          "matcher": "pathAny",
+          "argument": "DataGroups[].Status",
+          "state": "failure",
+          "expected": "deleting"
+        }
+      ]
+    },
+    "DataGroupDeleted": {
+      "delay": 15,
+      "maxAttempts": 120,
+      "operation": "DescribeDataGroups",
+      "acceptors": [
+        {
+          "matcher": "path",
+          "argument": "length(DataGroups) == `0`",
+          "state": "success",
+          "expected": true
+        },
+        {
+          "matcher": "error",
+          "state": "success",
+          "expected": "DataGroupNotFoundFault"
         }
       ]
     },

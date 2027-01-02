@@ -11,11 +11,9 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import copy
 import os
-import re
+import unittest
 
-import awscli.clidriver
 from awscli.testutils import BaseAWSCommandParamsTest, FileCreator
 
 # file is gone in python3, so instead IOBase must be used.
@@ -34,25 +32,21 @@ class TestPutObject(BaseAWSCommandParamsTest):
     prefix = 's3api put-object'
 
     def setUp(self):
-        super(TestPutObject, self).setUp()
+        super().setUp()
         self.file_path = os.path.join(
             os.path.dirname(__file__), 'test_put_object_data'
         )
         self.files = FileCreator()
 
     def tearDown(self):
-        super(TestPutObject, self).tearDown()
+        super().tearDown()
         self.files.remove_all()
 
     def test_simple(self):
         cmdline = self.prefix
         cmdline += ' --bucket mybucket'
         cmdline += ' --key mykey'
-        cmdline += ' --body %s' % self.file_path
-        result = {
-            'uri_params': {'Bucket': 'mybucket', 'Key': 'mykey'},
-            'headers': {'Expect': '100-continue'},
-        }
+        cmdline += f' --body {self.file_path}'
         expected = {'Bucket': 'mybucket', 'Key': 'mykey'}
         self.assert_params_for_cmd(cmdline, expected, ignore_params=['Body'])
         self.assertEqual(self.last_kwargs['Body'].name, self.file_path)
@@ -61,7 +55,7 @@ class TestPutObject(BaseAWSCommandParamsTest):
         cmdline = self.prefix
         cmdline += ' --bucket mybucket'
         cmdline += ' --key mykey'
-        cmdline += ' --body %s' % self.file_path
+        cmdline += f' --body {self.file_path}'
         cmdline += ' --acl public-read'
         cmdline += ' --content-encoding x-gzip'
         cmdline += ' --content-type text/plain'
@@ -97,7 +91,7 @@ class TestPutObject(BaseAWSCommandParamsTest):
         cmdline += ' --bucket mybucket'
         cmdline += ' --key mykey'
         cmdline += ' --sse-customer-algorithm AES256'
-        cmdline += ' --sse-customer-key fileb://%s' % filename
+        cmdline += f' --sse-customer-key fileb://{filename}'
         expected = {
             'Bucket': 'mybucket',
             'Key': 'mykey',

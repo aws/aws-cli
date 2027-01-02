@@ -16,12 +16,9 @@ import socket
 
 import botocore.endpoint
 import pytest
-from botocore.awsrequest import AWSRequest
 from botocore.config import Config
 from botocore.endpoint import DEFAULT_TIMEOUT, Endpoint, EndpointCreator
 from botocore.exceptions import (
-    ConnectionClosedError,
-    EndpointConnectionError,
     HTTPClientError,
     InvalidConfigError,
 )
@@ -372,7 +369,7 @@ class TestEndpointCreator(unittest.TestCase):
         self.assertEqual(endpoint.host, 'https://[100:0:2::61]:7480')
 
     def test_raises_error_with_invalid_url(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='Invalid endpoint'):
             self.creator.create_endpoint(
                 self.service_model,
                 region_name='us-east-1',

@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 import re
 import unittest
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 from awscli.customizations.amplifygen3.deploy import deployer as _deployer_mod
 from awscli.customizations.amplifygen3.deploy.deployer import (
@@ -23,19 +23,18 @@ from awscli.customizations.amplifygen3.deploy.deployer import (
     AmplifyDeployer,
     deployment_watch_hint,
 )
+from awscli.customizations.amplifygen3.error_category import (
+    CUSTOMER_ERROR,
+    SERVICE_ERROR,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyResourceNotFoundError,
     AmplifyThrottledError,
     DeploymentFailedError,
 )
-from awscli.customizations.amplifygen3.error_category import (
-    CUSTOMER_ERROR,
-    SERVICE_ERROR,
-)
 from awscli.customizations.amplifygen3.exit_codes import GENERAL_ERROR_RC
 from awscli.customizations.amplifygen3.waiter import WaitTimeout
-
 
 # The deployer's wait loop has an inner busy-spin tied to wall-clock
 # time:
@@ -137,9 +136,7 @@ class TestSuccessfulDeployment(unittest.TestCase):
 
     def test_prints_visit_url_on_success(self):
         _, _, mock_stdout = self._run_sequence(['SUCCEEDED'])
-        written = ''.join(
-            call.args[0] for call in mock_stdout.write.call_args_list
-        )
+        written = ''.join(c.args[0] for c in mock_stdout.write.call_args_list)
         # get_environment_alias returns {} in these tests, so the
         # deployment-scoped DomainName is shown.
         self.assertIn('d-abc123.my-app.example.com', written)
@@ -155,9 +152,7 @@ class TestSuccessfulDeployment(unittest.TestCase):
         ``/preview/`` and ``/d-abc123/`` path segments) doesn't trip
         them."""
         _, _, mock_stdout = self._run_sequence(['SUCCEEDED'])
-        written = ''.join(
-            call.args[0] for call in mock_stdout.write.call_args_list
-        )
+        written = ''.join(c.args[0] for c in mock_stdout.write.call_args_list)
         visit_line = next(
             line
             for line in written.splitlines()
@@ -170,18 +165,14 @@ class TestSuccessfulDeployment(unittest.TestCase):
 
     def test_prints_success_header_with_deployment_and_environment(self):
         _, _, mock_stdout = self._run_sequence(['SUCCEEDED'])
-        written = ''.join(
-            call.args[0] for call in mock_stdout.write.call_args_list
-        )
+        written = ''.join(c.args[0] for c in mock_stdout.write.call_args_list)
         self.assertIn(
             'DeploymentID d-abc123 created in Environment preview!', written
         )
 
     def test_prints_monitor_console_url_on_success(self):
         _, _, mock_stdout = self._run_sequence(['SUCCEEDED'])
-        written = ''.join(
-            call.args[0] for call in mock_stdout.write.call_args_list
-        )
+        written = ''.join(c.args[0] for c in mock_stdout.write.call_args_list)
         self.assertIn('Monitor:  ', written)
         # The console URL is built from app / environment / deployment id
         # against the console host.
@@ -212,9 +203,7 @@ class TestSuccessfulDeployment(unittest.TestCase):
 
     def test_prints_status_transitions_to_stdout(self):
         _, _, mock_stdout = self._run_sequence(['IN_PROGRESS', 'SUCCEEDED'])
-        written = ''.join(
-            call.args[0] for call in mock_stdout.write.call_args_list
-        )
+        written = ''.join(c.args[0] for c in mock_stdout.write.call_args_list)
         self.assertIn('In progress', written)
         self.assertIn('succeeded', written)
 
@@ -230,9 +219,9 @@ class TestSuccessfulDeployment(unittest.TestCase):
                 'my-app', 'd-abc123', environment='preview'
             )
         written_lines = [
-            call.args[0]
-            for call in mock_stdout.write.call_args_list
-            if 'In progress' in call.args[0]
+            c.args[0]
+            for c in mock_stdout.write.call_args_list
+            if 'In progress' in c.args[0]
         ]
         self.assertEqual(len(written_lines), 1)
 
@@ -297,9 +286,7 @@ class TestSuccessfulDeployment(unittest.TestCase):
             deployer.wait_for_deployment(
                 'my-app', 'd-abc123', environment='preview'
             )
-        written = ''.join(
-            call.args[0] for call in mock_stdout.write.call_args_list
-        )
+        written = ''.join(c.args[0] for c in mock_stdout.write.call_args_list)
         self.assertIn('Visit:    N/A\n', written)
 
 

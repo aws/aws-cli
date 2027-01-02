@@ -5,7 +5,6 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 import pytest
-
 from tests.blackbox.s3_assertions import (
     assert_create_bucket,
 )
@@ -319,7 +318,11 @@ async def test_create_bucket_with_non_ascii_tag_value(aws_cli):
 
     assert rc == 0, stderr.decode()
     req = server.requests[0]
-    body_text = req.body if isinstance(req.body, str) else (req.body.decode("utf-8") if req.body else "")
-    assert "José" in body_text, (
-        f"Expected non-ASCII tag value in body, got: {body_text[:200]}"
+    body_text = (
+        req.body
+        if isinstance(req.body, str)
+        else (req.body.decode("utf-8") if req.body else "")
     )
+    assert (
+        "José" in body_text
+    ), f"Expected non-ASCII tag value in body, got: {body_text[:200]}"

@@ -18,10 +18,19 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+import botocore.exceptions as botocore_exceptions
 from botocore.exceptions import ClientError
 
-import botocore.exceptions as botocore_exceptions
 from awscli.customizations.amplifygen3.api import git_connect_url
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_NAME_FROM_ARG,
+    APP_NAME_FROM_CONFIG,
+    APP_NAME_FROM_DIRECTORY,
+    APP_NAME_FROM_PACKAGE_JSON,
+    resolve_app_name,
+    resolve_app_name_and_source,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.config import (
     AMPLIFY_BUILD_OUTPUT_DIRECTORY,
 )
@@ -38,15 +47,6 @@ from awscli.customizations.amplifygen3.exit_codes import (
     PARAM_VALIDATION_ERROR_RC,
     SERVICE_CONFLICT_RC,
     SERVICE_QUOTA_RC,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_NAME_FROM_ARG,
-    APP_NAME_FROM_CONFIG,
-    APP_NAME_FROM_DIRECTORY,
-    APP_NAME_FROM_PACKAGE_JSON,
-    resolve_app_name,
-    resolve_app_name_and_source,
-    validate_aws_credentials,
 )
 
 
@@ -544,6 +544,8 @@ class TestCreateCommandRunMain(unittest.TestCase):
         # Mock, which would skip the adapter-install prompt and shell out
         # to the package manager instead of printing the setup steps.
         args.yes = kwargs.get('yes', False)
+        # The map the CLI parsed from --tags, or None when it is absent.
+        args.tags = kwargs.get('tags', None)
         return args
 
     def _make_parsed_globals(self, region='us-east-1'):
@@ -658,6 +660,41 @@ class TestCreateCommandRunMain(unittest.TestCase):
     def test_happy_path_calls_create_app(self):
         _, mocks = self._run_with_patches(self._all_patches())
         mocks['AmplifyApiClient'].return_value.create_app.assert_called_once()
+
+    def test_tags_forwarded_to_create_app(self):
+        _, mocks = self._run_with_patches(
+            self._all_patches(),
+            parsed_args=self._make_parsed_args(
+                tags={'team': 'web', 'env': ''}
+            ),
+        )
+        create_app = mocks['AmplifyApiClient'].return_value.create_app
+        self.assertEqual(
+            create_app.call_args.kwargs['tags'], {'team': 'web', 'env': ''}
+        )
+        self.assertEqual(
+            mocks['create_iam_roles'].call_args.kwargs['tags'],
+            {'team': 'web', 'env': ''},
+        )
+
+    def test_no_tags_without_the_flag(self):
+        _, mocks = self._run_with_patches(self._all_patches())
+        create_app = mocks['AmplifyApiClient'].return_value.create_app
+        self.assertIsNone(create_app.call_args.kwargs['tags'])
+        self.assertIsNone(mocks['create_iam_roles'].call_args.kwargs['tags'])
+
+    def test_a_bad_tag_is_refused_before_roles_or_the_app(self):
+        with patch('sys.stderr', new_callable=io.StringIO) as stderr:
+            rc, mocks = self._run_with_patches(
+                self._all_patches(),
+                parsed_args=self._make_parsed_args(
+                    tags={'team': 'web', 'aws:team': 'api'}
+                ),
+            )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn("Tag key 'aws:team' starts with aws:", stderr.getvalue())
+        mocks['create_iam_roles'].assert_not_called()
+        mocks['AmplifyApiClient'].return_value.create_app.assert_not_called()
 
     def test_resolved_backend_config_forwarded_to_create_app(self):
         """A backend section in amplify.jsonc creates the app WITH a backend,
@@ -1048,10 +1085,10 @@ class TestCreateCommandRunMain(unittest.TestCase):
         self.assertEqual(err_interactive, err_ci)
 
     def test_collision_raises_resource_conflict_error(self):
+        from awscli.customizations.amplifygen3.app.create import CreateCommand
         from awscli.customizations.amplifygen3.exceptions import (
             AmplifyResourceConflictError,
         )
-        from awscli.customizations.amplifygen3.app.create import CreateCommand
 
         patches = self._all_patches()
         session = self._make_session()
@@ -1280,7 +1317,6 @@ class TestCreateCommandRunMain(unittest.TestCase):
         from awscli.customizations.amplifygen3.amplify_command import (
             AmplifyCommand,
         )
-        from awscli.customizations.amplifygen3.app.command import AppCommand
         from awscli.customizations.amplifygen3.app.create import CreateCommand
 
         session = MagicMock()
@@ -1393,6 +1429,8 @@ class TestCreateCommandRunMain(unittest.TestCase):
                 ('nextjs', (16, 0, 0)),
             ),
         )
+        # CI, so the Next.js adapter offer does not prompt.
+        patches['environ'] = patch.dict(os.environ, {'CI': 'true'})
         args = self._make_parsed_args(filter='apps/www')
         _, mocks = self._run_with_patches(patches, parsed_args=args)
         create_app = mocks['AmplifyApiClient'].return_value.create_app
@@ -1698,7 +1736,7 @@ class TestPostCreateMessaging(unittest.TestCase):
         the two step-9 branches runs: a fresh directory writes a new
         config file, an existing one is updated in place. The summary
         names whichever happened, so both need coverage.
-        """  # noqa: D401
+        """
         from awscli.customizations.amplifygen3.app.create import CreateCommand
 
         session = MagicMock()

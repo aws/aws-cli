@@ -52,7 +52,7 @@ def test_six_thread_safety():
         wraps=_wrapped_setattr,
     ):
         threads = []
-        for i in range(2):
+        for _i in range(2):
             t = _ExampleThread()
             threads.append(t)
             t.start()

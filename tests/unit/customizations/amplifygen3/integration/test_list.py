@@ -22,7 +22,6 @@ from awscli.customizations.amplifygen3.integration import (
     IntegrationListCommand,
 )
 
-
 # One integration, for the tests that need the table rather than the
 # empty-state sentence.
 _UPLOADS = {

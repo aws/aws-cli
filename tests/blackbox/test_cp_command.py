@@ -12,7 +12,6 @@ from localstub.server import (
     FaultyTransmission,
     HTTPResponse,
 )
-
 from tests.blackbox.s3_assertions import (
     assert_abort_multipart_upload,
     assert_complete_multipart_upload,

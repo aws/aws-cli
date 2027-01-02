@@ -20,9 +20,8 @@ backend verifies it under the signing name ``amplifygen3`` and authorizes
 Unlike every other cloud command, this one calls the backend itself rather
 than the service: the service has no user operations. It first
 reads the branch's own endpoint, ``Backend.Url``, through ``GetBranch``. A
-signature covers the host and the path, so a proxy that rewrites either (an
-app's same-domain ``/_amplify/backend`` relay) breaks it. The URL must be the
-backend's own, with no path.
+signature covers the host and the path, so a proxy that rewrites either breaks
+it. The URL must be the backend's own, with no path.
 """
 
 import re
@@ -90,8 +89,8 @@ def signing_region(host, fallback):
 def checked_backend_url(url):
     """``url`` without a trailing slash, or ``ValidationError``.
 
-    The signature covers the path, so a URL with one (a same-domain proxy
-    path such as ``https://<app>/_amplify/backend``) would be refused by the
+    The signature covers the path, so a URL with one (such as
+    ``https://<host>/rest``) would be refused by the
     backend after the request was sent. Refuse it before.
     """
     parts = urlsplit(url or '')

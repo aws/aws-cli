@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import os
-import webbrowser
 
 import botocore
 from awscrt.crypto import EC, ECType
@@ -13,7 +12,6 @@ from botocore.utils import (
     get_login_token_cache_directory,
 )
 
-from awscli.compat import compat_input
 from awscli.customizations.agenttoolkit.hint import (
     maybe_prompt_agent_toolkit,
 )

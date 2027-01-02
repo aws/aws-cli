@@ -24,7 +24,6 @@ from botocore.exceptions import (
     UnsupportedS3AccesspointConfigurationError,
     UnsupportedS3ConfigurationError,
 )
-from botocore.loaders import Loader
 from dateutil.tz import tzutc
 
 from tests import (
@@ -381,7 +380,7 @@ class TestS3200ErrorResponse(BaseS3OperationTest):
         )
         # Populate 3 attempts for SlowDown to validate
         # we reached two max retries and raised an exception.
-        for i in range(3):
+        for _i in range(3):
             self.http_stubber.add_response(status=200, body=error_body)
         with self.assertRaises(botocore.exceptions.ClientError) as context:
             self.client.copy_object(

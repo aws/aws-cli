@@ -12,8 +12,10 @@
 # language governing permissions and limitations under the License.
 """``aws amplifygen3 local migration create --description <value>`` -- scaffold a migration file.
 
-Writes an empty, timestamped
-``migrations/<YYYYMMDDHHMMSS>_<slug>.sql`` file (local; no endpoint) that
+Writes a timestamped ``migrations/<YYYYMMDDHHMMSS>_<slug>.sql`` file (local;
+no endpoint) that holds only comments: the description, and an example table
+with its grant, row level security and owner policies, commented out. The file
+is one that
 ``aws amplifygen3 local migration apply`` will pick up. The timestamp prefix
 orders migrations, so it is the current UTC second or, when a file there
 already has that one or a later one, one second past the latest
@@ -23,15 +25,68 @@ already has that one or a later one, one second past the latest
 from datetime import datetime, timezone
 
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3.output import NextStep
 from awscli.customizations.amplifygen3.local.migration.apply import (
     MIGRATIONS_DIR,
     slugify_migration_name,
     write_new_migration,
 )
-
+from awscli.customizations.amplifygen3.output import NextStep
 
 __all__ = ['MigrationCreateCommand']
+
+# The example in every new file: a table each signed-in user reads and writes
+# only their own rows of. A new table has no grants, so this is what a first
+# table needs for the Data API to reach it without exposing other users' rows.
+EXAMPLE_SQL = """\
+create table public.notes (
+  id       bigint generated always as identity primary key,
+  owner_id text not null default auth.uid(),
+  body     text not null
+);
+create index notes_owner_idx on public.notes (owner_id);
+alter table public.notes enable row level security;
+
+create policy "notes_select_own" on public.notes for select
+  to authenticated using ((select auth.uid()) = owner_id);
+create policy "notes_insert_own" on public.notes for insert
+  to authenticated with check ((select auth.uid()) = owner_id);
+create policy "notes_update_own" on public.notes for update
+  to authenticated using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+create policy "notes_delete_own" on public.notes for delete
+  to authenticated using ((select auth.uid()) = owner_id);
+
+grant select, insert, update, delete on public.notes to authenticated;
+"""
+
+_GUIDE = """\
+Write your SQL in this file before you apply or deploy it. A file that holds
+only comments is still recorded as applied, and adding SQL to it afterwards
+fails with a checksum mismatch.
+
+Example: a table that each signed-in user can read and write only their own
+rows of. Uncomment it and change the names, or replace it.
+- A new table has no grants, so Data API requests to it fail with
+  permission denied until you grant a role.
+- Keep row level security on, with a policy for each operation that you
+  grant. Grant anon only what signed-out visitors may read or write.
+"""
+
+
+def _commented(text):
+    """``text`` with every line a SQL comment (a blank line is a bare ``--``)."""
+    return "".join(
+        f"-- {line}\n" if line else "--\n" for line in text.splitlines()
+    )
+
+
+def migration_template(description):
+    """The contents of a new migration file: comments only, so it runs no SQL."""
+    return (
+        f"{_commented(description)}--\n{_commented(_GUIDE)}--\n"
+        f"{_commented(EXAMPLE_SQL)}"
+    )
+
 
 # argparse derives a positional's dest from its name verbatim; "description"
 # has no dash, so parsed_args.description holds the value.
@@ -39,7 +94,7 @@ _DESCRIPTION_ARG = 'description'
 
 
 def cmd_migration_create(args, out):
-    """Scaffold an empty timestamped migration file from a description."""
+    """Scaffold a timestamped migration file from a description."""
     description = getattr(args, _DESCRIPTION_ARG, None) or ''
     slug = slugify_migration_name(description)
     # A description with no ASCII alphanumerics (e.g. "---" or "日本語") slugifies
@@ -52,7 +107,7 @@ def cmd_migration_create(args, out):
         )
 
     filepath = write_new_migration(
-        out, slug, f"-- {description}\n\n", datetime.now(timezone.utc)
+        out, slug, migration_template(description), datetime.now(timezone.utc)
     )
     filename = filepath.name
 
@@ -75,11 +130,14 @@ def cmd_migration_create(args, out):
 class MigrationCreateCommand(LocalBaseCommand):
     NAME = 'create'
     DESCRIPTION = (
-        'Scaffold an empty, timestamped SQL migration file under migrations/. '
+        'Scaffold a timestamped SQL migration file under migrations/. '
         'The filename is migrations/<YYYYMMDDHHMMSS>_<slug>.sql, where the slug '
         'is derived from the description. The timestamp is the current UTC '
         'time, or one second past the latest migration file\'s when that is not '
-        'earlier, so the new file sorts after every existing one. Local-only '
+        'earlier, so the new file sorts after every existing one. The file '
+        'holds only comments: the description, and an example table with its '
+        'grant, row level security and owner policies, commented out. Write '
+        'your SQL in it before you apply it. Local-only '
         '(writes a file; no cloud call). Apply it with '
         '``aws amplifygen3 local migration apply``.'
     )

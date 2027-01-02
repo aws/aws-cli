@@ -19,7 +19,7 @@ import shutil
 import string
 import tempfile
 import unittest
-from unittest import mock  # noqa: F401
+from unittest import mock
 
 import botocore.session
 from botocore.stub import Stubber
@@ -44,7 +44,7 @@ from s3transfer.utils import (
 ORIGINAL_EXECUTOR_CLS = BoundedExecutor.EXECUTOR_CLS
 # Detect if CRT is available for use
 try:
-    import awscrt.s3  # noqa: F401
+    import awscrt.s3
 
     HAS_CRT = True
 except ImportError:
@@ -214,7 +214,7 @@ class FileCreator:
         filename = self.create_file(filename, contents='')
         chunksize = 8192
         with open(filename, 'wb') as f:
-            for i in range(int(math.ceil(filesize / float(chunksize)))):
+            for _i in range(int(math.ceil(filesize / float(chunksize)))):
                 f.write(b'a' * chunksize)
         return filename
 

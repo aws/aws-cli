@@ -143,7 +143,11 @@ def test_endpoint_provider_parses_ruleset_with_service_id(partitions):
         'version': '1.0',
         'serviceId': 'continuum-dataplane',
         'parameters': {
-            'Region': {'builtIn': 'AWS::Region', 'required': True, 'type': 'String'},
+            'Region': {
+                'builtIn': 'AWS::Region',
+                'required': True,
+                'type': 'String',
+            },
         },
         'rules': [
             {
@@ -323,10 +327,7 @@ def test_end_to_end_test_cases_yielding_errors(
         http_stubber.add_response(status=418)
         op_fn = getattr(client, xform_name(op_name))
         with pytest.raises(BotoCoreError):
-            try:
-                op_fn(**op_params)
-            except (ClientError, ResponseParserError):
-                pass
+            op_fn(**op_params)
         assert len(http_stubber.requests) == 0
 
 

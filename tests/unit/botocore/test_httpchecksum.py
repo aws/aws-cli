@@ -38,7 +38,6 @@ from botocore.httpchecksum import (
 from botocore.model import OperationModel, StringShape, StructureShape
 
 from tests import mock
-from tests.utils.botocore import get_checksum_cls
 
 
 class TestHttpChecksumHandlers(unittest.TestCase):
@@ -827,5 +826,5 @@ class TestStreamingChecksumBody(unittest.TestCase):
     def test_iter_raises_error(self):
         self._make_wrapper("duorhq==")
         with self.assertRaises(FlexibleChecksumError):
-            for chunk in self.wrapper:
+            for _chunk in self.wrapper:
                 pass

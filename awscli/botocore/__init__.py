@@ -89,6 +89,8 @@ _xform_cache = {
     ('DeleteWhatsAppMessageMedia', '-'): 'delete-whatsapp-message-media',
     ('DeleteWhatsAppMessageTemplate', '_'): 'delete_whatsapp_message_template',
     ('DeleteWhatsAppMessageTemplate', '-'): 'delete-whatsapp-message-template',
+    ('DeleteWhatsAppUsername', '_'): 'delete_whatsapp_username',
+    ('DeleteWhatsAppUsername', '-'): 'delete-whatsapp-username',
     ('DeprecateWhatsAppFlow', '_'): 'deprecate_whatsapp_flow',
     ('DeprecateWhatsAppFlow', '-'): 'deprecate-whatsapp-flow',
     (
@@ -143,6 +145,14 @@ _xform_cache = {
     ('ListWhatsAppMessageTemplates', '-'): 'list-whatsapp-message-templates',
     ('ListWhatsAppTemplateLibrary', '_'): 'list_whatsapp_template_library',
     ('ListWhatsAppTemplateLibrary', '-'): 'list-whatsapp-template-library',
+    (
+        'ListWhatsAppUsernameSuggestions',
+        '_',
+    ): 'list_whatsapp_username_suggestions',
+    (
+        'ListWhatsAppUsernameSuggestions',
+        '-',
+    ): 'list-whatsapp-username-suggestions',
     ('PostWhatsAppMessageMedia', '_'): 'post_whatsapp_message_media',
     ('PostWhatsAppMessageMedia', '-'): 'post-whatsapp-message-media',
     ('PublishWhatsAppFlow', '_'): 'publish_whatsapp_flow',
@@ -179,6 +189,8 @@ _xform_cache = {
     ('UpdateWhatsAppFlowAssets', '-'): 'update-whatsapp-flow-assets',
     ('UpdateWhatsAppMessageTemplate', '_'): 'update_whatsapp_message_template',
     ('UpdateWhatsAppMessageTemplate', '-'): 'update-whatsapp-message-template',
+    ('UpdateWhatsAppUsername', '_'): 'update_whatsapp_username',
+    ('UpdateWhatsAppUsername', '-'): 'update-whatsapp-username',
 }
 ScalarTypes = ('string', 'integer', 'boolean', 'timestamp', 'float', 'double')
 

@@ -2208,7 +2208,7 @@
           "shape": "ThrottlingException"
         }
       ],
-      "documentation": "<p>Lists tags for the specified AWS DevOps Agent resource.</p>",
+      "documentation": "<p>Lists tags for the specified AWS Ops Agent resource.</p>",
       "endpoint": {
         "hostPrefix": "cp."
       },
@@ -2446,7 +2446,7 @@
           "shape": "ThrottlingException"
         }
       ],
-      "documentation": "<p>Adds or overwrites tags for the specified AWS DevOps Agent resource.</p>",
+      "documentation": "<p>Adds or overwrites tags for the specified AWS Ops Agent resource.</p>",
       "endpoint": {
         "hostPrefix": "cp."
       },
@@ -2494,7 +2494,7 @@
           "shape": "ThrottlingException"
         }
       ],
-      "documentation": "<p>Removes tags from the specified AWS DevOps Agent resource.</p>",
+      "documentation": "<p>Removes tags from the specified AWS Ops Agent resource.</p>",
       "endpoint": {
         "hostPrefix": "cp."
       },
@@ -3404,10 +3404,10 @@
       "members": {
         "assumableRoleArn": {
           "shape": "RoleArn",
-          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that AWS DevOps Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
+          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that AWS Ops Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
         }
       },
-      "documentation": "<p>Contains the service details for an AgentSpace integration, including the role that AWS DevOps Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
+      "documentation": "<p>Contains the service details for an AgentSpace integration, including the role that AWS Ops Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
     },
     "ApiKeyValue": {
       "type": "string",
@@ -3863,6 +3863,10 @@
         "capabilities": {
           "shape": "AssociationCapabilities",
           "documentation": "<p>Enabled capabilities for this association.</p>"
+        },
+        "notificationPolicy": {
+          "shape": "NotificationPolicy",
+          "documentation": "<p>The notification policy to set on the new association. If you omit it, the association receives every notification.</p>"
         }
       },
       "documentation": "<p>Input for creating a new service association within an AgentSpace.</p>"
@@ -3925,6 +3929,10 @@
         "capabilities": {
           "shape": "AssociationCapabilities",
           "documentation": "<p>Enabled capabilities for this association.</p>"
+        },
+        "notificationPolicy": {
+          "shape": "NotificationPolicy",
+          "documentation": "<p>The notification policy stored on the association, if it has one.</p>"
         }
       },
       "documentation": "<p>Represents a service association within an AgentSpace, defining how the agent interacts with external services.</p>"
@@ -3937,7 +3945,7 @@
       "value": {
         "shape": "CapabilityConfiguration"
       },
-      "documentation": "<p>Per-capability enablement for the AWS DevOps Agent. Absent capability = disabled.</p>"
+      "documentation": "<p>Per-capability enablement for the AWS Ops Agent. Absent capability = disabled.</p>"
     },
     "AssociationId": {
       "type": "string",
@@ -4048,11 +4056,11 @@
           "documentation": "<p>Optional trigger filter groups. Evaluated only when enabled=true; retained while the capability is disabled, so re-enabling restores the prior trigger behavior.</p>"
         }
       },
-      "documentation": "<p>Capability configuration for the AWS DevOps Agent.</p>"
+      "documentation": "<p>Capability configuration for the AWS Ops Agent.</p>"
     },
     "CapabilityType": {
       "type": "string",
-      "documentation": "<p>AWS DevOps Agent capability types representing the set of automated capabilities that can be enabled per association.</p>",
+      "documentation": "<p>AWS Ops Agent capability types representing the set of automated capabilities that can be enabled per association.</p>",
       "enum": [
         "RELEASE_READINESS_REVIEW",
         "RELEASE_READINESS_REVIEW_AUTOMATED_TESTING",
@@ -8026,7 +8034,7 @@
           "documentation": "<p>Private network access to the resource inside a VPC, using a private connection.</p>"
         }
       },
-      "documentation": "<p>Specifies how AWS DevOps Agent reaches your application using a Release Management Environment</p>",
+      "documentation": "<p>Specifies how AWS Ops Agent reaches your application using a Release Management Environment</p>",
       "union": true
     },
     "NewRelicAlertPolicyIds": {
@@ -8146,6 +8154,86 @@
       "documentation": "<p>Pagination token for list operations (1-2048 characters)</p>",
       "max": 2048,
       "min": 1
+    },
+    "NotificationDeliveryStatus": {
+      "type": "string",
+      "enum": [
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "NotificationFilter": {
+      "type": "structure",
+      "members": {
+        "priorities": {
+          "shape": "NotificationFilterPriorityList",
+          "documentation": "<p>The investigation priorities that post to the integration. AWS Ops Agent doesn't post updates about an investigation whose priority isn't in this list.</p>"
+        },
+        "sourceAssociationIds": {
+          "shape": "NotificationFilterAssociationIdList",
+          "documentation": "<p>The IDs of the associations, in the same agent space, whose investigations post to the integration. An investigation's source is the integration that started it. An investigation without a source always matches. Valid only on Slack and Microsoft Teams associations.</p>"
+        },
+        "excludedTriageOutcomes": {
+          "shape": "NotificationFilterTriageOutcomeList",
+          "documentation": "<p>The triage outcomes whose notices AWS Ops Agent leaves out. <code>LINKED</code> leaves out notices that triage linked an incident to another investigation, and <code>SKIPPED</code> leaves out notices that triage skipped one. A left-out outcome also leaves out the later notice when the incident is unlinked, unskipped or canceled.</p>"
+        }
+      },
+      "documentation": "<p>Criteria that choose which investigations post to an integration, by priority, source integration and triage outcome. A field that you omit doesn't filter.</p>"
+    },
+    "NotificationFilterAssociationIdList": {
+      "type": "list",
+      "member": {
+        "shape": "AssociationId"
+      },
+      "max": 25,
+      "min": 1
+    },
+    "NotificationFilterPriority": {
+      "type": "string",
+      "enum": [
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "MINIMAL"
+      ]
+    },
+    "NotificationFilterPriorityList": {
+      "type": "list",
+      "member": {
+        "shape": "NotificationFilterPriority"
+      },
+      "max": 5,
+      "min": 1
+    },
+    "NotificationFilterTriageOutcome": {
+      "type": "string",
+      "enum": [
+        "LINKED",
+        "SKIPPED"
+      ]
+    },
+    "NotificationFilterTriageOutcomeList": {
+      "type": "list",
+      "member": {
+        "shape": "NotificationFilterTriageOutcome"
+      },
+      "max": 2,
+      "min": 1
+    },
+    "NotificationPolicy": {
+      "type": "structure",
+      "members": {
+        "delivery": {
+          "shape": "NotificationDeliveryStatus",
+          "documentation": "<p>Whether AWS Ops Agent posts notifications to the integration. <code>DISABLED</code> stops investigation updates, mitigation updates, custom agent notifications and triage notices. If you omit this field, notifications are on.</p>"
+        },
+        "filter": {
+          "shape": "NotificationFilter",
+          "documentation": "<p>Chooses which investigations post to the integration. A post goes to the integration only when it matches every field that you set. If you omit this field, every investigation posts. The filter doesn't apply to custom agent notifications.</p>"
+        }
+      },
+      "documentation": "<p>Controls the notifications that AWS Ops Agent posts to an integration: whether it posts, and which investigations it posts. An association without a notification policy receives every notification.</p>"
     },
     "OAuthAdditionalStepDetails": {
       "type": "structure",
@@ -8560,7 +8648,7 @@
         },
         "runtimeRoleArn": {
           "shape": "RoleArn",
-          "documentation": "<p>Role ARN that AWS DevOps Agent assumes at runtime to connect to your VPC.</p>"
+          "documentation": "<p>Role ARN that AWS Ops Agent assumes at runtime to connect to your VPC.</p>"
         }
       },
       "documentation": "<p>Private network access to the resource inside a VPC, using a private connection.</p>"
@@ -8868,7 +8956,7 @@
       "members": {
         "assumableRoleArn": {
           "shape": "RoleArn",
-          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that AWS DevOps Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
+          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that AWS Ops Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
         }
       },
       "documentation": "<p>Contains the configuration details for a service of type AgentSpace that has been registered.</p>"
@@ -8905,7 +8993,7 @@
         },
         "webIdentityRoleArn": {
           "shape": "RoleArn",
-          "documentation": "<p>The role ARN to be assumed by DevOps Agent for requesting Web Identity Token.</p>"
+          "documentation": "<p>The role ARN to be assumed by AWS Ops Agent for requesting Web Identity Token.</p>"
         },
         "webIdentityTokenAudiences": {
           "shape": "WebIdentityTokenAudienceList",
@@ -9287,7 +9375,7 @@
         },
         "networkAccess": {
           "shape": "NetworkAccessConfiguration",
-          "documentation": "<p>Specifies how AWS DevOps Agent reaches your application using a Release Management Environment</p>"
+          "documentation": "<p>Specifies how AWS Ops Agent reaches your application using a Release Management Environment</p>"
         }
       },
       "documentation": "<p>Configuration for a release management environment.</p>"
@@ -10404,7 +10492,7 @@
       "members": {
         "roleArn": {
           "shape": "RoleArn",
-          "documentation": "<p>IAM role ARN that AWS DevOps Agent assumes to exchange messages with your Slack workspace on behalf of this association.</p>"
+          "documentation": "<p>IAM role ARN that AWS Ops Agent assumes to exchange messages with your Slack workspace on behalf of this association.</p>"
         },
         "enabled": {
           "shape": "Boolean",
@@ -11335,6 +11423,10 @@
         "capabilities": {
           "shape": "AssociationCapabilities",
           "documentation": "<p>Enabled capabilities for this association.</p>"
+        },
+        "notificationPolicy": {
+          "shape": "NotificationPolicy",
+          "documentation": "<p>The notification policy to set on the association. It replaces the stored policy: a policy without <code>delivery</code> turns notifications on, and one without <code>filter</code> removes the filter. If you omit this field, the stored policy doesn't change.</p>"
         }
       },
       "documentation": "<p>Input for updating an existing service association. Present fields are fully replaced; absent fields are left unchanged.</p>"
@@ -11955,5 +12047,5 @@
       "documentation": "<p>Weekly recurrence</p>"
     }
   },
-  "documentation": "<p>AWS DevOps Agent is your always-available operations teammate. It resolves and proactively prevents incidents, optimizes application reliability and performance, and handles on-demand SRE tasks across AWS, multicloud, and on-premises environments. AWS DevOps Agent investigates incidents as an experienced DevOps engineer would. It learns your applications and their relationships. It works with your observability tools, runbooks, code repositories, and CI/CD pipelines. The agent correlates telemetry, code, and deployment data across all of them.</p>"
+  "documentation": "<p>AWS Ops Agent is your always-available operations teammate. It resolves and proactively prevents incidents, optimizes application reliability and performance, and handles on-demand SRE tasks across AWS, multicloud, and on-premises environments. AWS Ops Agent investigates incidents as an experienced DevOps engineer would. It learns your applications and their relationships. It works with your observability tools, runbooks, code repositories, and CI/CD pipelines. The agent correlates telemetry, code, and deployment data across all of them.</p>"
 }

@@ -6018,6 +6018,10 @@
         "WavSettings": {
           "shape": "WavSettings",
           "locationName": "wavSettings"
+        },
+        "Ac4Settings": {
+          "shape": "Ac4Settings",
+          "locationName": "ac4Settings"
         }
       },
       "documentation": "Audio Codec Settings"
@@ -6089,6 +6093,11 @@
           "shape": "DvbDashAccessibility",
           "locationName": "dvbDashAccessibility",
           "documentation": "Identifies DVB DASH accessibility signaling in this audio output. Used in Microsoft Smooth Streaming outputs to signal accessibility information to packagers."
+        },
+        "AribDynamicAudioTrack": {
+          "shape": "__integerMin0Max3",
+          "locationName": "aribDynamicAudioTrack",
+          "documentation": "When set to a non-zero value, input audio channel selection and AAC settings will be\ndynamically updated based on the encoding of 'audio mode' found in ARIB STD B-39 VANC.\n0 = disabled, 1 = Track 1, 2 = Track 2, 3 = Forced Stereo."
         }
       },
       "documentation": "Audio Description",
@@ -21604,6 +21613,11 @@
           "shape": "__string",
           "locationName": "nameModifier",
           "documentation": "String concatenated to the end of the destination filename.  Required for multiple outputs of the same type."
+        },
+        "SwitchingSetId": {
+          "shape": "__stringMax256",
+          "locationName": "switchingSetId",
+          "documentation": "Identifies the switching set (alternative encodings of the same content) that this output belongs to. Outputs that share an ID must conform to the CMAF switching set constraints."
         }
       },
       "documentation": "Cmaf Ingest Output Settings"
@@ -31661,6 +31675,212 @@
     "__stringMin1Max64": {
       "type": "string",
       "documentation": "Placeholder documentation for __stringMin1Max64"
+    },
+    "Ac4Bed": {
+      "type": "structure",
+      "members": {
+        "BitstreamMode": {
+          "shape": "Ac4BitstreamMode",
+          "locationName": "bitstreamMode",
+          "documentation": "The bitstream mode, which indicates the audio service the program carries, such as a complete main program."
+        },
+        "CodingMode": {
+          "shape": "Ac4CodingMode",
+          "locationName": "codingMode",
+          "documentation": "AC-4 coding mode. Determines the number of output channels."
+        }
+      },
+      "documentation": "The bed of an AC-4 presentation: the channel-based audio the program is built on. Its coding mode sets the number\nand arrangement of channels, and its bitstream mode indicates the audio service the program carries."
+    },
+    "Ac4BitstreamMode": {
+      "type": "string",
+      "documentation": "Ac4 Bitstream Mode",
+      "enum": [
+        "COMPLETE_MAIN",
+        "EMERGENCY"
+      ]
+    },
+    "Ac4CenterMixLevel": {
+      "type": "string",
+      "documentation": "Ac4 Center Mix Level",
+      "enum": [
+        "AUTO",
+        "LEVEL_0_0",
+        "LEVEL_MINUS_1_5",
+        "LEVEL_MINUS_3_0",
+        "LEVEL_MINUS_4_5",
+        "LEVEL_MINUS_6_0",
+        "LEVEL_PLUS_1_5",
+        "LEVEL_PLUS_3_0"
+      ]
+    },
+    "Ac4CodingMode": {
+      "type": "string",
+      "documentation": "Ac4 Coding Mode",
+      "enum": [
+        "CODING_MODE_2_0",
+        "CODING_MODE_5_1",
+        "CODING_MODE_5_1_4"
+      ]
+    },
+    "Ac4DrcProfile": {
+      "type": "string",
+      "documentation": "Ac4 Drc Profile",
+      "enum": [
+        "AUTO",
+        "FILM_LIGHT",
+        "FILM_STANDARD",
+        "MUSIC_LIGHT",
+        "MUSIC_STANDARD",
+        "NONE",
+        "SPEECH"
+      ]
+    },
+    "Ac4HeightDownmixGain": {
+      "type": "string",
+      "documentation": "Ac4 Height Downmix Gain",
+      "enum": [
+        "AUTO",
+        "GAIN_0_0",
+        "GAIN_MINUS_12_0",
+        "GAIN_MINUS_1_5",
+        "GAIN_MINUS_3_0",
+        "GAIN_MINUS_4_5",
+        "GAIN_MINUS_6_0",
+        "GAIN_MINUS_9_0",
+        "GAIN_MINUS_INF"
+      ]
+    },
+    "Ac4HeightDownmixTarget": {
+      "type": "string",
+      "documentation": "Ac4 Height Downmix Target",
+      "enum": [
+        "AUTO",
+        "FRONT",
+        "FRONT_AND_SURROUND",
+        "SURROUND"
+      ]
+    },
+    "Ac4Presentation": {
+      "type": "structure",
+      "members": {
+        "Bed": {
+          "shape": "Ac4Bed",
+          "locationName": "bed",
+          "documentation": "The bed (channel program) this presentation selects for playback."
+        },
+        "Name": {
+          "shape": "__string",
+          "locationName": "name",
+          "documentation": "The presentation name."
+        }
+      },
+      "documentation": "A single AC-4 presentation: a complete audio program that a playback device renders, built on a bed."
+    },
+    "Ac4Settings": {
+      "type": "structure",
+      "members": {
+        "Bitrate": {
+          "shape": "__double",
+          "locationName": "bitrate",
+          "documentation": "Average bitrate in bits/second. A single bitrate is shared across all presentations and must be valid for each\npresentation's coding mode. Leave blank to use the default bitrate for your configuration."
+        },
+        "DialogueEnhancementMaxGain": {
+          "shape": "__double",
+          "locationName": "dialogueEnhancementMaxGain",
+          "documentation": "Maximum gain that a decoder may apply for dialogue enhancement, in dB."
+        },
+        "DynamicRangeCompressionFlatPanelTv": {
+          "shape": "Ac4DrcProfile",
+          "locationName": "dynamicRangeCompressionFlatPanelTv",
+          "documentation": "Dolby dynamic range compression profile presented to flat-panel-TV playback devices."
+        },
+        "DynamicRangeCompressionHomeTheater": {
+          "shape": "Ac4DrcProfile",
+          "locationName": "dynamicRangeCompressionHomeTheater",
+          "documentation": "Dolby dynamic range compression profile presented to home-theater playback devices."
+        },
+        "DynamicRangeCompressionPortableHeadphones": {
+          "shape": "Ac4DrcProfile",
+          "locationName": "dynamicRangeCompressionPortableHeadphones",
+          "documentation": "Dolby dynamic range compression profile presented to portable-headphone playback devices."
+        },
+        "DynamicRangeCompressionPortableSpeakers": {
+          "shape": "Ac4DrcProfile",
+          "locationName": "dynamicRangeCompressionPortableSpeakers",
+          "documentation": "Dolby dynamic range compression profile presented to portable-speaker playback devices."
+        },
+        "HeightDownmixGain": {
+          "shape": "Ac4HeightDownmixGain",
+          "locationName": "heightDownmixGain",
+          "documentation": "Attenuation applied to the height channels when they are folded down, in dB."
+        },
+        "HeightDownmixTarget": {
+          "shape": "Ac4HeightDownmixTarget",
+          "locationName": "heightDownmixTarget",
+          "documentation": "Selects which channels the height content is folded into when downmixing."
+        },
+        "LoRoCenterMixLevel": {
+          "shape": "Ac4CenterMixLevel",
+          "locationName": "loRoCenterMixLevel",
+          "documentation": "Left only/Right only center mix level, in dB."
+        },
+        "LoRoSurroundMixLevel": {
+          "shape": "Ac4SurroundMixLevel",
+          "locationName": "loRoSurroundMixLevel",
+          "documentation": "Left only/Right only surround mix level, in dB."
+        },
+        "LtRtCenterMixLevel": {
+          "shape": "Ac4CenterMixLevel",
+          "locationName": "ltRtCenterMixLevel",
+          "documentation": "Left total/Right total center mix level, in dB."
+        },
+        "LtRtSurroundMixLevel": {
+          "shape": "Ac4SurroundMixLevel",
+          "locationName": "ltRtSurroundMixLevel",
+          "documentation": "Left total/Right total surround mix level, in dB."
+        },
+        "Presentations": {
+          "shape": "__listOfAc4Presentation",
+          "locationName": "presentations",
+          "documentation": "The AC-4 presentations. A presentation is the complete audio program that playback devices render; it is built\non a bed, the program's channel-based audio whose coding mode determines the number and arrangement of channels.\nExactly one presentation is supported."
+        },
+        "StereoDownmix": {
+          "shape": "Ac4StereoDownmix",
+          "locationName": "stereoDownmix",
+          "documentation": "Preferred stereo downmix mode."
+        }
+      },
+      "documentation": "Ac4 Settings"
+    },
+    "Ac4StereoDownmix": {
+      "type": "string",
+      "documentation": "Ac4 Stereo Downmix",
+      "enum": [
+        "AUTO",
+        "LO_RO",
+        "LT_RT"
+      ]
+    },
+    "Ac4SurroundMixLevel": {
+      "type": "string",
+      "documentation": "Ac4 Surround Mix Level",
+      "enum": [
+        "AUTO",
+        "LEVEL_0_0",
+        "LEVEL_MINUS_1_5",
+        "LEVEL_MINUS_3_0",
+        "LEVEL_MINUS_4_5",
+        "LEVEL_MINUS_6_0",
+        "LEVEL_MINUS_INF"
+      ]
+    },
+    "__listOfAc4Presentation": {
+      "type": "list",
+      "member": {
+        "shape": "Ac4Presentation"
+      },
+      "documentation": "Placeholder documentation for __listOfAc4Presentation"
     }
   },
   "documentation": "API for AWS Elemental MediaLive"

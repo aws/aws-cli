@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import copy
 import os
+import unittest
 
 from awscli.testutils import mock
 from tests.unit.customizations.emr import (

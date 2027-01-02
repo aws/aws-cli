@@ -307,7 +307,7 @@ def test_client_can_retry_request_properly(
         try:
             operation(**kwargs)
         except ClientError as e:
-            assert False, (
+            pytest.fail(
                 'Request was not retried properly, '
                 f'received error:\n{pformat(e)}'
             )

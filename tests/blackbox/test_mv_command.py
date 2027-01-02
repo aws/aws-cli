@@ -8,7 +8,6 @@ import os
 import pytest
 from localstub.handlers import handle_expect_header
 from localstub.server import DropConnection, FaultyTransmission, HTTPResponse
-
 from tests.blackbox.s3_assertions import (
     assert_abort_multipart_upload,
     assert_complete_multipart_upload,

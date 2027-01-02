@@ -14,21 +14,19 @@ import sys
 from collections import OrderedDict
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
 )
-from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.output import (
     UPDATED_HEADER,
     updated_time,
     wants_structured_output,
     write_table,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
-)
-
 
 # Printed instead of the table when the account and region have no apps,
 # as ``network list`` does. RC stays 0: an empty account is not an error.

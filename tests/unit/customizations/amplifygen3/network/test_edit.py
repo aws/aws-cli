@@ -642,7 +642,7 @@ class TestInteractiveFlow(unittest.TestCase):
             mock_wait.return_value = _connector_response()
             stdout, stderr = io.StringIO(), io.StringIO()
             with patch('sys.stdout', stdout), patch('sys.stderr', stderr):
-                rc = cmd_rc = NetworkEditCommand(MagicMock())._run_main(
+                rc = NetworkEditCommand(MagicMock())._run_main(
                     _make_parsed_args(
                         subnet=None,
                         security_group=None,

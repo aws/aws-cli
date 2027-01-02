@@ -14,8 +14,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from awscli.customizations.amplifygen3.telemetry.api_call_tracker import (
-    ApiCallTracker,
     MAX_LAST_REQUESTS_PER_OPERATION,
+    ApiCallTracker,
 )
 
 _MODULE = 'awscli.customizations.amplifygen3.telemetry.api_call_tracker'

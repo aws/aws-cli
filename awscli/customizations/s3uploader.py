@@ -33,6 +33,7 @@ def _get_checksum():
         checksum = get_md5(**hashlib_params)
     except botocore.exceptions.MD5UnavailableError:
         import hashlib
+
         checksum = hashlib.sha256(**hashlib_params)
     return checksum
 
@@ -233,12 +234,6 @@ class ProgressPercentage(BaseSubscriber):
             self._seen_so_far += bytes_transferred
             percentage = (self._seen_so_far / self._size) * 100
             sys.stderr.write(
-                "\rUploading to %s  %s / %s  (%.2f%%)"
-                % (
-                    self._remote_path,
-                    self._seen_so_far,
-                    self._size,
-                    percentage,
-                )
+                f"\rUploading to {self._remote_path}  {self._seen_so_far} / {self._size}  ({percentage:.2f}%)"
             )
             sys.stderr.flush()

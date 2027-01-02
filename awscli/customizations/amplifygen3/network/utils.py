@@ -82,11 +82,15 @@ from urllib.parse import unquote
 from awscli.customizations.amplifygen3.api import resolve_sts_region
 from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.exceptions import (
-    AmplifyError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.integration.utils import (
     _parse_arn_region_account,
+)
+from awscli.customizations.amplifygen3.output import (
+    data_lines,
+    strip_response_metadata,
+    write_structured,
 )
 from awscli.customizations.amplifygen3.prompts import (  # noqa: F401
     is_headless,
@@ -94,12 +98,6 @@ from awscli.customizations.amplifygen3.prompts import (  # noqa: F401
     split_list_reply,
 )
 from awscli.customizations.amplifygen3.waiter import wait_for_status
-from awscli.customizations.amplifygen3.output import (
-    data_lines,
-    strip_response_metadata,
-    write_structured,
-)
-
 
 # ---------------------------------------------------------------------------
 # Shape constants

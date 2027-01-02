@@ -15,7 +15,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from awscli.customizations.ecs import inject_commands
 from awscli.customizations.ecs.monitormutatinggatewayservice import (
     MUTATION_HANDLERS,
     MonitoringResourcesArgument,
@@ -323,13 +322,11 @@ class TestMonitorModeParameter:
         parsed_args.monitor_mode = 'TEXT-ONLY'
         parsed_globals = Mock()
 
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(
+            ValueError,
+            match='--monitor-mode can only be used with --monitor-resources',
+        ):
             handler.operation_args_parsed(parsed_args, parsed_globals)
-
-        assert (
-            '--monitor-mode can only be used with --monitor-resources'
-            in str(exc_info.value)
-        )
 
     @patch('sys.stdout.isatty', return_value=True)
     def test_operation_args_parsed_defaults_mode_to_interactive(

@@ -15,9 +15,7 @@ import io
 import json
 import logging
 import os
-import platform
 import re
-import sys
 from collections import namedtuple
 
 import awscrt.io

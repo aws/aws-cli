@@ -248,7 +248,7 @@ def test_write_file_atomic_failure_keeps_old_file(tmp_path):
     path = tmp_path / 'f.json'
     path.write_text('old')
     with patch.object(atomic.os, 'replace', side_effect=OSError('boom')):
-        with pytest.raises(OSError):
+        with pytest.raises(OSError, match='boom'):
             atomic.write_file_atomic(str(path), 'new', prefix='.f-')
     assert path.read_text() == 'old'
     assert [p.name for p in tmp_path.iterdir()] == ['f.json']

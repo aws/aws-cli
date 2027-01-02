@@ -254,7 +254,7 @@ class TestRunSql(unittest.TestCase):
     }
 
     def test_argv_matches_the_backend_and_token_in_env(self):
-        done = subprocess.CompletedProcess([], 0, stdout='', stderr='')
+        done = subprocess.CompletedProcess([], 0, stdout=b'', stderr=b'')
         with patch.object(_db.subprocess, 'run', return_value=done) as run:
             _db.run_sql(
                 'psql',
@@ -308,8 +308,8 @@ class TestRunSql(unittest.TestCase):
         done = subprocess.CompletedProcess(
             [],
             0,
-            stdout='',
-            stderr=dbexec_core.PSQL_STDIN_READ + '\n',
+            stdout=b'',
+            stderr=dbexec_core.PSQL_STDIN_READ.encode() + b'\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=done) as run:
             _db.run_sql(
@@ -332,14 +332,16 @@ class TestRunSql(unittest.TestCase):
         )
         self.assertEqual(
             run.call_args[1]['input'],
-            dbexec_core.psql_stdin_script(sql),
+            dbexec_core.encode_client_input(
+                dbexec_core.psql_stdin_script(sql)
+            ),
         )
 
     def test_a_client_that_reads_no_stdin_is_an_error_not_a_success(self):
         # A wrapper that never hands psql its standard input exits 0 having
         # run nothing; reporting that as applied would be wrong.
         sql = 'insert 1;' + ' ' * dbexec_core.ARGV_SQL_MAX_BYTES
-        done = subprocess.CompletedProcess([], 0, stdout='', stderr='')
+        done = subprocess.CompletedProcess([], 0, stdout=b'', stderr=b'')
         with patch.object(_db.subprocess, 'run', return_value=done):
             with self.assertRaises(_db.AmplifyError) as cm:
                 _db.run_sql('/opt/psql-wrapper', self._CONN, sql)
@@ -350,8 +352,8 @@ class TestRunSql(unittest.TestCase):
         done = subprocess.CompletedProcess(
             [],
             3,
-            stdout='',
-            stderr='ERROR: relation "x" does not exist',
+            stdout=b'',
+            stderr=b'ERROR: relation "x" does not exist',
         )
         with patch.object(_db.subprocess, 'run', return_value=done):
             with self.assertRaises(_db.AmplifyError) as cm:
@@ -363,12 +365,12 @@ class TestRunSql(unittest.TestCase):
         done = subprocess.CompletedProcess(
             [],
             3,
-            stdout='',
+            stdout=b'',
             stderr=(
                 dbexec_core.PSQL_STDIN_READ + '\n'
                 'psql:<stdin>:2: ERROR:  relation "x" does not exist\n'
                 'LINE 1: select * from x;\n'
-            ),
+            ).encode(),
         )
         with patch.object(_db.subprocess, 'run', return_value=done):
             with self.assertRaises(_db.AmplifyError) as cm:
@@ -385,8 +387,8 @@ class TestRunSql(unittest.TestCase):
         done = subprocess.CompletedProcess(
             [],
             137,
-            stdout='partial out\n',
-            stderr=dbexec_core.PSQL_STDIN_READ + '\n',
+            stdout=b'partial out\n',
+            stderr=dbexec_core.PSQL_STDIN_READ.encode() + b'\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=done):
             with self.assertRaises(_db.AmplifyError) as cm:

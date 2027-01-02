@@ -90,9 +90,9 @@ from unittest.mock import MagicMock, patch
 from awscli.customizations.amplifygen3.api import UNSET, AmplifyApiClient
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
-    ConfigError,
     AmplifyError,
     AmplifyResourceNotFoundError,
+    ConfigError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,

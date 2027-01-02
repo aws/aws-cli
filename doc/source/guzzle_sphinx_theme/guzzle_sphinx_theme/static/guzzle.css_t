@@ -41,6 +41,12 @@ a:visited {
   color: #6a329f;
 }
 
+/* Underline links in content so color is not the only indicator */
+div.body a:not(.headerlink),
+div.sphinxsidebar p a {
+  text-decoration: underline;
+}
+
 a.headerlink {
   color: #106C9B;
   padding: 0 6px;
@@ -48,17 +54,59 @@ a.headerlink {
   font-size: 18px;
 }
 
-h1:hover > a.headerlink,
-h2:hover > a.headerlink,
-h3:hover > a.headerlink,
-h4:hover > a.headerlink,
-h5:hover > a.headerlink,
-h6:hover > a.headerlink,
-
+.heading-wrapper:hover > a.headerlink,
 a.headerlink:hover {
   color: #444;
   background: #eaeaea;
   text-decoration: none;
+}
+
+/* Permalinks sit beside their heading rather than inside it, so the
+   wrapper takes over the heading's spacing and h2 underline. */
+div.body .heading-wrapper {
+  display: flex;
+  align-items: baseline;
+  margin: 30px 0 10px 0;
+}
+
+div.body .heading-wrapper > h1,
+div.body .heading-wrapper > h2,
+div.body .heading-wrapper > h3,
+div.body .heading-wrapper > h4,
+div.body .heading-wrapper > h5,
+div.body .heading-wrapper > h6 {
+  min-width: 0;
+  margin: 0;
+}
+
+div.body .heading-wrapper-h1 {
+  margin-top: 0;
+}
+
+div.body .heading-wrapper-h2 {
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 6px;
+}
+
+div.body .heading-wrapper > h2 {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+/* Bootstrap's light gray borders are too faint to identify the search
+   controls, so use a border with at least 3:1 contrast against white */
+#searchbox input,
+#searchbox button,
+#search-results-form input {
+  border: 1px solid #767676;
+}
+
+/* Bootstrap's default focus glow is too faint, so use a solid outline */
+#searchbox input:focus,
+#searchbox button:focus,
+#search-results-form input:focus {
+  outline: 2px solid #106C9B;
+  outline-offset: 1px;
 }
 
 div.body h1,
@@ -336,8 +384,7 @@ ul.search {
 }
 
 ul.search li {
-  padding: 5px 0 5px 20px;
-  background: url(file.png) no-repeat 0 7px;
+  padding: 5px 0;
 }
 
 ul.search li a {

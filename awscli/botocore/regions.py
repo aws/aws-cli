@@ -45,7 +45,7 @@ from botocore.useragent import register_feature_id
 from botocore.utils import ensure_boolean, instance_cache
 
 LOG = logging.getLogger(__name__)
-DEFAULT_URI_TEMPLATE = '{service}.{region}.{dnsSuffix}'  # noqa
+DEFAULT_URI_TEMPLATE = '{service}.{region}.{dnsSuffix}'
 DEFAULT_SERVICE_DATA = {'endpoints': {}}
 
 
@@ -735,7 +735,9 @@ class EndpointRulesetResolver:
                 self._strip_sig_prefix(s['name'].split('#')[-1]): s
                 for s in auth_schemes
             }
-            name = resolve_auth_scheme_preference(prefs, available_ruleset_names)
+            name = resolve_auth_scheme_preference(
+                prefs, available_ruleset_names
+            )
             scheme = auth_schemes_by_auth_type[name]
         else:
             try:

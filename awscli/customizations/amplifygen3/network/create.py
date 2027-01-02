@@ -49,6 +49,8 @@ Options:
     ENIs in the customer subnets (required).
   * ``--watch``            -- boolean flag; poll to a terminal status
     instead of returning immediately after ``CREATING``.
+  * ``--tags``             -- map, in shorthand ``KEY=VALUE,...`` or
+    JSON syntax (optional; sent as ``Tags``).
 """
 
 import sys
@@ -58,15 +60,16 @@ from collections import OrderedDict
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3._progress import format_elapsed
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.ci_wait import (
     bounded_watch,
     build_timeout_argument,
     explicit_timeout_seconds,
 )
-from awscli.customizations.amplifygen3.exceptions import (
-    AmplifyError,
-)
+from awscli.customizations.amplifygen3.exit_codes import IN_PROGRESS_RC
 from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
@@ -74,7 +77,6 @@ from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     IN_PROGRESS_MARK,
 )
-from awscli.customizations.amplifygen3.output import wants_structured_output
 from awscli.customizations.amplifygen3.network.utils import (
     CONNECTOR_SERVICE_PRINCIPAL,
     precheck_operator_role_for_caller,
@@ -85,12 +87,12 @@ from awscli.customizations.amplifygen3.network.utils import (
     validate_create_inputs,
     wait_for_network_connector_create,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    validate_aws_credentials,
+from awscli.customizations.amplifygen3.output import wants_structured_output
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tags_argument,
+    validate_tags,
 )
-from awscli.customizations.amplifygen3.exit_codes import IN_PROGRESS_RC
 from awscli.customizations.amplifygen3.waiter import DEFAULT_TIMEOUT_SECONDS
-
 
 __all__ = [
     'NetworkCreateCommand',
@@ -204,6 +206,7 @@ class NetworkCreateCommand(AmplifyBaseCommand):
             ),
         )
         arg_table['timeout'] = build_timeout_argument(default_label='10m')
+        arg_table['tags'] = build_tags_argument('network connector')
 
         # These four are needed for every create but are not marked
         # required at the argparse layer, so _execute can prompt for a
@@ -252,6 +255,10 @@ class NetworkCreateCommand(AmplifyBaseCommand):
         # (1) Credentials / region.
         validate_aws_credentials(self._session, parsed_globals)
 
+        # --tags is never prompted for, so check it before any prompt: a
+        # bad tag must not fail after the user has answered one.
+        tags = validate_tags(parsed_args.tags)
+
         # (2) Resolve any missing required option: prompt when
         # interactive or fail fast with a specific stderr message when
         # headless / CI. Done before shape validation so a prompted
@@ -289,6 +296,7 @@ class NetworkCreateCommand(AmplifyBaseCommand):
             subnet_ids=validated['subnet_ids'],
             security_group_ids=validated['security_group_ids'],
             role_arn=validated['role_arn'],
+            tags=tags,
         )
 
         # (6) No --watch: report CREATING and return without polling.

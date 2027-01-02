@@ -21,22 +21,28 @@ through with ``ResponseMetadata`` removed.
 import sys
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
-from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
+from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.domain.utils import (
-    _build_domain_arg,
     _build_app_config_args,
+    _build_domain_arg,
     _resolve_app_or_exit,
-    parse_env_from_alias_arn,
     format_status_code_suffix,
+    parse_env_from_alias_arn,
     render_dns_records,
     status_to_word,
     validate_domain_name,
 )
 from awscli.customizations.amplifygen3.output import wants_structured_output
-
+from awscli.customizations.amplifygen3.resource_tags import (
+    TAGS_MEMBER,
+    build_include_tags_argument,
+    read_tags,
+    tag_block,
+    wants_tags,
+)
 
 # Reverse of the user-facing ``--dns-type`` choice -> enum map, for
 # rendering the DNS-management mode back in the user's vocabulary.
@@ -68,6 +74,7 @@ class DomainGetCommand(AmplifyBaseCommand):
             help_text='Domain to show, for example www.example.com.'
         )
         arg_table.update(_build_app_config_args())
+        arg_table['include-tags'] = build_include_tags_argument('domain')
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
@@ -83,13 +90,24 @@ class DomainGetCommand(AmplifyBaseCommand):
             parsed_globals=parsed_globals,
         )
         response = api.get_domain_association(app_name, domain)
+        tags = None
+        if wants_tags(parsed_args):
+            tags = read_tags(
+                api,
+                response.get('DomainAssociationArn'),
+                f"domain '{domain}' of app '{app_name}'",
+            )
 
         if wants_structured_output(parsed_globals):
             response.pop('ResponseMetadata', None)
+            if tags is not None:
+                response[TAGS_MEMBER] = tags
             self._display_structured(response, parsed_globals)
             return 0
 
         _print_domain_detail(response, app_name)
+        if tags is not None:
+            sys.stdout.write('\n' + tag_block(tags, 'Tags:'))
         return 0
 
 

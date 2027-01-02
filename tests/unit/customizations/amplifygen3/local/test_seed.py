@@ -84,7 +84,7 @@ class TestLocalSeed(unittest.TestCase):
         return error
 
     def test_missing_seed_file_errors(self):
-        with self._run_in() as d:
+        with self._run_in():
             err = self._run_expecting_error(Args())
             self.assertEqual(err["kind"], "seed_not_found")
 

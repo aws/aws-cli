@@ -40,8 +40,8 @@ from awscli.customizations.amplifygen3.exit_codes import (
 #: The branch's own URL, as ``GetBranch`` reports it.
 _URL = 'https://br-0123abcd.shard-0.us-east-1.prod.backend.example'
 #: The ``AMPLIFY_BACKEND_URL`` a live deployment injected: another host for
-#: the same backend, as on a stage that fronts the backend with the app's host.
-_INJECTED_URL = 'https://preview.myapp.example/_amplify/backend'
+#: the same backend, the branch's public ``<label>--<app>.backend`` host.
+_INJECTED_URL = 'https://preview--myapp.backend.example'
 _BRANCH_NAME = '6f1c2a9e-4b7d-4c3e-9a51-0d2e8f7b3c41'
 _BRANCH_ARN = (
     'arn:aws:amplifygen3:us-east-1:123456789012:app/myapp/environment/'

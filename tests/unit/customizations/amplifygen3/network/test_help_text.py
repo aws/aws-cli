@@ -46,7 +46,6 @@ from unittest.mock import MagicMock
 from docutils.core import publish_string
 from docutils.writers import manpage
 
-from awscli.customizations.commands import BasicDocHandler
 from awscli.customizations.amplifygen3.network import connect as connect_module
 from awscli.customizations.amplifygen3.network import (
     disconnect as disconnect_module,
@@ -68,8 +67,8 @@ from awscli.customizations.amplifygen3.network.edit import NetworkEditCommand
 from awscli.customizations.amplifygen3.network.get import NetworkGetCommand
 from awscli.customizations.amplifygen3.network.list import NetworkListCommand
 from awscli.customizations.amplifygen3.network.utils import STAGE_TOKENS, Stage
+from awscli.customizations.commands import BasicDocHandler
 from awscli.testutils import BaseAWSHelpOutputTest
-
 
 # ---------------------------------------------------------------------------
 # Required wording

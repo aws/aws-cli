@@ -113,12 +113,12 @@ def _add_doctype_service_model(file_creator, session, model=None):
 
 class TestDocumentTypeIO(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(TestDocumentTypeIO, self).setUp()
+        super().setUp()
         self.files = FileCreator()
         _add_doctype_service_model(self.files, self.driver.session)
 
     def tearDown(self):
-        super(TestDocumentTypeIO, self).tearDown()
+        super().tearDown()
         self.files.remove_all()
 
     def assert_raises_shorthand_syntax_error(
@@ -130,9 +130,9 @@ class TestDocumentTypeIO(BaseAWSCommandParamsTest):
 
     def nested_doctype_shorthand_error(self, parameter_name, member_name):
         return (
-            "Error parsing parameter '%s': Shorthand syntax does not support "
+            f"Error parsing parameter '{parameter_name}': Shorthand syntax does not support "
             "document types. Use JSON input for top-level argument to specify "
-            "nested parameter: %s" % (parameter_name, member_name)
+            f"nested parameter: {member_name}"
         )
 
     def test_can_provide_json_for_doc_type(self):
@@ -394,12 +394,12 @@ class TestDocumentTypeIO(BaseAWSCommandParamsTest):
 
 class TestDocTypesHelp(BaseAWSHelpOutputTest):
     def setUp(self):
-        super(TestDocTypesHelp, self).setUp()
+        super().setUp()
         self.files = FileCreator()
         _add_doctype_service_model(self.files, self.driver.session)
 
     def tearDown(self):
-        super(TestDocTypesHelp, self).tearDown()
+        super().tearDown()
         self.files.remove_all()
 
     def run_help(self):

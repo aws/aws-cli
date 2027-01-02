@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import base64
-import binascii
 import logging
 
 logger = logging.getLogger(__name__)
@@ -30,7 +29,7 @@ def parse_last_evaluated_key_binary(parsed, **kwargs):
     last_evaluated_key = parsed.get('LastEvaluatedKey', None)
     if last_evaluated_key is None:
         return
-    for key, val in last_evaluated_key.items():
+    for _key, val in last_evaluated_key.items():
         if 'B' in val:
             val['B'] = base64.b64decode(val['B'])
 

@@ -19,7 +19,6 @@ construction, and the resource-reference rendering.
 import re
 from typing import (
     Any,
-    Dict,
     Optional,
     TextIO,
     TypedDict,
@@ -32,11 +31,9 @@ from awscli.customizations.amplifygen3.integration.type_plugins import (
 )
 
 
-S3RawConfig = TypedDict(
-    'S3RawConfig',
-    {'id': str, 'arn': str},
-    total=False,
-)
+class S3RawConfig(TypedDict, total=False):
+    id: str
+    arn: str
 
 
 class S3ResourceConfig(TypedDict):
@@ -135,7 +132,7 @@ class S3IntegrationPlugin(IntegrationTypePlugin):
     def build_resource_configuration_from_user_values(
         self,
         raw_config: S3RawConfig,
-        current_resource_configuration: Optional[Dict[str, Any]] = None,
+        current_resource_configuration: Optional[dict[str, Any]] = None,
     ) -> S3ParsedConfig:
         id_value = raw_config.get('id')
         arn_value = raw_config.get('arn')
@@ -156,7 +153,7 @@ class S3IntegrationPlugin(IntegrationTypePlugin):
 
     def render_resource_reference(
         self,
-        service_response: Dict[str, Any],
+        service_response: dict[str, Any],
         stream: TextIO,
     ) -> None:
         arn = (

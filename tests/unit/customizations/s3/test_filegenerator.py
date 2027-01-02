@@ -11,7 +11,6 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import os
-import platform
 import shutil
 import socket
 import stat
@@ -20,7 +19,6 @@ import tempfile
 from botocore.exceptions import ClientError
 
 from awscli.customizations.s3.filegenerator import (
-    FileDecodingError,
     FileGenerator,
     FileStat,
     is_readable,
@@ -121,7 +119,6 @@ class LocalFileGeneratorTest(unittest.TestCase):
             'dir_op': False,
             'use_src_name': False,
         }
-        params = {'region': 'us-east-1'}
         files = FileGenerator(self.client, '').call(input_local_file)
         result_list = []
         for filename in files:
@@ -152,7 +149,6 @@ class LocalFileGeneratorTest(unittest.TestCase):
             'dir_op': True,
             'use_src_name': True,
         }
-        params = {'region': 'us-east-1'}
         files = FileGenerator(self.client, '').call(input_local_dir)
         result_list = []
         for filename in files:
@@ -230,7 +226,6 @@ class TestIgnoreFilesLocally(unittest.TestCase):
         self.assertFalse(filegenerator.should_ignore_file(path))
 
     def test_no_skip_symlink_dir(self):
-        filename = 'dir'
         path = os.path.join(self.files.rootdir, 'dir/')
         os.mkdir(path)
         sym_path = os.path.join(self.files.rootdir, 'symlink')
@@ -265,7 +260,7 @@ class TestThrowsWarning(unittest.TestCase):
         warning_message = file_gen.result_queue.get()
         self.assertEqual(
             warning_message.message,
-            ("warning: Skipping file %s. File does not exist." % filename),
+            (f"warning: Skipping file {filename}. File does not exist."),
         )
 
     def test_no_read_access(self):
@@ -281,8 +276,8 @@ class TestThrowsWarning(unittest.TestCase):
         self.assertEqual(
             warning_message.message,
             (
-                "warning: Skipping file %s. File/Directory is "
-                "not readable." % full_path
+                f"warning: Skipping file {full_path}. File/Directory is "
+                "not readable."
             ),
         )
 
@@ -299,9 +294,9 @@ class TestThrowsWarning(unittest.TestCase):
         self.assertEqual(
             warning_message.message,
             (
-                "warning: Skipping file %s. File is character "
+                f"warning: Skipping file {file_path}. File is character "
                 "special device, block special device, FIFO, or "
-                "socket." % file_path
+                "socket."
             ),
         )
 
@@ -500,9 +495,9 @@ class TestListFilesLocally(unittest.TestCase):
                 "a\u0300",
                 "a\u0300-1",
                 "a\u03001",
-                "a\u0300a%sa" % os.path.sep,
-                "a\u0300a%sz" % os.path.sep,
-                "a\u0300a%s\u00e6" % os.path.sep,
+                f"a\u0300a{os.path.sep}a",
+                f"a\u0300a{os.path.sep}z",
+                f"a\u0300a{os.path.sep}\u00e6",
                 "z",
                 "\u00e6",
             ]
@@ -534,7 +529,7 @@ class TestNormalizeSort(unittest.TestCase):
 
 class S3FileGeneratorTest(BaseAWSCommandParamsTest):
     def setUp(self):
-        super(S3FileGeneratorTest, self).setUp()
+        super().setUp()
         self.client = self.driver.session.create_client('s3')
         self.bucket = 'foo'
         self.file1 = self.bucket + '/' + 'text1.txt'
@@ -551,7 +546,6 @@ class S3FileGeneratorTest(BaseAWSCommandParamsTest):
             'dir_op': False,
             'use_src_name': False,
         }
-        params = {'region': 'us-east-1'}
         self.parsed_responses = [
             {
                 "ETag": "abcd",
@@ -592,7 +586,6 @@ class S3FileGeneratorTest(BaseAWSCommandParamsTest):
             'dir_op': False,
             'use_src_name': False,
         }
-        params = {'region': 'us-east-1'}
         self.client = mock.Mock()
         self.client.head_object.side_effect = ClientError(
             {'Error': {'Code': '404', 'Message': 'Not Found'}},
@@ -705,7 +698,6 @@ class S3FileGeneratorTest(BaseAWSCommandParamsTest):
             'dir_op': True,
             'use_src_name': True,
         }
-        params = {'region': 'us-east-1'}
         files = FileGenerator(self.client, '').call(input_s3_file)
 
         self.parsed_responses = [

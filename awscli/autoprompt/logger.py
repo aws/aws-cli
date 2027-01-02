@@ -31,5 +31,5 @@ class PromptToolkitHandler(logging.StreamHandler):
                 )
             else:
                 super().emit(record)
-        except:
+        except BaseException:
             self.handleError(record)

@@ -32,7 +32,6 @@ from awscli.customizations.amplifygen3.deploy.uploader import (
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.testutils import skip_if_windows
 
-
 _UPLOAD_ID = 'upload-abc-123'
 _UPLOAD_URL = 'https://s3.example.com/presigned-put'
 
@@ -573,6 +572,23 @@ class TestAmplifyignore(unittest.TestCase):
         members = _list_archive_members(self._captured_archive())
         self.assertIn('index.js', members)
         self.assertFalse(any('docs' in m for m in members))
+
+    def test_archived_lists_what_the_archive_holds(self):
+        """``archived`` names exactly the files written, ignore rules
+        applied, so a later check can read what was uploaded."""
+        self._write('.amplifyignore', 'docs\n')
+        self._write('index.js')
+        self._write('docs/guide.md')
+        uploader, api = _make_uploader()
+        uploader.upload_source()
+        members = _list_archive_members(
+            api.put_presigned_url.call_args.args[1]
+        )
+        self.assertEqual(
+            sorted(name for name, _ in uploader.archived), sorted(members)
+        )
+        for _name, path in uploader.archived:
+            self.assertTrue(os.path.isfile(path), path)
 
     def test_gitignore_and_amplifyignore_both_apply(self):
         """.gitignore rules still apply; .amplifyignore adds to them."""

@@ -26,7 +26,6 @@ from awscli.customizations.amplifygen3.local._output import (
 from tests.unit.customizations.amplifygen3.local import runtime_stderr
 from tests.unit.customizations.amplifygen3.local.fake_finch import FakeFinch
 
-
 _CONFIG = {'project': {'name': 'demo'}}
 
 

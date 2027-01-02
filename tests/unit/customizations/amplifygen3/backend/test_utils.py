@@ -26,7 +26,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 
-
 _PLACEHOLDER = re.compile(r'<[a-z][a-z0-9 _-]*>')
 
 _EXAMPLE_ARN = (

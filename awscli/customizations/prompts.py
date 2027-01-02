@@ -160,7 +160,7 @@ def multiselect_choice(
     body = Window(
         control,
         always_hide_cursor=False,
-        height=Dimension(min=len(items), max=len(items)),
+        height=Dimension(max=len(items)),
     )
 
     layout = Layout(

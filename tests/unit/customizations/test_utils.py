@@ -28,9 +28,9 @@ class FakeParsedArgs:
 
 class TestCommandTableRenames(BaseAWSHelpOutputTest):
     def test_rename_command_table(self):
-        handler = lambda command_table, **kwargs: utils.rename_command(
-            command_table, 'ec2', 'fooec2'
-        )
+        def handler(command_table, **kwargs):
+            return utils.rename_command(command_table, 'ec2', 'fooec2')
+
         # Verify that we can rename a top level command.
         self.session.register('building-command-table.main', handler)
         self.driver.main(['fooec2', 'help'])
@@ -118,6 +118,16 @@ class TestValidateMututuallyExclusiveGroups(unittest.TestCase):
         parsed = FakeParsedArgs(foo='one', bar=None, qux='three')
         with self.assertRaises(ParamValidationError):
             utils.validate_mutually_exclusive(parsed, *groups)
+
+    def test_args_outside_of_groups_are_ignored(self):
+        parsed = FakeParsedArgs(foo='one', bar=None, other='value')
+        utils.validate_mutually_exclusive(parsed, ['foo'], ['bar'])
+
+    def test_handler_validates_parsed_args(self):
+        handler = utils.validate_mutually_exclusive_handler(['foo'], ['bar'])
+        handler(FakeParsedArgs(foo='one', bar=None))
+        with self.assertRaises(ParamValidationError):
+            handler(FakeParsedArgs(foo='one', bar='two'), parsed_globals=None)
 
 
 class TestS3BucketExists(unittest.TestCase):
@@ -212,7 +222,7 @@ class MockPipedStdout(io.BytesIO):
     def __init__(self):
         self.encoding = None
 
-        super(MockPipedStdout, self).__init__()
+        super().__init__()
 
     def write(self, data):
         # sys.stdout.write() will default to encoding to ascii, when its
@@ -221,7 +231,7 @@ class MockPipedStdout(io.BytesIO):
             data = data.encode('ascii')
         else:
             data = data.encode(self.encoding)
-        super(MockPipedStdout, self).write(data)
+        super().write(data)
 
 
 class TestUniPrint(unittest.TestCase):

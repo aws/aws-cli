@@ -41,6 +41,10 @@ import sys
 from datetime import datetime, timezone
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    validate_aws_credentials,
+)
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     _coerce_to_datetime,
@@ -60,10 +64,6 @@ from awscli.customizations.amplifygen3.integration.utils import (
 )
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
 from awscli.customizations.amplifygen3.output import wants_structured_output
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    validate_aws_credentials,
-)
 
 # Reverse preset map (service ``RolloutPreset`` enum member -> friendly preset
 # name, e.g. ``CANARY_10_PERCENT_15_MINUTES`` -> ``canary-10pct-15m``). This is

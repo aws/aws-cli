@@ -30,35 +30,33 @@ from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 import awscli.botocore as _botocore
 from awscli.botocore.utils import get_environ_proxies
-from awscli.customizations.amplifygen3.exit_codes import (
-    PARAM_VALIDATION_ERROR_RC,
+from awscli.customizations.amplifygen3.clients import create_aux_client
+from awscli.customizations.amplifygen3.constants import (
+    CONSOLE_PATH_PREFIX,
+    CONSOLE_URL_HOST,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    GitConnectionError,
-    GitLabConnectionError,
     AmplifyError,
     AmplifyQuotaExceededError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     AmplifyServiceError,
+    AuthError,
+    GitConnectionError,
+    InternalCLIError,
+    UnexpectedResponseError,
     ValidationError,
     translate_client_error,
     translate_connection_error,
     translate_urllib3_error,
-    InternalCLIError,
-    UnexpectedResponseError,
 )
-
-from awscli.customizations.amplifygen3.constants import (
-    CONSOLE_PATH_PREFIX,
-    CONSOLE_URL_HOST,
+from awscli.customizations.amplifygen3.exit_codes import (
+    PARAM_VALIDATION_ERROR_RC,
 )
-from awscli.customizations.utils import create_client_from_parsed_globals
-from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.framework import (
     DEFAULT_OUTPUT_DIRECTORY,
 )
+from awscli.customizations.utils import create_client_from_parsed_globals
 
 # botocore service name for the Amplify service. This is the
 # model's ``serviceId`` / data directory name
@@ -1044,6 +1042,7 @@ class AmplifyApiClient:
         role_permissions_mode=None,
         backend_config=None,
         production_branch=None,
+        tags=None,
     ):
         """POST /apps — create a new Amplify app.
 
@@ -1096,6 +1095,10 @@ class AmplifyApiClient:
         tracks that branch, and preview tracks every other branch. It
         needs a ``git_source``; sending one without the other is a
         caller bug and raises.
+
+        ``tags`` is sent as ``Tags`` when given. The service also puts
+        them on the preview and production environments it creates with
+        the app.
         """
         if production_branch is not None and git_source is None:
             raise InternalCLIError(
@@ -1164,6 +1167,9 @@ class AmplifyApiClient:
         # ``{}`` is a real "empty backend", so gate on ``is not None``.
         if backend_config is not None:
             kwargs['Backend'] = backend_config
+
+        if tags is not None:
+            kwargs['Tags'] = tags
 
         try:
             return self._client.create_app(**kwargs)
@@ -1751,6 +1757,7 @@ class AmplifyApiClient:
         role_permissions_mode=None,
         backend_config=None,
         git_branch=None,
+        tags=None,
     ):
         """POST /apps/{AppName}/environments — create a custom env.
 
@@ -1767,6 +1774,8 @@ class AmplifyApiClient:
         applies its defaults (deploy on push only), as the console's
         create flow does. Omitted or empty, no ``SourceConfig`` is sent
         and the environment tracks no branches.
+
+        ``tags`` is sent as ``Tags`` when given.
         """
         kwargs = {
             'AppName': app_name,
@@ -1781,6 +1790,8 @@ class AmplifyApiClient:
             kwargs['SourceConfig'] = {
                 'GitSource': {'BranchMatchPatterns': list(git_branch)},
             }
+        if tags is not None:
+            kwargs['Tags'] = tags
         return self._client.create_environment(**kwargs)
 
     def delete_environment(self, app_name, environment_name):
@@ -2212,6 +2223,7 @@ class AmplifyApiClient:
         description,
         branch_arn=None,
         publishable_key_action=None,
+        tags=None,
     ):
         """POST /apps/{AppName}/environments/{EnvironmentName}/deployments.
 
@@ -2241,6 +2253,9 @@ class AmplifyApiClient:
         ``EnvironmentAliasConfig.RoutingMode`` (``AUTO_ROUTE_TO_LATEST`` or
         ``MANUAL``), which is managed by
         ``amplifygen3 env edit --auto-promote``, not by anything sent here.
+
+        ``tags`` is sent as ``Tags`` when given. They go on the deployment
+        only.
         """
         kwargs = {
             'AppName': app_name,
@@ -2252,6 +2267,8 @@ class AmplifyApiClient:
             kwargs['BranchArn'] = branch_arn
         if publishable_key_action is not None:
             kwargs['PublishableKeyAction'] = publishable_key_action
+        if tags is not None:
+            kwargs['Tags'] = tags
         try:
             return self._client.create_deployment(**kwargs)
         except AmplifyResourceNotFoundError:
@@ -2315,9 +2332,11 @@ class AmplifyApiClient:
 
         Idempotent. A repeat call for the same
         ``(app, environment, commit)`` returns 200 with
-        ``Outcome: ALREADY_ACCEPTED`` and does not replay the pending event, so
-        callers can distinguish "authorized, deployment started" from "already
-        authorized, nothing new started".
+        ``Outcome: ALREADY_ACCEPTED``. The outcome says only whether the
+        authorization was newly recorded. Every call, first or repeat,
+        replays the commit's waiting event if there is one, and the response
+        does not say whether there was, so a caller cannot tell from it
+        whether a build started.
 
         There is no pending-event-specific error, so a
         ``ResourceNotFoundException`` -- meaning the
@@ -2605,6 +2624,23 @@ class AmplifyApiClient:
         )
 
     # ------------------------------------------------------------------
+    # Tagging operations
+    # ------------------------------------------------------------------
+
+    def list_tags_for_resource(self, resource_arn):
+        """GET /tags/{resourceArn} — the tags on one resource, as a dict.
+
+        Takes the ARN of any taggable resource: an app, environment,
+        branch, alias, deployment, domain association, network connector
+        or integration. A resource with no tags gives ``{}``. Errors are
+        left to the caller, which knows which resource it asked about.
+        """
+        response = self._client.list_tags_for_resource(
+            resourceArn=resource_arn
+        )
+        return response.get('Tags') or {}
+
+    # ------------------------------------------------------------------
     # ISR cache operations
     # ------------------------------------------------------------------
 
@@ -2730,6 +2766,7 @@ class AmplifyApiClient:
         domain_name,
         routing,
         dns_management_type,
+        tags=None,
     ):
         """POST /apps/{AppName}/domains — associate a custom domain.
 
@@ -2737,6 +2774,8 @@ class AmplifyApiClient:
         it from both domain-association requests when CUSTOM certificate
         support was deferred past GA, so there is no member to send. No
         CLI command ever populated it.
+
+        ``tags`` is sent as ``Tags`` when given.
         """
         kwargs = {
             'AppName': app_name,
@@ -2744,6 +2783,8 @@ class AmplifyApiClient:
             'Routing': routing,
             'DnsManagementType': dns_management_type,
         }
+        if tags is not None:
+            kwargs['Tags'] = tags
         try:
             return self._client.create_domain_association(**kwargs)
         except AmplifyQuotaExceededError as e:

@@ -47,18 +47,23 @@ import sys
 import textwrap
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    resolve_app_name,
+    validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     ReportedFailure,
-    ValidationError,
     UnexpectedResponseError,
+    ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
@@ -78,36 +83,33 @@ from awscli.customizations.amplifygen3.integration.types import (
     compute_env_overrides,
     validate_prefix_shape,
 )
-from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
 from awscli.customizations.amplifygen3.integration.utils import (
     EFFECT_PENDING,
-    _ShortAliasArgument,
     _descriptors_for_type,
     _is_resource_conflict,
     _parse_arn_region_account,
+    _ShortAliasArgument,
     _validate_connect_name,
+    full_mode_steps,
     parse_connect_envs_strict,
     render_env_var_summary,
-    full_mode_steps,
     render_full_mode_note,
     render_redeploy_note,
-    parse_tags_string,
     resolve_resource_region,
-)
-from awscli.customizations.amplifygen3.output import (
-    wants_structured_output,
-    write_structured,
 )
 from awscli.customizations.amplifygen3.multi_env import (
     CHECK_MARK,
     CROSS_MARK,
     build_repeatable_env_argument,
 )
-from awscli.customizations.amplifygen3.app.utils import (
-    resolve_app_name,
-    validate_aws_credentials,
+from awscli.customizations.amplifygen3.output import (
+    wants_structured_output,
+    write_structured,
 )
-
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tags_argument,
+    validate_tags,
+)
 
 # Message the API layer raises for a service ``ResourceConflictException`` on
 # ``CreateIntegrationConnection``. Matched as a fallback when the cause
@@ -243,11 +245,11 @@ class ConnectOutcome:
 
     action: str
     name: str
-    service_response: Dict[str, Any]
+    service_response: dict[str, Any]
     plugin: Optional[Any] = None
     env_var_spec: Optional[Any] = None
-    env_overrides: Optional[List[Dict[str, str]]] = None
-    results: List[Dict[str, Any]] = field(default_factory=list)
+    env_overrides: Optional[list[dict[str, str]]] = None
+    results: list[dict[str, Any]] = field(default_factory=list)
     #: True when a typed invocation resolved to an integration that
     #: already existed, so nothing was registered. Only the text
     #: renderer reads it -- ``action`` already carries the distinction
@@ -343,14 +345,12 @@ def _build_creation_args():
         ),
         required=False,
     )
-    arg_table['tags'] = CustomArgument(
-        name='tags',
-        help_text=(
-            'Tags to add to the integration, as comma-separated '
-            'key=value pairs. The resource itself is not tagged. Tags '
-            'cannot be changed after the integration is created.'
+    arg_table['tags'] = build_tags_argument(
+        'integration',
+        note=(
+            'The resource itself is not tagged. Tags cannot be changed '
+            'after the integration is created.'
         ),
-        required=False,
     )
     return arg_table
 
@@ -529,6 +529,9 @@ def resolve_and_connect(session, parsed_args, parsed_globals, *, plugin):
     envs = parse_connect_envs_strict(
         getattr(parsed_args, 'env', None),
     )
+    # Checked with the other flags, before the credentials and the
+    # lookup. The bare frame has no --tags, since it never creates.
+    tags = validate_tags(parsed_args.tags) if plugin is not None else None
 
     try:
         app_name = resolve_app_name(
@@ -603,6 +606,7 @@ def resolve_and_connect(session, parsed_args, parsed_globals, *, plugin):
         raw_config,
         env_var_spec,
         name=name,
+        tags=tags,
     )
 
     return _wire_and_render(
@@ -719,12 +723,16 @@ def register_integration(
     env_var_spec,
     *,
     name,
+    tags,
 ):
     """Register an integration with the service.
 
     The plugin validates the merged ``raw_config`` and produces the
     wire ``ResourceConfiguration`` payload; ``raw_config`` carries the
     resource identifier and is empty for a resource-less type.
+
+    ``tags`` is ``--tags``, already checked by ``validate_tags``, or
+    ``None`` when the flag was not passed.
     """
     resource_config = plugin.build_resource_configuration_from_user_values(
         raw_config,
@@ -735,14 +743,14 @@ def register_integration(
         plugin,
         env_var_spec,
     )
-    tags = parse_tags_string(getattr(parsed_args, 'tags', None))
 
     response = api.create_integration_configuration(
         integration_name=name,
         integration_type=plugin.type_id,
         resource_configuration=resource_config,
         environment_variables=env_overrides,
-        tags=tags,
+        # Without --tags this sends an empty map, as connect always has.
+        tags=tags or {},
     )
     # CreateIntegrationConfiguration returns only IntegrationArn, but
     # the renderers and the JSON contract below read IntegrationName,

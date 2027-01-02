@@ -54,6 +54,24 @@
       ],
       "documentation":"<p>Grants a <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html#Principal_specifying\">principal</a> permission to use a function. You can apply the policy at the function level, or specify a qualifier to restrict access to a single version or alias. If you use a qualifier, the invoker must use the full Amazon Resource Name (ARN) of that version or alias to invoke the function. Note: Lambda does not support adding policies to version $LATEST.</p> <p>To grant permission to another account, specify the account ID as the <code>Principal</code>. To grant permission to an organization defined in Organizations, specify the organization ID as the <code>PrincipalOrgID</code>. For Amazon Web Services services, the principal is a domain-style identifier that the service defines, such as <code>s3.amazonaws.com</code> or <code>sns.amazonaws.com</code>. For Amazon Web Services services, you can also specify the ARN of the associated resource as the <code>SourceArn</code>. If you grant permission to a service principal without specifying the source, other accounts could potentially configure resources in their account to invoke your Lambda function.</p> <p>This operation adds a statement to a resource-based permissions policy for the function. For more information about function policies, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html\">Using resource-based policies for Lambda</a>.</p>"
     },
+    "CancelDurableExecutionJob":{
+      "name":"CancelDurableExecutionJob",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2025-12-01/functions/{FunctionName}/durable-execution-jobs/cancel",
+        "responseCode":200
+      },
+      "input":{"shape":"CancelDurableExecutionJobRequest"},
+      "output":{"shape":"CancelDurableExecutionJobResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Cancels a job. The job status changes to <code>CANCELLING</code>, and then to <code>CANCELLED</code>. If the job finishes before Lambda processes the cancellation, its status changes to <code>COMPLETED</code>, <code>FAILED</code>, or <code>TIMED_OUT</code> instead. Executions that the job already stopped stay stopped.</p> <p>If the job status is already <code>CANCELLING</code> or <code>CANCELLED</code>, this operation returns a successful response with the current status. If the job already finished with the status <code>COMPLETED</code>, <code>FAILED</code>, or <code>TIMED_OUT</code>, this operation returns a <code>ResourceConflictException</code>.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs.html#durable-execution-jobs-cancel\">Cancelling a job</a>.</p>"
+    },
     "CheckpointDurableExecution":{
       "name":"CheckpointDurableExecution",
       "http":{
@@ -188,6 +206,24 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Creates a Lambda function URL with the specified configuration parameters. A function URL is a dedicated HTTP(S) endpoint that you can use to invoke your function.</p>"
+    },
+    "CreateLayer":{
+      "name":"CreateLayer",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2018-10-31/layers",
+        "responseCode":202
+      },
+      "input":{"shape":"CreateLayerRequest"},
+      "output":{"shape":"CreateLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"}
+      ],
+      "documentation":"<p>Creates an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource. You can add a description and tags to the layer. You can use tags with attribute-based access control (ABAC) to control access to the layer and its versions. For more information, see <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html\">Define permissions based on attributes with ABAC authorization</a>. To add a version to the layer, use <a>PublishLayerVersion</a>.</p> <p>If the layer name has versions but no layer resource, those versions become versions of the new layer. Lambda uses the layer's tags for ABAC on requests for those versions. The versions and their permissions don't change. If a layer with this name already exists, <code>CreateLayer</code> returns <code>ResourceConflictException</code>.</p> <p>The layer's <code>State</code> is <code>Pending</code> until the layer is ready. Use <a>GetLayer</a> to check when the <code>State</code> is <code>Active</code>.</p>",
+      "idempotent":true
     },
     "DeleteAlias":{
       "name":"DeleteAlias",
@@ -371,6 +407,25 @@
       ],
       "documentation":"<p>Deletes a Lambda function URL. When you delete a function URL, you can't recover it. Creating a new function URL results in a different URL address.</p>"
     },
+    "DeleteLayer":{
+      "name":"DeleteLayer",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/2018-10-31/layers/{LayerName}",
+        "responseCode":202
+      },
+      "input":{"shape":"DeleteLayerRequest"},
+      "output":{"shape":"DeleteLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Deletes an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource and all of its versions. Lambda also deletes the permissions of each version and the tags of the layer.</p> <p>The layer enters the <code>Deleting</code> state and might not be deleted immediately. You can't recover a deleted layer. After you delete a layer, it can take several minutes before you can create a layer with the same name. If the layer name has versions but no layer resource, <code>DeleteLayer</code> returns <code>ResourceNotFoundException</code>.</p>",
+      "idempotent":true
+    },
     "DeleteLayerVersion":{
       "name":"DeleteLayerVersion",
       "http":{
@@ -537,6 +592,24 @@
         {"shape":"KMSDisabledException"}
       ],
       "documentation":"<p>Retrieves the execution history for a <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html\">durable execution</a>, showing all the steps, callbacks, and events that occurred during the execution. This provides a detailed audit trail of the execution's progress over time.</p> <p>The history is available while the execution is running and for a retention period after it completes (1-90 days, default 30 days). You can control whether to include execution data such as step results and callback payloads.</p>",
+      "readonly":true
+    },
+    "GetDurableExecutionJob":{
+      "name":"GetDurableExecutionJob",
+      "http":{
+        "method":"GET",
+        "requestUri":"/2025-12-01/functions/{FunctionName}/durable-execution-jobs/job",
+        "responseCode":200
+      },
+      "input":{"shape":"GetDurableExecutionJobRequest"},
+      "output":{"shape":"GetDurableExecutionJobResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Returns details about a job, including its status. For a <code>StopDurableExecutionsByFunction</code> job, the response also includes the filters that you specified and how many executions the job has stopped. Lambda keeps a job for at least 90 days after it finishes.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs.html#durable-execution-jobs-track\">Tracking jobs</a>.</p>",
       "readonly":true
     },
     "GetDurableExecutionState":{
@@ -721,6 +794,24 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Returns details about a Lambda function URL.</p>",
+      "readonly":true
+    },
+    "GetLayer":{
+      "name":"GetLayer",
+      "http":{
+        "method":"GET",
+        "requestUri":"/2018-10-31/layers/{LayerName}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetLayerRequest"},
+      "output":{"shape":"GetLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Gets information about an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource, including its state and description. To get information about a version of the layer, use <a>GetLayerVersion</a>.</p> <p>If the layer name has versions but no layer resource, GetLayer returns <code>ResourceNotFoundException</code>. To get information about those versions, use <a>ListLayerVersions</a> and <a>GetLayerVersion</a>.</p>",
       "readonly":true
     },
     "GetLayerVersion":{
@@ -1057,6 +1148,24 @@
       "documentation":"<p>Returns a list of <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuring-codesigning.html\">code signing configurations</a>. A request returns up to 10,000 configurations per call. You can use the <code>MaxItems</code> parameter to return fewer configurations per call. </p>",
       "readonly":true
     },
+    "ListDurableExecutionJobs":{
+      "name":"ListDurableExecutionJobs",
+      "http":{
+        "method":"GET",
+        "requestUri":"/2025-12-01/functions/{FunctionName}/durable-execution-jobs",
+        "responseCode":200
+      },
+      "input":{"shape":"ListDurableExecutionJobsRequest"},
+      "output":{"shape":"ListDurableExecutionJobsResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Returns the jobs for a Lambda durable function, newest first. You can filter the results by job status, job type, and whether the job is a dry run.</p> <p>If you specify a version in <code>FunctionName</code> or <code>Qualifier</code>, this operation returns only the jobs that you started for that version, not jobs that cover all versions. If you don't specify a version, this operation returns every job for the function. A job that you just started might not appear right away. To get a job by ID, call <code>GetDurableExecutionJob</code>.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs.html#durable-execution-jobs-track\">Tracking jobs</a>.</p>",
+      "readonly":true
+    },
     "ListDurableExecutionsByFunction":{
       "name":"ListDurableExecutionsByFunction",
       "http":{
@@ -1249,7 +1358,7 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Returns a function, event source mapping, or code signing configuration's <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a>. You can also view function tags with <a>GetFunction</a>.</p>",
+      "documentation":"<p>Returns the <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> of a function, event source mapping, code signing configuration, capacity provider, network connector, customer-managed runtime, or layer. You can also view function tags with <a>GetFunction</a>.</p>",
       "readonly":true
     },
     "ListVersionsByFunction":{
@@ -1282,6 +1391,7 @@
       "errors":[
         {"shape":"InvalidParameterValueException"},
         {"shape":"KMSInvalidStateException"},
+        {"shape":"ServiceQuotaExceededException"},
         {"shape":"ResourceConflictException"},
         {"shape":"ServiceException"},
         {"shape":"TooManyRequestsException"},
@@ -1625,6 +1735,24 @@
       ],
       "documentation":"<p>Stops a running or paused <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html\">durable execution</a>. The execution transitions to STOPPED status and cannot be resumed. Any in-progress operations are terminated.</p>"
     },
+    "StopDurableExecutionsByFunction":{
+      "name":"StopDurableExecutionsByFunction",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2025-12-01/functions/{FunctionName}/durable-executions/stop",
+        "responseCode":200
+      },
+      "input":{"shape":"StopDurableExecutionsByFunctionRequest"},
+      "output":{"shape":"StopDurableExecutionsByFunctionResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Starts a <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs.html\">durable execution job</a> that stops the durable executions of a Lambda durable function that match the filters. Stopped executions change to <code>STOPPED</code> and can't be resumed. You get a job ID back right away. To track the job, call <code>GetDurableExecutionJob</code>, and to stop it, call <code>CancelDurableExecutionJob</code>.</p> <p>To use this operation, you must also have permission for <code>lambda:StopDurableExecution</code> on the function's durable executions, because the job stops each execution by calling <code>StopDurableExecution</code> as you. If a stop request is denied or fails with an error that can't be retried, the job fails, and <code>FailureReason</code> says why. Executions that the job already stopped stay stopped. For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-security.html#durable-bulk-job-permissions\">Permissions for durable execution jobs</a>.</p> <p>The job can miss an execution that changes status while the job runs, or one that started shortly before the job and isn't listed yet. If matching executions remain after the job finishes, start another job.</p> <p>A function version can have one active job (status <code>IN_PROGRESS</code> or <code>CANCELLING</code>), and a job that covers all versions blocks every other job for the function. A conflicting request returns a <code>ResourceConflictException</code>. An account can have up to 5 active jobs in each Amazon Web Services Region. Beyond that, this operation returns a <code>TooManyRequestsException</code> with the reason <code>ConcurrentJobLimitExceeded</code>. Wait for a job to finish, or cancel one, before you start another. For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs-stop.html#durable-execution-jobs-stop-limits\">Stop job limits</a>.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs-stop.html\">Stopping executions in bulk</a>.</p>"
+    },
     "TagResource":{
       "name":"TagResource",
       "http":{
@@ -1640,7 +1768,7 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Adds <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> to a function, event source mapping, or code signing configuration.</p>"
+      "documentation":"<p>Adds <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> to a function, event source mapping, code signing configuration, capacity provider, network connector, customer-managed runtime, or layer.</p>"
     },
     "UntagResource":{
       "name":"UntagResource",
@@ -1657,7 +1785,7 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Removes <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> from a function, event source mapping, or code signing configuration.</p>"
+      "documentation":"<p>Removes <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> from a function, event source mapping, code signing configuration, capacity provider, network connector, customer-managed runtime, or layer.</p>"
     },
     "UpdateAlias":{
       "name":"UpdateAlias",
@@ -1811,6 +1939,25 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Updates the configuration for a function URL of a Lambda Event Function.</p>"
+    },
+    "UpdateLayer":{
+      "name":"UpdateLayer",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/2018-10-31/layers/{LayerName}",
+        "responseCode":202
+      },
+      "input":{"shape":"UpdateLayerRequest"},
+      "output":{"shape":"UpdateLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Updates the description of an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource. The layer must be in the <code>Active</code> state. To change the layer's tags, use <a>TagResource</a>.</p> <p>The layer's <code>LastUpdateStatus</code> is <code>InProgress</code> until the update finishes. Use <a>GetLayer</a> to check when the <code>LastUpdateStatus</code> is <code>Successful</code>.</p>",
+      "idempotent":true
     }
   },
   "shapes":{
@@ -1820,10 +1967,10 @@
       "members":{
         "AcceleratorMemorySize":{
           "shape":"AcceleratorMemoryGB",
-          "documentation":"<p>The minimum amount of memory (in GB) of each accelerator device exposed to the execution environment. Lambda might allocate more, depending on the accelerator instance types available.</p>"
+          "documentation":"<p>The minimum amount of memory (in GB) of each accelerator device exposed to the execution environment. Lambda might allocate more, depending on the accelerator instance types available. Valid values: 3, 6, 12, 16, 24, 48.</p>"
         }
       },
-      "documentation":"<p>The accelerator resource settings for a Lambda execution environment, including the amount of accelerator memory to allocate.</p>"
+      "documentation":"<p>The accelerator resource settings for a Lambda execution environment, including the amount of accelerator memory to allocate. To use an accelerator, the function must also have a capacity provider configuration (<code>CapacityProviderConfig</code>) for Lambda Managed Instances.</p>"
     },
     "AcceleratorMemoryGB":{
       "type":"integer",
@@ -1887,7 +2034,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -2304,6 +2451,49 @@
       },
       "exception":true
     },
+    "CancelDurableExecutionJobRequest":{
+      "type":"structure",
+      "required":[
+        "FunctionName",
+        "JobId"
+      ],
+      "members":{
+        "FunctionName":{
+          "shape":"NamespacedFunctionName",
+          "documentation":"<p>The name or ARN of the Lambda durable function. You can specify the function in one of the following formats:</p> <ul> <li> <p>Function name, such as <code>my-function</code> or <code>my-function:1</code> with a version.</p> </li> <li> <p>Function ARN, such as <code>arn:aws:lambda:us-west-2:123456789012:function:my-function</code>.</p> </li> <li> <p>Partial ARN, such as <code>123456789012:function:my-function</code>.</p> </li> </ul> <p>You can append a version number or <code>$LATEST</code> to any of the formats. For a function that uses Lambda Managed Instances, you can also append <code>$LATEST.PUBLISHED</code>. You can't specify an alias. The length constraint applies only to the full ARN. If you specify only the function name, it is limited to 64 characters in length.</p> <p>You don't need to specify a version. If you do, and the job wasn't started for that version or covers all versions, this operation returns a <code>ResourceNotFoundException</code>.</p>",
+          "location":"uri",
+          "locationName":"FunctionName"
+        },
+        "JobId":{
+          "shape":"DurableExecutionJobId",
+          "documentation":"<p>The ID of the job. <code>StopDurableExecutionsByFunction</code> returns this ID when it starts the job.</p>",
+          "location":"querystring",
+          "locationName":"JobId"
+        }
+      }
+    },
+    "CancelDurableExecutionJobResponse":{
+      "type":"structure",
+      "required":[
+        "JobId",
+        "JobStatus",
+        "JobType"
+      ],
+      "members":{
+        "JobId":{
+          "shape":"DurableExecutionJobId",
+          "documentation":"<p>The ID of the job.</p>"
+        },
+        "JobStatus":{
+          "shape":"DurableExecutionJobStatus",
+          "documentation":"<p>The status of the job: <code>CANCELLING</code> or <code>CANCELLED</code>.</p>"
+        },
+        "JobType":{
+          "shape":"DurableExecutionJobType",
+          "documentation":"<p>The type of job.</p>"
+        }
+      }
+    },
     "CapacityProvider":{
       "type":"structure",
       "required":[
@@ -2553,6 +2743,10 @@
           "shape":"TenantId",
           "documentation":"<p>The tenant identifier for the chained invocation.</p>"
         },
+        "ClientContext":{
+          "shape":"ClientContext",
+          "documentation":"<p>Up to 3,583 bytes of base64-encoded data about the invoking durable function to pass to the invoked function in the context object.</p>"
+        },
         "XAmznTraceId":{
           "shape":"XAmznTraceId",
           "documentation":"<p>The X-Ray trace header to use when starting the chained invocation. This parameter is optional. If you omit this value, the child invocation inherits the parent durable execution's trace header.</p> <p>Specify this value on the <code>START</code> update for the chained invocation operation. For more information about the header format, see <a href=\"https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html#xray-concepts-tracingheader\">Tracing header</a> in the <i>X-Ray Developer Guide</i>.</p>"
@@ -2682,6 +2876,11 @@
         }
       },
       "documentation":"<p>Contains operations that have been updated since the last checkpoint, such as completed asynchronous work like timers or callbacks.</p>"
+    },
+    "ClientContext":{
+      "type":"string",
+      "max":3583,
+      "min":0
     },
     "ClientToken":{
       "type":"string",
@@ -3106,7 +3305,7 @@
         },
         "BatchSize":{
           "shape":"BatchSize",
-          "documentation":"<p>The maximum number of records in each batch that Lambda pulls from your stream or queue and sends to your function. Lambda passes all of the records in the batch to the function in a single call, up to the payload limit for synchronous invocation (6 MB).</p> <ul> <li> <p> <b>Amazon Kinesis</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon DynamoDB Streams</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon Simple Queue Service</b> – Default 10. For standard queues the max is 10,000. For FIFO queues the max is 10.</p> </li> <li> <p> <b>Amazon Managed Streaming for Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Self-managed Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon MQ (ActiveMQ and RabbitMQ)</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>DocumentDB</b> – Default 100. Max 10,000.</p> </li> </ul>"
+          "documentation":"<p>The maximum number of records in each batch that Lambda pulls from your stream or queue and sends to your function. Lambda passes all of the records in the batch to the function in a single call, up to the payload limit for synchronous invocation (6 MB).</p> <ul> <li> <p> <b>Amazon Kinesis</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon DynamoDB Streams</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon Simple Queue Service</b> – Default 10. For standard queues the max is 10,000. For FIFO queues, the max is 10,000 if the event source mapping uses provisioned mode. Otherwise, the max is 10.</p> </li> <li> <p> <b>Amazon Managed Streaming for Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Self-managed Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon MQ (ActiveMQ and RabbitMQ)</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>DocumentDB</b> – Default 100. Max 10,000.</p> </li> </ul>"
         },
         "FilterCriteria":{
           "shape":"FilterCriteria",
@@ -3130,7 +3329,7 @@
         },
         "MaximumBatchingWindowInSeconds":{
           "shape":"MaximumBatchingWindowInSeconds",
-          "documentation":"<p>The maximum amount of time, in seconds, that Lambda spends gathering records before invoking the function. You can configure <code>MaximumBatchingWindowInSeconds</code> to any value from 0 seconds to 300 seconds in increments of seconds.</p> <p>For Kinesis, DynamoDB, and Amazon SQS event sources, the default batching window is 0 seconds. For Amazon MSK, Self-managed Apache Kafka, Amazon MQ, and DocumentDB event sources, the default batching window is 500 ms. Note that because you can only change <code>MaximumBatchingWindowInSeconds</code> in increments of seconds, you cannot revert back to the 500 ms default batching window after you have changed it. To restore the default batching window, you must create a new event source mapping.</p> <p>Related setting: For Kinesis, DynamoDB, and Amazon SQS event sources, when you set <code>BatchSize</code> to a value greater than 10, you must set <code>MaximumBatchingWindowInSeconds</code> to at least 1.</p> <p>Not supported for Kafka event source mappings when <code>ConsumptionMode</code> is <code>Queue</code>.</p>"
+          "documentation":"<p>The maximum amount of time, in seconds, that Lambda spends gathering records before invoking the function. You can configure <code>MaximumBatchingWindowInSeconds</code> to any value from 0 seconds to 300 seconds in increments of seconds.</p> <p>For Kinesis, DynamoDB, and Amazon SQS event sources, the default batching window is 0 seconds. For Amazon MSK, Self-managed Apache Kafka, Amazon MQ, and DocumentDB event sources, the default batching window is 500 ms. Note that because you can only change <code>MaximumBatchingWindowInSeconds</code> in increments of seconds, you cannot revert back to the 500 ms default batching window after you have changed it. To restore the default batching window, you must create a new event source mapping.</p> <p>Related setting: For Kinesis, DynamoDB, and Amazon SQS event sources, when you set <code>BatchSize</code> to a value greater than 10, you must set <code>MaximumBatchingWindowInSeconds</code> to at least 1.</p> <p>For Amazon SQS FIFO queues, you can set a batching window greater than 0 seconds only if the event source mapping uses provisioned mode.</p> <p>Not supported for Kafka event source mappings when <code>ConsumptionMode</code> is <code>Queue</code>.</p>"
         },
         "ParallelizationFactor":{
           "shape":"ParallelizationFactor",
@@ -3332,7 +3531,7 @@
         },
         "AcceleratorConfig":{
           "shape":"AcceleratorConfig",
-          "documentation":"<p>The accelerator resource settings for a Lambda execution environment.</p>"
+          "documentation":"<p>The accelerator resource settings for a Lambda execution environment, including the amount of accelerator memory to allocate. To use an accelerator, the function must also have a capacity provider configuration (<code>CapacityProviderConfig</code>) for Lambda Managed Instances.</p>"
         }
       }
     },
@@ -3401,6 +3600,69 @@
         "InvokeMode":{
           "shape":"InvokeMode",
           "documentation":"<p>Use one of the following options:</p> <ul> <li> <p> <code>BUFFERED</code> – This is the default option. Lambda invokes your function using the <code>Invoke</code> API operation. Invocation results are available when the payload is complete. The maximum payload size is 6 MB.</p> </li> <li> <p> <code>RESPONSE_STREAM</code> – Your function streams payload results as they become available. Lambda invokes your function using the <code>InvokeWithResponseStream</code> API operation. The maximum response payload size is 200 MB.</p> </li> </ul>"
+        }
+      }
+    },
+    "CreateLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the layer.</p>"
+        },
+        "Tags":{
+          "shape":"Tags",
+          "documentation":"<p>A list of tags to apply to the layer.</p>"
+        }
+      }
+    },
+    "CreateLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        },
+        "StateReason":{
+          "shape":"StateReason",
+          "documentation":"<p>The reason for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "StateReasonCode":{
+          "shape":"LayerStateReasonCode",
+          "documentation":"<p>The reason code for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatus":{
+          "shape":"LastUpdateStatus",
+          "documentation":"<p>The status of the last update to the layer. CreateLayer doesn't return this value.</p>"
+        },
+        "LastUpdateStatusReason":{
+          "shape":"LastUpdateStatusReason",
+          "documentation":"<p>The reason for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatusReasonCode":{
+          "shape":"LayerLastUpdateStatusReasonCode",
+          "documentation":"<p>The reason code for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
         }
       }
     },
@@ -3602,6 +3864,43 @@
         }
       }
     },
+    "DeleteLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
+          "location":"uri",
+          "locationName":"LayerName"
+        }
+      }
+    },
+    "DeleteLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        }
+      }
+    },
     "DeleteLayerVersionRequest":{
       "type":"structure",
       "required":[
@@ -3611,7 +3910,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -3752,6 +4051,78 @@
       "max":1024,
       "min":1,
       "pattern":"arn:([a-zA-Z0-9-]+):lambda:([a-zA-Z0-9-]+):(\\d{12}):function:([a-zA-Z0-9_-]+):(\\$LATEST(?:\\.PUBLISHED)?|[0-9]+)/durable-execution/([a-zA-Z0-9_-]+)/([a-zA-Z0-9_-]+)"
+    },
+    "DurableExecutionJob":{
+      "type":"structure",
+      "required":[
+        "JobId",
+        "JobStatus",
+        "JobType",
+        "StartTimestamp"
+      ],
+      "members":{
+        "JobId":{
+          "shape":"DurableExecutionJobId",
+          "documentation":"<p>The ID of the job.</p>"
+        },
+        "JobStatus":{
+          "shape":"DurableExecutionJobStatus",
+          "documentation":"<p>The job has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> – The job is running. A job is active while its status is <code>IN_PROGRESS</code> or <code>CANCELLING</code>.</p> </li> <li> <p> <code>CANCELLING</code> – A <code>CancelDurableExecutionJob</code> request is cancelling the job. The job then changes to <code>CANCELLED</code>, or to <code>COMPLETED</code>, <code>FAILED</code>, or <code>TIMED_OUT</code> if it finishes before Lambda processes the cancellation.</p> </li> <li> <p> <code>CANCELLED</code> – A <code>CancelDurableExecutionJob</code> request cancelled the job.</p> </li> <li> <p> <code>COMPLETED</code> – The job processed every matching execution that it found.</p> </li> <li> <p> <code>FAILED</code> – The job failed. For details, see <code>FailureReason</code> in the <code>GetDurableExecutionJob</code> response.</p> </li> <li> <p> <code>TIMED_OUT</code> – The job didn't finish within 12 hours.</p> </li> </ul>"
+        },
+        "JobType":{
+          "shape":"DurableExecutionJobType",
+          "documentation":"<p>The type of job.</p>"
+        },
+        "StartTimestamp":{
+          "shape":"JobTimestamp",
+          "documentation":"<p>The date and time when the job started, in Unix timestamp format.</p>"
+        },
+        "EndTimestamp":{
+          "shape":"JobTimestamp",
+          "documentation":"<p>The date and time when the job finished, in Unix timestamp format. This field isn't present until the job reaches a final status.</p>"
+        },
+        "Qualifier":{
+          "shape":"NumericLatestPublishedOrAliasQualifier",
+          "documentation":"<p>The function version that you started the job for. This field isn't present for a job that covers all versions.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the job is a dry run, which counts the matching executions without stopping them.</p>"
+        }
+      },
+      "documentation":"<p>A summary of a job, including its ID, status, type, start and end times, function version, and whether it's a dry run. To get the job's details, call <code>GetDurableExecutionJob</code>.</p>"
+    },
+    "DurableExecutionJobId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-zA-Z0-9-_]+"
+    },
+    "DurableExecutionJobList":{
+      "type":"list",
+      "member":{"shape":"DurableExecutionJob"}
+    },
+    "DurableExecutionJobStatus":{
+      "type":"string",
+      "enum":[
+        "IN_PROGRESS",
+        "CANCELLING",
+        "CANCELLED",
+        "COMPLETED",
+        "FAILED",
+        "TIMED_OUT"
+      ]
+    },
+    "DurableExecutionJobStatusList":{
+      "type":"list",
+      "member":{"shape":"DurableExecutionJobStatus"},
+      "max":6,
+      "min":1
+    },
+    "DurableExecutionJobType":{
+      "type":"string",
+      "documentation":"<p>The type of job.</p>",
+      "enum":["StopDurableExecutionsByFunction"]
     },
     "DurableExecutionName":{
       "type":"string",
@@ -4235,7 +4606,7 @@
         },
         "MaximumBatchingWindowInSeconds":{
           "shape":"MaximumBatchingWindowInSeconds",
-          "documentation":"<p>The maximum amount of time, in seconds, that Lambda spends gathering records before invoking the function. You can configure <code>MaximumBatchingWindowInSeconds</code> to any value from 0 seconds to 300 seconds in increments of seconds.</p> <p>For streams and Amazon SQS event sources, the default batching window is 0 seconds. For Amazon MSK, Self-managed Apache Kafka, Amazon MQ, and DocumentDB event sources, the default batching window is 500 ms. Note that because you can only change <code>MaximumBatchingWindowInSeconds</code> in increments of seconds, you cannot revert back to the 500 ms default batching window after you have changed it. To restore the default batching window, you must create a new event source mapping.</p> <p>Related setting: For streams and Amazon SQS event sources, when you set <code>BatchSize</code> to a value greater than 10, you must set <code>MaximumBatchingWindowInSeconds</code> to at least 1.</p>"
+          "documentation":"<p>The maximum amount of time, in seconds, that Lambda spends gathering records before invoking the function. You can configure <code>MaximumBatchingWindowInSeconds</code> to any value from 0 seconds to 300 seconds in increments of seconds.</p> <p>For streams and Amazon SQS event sources, the default batching window is 0 seconds. For Amazon MSK, Self-managed Apache Kafka, Amazon MQ, and DocumentDB event sources, the default batching window is 500 ms. Note that because you can only change <code>MaximumBatchingWindowInSeconds</code> in increments of seconds, you cannot revert back to the 500 ms default batching window after you have changed it. To restore the default batching window, you must create a new event source mapping.</p> <p>Related setting: For streams and Amazon SQS event sources, when you set <code>BatchSize</code> to a value greater than 10, you must set <code>MaximumBatchingWindowInSeconds</code> to at least 1.</p> <p>For Amazon SQS FIFO queues, you can set a batching window greater than 0 seconds only if the event source mapping uses provisioned mode.</p>"
         },
         "ParallelizationFactor":{
           "shape":"ParallelizationFactor",
@@ -4636,6 +5007,11 @@
       "box":true
     },
     "ExecutionTimestamp":{"type":"timestamp"},
+    "FailureReason":{
+      "type":"string",
+      "max":1024,
+      "min":0
+    },
     "FileSystemArn":{
       "type":"string",
       "max":256,
@@ -4988,7 +5364,7 @@
         },
         "AcceleratorConfig":{
           "shape":"AcceleratorConfig",
-          "documentation":"<p>The accelerator resource settings for a Lambda execution environment.</p>"
+          "documentation":"<p>The accelerator resource settings for a Lambda execution environment, including the amount of accelerator memory to allocate. To use an accelerator, the function must also have a capacity provider configuration (<code>CapacityProviderConfig</code>) for Lambda Managed Instances.</p>"
         }
       },
       "documentation":"<p>Details about a function's configuration.</p>"
@@ -5340,6 +5716,66 @@
         }
       },
       "documentation":"<p>The response from the GetDurableExecutionHistory operation, containing the execution history and events.</p>"
+    },
+    "GetDurableExecutionJobRequest":{
+      "type":"structure",
+      "required":[
+        "FunctionName",
+        "JobId"
+      ],
+      "members":{
+        "FunctionName":{
+          "shape":"NamespacedFunctionName",
+          "documentation":"<p>The name or ARN of the Lambda durable function. You can specify the function in one of the following formats:</p> <ul> <li> <p>Function name, such as <code>my-function</code> or <code>my-function:1</code> with a version.</p> </li> <li> <p>Function ARN, such as <code>arn:aws:lambda:us-west-2:123456789012:function:my-function</code>.</p> </li> <li> <p>Partial ARN, such as <code>123456789012:function:my-function</code>.</p> </li> </ul> <p>You can append a version number or <code>$LATEST</code> to any of the formats. For a function that uses Lambda Managed Instances, you can also append <code>$LATEST.PUBLISHED</code>. You can't specify an alias. The length constraint applies only to the full ARN. If you specify only the function name, it is limited to 64 characters in length.</p> <p>You don't need to specify a version. If you do, and the job wasn't started for that version or covers all versions, this operation returns a <code>ResourceNotFoundException</code>.</p>",
+          "location":"uri",
+          "locationName":"FunctionName"
+        },
+        "JobId":{
+          "shape":"DurableExecutionJobId",
+          "documentation":"<p>The ID of the job. <code>StopDurableExecutionsByFunction</code> returns this ID when it starts the job.</p>",
+          "location":"querystring",
+          "locationName":"JobId"
+        }
+      }
+    },
+    "GetDurableExecutionJobResponse":{
+      "type":"structure",
+      "required":[
+        "JobId",
+        "JobStatus",
+        "JobType",
+        "StartTimestamp"
+      ],
+      "members":{
+        "JobId":{
+          "shape":"DurableExecutionJobId",
+          "documentation":"<p>The ID of the job.</p>"
+        },
+        "JobStatus":{
+          "shape":"DurableExecutionJobStatus",
+          "documentation":"<p>The job has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> – The job is running. A job is active while its status is <code>IN_PROGRESS</code> or <code>CANCELLING</code>.</p> </li> <li> <p> <code>CANCELLING</code> – A <code>CancelDurableExecutionJob</code> request is cancelling the job. The job then changes to <code>CANCELLED</code>, or to <code>COMPLETED</code>, <code>FAILED</code>, or <code>TIMED_OUT</code> if it finishes before Lambda processes the cancellation.</p> </li> <li> <p> <code>CANCELLED</code> – A <code>CancelDurableExecutionJob</code> request cancelled the job.</p> </li> <li> <p> <code>COMPLETED</code> – The job processed every matching execution that it found.</p> </li> <li> <p> <code>FAILED</code> – The job failed. For details, see <code>FailureReason</code> in the <code>GetDurableExecutionJob</code> response.</p> </li> <li> <p> <code>TIMED_OUT</code> – The job didn't finish within 12 hours.</p> </li> </ul>"
+        },
+        "JobType":{
+          "shape":"DurableExecutionJobType",
+          "documentation":"<p>The type of job.</p>"
+        },
+        "StartTimestamp":{
+          "shape":"JobTimestamp",
+          "documentation":"<p>The date and time when the job started, in Unix timestamp format.</p>"
+        },
+        "EndTimestamp":{
+          "shape":"JobTimestamp",
+          "documentation":"<p>The date and time when the job finished, in Unix timestamp format. This field isn't present until the job reaches a final status.</p>"
+        },
+        "FailureReason":{
+          "shape":"FailureReason",
+          "documentation":"<p>The reason that the job failed or timed out. This field is only present when the job status is <code>FAILED</code> or <code>TIMED_OUT</code>. For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs-stop.html#durable-execution-jobs-stop-why-failed\">Find out why a job failed</a>.</p>"
+        },
+        "StopDurableExecutionsByFunctionDetails":{
+          "shape":"StopDurableExecutionsByFunctionDetails",
+          "documentation":"<p>The filters and progress of a <code>StopDurableExecutionsByFunction</code> job.</p>"
+        }
+      }
     },
     "GetDurableExecutionRequest":{
       "type":"structure",
@@ -5738,6 +6174,63 @@
         }
       }
     },
+    "GetLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
+          "location":"uri",
+          "locationName":"LayerName"
+        }
+      }
+    },
+    "GetLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        },
+        "StateReason":{
+          "shape":"StateReason",
+          "documentation":"<p>The reason for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "StateReasonCode":{
+          "shape":"LayerStateReasonCode",
+          "documentation":"<p>The reason code for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatus":{
+          "shape":"LastUpdateStatus",
+          "documentation":"<p>The status of the last update to the layer.</p>"
+        },
+        "LastUpdateStatusReason":{
+          "shape":"LastUpdateStatusReason",
+          "documentation":"<p>The reason for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatusReasonCode":{
+          "shape":"LayerLastUpdateStatusReasonCode",
+          "documentation":"<p>The reason code for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        }
+      }
+    },
     "GetLayerVersionByArnRequest":{
       "type":"structure",
       "required":["Arn"],
@@ -5759,7 +6252,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -5793,7 +6286,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -6071,11 +6564,11 @@
         },
         "AllowedInstanceTypes":{
           "shape":"InstanceTypeSet",
-          "documentation":"<p>A list of EC2 instance types that the capacity provider is allowed to use. If not specified, all compatible instance types are allowed.</p>"
+          "documentation":"<p>A list of EC2 instance types that the capacity provider is allowed to use. You can use wildcards to specify an instance family, for example <code>g6.*</code>. If not specified, all compatible instance types are allowed.</p>"
         },
         "ExcludedInstanceTypes":{
           "shape":"InstanceTypeSet",
-          "documentation":"<p>A list of EC2 instance types that the capacity provider should not use, even if they meet other requirements.</p>"
+          "documentation":"<p>A list of EC2 instance types that the capacity provider should not use, even if they meet other requirements. You can use wildcards to specify an instance family, for example <code>g6.*</code>.</p>"
         }
       },
       "documentation":"<p>Specifications that define the characteristics and constraints for compute instances used by the capacity provider.</p>"
@@ -6484,6 +6977,13 @@
       "max":1000,
       "min":0
     },
+    "JobListMaxItems":{
+      "type":"integer",
+      "box":true,
+      "max":1000,
+      "min":1
+    },
+    "JobTimestamp":{"type":"timestamp"},
     "KMSAccessDeniedException":{
       "type":"structure",
       "members":{
@@ -6715,6 +7215,10 @@
       "min":1,
       "pattern":"arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:layer:[a-zA-Z0-9-_]+"
     },
+    "LayerLastUpdateStatusReasonCode":{
+      "type":"string",
+      "enum":["InternalError"]
+    },
     "LayerList":{
       "type":"list",
       "member":{"shape":"LayerVersionArn"}
@@ -6742,6 +7246,35 @@
       "max":10000,
       "min":0,
       "pattern":"\\d{12}|\\*|arn:(aws[a-zA-Z-]*):iam::\\d{12}:root"
+    },
+    "LayerState":{
+      "type":"string",
+      "enum":[
+        "Active",
+        "Deleting",
+        "Failed",
+        "Pending"
+      ]
+    },
+    "LayerStateFilter":{
+      "type":"string",
+      "enum":[
+        "None",
+        "Active",
+        "Deleting",
+        "Failed",
+        "Pending"
+      ]
+    },
+    "LayerStateFilters":{
+      "type":"list",
+      "member":{"shape":"LayerStateFilter"},
+      "max":5,
+      "min":1
+    },
+    "LayerStateReasonCode":{
+      "type":"string",
+      "enum":["InternalError"]
     },
     "LayerVersionArn":{
       "type":"string",
@@ -6859,9 +7392,17 @@
           "shape":"LayerArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the function layer.</p>"
         },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer. Not returned for layer versions that have no parent layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>. Not returned for layer versions that have no parent layer.</p>"
+        },
         "LatestMatchingVersion":{
           "shape":"LayerVersionsListItem",
-          "documentation":"<p>The newest version of the layer.</p>"
+          "documentation":"<p>The newest version of the layer. Not returned when the layer has no versions or is in the <code>Deleting</code> state.</p>"
         }
       },
       "documentation":"<p>Details about an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a>.</p>"
@@ -6983,6 +7524,69 @@
         "CodeSigningConfigs":{
           "shape":"CodeSigningConfigList",
           "documentation":"<p>The code signing configurations</p>"
+        }
+      }
+    },
+    "ListDurableExecutionJobsRequest":{
+      "type":"structure",
+      "required":["FunctionName"],
+      "members":{
+        "FunctionName":{
+          "shape":"NamespacedFunctionName",
+          "documentation":"<p>The name or ARN of the Lambda durable function. You can specify the function in one of the following formats:</p> <ul> <li> <p>Function name, such as <code>my-function</code> or <code>my-function:1</code> with a version.</p> </li> <li> <p>Function ARN, such as <code>arn:aws:lambda:us-west-2:123456789012:function:my-function</code>.</p> </li> <li> <p>Partial ARN, such as <code>123456789012:function:my-function</code>.</p> </li> </ul> <p>You can append a version number or <code>$LATEST</code> to any of the formats. For a function that uses Lambda Managed Instances, you can also append <code>$LATEST.PUBLISHED</code>. You can't specify an alias. The length constraint applies only to the full ARN. If you specify only the function name, it is limited to 64 characters in length.</p>",
+          "location":"uri",
+          "locationName":"FunctionName"
+        },
+        "Qualifier":{
+          "shape":"NumericLatestPublishedOrAliasQualifier",
+          "documentation":"<p>Return only the jobs that you started for this function version. Specify a version number or <code>$LATEST</code>. For a function that uses Lambda Managed Instances, you can also specify <code>$LATEST.PUBLISHED</code>. You can't specify an alias. If you also specify a version in <code>FunctionName</code>, the two values must match.</p>",
+          "location":"querystring",
+          "locationName":"Qualifier"
+        },
+        "JobStatuses":{
+          "shape":"DurableExecutionJobStatusList",
+          "documentation":"<p>Return only the jobs that have one of these statuses. Each status can appear only once. Specify any of the following values:</p> <ul> <li> <p> <code>IN_PROGRESS</code> – The job is running. A job is active while its status is <code>IN_PROGRESS</code> or <code>CANCELLING</code>.</p> </li> <li> <p> <code>CANCELLING</code> – A <code>CancelDurableExecutionJob</code> request is cancelling the job. The job then changes to <code>CANCELLED</code>, or to <code>COMPLETED</code>, <code>FAILED</code>, or <code>TIMED_OUT</code> if it finishes before Lambda processes the cancellation.</p> </li> <li> <p> <code>CANCELLED</code> – A <code>CancelDurableExecutionJob</code> request cancelled the job.</p> </li> <li> <p> <code>COMPLETED</code> – The job processed every matching execution that it found.</p> </li> <li> <p> <code>FAILED</code> – The job failed. For details, see <code>FailureReason</code> in the <code>GetDurableExecutionJob</code> response.</p> </li> <li> <p> <code>TIMED_OUT</code> – The job didn't finish within 12 hours.</p> </li> </ul>",
+          "location":"querystring",
+          "locationName":"JobStatuses"
+        },
+        "JobType":{
+          "shape":"DurableExecutionJobType",
+          "documentation":"<p>Return only the jobs of this type.</p>",
+          "location":"querystring",
+          "locationName":"JobType"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to return only dry-run jobs (<code>true</code>) or only jobs that stop executions (<code>false</code>). If you don't specify this parameter, the response includes both.</p>",
+          "box":true,
+          "location":"querystring",
+          "locationName":"DryRun"
+        },
+        "Marker":{
+          "shape":"String",
+          "documentation":"<p>Specify the pagination token that's returned by a previous request to retrieve the next page of results. Use the same <code>FunctionName</code>, <code>Qualifier</code>, and filters as the previous request. A pagination token expires after 24 hours.</p>",
+          "location":"querystring",
+          "locationName":"Marker"
+        },
+        "MaxItems":{
+          "shape":"JobListMaxItems",
+          "documentation":"<p>The maximum number of jobs to return (1-1000). The default is 100.</p>",
+          "location":"querystring",
+          "locationName":"MaxItems"
+        }
+      }
+    },
+    "ListDurableExecutionJobsResponse":{
+      "type":"structure",
+      "required":["Jobs"],
+      "members":{
+        "Jobs":{
+          "shape":"DurableExecutionJobList",
+          "documentation":"<p>A list of jobs.</p>"
+        },
+        "NextMarker":{
+          "shape":"String",
+          "documentation":"<p>The pagination token that's included if more results are available.</p>"
         }
       }
     },
@@ -7320,7 +7924,7 @@
         },
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -7377,6 +7981,12 @@
           "documentation":"<p>The maximum number of layers to return.</p>",
           "location":"querystring",
           "locationName":"MaxItems"
+        },
+        "States":{
+          "shape":"LayerStateFilters",
+          "documentation":"<p>Filters the list by layer state. Use <code>None</code> to list only layers that have versions but no layer resource. If you don't specify a state, the list includes every layer, including layers that have versions but no layer resource.</p>",
+          "location":"querystring",
+          "locationName":"States"
         }
       }
     },
@@ -7436,7 +8046,7 @@
       "members":{
         "Resource":{
           "shape":"TaggableResource",
-          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support adding tags to function aliases or versions.</p>",
+          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support tags on versions or aliases, for example function versions or function aliases.</p>",
           "location":"uri",
           "locationName":"Resource"
         }
@@ -7447,7 +8057,7 @@
       "members":{
         "Tags":{
           "shape":"Tags",
-          "documentation":"<p>The function's tags.</p>"
+          "documentation":"<p>The resource's tags.</p>"
         }
       }
     },
@@ -8218,7 +8828,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -8661,7 +9271,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -9626,6 +10236,123 @@
         }
       }
     },
+    "StopDurableExecutionsByFunctionDetails":{
+      "type":"structure",
+      "members":{
+        "Qualifier":{
+          "shape":"NumericLatestPublishedOrAliasQualifier",
+          "documentation":"<p>The function version whose executions the job stops. This field isn't present for a job that covers all versions.</p>"
+        },
+        "ExecutionStatuses":{
+          "shape":"StopDurableExecutionsByFunctionStatusFilterList",
+          "documentation":"<p>The statuses of the executions that the job stops.</p>"
+        },
+        "StartedBefore":{
+          "shape":"ExecutionTimestamp",
+          "documentation":"<p>The job stops only executions that started before this time. If you didn't specify <code>StartedBefore</code> in the request, this is the time when Lambda received the request.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the job is a dry run, which counts the matching executions without stopping them.</p>"
+        },
+        "ApproximateExecutionsToStopCount":{
+          "shape":"Long",
+          "documentation":"<p>The approximate number of executions that matched the filters when the job counted them, before it started stopping executions. While the job is counting, this value increases. Because executions can start, finish, or change status while the job runs, the number of executions that the job stops can differ from this count.</p>"
+        },
+        "StoppedExecutionCount":{
+          "shape":"Long",
+          "documentation":"<p>The number of executions that the job has stopped. This count also includes executions that had already finished when the job reached them, so it can be higher than the number of executions that the job changed to <code>STOPPED</code>. For a dry run, this value is 0.</p>"
+        },
+        "StopReason":{
+          "shape":"StopReason",
+          "documentation":"<p>The reason that you specified when you started the job.</p>"
+        }
+      },
+      "documentation":"<p>The filters and progress of a job that <code>StopDurableExecutionsByFunction</code> started. For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs-stop.html#durable-execution-jobs-stop-progress\">Stop job progress</a>.</p>"
+    },
+    "StopDurableExecutionsByFunctionRequest":{
+      "type":"structure",
+      "required":[
+        "FunctionName",
+        "ExecutionStatuses"
+      ],
+      "members":{
+        "FunctionName":{
+          "shape":"NamespacedFunctionName",
+          "documentation":"<p>The name or ARN of the Lambda durable function. You can specify the function in one of the following formats:</p> <ul> <li> <p>Function name, such as <code>my-function</code> or <code>my-function:1</code> with a version.</p> </li> <li> <p>Function ARN, such as <code>arn:aws:lambda:us-west-2:123456789012:function:my-function</code>.</p> </li> <li> <p>Partial ARN, such as <code>123456789012:function:my-function</code>.</p> </li> </ul> <p>You can append a version number or <code>$LATEST</code> to any of the formats. For a function that uses Lambda Managed Instances, you can also append <code>$LATEST.PUBLISHED</code>. You can't specify an alias. The length constraint applies only to the full ARN. If you specify only the function name, it is limited to 64 characters in length.</p>",
+          "location":"uri",
+          "locationName":"FunctionName"
+        },
+        "ExecutionStatuses":{
+          "shape":"StopDurableExecutionsByFunctionStatusFilterList",
+          "documentation":"<p>The statuses of the executions to stop. Specify <code>RUNNING</code>, <code>PAUSED</code>, or both. Each status can appear only once. The job doesn't stop executions in other statuses, including <code>PAUSING</code>.</p>"
+        },
+        "Qualifier":{
+          "shape":"NumericLatestPublishedOrAliasQualifier",
+          "documentation":"<p>The function version whose executions to stop. Specify a version number or <code>$LATEST</code>. For a function that uses Lambda Managed Instances, you can also specify <code>$LATEST.PUBLISHED</code>. You can't specify an alias. If you also specify a version in <code>FunctionName</code>, the two values must match. If you don't specify a version, the job stops the executions of all versions.</p>",
+          "location":"querystring",
+          "locationName":"Qualifier"
+        },
+        "StartedBefore":{
+          "shape":"ExecutionTimestamp",
+          "documentation":"<p>Stop only executions that started before this time. The default is the time when Lambda receives the request, so the job doesn't stop executions that start after you call this operation. Specify the time in Unix timestamp format. To allow for clock differences, the value can be up to 15 minutes later than the current time.</p>"
+        },
+        "StopReason":{
+          "shape":"StopReason",
+          "documentation":"<p>A description of why you're stopping the executions. <code>GetDurableExecutionJob</code> returns this value. Lambda doesn't add it to the stopped executions. Don't include sensitive information.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to count the executions that match the filters without stopping them. <code>GetDurableExecutionJob</code> returns the count in <code>ApproximateExecutionsToStopCount</code>. A dry-run job counts toward the same job limits as a job that stops executions. The default value is <code>false</code>. For more information, see <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-jobs-stop.html#durable-execution-jobs-stop-dry-run\">Preview a stop job with a dry run</a>.</p>"
+        }
+      }
+    },
+    "StopDurableExecutionsByFunctionResponse":{
+      "type":"structure",
+      "required":[
+        "JobId",
+        "JobStatus",
+        "JobType",
+        "StartTimestamp"
+      ],
+      "members":{
+        "JobId":{
+          "shape":"DurableExecutionJobId",
+          "documentation":"<p>The ID of the job. Use this ID to get or cancel the job.</p>"
+        },
+        "JobStatus":{
+          "shape":"DurableExecutionJobStatus",
+          "documentation":"<p>The status of the job. A new job has the status <code>IN_PROGRESS</code>.</p>"
+        },
+        "JobType":{
+          "shape":"DurableExecutionJobType",
+          "documentation":"<p>The type of job.</p>"
+        },
+        "StartTimestamp":{
+          "shape":"JobTimestamp",
+          "documentation":"<p>The date and time when the job started, in Unix timestamp format.</p>"
+        }
+      }
+    },
+    "StopDurableExecutionsByFunctionStatusFilter":{
+      "type":"string",
+      "documentation":"<p>An execution status that <code>StopDurableExecutionsByFunction</code> can stop.</p>",
+      "enum":[
+        "RUNNING",
+        "PAUSED"
+      ]
+    },
+    "StopDurableExecutionsByFunctionStatusFilterList":{
+      "type":"list",
+      "member":{"shape":"StopDurableExecutionsByFunctionStatusFilter"},
+      "max":2,
+      "min":1
+    },
+    "StopReason":{
+      "type":"string",
+      "max":1024,
+      "min":0
+    },
     "String":{"type":"string"},
     "StringList":{
       "type":"list",
@@ -9683,7 +10410,7 @@
       "members":{
         "Resource":{
           "shape":"TaggableResource",
-          "documentation":"<p>The resource's Amazon Resource Name (ARN).</p>",
+          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support adding tags to versions or aliases, for example function versions or function aliases.</p>",
           "location":"uri",
           "locationName":"Resource"
         },
@@ -9703,7 +10430,7 @@
       "type":"string",
       "max":10000,
       "min":1,
-      "pattern":"arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:(function:[a-zA-Z0-9-_]+(:(\\$LATEST|[a-zA-Z0-9-_]+))?|code-signing-config:csc-[a-z0-9]{17}|event-source-mapping:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(capacity-provider|network-connector):[a-zA-Z0-9-_]{1,64})"
+      "pattern":"arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:(function:[a-zA-Z0-9-_]+(:(\\$LATEST|[a-zA-Z0-9-_]+))?|layer:([a-zA-Z0-9-_]+)|code-signing-config:csc-[a-z0-9]{17}|event-source-mapping:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(capacity-provider|network-connector):[a-zA-Z0-9-_]{1,64})"
     },
     "Tags":{
       "type":"map",
@@ -9749,7 +10476,7 @@
       "members":{
         "PredefinedMetricType":{
           "shape":"CapacityProviderPredefinedMetricType",
-          "documentation":"<p>The predefined metric type to track for scaling decisions.</p>"
+          "documentation":"<p>The predefined metric type to track for scaling decisions. Use <code>LambdaCapacityProviderAverageCPUUtilization</code> to scale on the average CPU utilization of compute instances, or <code>LambdaCapacityProviderAverageGPUUtilization</code> to scale on the average GPU utilization of GPU instances.</p>"
         },
         "TargetValue":{
           "shape":"MetricTargetValue",
@@ -9787,7 +10514,8 @@
         "ReservedFunctionConcurrentInvocationLimitExceeded",
         "ReservedFunctionInvocationRateLimitExceeded",
         "CallerRateLimitExceeded",
-        "ConcurrentSnapshotCreateLimitExceeded"
+        "ConcurrentSnapshotCreateLimitExceeded",
+        "ConcurrentJobLimitExceeded"
       ]
     },
     "Timeout":{
@@ -9925,7 +10653,7 @@
       "members":{
         "Resource":{
           "shape":"TaggableResource",
-          "documentation":"<p>The resource's Amazon Resource Name (ARN).</p>",
+          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support removing tags from versions or aliases, for example function versions or function aliases.</p>",
           "location":"uri",
           "locationName":"Resource"
         },
@@ -10059,7 +10787,7 @@
         },
         "BatchSize":{
           "shape":"BatchSize",
-          "documentation":"<p>The maximum number of records in each batch that Lambda pulls from your stream or queue and sends to your function. Lambda passes all of the records in the batch to the function in a single call, up to the payload limit for synchronous invocation (6 MB).</p> <ul> <li> <p> <b>Amazon Kinesis</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon DynamoDB Streams</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon Simple Queue Service</b> – Default 10. For standard queues the max is 10,000. For FIFO queues the max is 10.</p> </li> <li> <p> <b>Amazon Managed Streaming for Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Self-managed Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon MQ (ActiveMQ and RabbitMQ)</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>DocumentDB</b> – Default 100. Max 10,000.</p> </li> </ul>"
+          "documentation":"<p>The maximum number of records in each batch that Lambda pulls from your stream or queue and sends to your function. Lambda passes all of the records in the batch to the function in a single call, up to the payload limit for synchronous invocation (6 MB).</p> <ul> <li> <p> <b>Amazon Kinesis</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon DynamoDB Streams</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon Simple Queue Service</b> – Default 10. For standard queues the max is 10,000. For FIFO queues, the max is 10,000 if the event source mapping uses provisioned mode. Otherwise, the max is 10.</p> </li> <li> <p> <b>Amazon Managed Streaming for Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Self-managed Apache Kafka</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>Amazon MQ (ActiveMQ and RabbitMQ)</b> – Default 100. Max 10,000.</p> </li> <li> <p> <b>DocumentDB</b> – Default 100. Max 10,000.</p> </li> </ul>"
         },
         "FilterCriteria":{
           "shape":"FilterCriteria",
@@ -10080,7 +10808,7 @@
         },
         "MaximumBatchingWindowInSeconds":{
           "shape":"MaximumBatchingWindowInSeconds",
-          "documentation":"<p>The maximum amount of time, in seconds, that Lambda spends gathering records before invoking the function. You can configure <code>MaximumBatchingWindowInSeconds</code> to any value from 0 seconds to 300 seconds in increments of seconds.</p> <p>For Kinesis, DynamoDB, and Amazon SQS event sources, the default batching window is 0 seconds. For Amazon MSK, Self-managed Apache Kafka, Amazon MQ, and DocumentDB event sources, the default batching window is 500 ms. Note that because you can only change <code>MaximumBatchingWindowInSeconds</code> in increments of seconds, you cannot revert back to the 500 ms default batching window after you have changed it. To restore the default batching window, you must create a new event source mapping.</p> <p>Related setting: For Kinesis, DynamoDB, and Amazon SQS event sources, when you set <code>BatchSize</code> to a value greater than 10, you must set <code>MaximumBatchingWindowInSeconds</code> to at least 1.</p> <p>Not supported for Kafka event source mappings when <code>ConsumptionMode</code> is <code>Queue</code>.</p>"
+          "documentation":"<p>The maximum amount of time, in seconds, that Lambda spends gathering records before invoking the function. You can configure <code>MaximumBatchingWindowInSeconds</code> to any value from 0 seconds to 300 seconds in increments of seconds.</p> <p>For Kinesis, DynamoDB, and Amazon SQS event sources, the default batching window is 0 seconds. For Amazon MSK, Self-managed Apache Kafka, Amazon MQ, and DocumentDB event sources, the default batching window is 500 ms. Note that because you can only change <code>MaximumBatchingWindowInSeconds</code> in increments of seconds, you cannot revert back to the 500 ms default batching window after you have changed it. To restore the default batching window, you must create a new event source mapping.</p> <p>Related setting: For Kinesis, DynamoDB, and Amazon SQS event sources, when you set <code>BatchSize</code> to a value greater than 10, you must set <code>MaximumBatchingWindowInSeconds</code> to at least 1.</p> <p>For Amazon SQS FIFO queues, you can set a batching window greater than 0 seconds only if the event source mapping uses provisioned mode.</p> <p>Not supported for Kafka event source mappings when <code>ConsumptionMode</code> is <code>Queue</code>.</p>"
         },
         "ParallelizationFactor":{
           "shape":"ParallelizationFactor",
@@ -10282,7 +11010,7 @@
         },
         "AcceleratorConfig":{
           "shape":"AcceleratorConfig",
-          "documentation":"<p>The accelerator resource settings for a Lambda execution environment.</p>"
+          "documentation":"<p>The accelerator resource settings for a Lambda execution environment, including the amount of accelerator memory to allocate. To use an accelerator, the function must also have a capacity provider configuration (<code>CapacityProviderConfig</code>) for Lambda Managed Instances.</p>"
         }
       }
     },
@@ -10383,6 +11111,67 @@
         "InvokeMode":{
           "shape":"InvokeMode",
           "documentation":"<p>Use one of the following options:</p> <ul> <li> <p> <code>BUFFERED</code> – This is the default option. Lambda invokes your function using the <code>Invoke</code> API operation. Invocation results are available when the payload is complete. The maximum payload size is 6 MB.</p> </li> <li> <p> <code>RESPONSE_STREAM</code> – Your function streams payload results as they become available. Lambda invokes your function using the <code>InvokeWithResponseStream</code> API operation. The maximum response payload size is 200 MB.</p> </li> </ul>"
+        }
+      }
+    },
+    "UpdateLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
+          "location":"uri",
+          "locationName":"LayerName"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the layer. If you don't specify a description, Lambda keeps the current one. To remove the description, specify an empty string.</p>"
+        }
+      }
+    },
+    "UpdateLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        },
+        "StateReason":{
+          "shape":"StateReason",
+          "documentation":"<p>The reason for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "StateReasonCode":{
+          "shape":"LayerStateReasonCode",
+          "documentation":"<p>The reason code for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatus":{
+          "shape":"LastUpdateStatus",
+          "documentation":"<p>The status of the last update to the layer.</p>"
+        },
+        "LastUpdateStatusReason":{
+          "shape":"LastUpdateStatusReason",
+          "documentation":"<p>The reason for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatusReasonCode":{
+          "shape":"LayerLastUpdateStatusReasonCode",
+          "documentation":"<p>The reason code for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
         }
       }
     },

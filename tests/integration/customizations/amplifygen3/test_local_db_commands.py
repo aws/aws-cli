@@ -35,6 +35,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import time
 import urllib.error
@@ -45,6 +46,9 @@ import pytest
 from tests.integration.customizations.amplifygen3.local_utils import (
     LOCAL_PUBLISHABLE_KEY,
     LocalProject,
+    amplifygen3_command,
+    in_terminal,
+    local_env,
     require_prerequisites,
 )
 
@@ -101,6 +105,42 @@ def notes(stack):
         [str(row['id']), row['note']]
         for row in stack.query(f'SELECT id, note FROM {TABLE} ORDER BY id')
     ]
+
+
+def restore(connection, dump, *psql_args):
+    """Restore ``dump`` as a customer does: their own psql, on the connection
+    `db token` printed, stopping at the first error."""
+    psql = os.environ.get('AWS_AMPLIFY_PSQL_BIN') or shutil.which('psql')
+    if not psql:
+        pytest.fail(
+            'no psql to restore the dump with (set AWS_AMPLIFY_PSQL_BIN)'
+        )
+    assert connection, 'no connection to restore on: the db token test failed'
+    restored = subprocess.run(
+        [
+            psql,
+            '-X',
+            '-q',
+            '-v',
+            'ON_ERROR_STOP=1',
+            *psql_args,
+            '-h',
+            connection['host'],
+            '-p',
+            str(connection['port']),
+            '-U',
+            connection['user'],
+            '-d',
+            connection['database'],
+            '-f',
+            str(dump),
+        ],
+        env={**os.environ, 'PGPASSWORD': connection['password']},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert restored.returncode == 0, restored.stderr
 
 
 def error_of(result):
@@ -250,45 +290,55 @@ def test_db_dump_keeps_a_tables_policy_and_restores(stack, connection):
     assert f'CREATE POLICY {POLICY} ON {TABLE}' in one_dump
     assert f' ON TABLE {TABLE} TO authenticated;' in one_dump
 
-    psql = os.environ.get('AWS_AMPLIFY_PSQL_BIN') or shutil.which('psql')
-    if not psql:
-        pytest.fail(
-            'no psql to restore the dump with (set AWS_AMPLIFY_PSQL_BIN)'
-        )
-    assert connection, 'no connection to restore on: the db token test failed'
     before = notes(stack)
     stack.cli_ok('db', 'query', f'DROP TABLE {TABLE}')
-    # As a customer restores one: their own psql, on the connection
-    # `db token` printed.
-    subprocess.run(
-        [
-            psql,
-            '-X',
-            '-q',
-            '-v',
-            'ON_ERROR_STOP=1',
-            '-h',
-            connection['host'],
-            '-p',
-            str(connection['port']),
-            '-U',
-            connection['user'],
-            '-d',
-            connection['database'],
-            '-f',
-            str(one),
-        ],
-        env={**os.environ, 'PGPASSWORD': connection['password']},
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    restore(connection, one)
     assert notes(stack) == before
     policies = stack.query(
         f"SELECT polname FROM pg_policy WHERE polrelid = '{TABLE}'::regclass"
     )
     assert policies == [{'polname': POLICY}]
+
+
+def test_db_dump_restores_as_amplify_admin_stopping_at_any_error(
+    stack, connection
+):
+    # A restore as amplify_admin, the app's own login, refuses the backend's
+    # event triggers, its roles' default privileges, comments on its
+    # extensions and its extensions schema's owner, so the dump leaves them
+    # out. With the app's objects gone, the whole dump then restores in one
+    # transaction that stops at the first error.
+    stack.cli_ok(
+        'db',
+        'query',
+        'CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA extensions',
+    )
+    path = stack.dir / 'restorable.sql'
+    stack.cli_ok('db', 'dump', '--output-file', str(path))
+    dump = path.read_text()
+    assert 'CREATE EVENT TRIGGER' not in dump
+    roles = set(
+        re.findall(r'^ALTER DEFAULT PRIVILEGES FOR ROLE (\S+) ', dump, re.M)
+    )
+    assert roles <= {'amplify_admin'}, roles
+    assert 'CREATE EXTENSION IF NOT EXISTS citext' in dump
+    assert 'COMMENT ON EXTENSION' not in dump
+    assert 'ALTER SCHEMA extensions OWNER TO' not in dump
+    assert '\nCREATE SCHEMA IF NOT EXISTS extensions;\n' in dump
+
+    before = notes(stack)
+    stack.cli_ok('db', 'query', f'DROP TABLE {TABLE}')
+    stack.cli_ok('db', 'query', f'DROP FUNCTION public.{UNPINNED_FUNCTION}()')
+    restore(connection, path, '--single-transaction')
+    assert notes(stack) == before
+    policies = stack.query(
+        f"SELECT polname FROM pg_policy WHERE polrelid = '{TABLE}'::regclass"
+    )
+    assert policies == [{'polname': POLICY}]
+    functions = stack.query(
+        f"SELECT proname FROM pg_proc WHERE proname = '{UNPINNED_FUNCTION}'"
+    )
+    assert functions == [{'proname': UNPINNED_FUNCTION}]
 
 
 def test_db_connect_opens_psql_as_amplify_admin_in_the_admin_role(stack):
@@ -312,6 +362,88 @@ def test_db_connect_opens_psql_as_amplify_admin_in_the_admin_role(stack):
     assert re.search(
         r'cli-local-amplify_admin/amplify_admin\b', shell.stdout
     ), shell.describe()
+
+
+def _descendants(pid):
+    """(pid, args) of each process under ``pid``, nearest first, from ``ps``."""
+    listing = subprocess.run(
+        # -ww: an exported COLUMNS would otherwise cut the arguments.
+        ['ps', '-A', '-ww', '-o', 'pid=,ppid=,args='],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    children = {}
+    for row in listing.splitlines():
+        parts = row.split(None, 2)
+        if len(parts) >= 2:
+            children.setdefault(int(parts[1]), []).append(
+                (int(parts[0]), parts[2] if len(parts) > 2 else '')
+            )
+    found, todo = [], [pid]
+    while todo:
+        for child in children.get(todo.pop(0), []):
+            found.append(child)
+            todo.append(child[0])
+    return found
+
+
+def _client_sessions(stack):
+    """Sessions a CLI client opened in the stack, other than this query's."""
+    [row] = stack.query(
+        "SELECT count(*) AS n FROM pg_stat_activity "
+        "WHERE application_name LIKE 'amplifygen3_%' "
+        "AND pid <> pg_backend_pid()"
+    )
+    return int(row['n'])
+
+
+def _wait_for(predicate, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(1)
+    return predicate()
+
+
+@pytest.mark.parametrize('ended_by', ['sigterm', 'terminal_closed'])
+def test_an_ended_db_connect_leaves_no_session_in_the_stack(stack, ended_by):
+    # The runtime forwards no signal to the psql `db connect` runs in the
+    # stack, so a CLI ended by SIGTERM, or by its terminal closing, would
+    # leave psql there, holding its session, until the stack stops.
+    before = _client_sessions(stack)
+    shell = subprocess.Popen(
+        in_terminal(amplifygen3_command() + ['local', 'db', 'connect']),
+        cwd=stack.dir,
+        env=local_env(),
+        stdin=subprocess.PIPE,  # open, so psql waits at its prompt
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        assert _wait_for(
+            lambda: _client_sessions(stack) > before, 60
+        ), 'local db connect never opened its session'
+        if ended_by == 'sigterm':
+            # The deepest process running the command is the CLI itself:
+            # script and its shell carry the command in their arguments too.
+            [*_, (cli, _args)] = [
+                (pid, args)
+                for pid, args in _descendants(shell.pid)
+                if 'local db connect' in args
+            ]
+            os.kill(cli, signal.SIGTERM)
+        else:
+            # Ending script closes the terminal, which hangs up the CLI.
+            shell.kill()
+        assert _wait_for(lambda: _client_sessions(stack) == before, 30), (
+            f'after {ended_by}, {_client_sessions(stack) - before} psql '
+            'session(s) of local db connect are still in the stack'
+        )
+    finally:
+        shell.kill()
+        shell.wait(timeout=30)
 
 
 def test_gen_types_emits_the_tables_row_type(stack):

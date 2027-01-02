@@ -11,6 +11,8 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+import unittest
+
 from tests.unit.customizations.emr import (
     EMRBaseAWSCommandParamsTest as BaseAWSCommandParamsTest,
 )
@@ -59,6 +61,7 @@ class TestModifyClusterAttributes(BaseAWSCommandParamsTest):
             'JobFlowIds': ['j-ABC123456'],
             'KeepJobFlowAliveWhenNoSteps': False,
         }
+        self.assert_params_for_cmd(cmdline, result)
 
     def test_unhealthy_node_replacement(self):
         args = ' --cluster-id j-ABC123456 --unhealthy-node-replacement'

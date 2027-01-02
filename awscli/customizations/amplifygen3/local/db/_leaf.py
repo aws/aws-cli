@@ -40,12 +40,12 @@ from awscli.customizations.amplifygen3.local._config import (
     not_initialized_error,
     project_name,
 )
+from awscli.customizations.amplifygen3.local._runtime import (
+    require_runtime_answers,
+)
 from awscli.customizations.amplifygen3.local._shared import (
     container_running,
     stack_container_name,
-)
-from awscli.customizations.amplifygen3.local._runtime import (
-    require_runtime_answers,
 )
 
 
@@ -95,11 +95,14 @@ PRIVILEGE_NOTE = (
     "The local db commands log in as amplify_admin, the login a deployed backend's "
     "database uses, so they are refused what a deployed backend refuses: creating a "
     "schema with a reserved name, creating an extension not on the allowed list, "
-    "switching to another role, and reading the auth schema, which holds the sign-in "
-    "users, beyond the id, name, email, emailVerified and createdAt columns of "
-    "auth.\"user\" (manage the users with 'aws amplifygen3 local backend user': create, "
-    "list, get, edit or delete). They can create schemas of their own and extensions on "
-    "the allowed list."
+    "and reading the auth schema, which holds the sign-in users, beyond the id, "
+    "name, email, emailVerified and createdAt columns of auth.\"user\" (manage the "
+    "users with 'aws amplifygen3 local backend user': create, list, get, edit or "
+    "delete). They can create schemas of their own and extensions on the allowed "
+    "list. They cannot switch to another role, such as authenticated or "
+    "anon (SET ROLE is refused), so SQL cannot act as a signed-in user: to test row "
+    "level security policies, call the Data API as the owner, as a second signed-in "
+    "user and signed out."
 )
 
 
@@ -111,8 +114,9 @@ class LocalDbTarget:
     ``run_sql_csv``, ``run_sql_results``, ``run_sql_text``, ``run_pg_dump``
     and ``interactive``, the ``error`` class
     those raise, the ``status_hint`` / ``db_command`` / ``token_command`` /
-    ``pg_stat_statements_hint`` the leaves put in their error resolutions, and
-    ``dump_error_hint`` for a failed dump. The cloud target
+    ``pg_stat_statements_hint`` the leaves put in their error resolutions,
+    ``dump_error_hint`` for a failed dump, and the ``login`` a dump keeps the
+    default privileges of. The cloud target
     implements the same surface.
     """
 
@@ -120,6 +124,8 @@ class LocalDbTarget:
     status_hint = LOCAL_STATUS_HINT
     db_command = "aws amplifygen3 local db"
     token_command = "aws amplifygen3 local db token"
+    # The role every `local db` client signs in as, the app's own login.
+    login = _db.STACK_ADMIN_LOGIN
     # A stack that is up still fails the diagnostics that read pg_stat_statements
     # (the local image does not preload it), so the status hint would mislead.
     pg_stat_statements_hint = (

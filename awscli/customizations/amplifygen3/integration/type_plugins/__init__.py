@@ -30,16 +30,15 @@ errors raise plain :class:`AmplifyError`. The command frame catches
 import abc
 import re
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, TextIO
+from typing import Any, Optional, TextIO
 
 from awscli.arguments import CustomArgument
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
-    ValidationError,
     InternalCLIError,
+    ValidationError,
 )
 from awscli.customizations.amplifygen3.output import detail_lines
-
 
 # ``namespace:category:name`` lowercase form, or a bare lowercase
 # name for catalog types with no namespace (``custom``).
@@ -154,9 +153,9 @@ class IntegrationTypePlugin(abc.ABC):
     @abc.abstractmethod
     def build_resource_configuration_from_user_values(
         self,
-        raw_config: Dict[str, Any],
-        current_resource_configuration: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        raw_config: dict[str, Any],
+        current_resource_configuration: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
         """Build a wire ``ResourceConfiguration`` from user-supplied
         identifiers.
 
@@ -178,7 +177,7 @@ class IntegrationTypePlugin(abc.ABC):
     @abc.abstractmethod
     def render_resource_reference(
         self,
-        service_response: Dict[str, Any],
+        service_response: dict[str, Any],
         stream: TextIO,
     ) -> None:
         """Write the ``  Label:  value`` line(s), through
@@ -193,7 +192,7 @@ class IntegrationTypePlugin(abc.ABC):
         """
         return OrderedDict()
 
-    def raw_config_from_args(self, parsed_args) -> Dict[str, Any]:
+    def raw_config_from_args(self, parsed_args) -> dict[str, Any]:
         """Collect this type's flag values into the ``raw_config``
         dict.
 
@@ -202,7 +201,7 @@ class IntegrationTypePlugin(abc.ABC):
         an unsupplied flag stays absent. Plugins whose flags aren't
         1:1 with their ``raw_config`` keys override this.
         """
-        raw: Dict[str, Any] = {}
+        raw: dict[str, Any] = {}
         for flag_name in self.connect_arg_table():
             value = getattr(
                 parsed_args,
@@ -251,8 +250,8 @@ class IntegrationTypePluginRegistry:
     """
 
     def __init__(self) -> None:
-        self._by_id: Dict[str, IntegrationTypePlugin] = {}
-        self._by_shorthand: Dict[str, IntegrationTypePlugin] = {}
+        self._by_id: dict[str, IntegrationTypePlugin] = {}
+        self._by_shorthand: dict[str, IntegrationTypePlugin] = {}
 
     def register(self, plugin: IntegrationTypePlugin) -> None:
         """Register ``plugin`` under both its id and shorthand.
@@ -317,11 +316,11 @@ class IntegrationTypePluginRegistry:
                 f"Available types: {available}."
             )
 
-    def ids(self) -> List[str]:
+    def ids(self) -> list[str]:
         """Return registered ``type_id`` values, sorted."""
         return sorted(self._by_id.keys())
 
-    def shorthands(self) -> List[str]:
+    def shorthands(self) -> list[str]:
         """Return registered shorthands, sorted."""
         return sorted(self._by_shorthand.keys())
 
@@ -341,7 +340,7 @@ REGISTRY = IntegrationTypePluginRegistry()
 
 def _validate_config_keys(
     plugin: IntegrationTypePlugin,
-    raw_config: Dict[str, Any],
+    raw_config: dict[str, Any],
 ) -> None:
     """Raise :class:`ValidationError` if ``raw_config`` contains a
     key the plugin does not accept. Single source of truth for
@@ -369,7 +368,7 @@ _FRAME_OWNED_RAW_CONFIG_KEYS = frozenset({'id', 'arn', 'region'})
 def build_raw_config(
     parsed_args,
     plugin: IntegrationTypePlugin,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Merge ``--id``/``--arn`` and the plugin's own flags into the
     ``raw_config`` dict consumed by the plugin.
 
@@ -384,7 +383,7 @@ def build_raw_config(
     arn_value = getattr(parsed_args, 'arn', None)
     if id_value and arn_value:
         raise ValidationError('--id and --arn are mutually exclusive.')
-    raw: Dict[str, Any] = {}
+    raw: dict[str, Any] = {}
     if arn_value:
         raw['arn'] = arn_value
     elif id_value:
@@ -406,16 +405,16 @@ def build_raw_config(
 
 # Late import — s3.py imports IntegrationTypePlugin from this module,
 # so registration must happen after the class is defined.
-from awscli.customizations.amplifygen3.integration.type_plugins.bedrock import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.bedrock import (  # noqa: E402
     BedrockIntegrationPlugin,
 )
-from awscli.customizations.amplifygen3.integration.type_plugins.custom import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.custom import (  # noqa: E402
     CustomIntegrationPlugin,
 )
-from awscli.customizations.amplifygen3.integration.type_plugins.dsql import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.dsql import (  # noqa: E402
     DsqlIntegrationPlugin,
 )
-from awscli.customizations.amplifygen3.integration.type_plugins.s3 import (  # noqa: E402,E501
+from awscli.customizations.amplifygen3.integration.type_plugins.s3 import (  # noqa: E402
     S3IntegrationPlugin,
 )
 

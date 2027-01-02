@@ -396,7 +396,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ServiceQuotaExceededException"}
       ],
-      "documentation":"<p>Grants permission to create a connectorV2 based on input parameters.</p>"
+      "documentation":"<p>Grants permission to create a connectorV2 based on input parameters.</p> <p>To create an Azure connector, the Security Hub Essentials plan must be enabled for your account. Otherwise, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "CreateFindingAggregator":{
       "name":"CreateFindingAggregator",
@@ -449,6 +449,43 @@
         {"shape":"AccessDeniedException"}
       ],
       "documentation":"<p>Creates a member association in Security Hub CSPM between the specified accounts and the account used to make the request, which is the administrator account. If you are integrated with Organizations, then the administrator account is designated by the organization management account.</p> <p> <code>CreateMembers</code> is always used to add accounts that are not organization members.</p> <p>For accounts that are managed using Organizations, <code>CreateMembers</code> is only used in the following cases:</p> <ul> <li> <p>Security Hub CSPM is not configured to automatically add new organization accounts.</p> </li> <li> <p>The account was disassociated or deleted in Security Hub CSPM.</p> </li> </ul> <p>This action can only be used by an account that has Security Hub CSPM enabled. To enable Security Hub CSPM, you can use the <code>EnableSecurityHub</code> operation.</p> <p>For accounts that are not organization members, you create the account association and then send an invitation to the member account. To send the invitation, you use the <code>InviteMembers</code> operation. If the account owner accepts the invitation, the account becomes a member account in Security Hub CSPM.</p> <p>Accounts that are managed using Organizations don't receive an invitation. They automatically become a member account in Security Hub CSPM.</p> <ul> <li> <p>If the organization account does not have Security Hub CSPM enabled, then Security Hub CSPM and the default standards are automatically enabled. Note that Security Hub CSPM cannot be enabled automatically for the organization management account. The organization management account must enable Security Hub CSPM before the administrator account enables it as a member account.</p> </li> <li> <p>For organization accounts that already have Security Hub CSPM enabled, Security Hub CSPM does not make any other changes to those accounts. It does not change their enabled standards or controls.</p> </li> </ul> <p>A permissions policy is added that permits the administrator account to view the findings generated in the member account.</p> <p>To remove the association between the administrator and member accounts, use the <code>DisassociateFromMasterAccount</code> or <code>DisassociateMembers</code> operation.</p>"
+    },
+    "CreateProviderDeployment":{
+      "name":"CreateProviderDeployment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/providerdeployments",
+        "responseCode":201
+      },
+      "input":{"shape":"CreateProviderDeploymentRequest"},
+      "output":{"shape":"CreateProviderDeploymentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a provider deployment. A provider deployment is a configuration that you can deploy to the accounts in your organization. It deploys one capability of an Extended plan product.</p> <p>Only the Security Hub delegated administrator account can call this operation. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment.html\">Deploying Extended plan products with auto deployment</a> in the <i>Security Hub User Guide</i>.</p>"
+    },
+    "CreateProviderTenant":{
+      "name":"CreateProviderTenant",
+      "http":{
+        "method":"POST",
+        "requestUri":"/providertenants",
+        "responseCode":201
+      },
+      "input":{"shape":"CreateProviderTenantRequest"},
+      "output":{"shape":"CreateProviderTenantResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a provider tenant for an Extended plan product. A provider tenant registers your organization with the provider of the product. Security Hub sends the tenant data to the provider, and the provider provisions your tenant.</p> <p>Only the Security Hub delegated administrator account can call this operation. Your organization can have only one tenant for each product. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment.html\">Deploying Extended plan products with auto deployment</a> in the <i>Security Hub User Guide</i>.</p>"
     },
     "CreateTicketV2":{
       "name":"CreateTicketV2",
@@ -660,6 +697,43 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Deletes the specified member accounts from Security Hub CSPM.</p> <p>You can invoke this API only to delete accounts that became members through invitation. You can't invoke this API to delete accounts that belong to an Organizations organization.</p>"
+    },
+    "DeleteProviderDeployment":{
+      "name":"DeleteProviderDeployment",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/providerdeployments/{DeploymentId}",
+        "responseCode":202
+      },
+      "input":{"shape":"DeleteProviderDeploymentRequest"},
+      "output":{"shape":"DeleteProviderDeploymentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes a provider deployment and the resources that it deployed to the accounts in your organization. The deletion runs asynchronously. To check the progress, call <code>GetProviderDeployment</code>.</p> <p>Only the Security Hub delegated administrator account can call this operation. You can't delete a deployment if its status is <code>DEPLOYING</code> or <code>DELETING</code>. If you started the deployment before, you also can't delete it if its status is <code>CAPABILITY_PROVISIONING_IN_PROGRESS</code>. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-delete.html#securityhub-v2-extended-plan-deployment-delete-deployment\">Deleting a deployment</a> in the <i>Security Hub User Guide</i>.</p>"
+    },
+    "DeleteProviderTenant":{
+      "name":"DeleteProviderTenant",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/providertenants/{TenantId}"
+      },
+      "input":{"shape":"DeleteProviderTenantRequest"},
+      "output":{"shape":"DeleteProviderTenantResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes a provider tenant. Security Hub tells the provider to remove your sign-up. Delete all provider deployments of the tenant before you delete the tenant.</p> <p>Only the Security Hub delegated administrator account can call this operation. You can't delete a tenant if its status is <code>PROVIDER_PROVISIONING_IN_PROGRESS</code>. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-delete.html#securityhub-v2-extended-plan-deployment-delete-tenant\">Deleting a tenant</a> in the <i>Security Hub User Guide</i>.</p>"
     },
     "DescribeActionTargets":{
       "name":"DescribeActionTargets",
@@ -1008,7 +1082,8 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InternalServerException"},
         {"shape":"ThrottlingException"},
-        {"shape":"ValidationException"}
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
       ],
       "documentation":"<p>Enables the service in account for the current Amazon Web Services Region or specified Amazon Web Services Region.</p>"
     },
@@ -1028,7 +1103,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"ValidationException"}
       ],
-      "documentation":"<p>Begins the recommended policy generation to remediate a Security Hub finding. <code>GenerateRecommendedPolicyV2</code> only supports findings for unused permissions.</p>"
+      "documentation":"<p>Begins the recommended policy generation to remediate a Security Hub finding. <code>GenerateRecommendedPolicyV2</code> only supports findings for unused permissions.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, or for the account that owns the finding, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "GetAdministratorAccount":{
       "name":"GetAdministratorAccount",
@@ -1380,6 +1455,43 @@
       ],
       "documentation":"<p>Returns the details for the Security Hub CSPM member accounts for the specified account IDs.</p> <p>An administrator account can be either the delegated Security Hub CSPM administrator account for an organization or an administrator account that enabled Security Hub CSPM manually.</p> <p>The results include both member accounts that are managed using Organizations and accounts that were invited manually.</p>"
     },
+    "GetProviderDeployment":{
+      "name":"GetProviderDeployment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/providerdeployments/{DeploymentId}"
+      },
+      "input":{"shape":"GetProviderDeploymentRequest"},
+      "output":{"shape":"GetProviderDeploymentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the details of a provider deployment, including its status. Only the Security Hub delegated administrator account that owns the deployment can call this operation. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-status\">Deployment statuses</a> in the <i>Security Hub User Guide</i>.</p>",
+      "readonly":true
+    },
+    "GetProviderTenant":{
+      "name":"GetProviderTenant",
+      "http":{
+        "method":"GET",
+        "requestUri":"/providertenants/{TenantId}"
+      },
+      "input":{"shape":"GetProviderTenantRequest"},
+      "output":{"shape":"GetProviderTenantResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the details of a provider tenant, including the tenant data.</p> <p>The Security Hub delegated administrator account that owns the tenant can call this operation. The provider of the product can also call it through the tenant access role. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-prereqs.html\">Prerequisites for auto deployment of Extended plan products</a> in the <i>Security Hub User Guide</i>.</p> <p>If the customer managed key that encrypts the tenant data is disabled, scheduled for deletion, or deleted, this operation returns a <code>ConflictException</code>. For how to restore access, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-key-policy.html#securityhub-v2-extended-plan-deployment-key-policy-availability\">Key availability</a> in the <i>Security Hub User Guide</i>.</p>",
+      "readonly":true
+    },
     "GetRecommendedPolicyV2":{
       "name":"GetRecommendedPolicyV2",
       "http":{
@@ -1396,7 +1508,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"ValidationException"}
       ],
-      "documentation":"<p>Retrieves the recommended policy to remediate a Security Hub finding. <code>GetRecommendedPolicyV2</code> only supports findings for unused permissions.</p>"
+      "documentation":"<p>Retrieves the recommended policy to remediate a Security Hub finding. <code>GetRecommendedPolicyV2</code> only supports findings for unused permissions.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, or for the account that owns the finding, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "GetRemediationsV2":{
       "name":"GetRemediationsV2",
@@ -1413,7 +1525,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves remediation targets for the account, or for all member accounts if the caller is the delegated administrator. Results are sorted by priority, highest first, and are paginated. Use <code>TargetUid</code> or <code>MetadataUid</code> to scope the request to a single target or finding.</p>"
+      "documentation":"<p>Retrieves remediation targets for the account, or for all member accounts if the caller is the delegated administrator. Results are sorted by priority, highest first, and are paginated. Use <code>TargetUid</code> or <code>MetadataUid</code> to scope the request to a single target or finding.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, this operation returns an <code>AccessDeniedException</code>. It also returns an <code>AccessDeniedException</code> if you specify a <code>TargetUid</code> that belongs to an account without the Essentials plan. If you're the delegated administrator, the results don't include member accounts that don't have the Essentials plan enabled.</p>"
     },
     "GetResourcesStatisticsV2":{
       "name":"GetResourcesStatisticsV2",
@@ -1433,7 +1545,7 @@
         {"shape":"OrganizationalUnitNotFoundException"},
         {"shape":"OrganizationNotFoundException"}
       ],
-      "documentation":"<p>Retrieves statistical information about Amazon Web Services resources and their associated security findings.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>, which lets you aggregate resources from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>If you set <code>GroupByField</code> to <code>ResourceSubCategory</code>, <code>ResourceInfo.AIDetails.HostResourceType</code>, or <code>ResourceInfo.AIDetails.CanonicalId</code>, you must include a <code>ResourceCategory</code> string filter with comparison set to <code>EQUALS</code> and value <code>AI/ML</code> in the corresponding <code>ResourceGroupByRule</code>.</p>"
+      "documentation":"<p>Retrieves statistical information about Amazon Web Services resources and their associated security findings.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>, which lets you aggregate resources from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>If you set <code>GroupByField</code> to <code>ResourceSubCategory</code>, <code>ResourceInfo.AIDetails.HostResourceType</code>, or <code>ResourceInfo.AIDetails.CanonicalId</code>, you must include a <code>ResourceCategory</code> string filter with comparison set to <code>EQUALS</code> and value <code>AI/ML</code> in the corresponding <code>ResourceGroupByRule</code>.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "GetResourcesTrendsV2":{
       "name":"GetResourcesTrendsV2",
@@ -1449,7 +1561,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"ValidationException"}
       ],
-      "documentation":"<p>Returns resource trend data based on the specified criteria. This operation helps you analyze patterns and changes in resource compliance over time.</p>"
+      "documentation":"<p>Returns resource trend data based on the specified criteria. This operation helps you analyze patterns and changes in resource compliance over time.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "GetResourcesV2":{
       "name":"GetResourcesV2",
@@ -1469,7 +1581,7 @@
         {"shape":"OrganizationalUnitNotFoundException"},
         {"shape":"OrganizationNotFoundException"}
       ],
-      "documentation":"<p>Returns a list of resources.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>, which lets you retrieve resources from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>You can use the <code>Filters</code> parameter to refine results based on resource attributes. You can use <code>Scopes</code> and <code>Filters</code> independently or together. When both are provided, <code>Scopes</code> narrows the data set first, and then <code>Filters</code> refines results within that scoped data set.</p> <p>For AI/ML resources, the response includes the <code>ResourceSubCategory</code> field. For self-hosted AI resources and their host resources, the response also includes <code>ResourceInfo</code> with AI-specific details. Self-hosted AI resources use a <code>ResourceType</code> with the <code>SelfHosted::AI::</code> prefix, such as <code>SelfHosted::AI::Model</code>, <code>SelfHosted::AI::Agent</code>, <code>SelfHosted::AI::InferenceEndpoint</code>, and <code>SelfHosted::AI::ExternalEndpoint</code>.</p> <p>If you filter by <code>ResourceSubCategory</code>, you must also include a <code>ResourceCategory</code> string filter with comparison set to <code>EQUALS</code> and value <code>AI/ML</code> in the same request.</p>"
+      "documentation":"<p>Returns a list of resources.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>, which lets you retrieve resources from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>You can use the <code>Filters</code> parameter to refine results based on resource attributes. You can use <code>Scopes</code> and <code>Filters</code> independently or together. When both are provided, <code>Scopes</code> narrows the data set first, and then <code>Filters</code> refines results within that scoped data set.</p> <p>For AI/ML resources, the response includes the <code>ResourceSubCategory</code> field. For self-hosted AI resources and their host resources, the response also includes <code>ResourceInfo</code> with AI-specific details. Self-hosted AI resources use a <code>ResourceType</code> with the <code>SelfHosted::AI::</code> prefix, such as <code>SelfHosted::AI::Model</code>, <code>SelfHosted::AI::Agent</code>, <code>SelfHosted::AI::InferenceEndpoint</code>, and <code>SelfHosted::AI::ExternalEndpoint</code>.</p> <p>If you filter by <code>ResourceSubCategory</code>, you must also include a <code>ResourceCategory</code> string filter with comparison set to <code>EQUALS</code> and value <code>AI/ML</code> in the same request.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "GetSecurityControlDefinition":{
       "name":"GetSecurityControlDefinition",
@@ -1506,7 +1618,7 @@
         {"shape":"OrganizationalUnitNotFoundException"},
         {"shape":"OrganizationNotFoundException"}
       ],
-      "documentation":"<p>Returns a list of resources that contain a specific software package. You identify the package with <code>PackageName</code> and <code>PackageType</code>. To narrow the results to one version of the package, include <code>PackageVersion</code>.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>. With <code>AwsOrganizations</code>, you can retrieve resources from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>You can use the <code>Filters</code> parameter to further refine results based on resource attributes, such as <code>ResourceType</code> or <code>Region</code>.</p> <p>This operation returns paginated results. To retrieve additional results, use the <code>NextToken</code> value from the previous response.</p>"
+      "documentation":"<p>Returns a list of resources that contain a specific software package. You identify the package with <code>PackageName</code> and <code>PackageType</code>. To narrow the results to one version of the package, include <code>PackageVersion</code>.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>. With <code>AwsOrganizations</code>, you can retrieve resources from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>You can use the <code>Filters</code> parameter to further refine results based on resource attributes, such as <code>ResourceType</code> or <code>Region</code>.</p> <p>This operation returns paginated results. To retrieve additional results, use the <code>NextToken</code> value from the previous response.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "GetSoftwareStatisticsV2":{
       "name":"GetSoftwareStatisticsV2",
@@ -1526,7 +1638,7 @@
         {"shape":"OrganizationalUnitNotFoundException"},
         {"shape":"OrganizationNotFoundException"}
       ],
-      "documentation":"<p>Retrieves aggregated counts of software packages installed on your resources, grouped by a field that you specify. For example, you can return the most common package types or the accounts with the most installed packages.</p> <p>Each count is the number of package-to-resource pairs that match the grouping value. A package installed on three resources contributes three to the count.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>. With <code>AwsOrganizations</code>, you can aggregate software from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>This operation doesn't paginate. Use <code>MaxStatisticResults</code> to control how many grouping values are returned.</p>"
+      "documentation":"<p>Retrieves aggregated counts of software packages installed on your resources, grouped by a field that you specify. For example, you can return the most common package types or the accounts with the most installed packages.</p> <p>Each count is the number of package-to-resource pairs that match the grouping value. A package installed on three resources contributes three to the count.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>. With <code>AwsOrganizations</code>, you can aggregate software from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>This operation doesn't paginate. Use <code>MaxStatisticResults</code> to control how many grouping values are returned.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "GetSoftwareV2":{
       "name":"GetSoftwareV2",
@@ -1546,7 +1658,7 @@
         {"shape":"OrganizationalUnitNotFoundException"},
         {"shape":"OrganizationNotFoundException"}
       ],
-      "documentation":"<p>Returns a list of software packages installed on your resources. Each result identifies a package by name, version, and type, and includes the number of resources that contain that package.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>. With <code>AwsOrganizations</code>, you can retrieve software from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>You can use the <code>Filters</code> parameter to refine results based on package and resource attributes. You can use <code>Scopes</code> and <code>Filters</code> independently or together. When both are provided, <code>Scopes</code> narrows the data set first, and then <code>Filters</code> refines results within that scoped data set.</p> <p>To list the resources that contain a specific package, use <code>GetSoftwareResourcesV2</code>. To get counts of software grouped by a field, use <code>GetSoftwareStatisticsV2</code>.</p> <p>This operation returns paginated results. To retrieve additional results, use the <code>NextToken</code> value from the previous response.</p>"
+      "documentation":"<p>Returns a list of software packages installed on your resources. Each result identifies a package by name, version, and type, and includes the number of resources that contain that package.</p> <p>You can use the <code>Scopes</code> parameter to define the data boundary for the query. Currently, <code>Scopes</code> supports <code>AwsOrganizations</code>. With <code>AwsOrganizations</code>, you can retrieve software from your entire organization or from specific organizational units. Only the delegated administrator account can use <code>Scopes</code>.</p> <p>You can use the <code>Filters</code> parameter to refine results based on package and resource attributes. You can use <code>Scopes</code> and <code>Filters</code> independently or together. When both are provided, <code>Scopes</code> narrows the data set first, and then <code>Filters</code> refines results within that scoped data set.</p> <p>To list the resources that contain a specific package, use <code>GetSoftwareResourcesV2</code>. To get counts of software grouped by a field, use <code>GetSoftwareStatisticsV2</code>.</p> <p>This operation returns paginated results. To retrieve additional results, use the <code>NextToken</code> value from the previous response.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "InviteMembers":{
       "name":"InviteMembers",
@@ -1736,7 +1848,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the exposure findings tied to a specific remediation target. Results are sorted by previous severity, highest first, and are paginated.</p>"
+      "documentation":"<p>Retrieves the exposure findings tied to a specific remediation target. Results are sorted by previous severity, highest first, and are paginated.</p> <p>If the Security Hub Essentials plan isn't enabled for your account, or for the account that owns the remediation target, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "ListFindingAggregators":{
       "name":"ListFindingAggregators",
@@ -1820,6 +1932,40 @@
       ],
       "documentation":"<p>Lists the Security Hub CSPM administrator accounts. Can only be called by the organization management account.</p>"
     },
+    "ListProviderDeployments":{
+      "name":"ListProviderDeployments",
+      "http":{
+        "method":"GET",
+        "requestUri":"/providerdeployments"
+      },
+      "input":{"shape":"ListProviderDeploymentsRequest"},
+      "output":{"shape":"ListProviderDeploymentsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a list of the provider deployments in your account. The results don't include deleted deployments. Only the Security Hub delegated administrator account can call this operation.</p>",
+      "readonly":true
+    },
+    "ListProviderTenants":{
+      "name":"ListProviderTenants",
+      "http":{
+        "method":"GET",
+        "requestUri":"/providertenants"
+      },
+      "input":{"shape":"ListProviderTenantsRequest"},
+      "output":{"shape":"ListProviderTenantsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a list of the provider tenants in your account. The results don't include deleted tenants. Only the Security Hub delegated administrator account can call this operation.</p>",
+      "readonly":true
+    },
     "ListSecurityControlDefinitions":{
       "name":"ListSecurityControlDefinitions",
       "http":{
@@ -1866,6 +2012,23 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Returns a list of tags associated with a resource.</p>"
+    },
+    "PutProviderParameters":{
+      "name":"PutProviderParameters",
+      "http":{
+        "method":"POST",
+        "requestUri":"/providerparameters/{MessageId}"
+      },
+      "input":{"shape":"PutProviderParametersRequest"},
+      "output":{"shape":"PutProviderParametersResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Reports the status of a provisioning request to Security Hub, and sends the provider parameters. Security Hub sends a provisioning request to the provider for a provider tenant or a provider deployment. Call this operation to respond to it.</p> <p>Only the provider of an Extended plan product can call this operation, from its registered Amazon Web Services account.</p>"
     },
     "RegisterConnectorV2":{
       "name":"RegisterConnectorV2",
@@ -1941,6 +2104,25 @@
         {"shape":"ValidationException"}
       ],
       "documentation":"<p>Starts an ad hoc export job that writes Security Hub findings to an Amazon Simple Storage Service (Amazon S3) bucket that you own. Because the export runs asynchronously, this operation returns only the <code>ExportJobId</code> of the new job; it doesn't wait for the export to finish. Use <code>GetExportJobV2</code> to poll the job, and <code>ListExportJobsV2</code> to view the export jobs in your account.</p> <p>Security Hub allows only one export job in the <code>RUNNING</code> state per account at a time. If an export job is already running, this operation returns a <code>ServiceQuotaExceededException</code>. Wait for the running job to finish, or cancel it with <code>CancelExportJobV2</code>, before you start a new one.</p> <p>Specify the destination bucket and Amazon Web Services Key Management Service (Amazon Web Services KMS) key in the <code>Destination</code> parameter, and the output format (<code>CSV</code> or <code>OCSF_JSON</code>), optional filters, and field selection in the <code>OutputConfiguration</code> parameter. Before you call this operation, you must grant Security Hub permission to write to your bucket and use your Amazon Web Services KMS key by adding the bucket policy and key policy statements shown in the Examples section.</p> <p>Two identities use your Amazon Web Services KMS key, and each needs its own permission. Security Hub uses the key when it writes the export objects to your bucket. The IAM principal that calls <code>StartExportJobV2</code> must also have <code>kms:GenerateDataKey</code> and <code>kms:Decrypt</code> permissions on the key. The Examples section shows both grants.</p> <p>A delegated administrator can use the optional <code>Scopes</code> parameter to export findings for specific organizations or organizational units (OUs).</p> <p>To make the request idempotent, provide a <code>ClientToken</code>. If you retry a <code>StartExportJobV2</code> request with the same <code>ClientToken</code> and the same request parameters, Security Hub returns the <code>ExportJobId</code> of the original job instead of starting a new one. If you reuse a <code>ClientToken</code> with different request parameters, this operation returns a <code>ConflictException</code>.</p>"
+    },
+    "StartProviderDeployment":{
+      "name":"StartProviderDeployment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/providerdeployments/{DeploymentId}/start",
+        "responseCode":202
+      },
+      "input":{"shape":"StartProviderDeploymentRequest"},
+      "output":{"shape":"StartProviderDeploymentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Starts a provider deployment. Security Hub assumes the deployment invoker role, and then creates or updates an CloudFormation stack from the template of the provider. The deployment runs asynchronously. Use <code>GetProviderDeployment</code> to monitor the status.</p> <p>Only the Security Hub delegated administrator account can call this operation. You can start a deployment if its status is <code>PENDING_DEPLOYMENT</code>, <code>DEPLOYED</code>, or <code>DEPLOY_FAILED</code>. Start a deployment that is <code>DEPLOYED</code> to run it again with the current provider parameters. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment.html\">Deploying Extended plan products with auto deployment</a> in the <i>Security Hub User Guide</i>.</p>"
     },
     "TagResource":{
       "name":"TagResource",
@@ -2079,7 +2261,7 @@
         {"shape":"ConflictException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Grants permission to update a connectorV2 based on its id and input parameters.</p>"
+      "documentation":"<p>Grants permission to update a connectorV2 based on its id and input parameters.</p> <p>To update an Azure connector, the Security Hub Essentials plan must be enabled for your account. Otherwise, this operation returns an <code>AccessDeniedException</code>.</p>"
     },
     "UpdateFindingAggregator":{
       "name":"UpdateFindingAggregator",
@@ -2152,6 +2334,42 @@
       ],
       "documentation":"<p>Updates the configuration of your organization in Security Hub CSPM. Only the Security Hub CSPM administrator account can invoke this operation.</p>"
     },
+    "UpdateProviderDeployment":{
+      "name":"UpdateProviderDeployment",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/providerdeployments/{DeploymentId}"
+      },
+      "input":{"shape":"UpdateProviderDeploymentRequest"},
+      "output":{"shape":"UpdateProviderDeploymentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates a provider deployment. Specify only the parameters that you want to change. The update doesn't change the resources in your accounts. The changes apply the next time the deployment starts, when you call <code>StartProviderDeployment</code> or when Security Hub starts it automatically.</p> <p>Only the Security Hub delegated administrator account can call this operation. You can't update a deployment if its status is <code>CAPABILITY_PROVISIONING_IN_PROGRESS</code>, <code>DEPLOYING</code>, <code>DELETING</code>, or <code>DELETE_FAILED</code>. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-update.html#securityhub-v2-extended-plan-deployment-setup-update\">Updating a deployment</a> in the <i>Security Hub User Guide</i>.</p>"
+    },
+    "UpdateProviderTenant":{
+      "name":"UpdateProviderTenant",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/providertenants/{TenantId}"
+      },
+      "input":{"shape":"UpdateProviderTenantRequest"},
+      "output":{"shape":"UpdateProviderTenantResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates a provider tenant. Use this operation to change the key that Security Hub uses to encrypt your tenant data, or to try again after the tenant status is <code>PROVIDER_PROVISIONING_FAILED</code>. You can't change the tenant data.</p> <p>Only the Security Hub delegated administrator account can call this operation. You can update a tenant only if its status is <code>PROVIDER_PROVISIONING_COMPLETED</code> or <code>PROVIDER_PROVISIONING_FAILED</code>. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-key-policy.html\">Encryption at rest for Extended plan tenant data</a> in the <i>Security Hub User Guide</i>.</p> <p>If the customer managed key that currently encrypts the tenant data is disabled, scheduled for deletion, or deleted, this operation returns a <code>ConflictException</code>. For how to restore access, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-key-policy.html#securityhub-v2-extended-plan-deployment-key-policy-availability\">Key availability</a> in the <i>Security Hub User Guide</i>.</p>"
+    },
     "UpdateSecurityControl":{
       "name":"UpdateSecurityControl",
       "http":{
@@ -2190,6 +2408,24 @@
         {"shape":"AccessDeniedException"}
       ],
       "documentation":"<p>Updates configuration options for Security Hub CSPM.</p>"
+    },
+    "UpdateSecurityHubV2":{
+      "name":"UpdateSecurityHubV2",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/hubv2"
+      },
+      "input":{"shape":"UpdateSecurityHubV2Request"},
+      "output":{"shape":"UpdateSecurityHubV2Response"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Changes the Security Hub plan for your account in the current Amazon Web Services Region. To change the plan, you must first enable Security Hub by calling <code>EnableSecurityHubV2</code>.</p> <p>The operation is idempotent: if the account already uses the plan that you specify, no change is made. If another request changes the plan at the same time, the request fails with a <code>ConflictException</code>, and you can retry it. After a successful request, <code>DescribeSecurityHubV2</code> can take a short time to return the new plan.</p> <p>If an organization policy sets a plan for your account in the current Amazon Web Services Region, you must specify that same plan. To use a different plan, update the organization policy.</p> <p>Some opt-in features, such as <code>NETWORK_SCANNING</code>, are available only with the <code>SECURITYHUB_ESSENTIALS</code> plan. When you change the plan to <code>SECURITYHUB</code>, Security Hub disables these features first, which requires permission to call the <code>DisableSecurityHubFeatureV2</code> operation; if a feature can't be disabled, for example because an organization policy manages it, the request fails with a <code>ConflictException</code> and the plan doesn't change.</p>"
     },
     "UpdateStandardsControl":{
       "name":"UpdateStandardsControl",
@@ -2738,6 +2974,59 @@
         "INHERITED",
         "APPLIED"
       ]
+    },
+    "AutoDeploymentMode":{
+      "type":"string",
+      "documentation":"<p>Specifies whether a provider deployment starts automatically. Valid values are as follows:</p> <ul> <li> <p> <code>ENABLED</code> – Security Hub starts the deployment after the provider completes the provisioning.</p> </li> <li> <p> <code>DISABLED</code> – You start the deployment with <code>StartProviderDeployment</code>.</p> </li> </ul>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "AutoDeploymentOrganizationalUnitId":{
+      "type":"string",
+      "documentation":"<p>The ID of an organizational unit (OU) (<code>ou-*</code>) or of an organization root (<code>r-*</code>).</p>",
+      "max":68,
+      "min":1,
+      "pattern":"^(ou-[a-z0-9]{4,32}-[a-z0-9]{8,32}|r-[a-z0-9]{4,32})$"
+    },
+    "AutoDeploymentOrganizationalUnitIdList":{
+      "type":"list",
+      "member":{"shape":"AutoDeploymentOrganizationalUnitId"},
+      "documentation":"<p>A list of 1–50 organizational unit (OU) IDs or organization root IDs.</p>",
+      "max":50,
+      "min":1
+    },
+    "AutoDeploymentRegion":{
+      "type":"string",
+      "documentation":"<p>The code of an Amazon Web Services Region.</p>",
+      "max":64,
+      "min":1
+    },
+    "AutoDeploymentRegionList":{
+      "type":"list",
+      "member":{"shape":"AutoDeploymentRegion"},
+      "documentation":"<p>A list of 1–50 Region codes.</p>",
+      "max":50,
+      "min":1
+    },
+    "AutoDeploymentResourceArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of a provider tenant or a provider deployment.</p>",
+      "max":2048,
+      "min":20
+    },
+    "AutoDeploymentResourceId":{
+      "type":"string",
+      "documentation":"<p>The unique identifier of a provider tenant or a provider deployment. Security Hub generates this value.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"^[a-z0-9]{1,64}$"
+    },
+    "AutoDeploymentStatusReason":{
+      "type":"string",
+      "documentation":"<p>The cause of the current status of a provider tenant or a provider deployment. The value can be up to 1,024 characters.</p>",
+      "max":1024
     },
     "AutoEnableStandards":{
       "type":"string",
@@ -17108,6 +17397,19 @@
         }
       }
     },
+    "CapabilityId":{
+      "type":"string",
+      "documentation":"<p>The identifier of a capability of an Extended plan product. The value can be 1–64 characters. It starts with an uppercase letter and contains only uppercase letters, numbers, and underscores.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"^[A-Z][A-Z0-9_]*$"
+    },
+    "CapabilityVersion":{
+      "type":"string",
+      "documentation":"<p>The version of a capability template.</p>",
+      "max":64,
+      "min":1
+    },
     "CategoryList":{
       "type":"list",
       "member":{"shape":"NonEmptyString"}
@@ -18108,6 +18410,242 @@
         }
       }
     },
+    "CreateProviderDeploymentRequest":{
+      "type":"structure",
+      "required":[
+        "TenantId",
+        "CapabilityId",
+        "DeploymentTargets",
+        "TargetRegions",
+        "InvokerRoleArn"
+      ],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant to create the deployment for. The tenant must be in your account.</p>"
+        },
+        "CapabilityId":{
+          "shape":"CapabilityId",
+          "documentation":"<p>The identifier of the capability to include in the provider deployment. The capability must belong to the product of the tenant that you specify in <code>TenantId</code>. For the capabilities of each product, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment.html#securityhub-v2-extended-plan-deployment-supported-products\">Supported products</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "DeploymentTargets":{
+          "shape":"DeploymentTargets",
+          "documentation":"<p>The organizational units (OUs) or the organization root to deploy to.</p>"
+        },
+        "TargetRegions":{
+          "shape":"AutoDeploymentRegionList",
+          "documentation":"<p>The Amazon Web Services Regions to deploy to. If the capability supports multiple Regions, specify 1–50 unique Regions. Otherwise, specify only the Region of the endpoint that you call.</p>"
+        },
+        "DeploymentParameters":{
+          "shape":"DeploymentParameterList",
+          "documentation":"<p>Values for the parameters of the capability template, as key-value pairs. You can specify up to 100 parameters. Security Hub validates the parameters against the capability template. For the parameters of each capability, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-setup.html#securityhub-v2-extended-plan-deployment-prereqs-provider-keys\">Tenant data and deployment parameters</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "AutoDeploymentMode":{
+          "shape":"AutoDeploymentMode",
+          "documentation":"<p>Specifies whether Security Hub starts the deployment automatically. If the value is <code>ENABLED</code>, Security Hub starts the deployment after the provider completes the provisioning. If the value is <code>DISABLED</code>, you start the deployment with <code>StartProviderDeployment</code>.</p>"
+        },
+        "InvokerRoleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The ARN of the deployment invoker role. The principal that calls this operation must have <code>iam:PassRole</code> permission on this role. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-prereqs.html\">Prerequisites for auto deployment of Extended plan products</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "CrossAccountRoleArns":{
+          "shape":"CrossAccountRoleArnList",
+          "documentation":"<p>The ARN of a role in the management account of your organization. Security Hub assumes this role by chaining from the deployment invoker role. If the capability deploys from the management account, you must specify this parameter. Otherwise, don't specify it. For the account that each capability deploys from, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment.html#securityhub-v2-extended-plan-deployment-supported-products\">Supported products</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add to the provider deployment.</p>"
+        }
+      }
+    },
+    "CreateProviderDeploymentResponse":{
+      "type":"structure",
+      "required":[
+        "DeploymentId",
+        "DeploymentArn",
+        "TenantId",
+        "ProductId",
+        "CapabilityId",
+        "CapabilityVersion",
+        "DeploymentTargets",
+        "TargetRegions",
+        "DeploymentParameters",
+        "AutoDeploymentMode",
+        "InvokerRoleArn",
+        "DeploymentStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider deployment.</p>"
+        },
+        "DeploymentArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider deployment.</p>"
+        },
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant that the deployment is for.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the deployment is for.</p>"
+        },
+        "CapabilityId":{
+          "shape":"CapabilityId",
+          "documentation":"<p>The identifier of the capability that the deployment deploys.</p>"
+        },
+        "CapabilityVersion":{
+          "shape":"CapabilityVersion",
+          "documentation":"<p>The version of the capability template that the deployment uses.</p>"
+        },
+        "DeploymentTargets":{
+          "shape":"DeploymentTargets",
+          "documentation":"<p>The organizational units (OUs) or the organization root that the deployment targets.</p>"
+        },
+        "TargetRegions":{
+          "shape":"AutoDeploymentRegionList",
+          "documentation":"<p>The Amazon Web Services Regions that the deployment targets.</p>"
+        },
+        "DeploymentParameters":{
+          "shape":"DeploymentParameterList",
+          "documentation":"<p>The values that you specified for the parameters of the capability template.</p>"
+        },
+        "AutoDeploymentMode":{
+          "shape":"AutoDeploymentMode",
+          "documentation":"<p>Shows whether Security Hub starts the deployment automatically after the provider completes the provisioning.</p>"
+        },
+        "InvokerRoleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The ARN of the deployment invoker role.</p>"
+        },
+        "CrossAccountRoleArns":{
+          "shape":"CrossAccountRoleArnList",
+          "documentation":"<p>The ARN of the management account role. This parameter is present only if the deployment uses a management account role.</p>"
+        },
+        "DeploymentStatus":{
+          "shape":"DeploymentStatus",
+          "documentation":"<p>The status of the deployment. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-status\">Deployment statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "DeploymentStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the deployment is in a failed status. This parameter is present when <code>DeploymentStatus</code> is <code>CAPABILITY_PROVISIONING_FAILED</code>, <code>DEPLOY_FAILED</code>, or <code>DELETE_FAILED</code>.</p>"
+        },
+        "DeploymentResourceArn":{
+          "shape":"DeploymentResourceArn",
+          "documentation":"<p>The ARN of the CloudFormation stack that the deployment creates. This parameter is present only after the deployment starts for the first time.</p>"
+        },
+        "DeploymentRequestToken":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The <code>ClientRequestToken</code> that Security Hub passed to CloudFormation when it last started the deployment. Use this token to find the matching CloudFormation stack operation.</p>"
+        },
+        "StartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the most recent deployment started.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      }
+    },
+    "CreateProviderTenantRequest":{
+      "type":"structure",
+      "required":["ProductId"],
+      "members":{
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product. Your account must be subscribed to the product.</p>"
+        },
+        "TenantData":{
+          "shape":"TenantDataList",
+          "documentation":"<p>The provider sign-up information, as a list of key-value pairs. The product sets the keys that it requires and the format of each value. You can specify up to 20 items. You can't change the tenant data after you create the tenant. For the keys that each product requires, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-setup.html#securityhub-v2-extended-plan-deployment-prereqs-provider-keys\">Tenant data and deployment parameters</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "KmsEncryptionKeyId":{
+          "shape":"KmsEncryptionKeyId",
+          "documentation":"<p>The customer managed key in Key Management Service (KMS) that Security Hub uses to encrypt the tenant data. Specify one of the following:</p> <ul> <li> <p>The key ID, for example <code>1234abcd-12ab-34cd-56ef-1234567890ab</code> </p> </li> <li> <p>The key ARN, for example <code>arn:aws:kms:aa-example-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab</code> </p> </li> <li> <p>The alias name, for example <code>alias/ExampleAlias</code> </p> </li> <li> <p>The alias ARN, for example <code>arn:aws:kms:aa-example-1:111122223333:alias/ExampleAlias</code> </p> </li> </ul> <p>The key must be in the same Amazon Web Services Region where you call the operation. It must be an enabled symmetric encryption key (<code>SYMMETRIC_DEFAULT</code>) with the key usage <code>ENCRYPT_DECRYPT</code>. If you specify this parameter, you must also specify <code>TenantData</code>. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-key-policy.html#securityhub-v2-extended-plan-deployment-key-policy-requirements\">Key requirements</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "EncryptionKeyType":{
+          "shape":"EncryptionKeyType",
+          "documentation":"<p>The type of key that Security Hub uses to encrypt the tenant data. If you specify <code>CUSTOMER_MANAGED_KEY</code>, you must also specify <code>KmsEncryptionKeyId</code>. If you specify <code>AWS_OWNED_KEY</code>, don't specify <code>KmsEncryptionKeyId</code>.</p> <p>If you don't specify this parameter and you specify <code>KmsEncryptionKeyId</code>, Security Hub uses <code>CUSTOMER_MANAGED_KEY</code>. If you specify neither parameter, Security Hub uses <code>AWS_OWNED_KEY</code>.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add to the provider tenant.</p>"
+        }
+      }
+    },
+    "CreateProviderTenantResponse":{
+      "type":"structure",
+      "required":[
+        "TenantId",
+        "TenantArn",
+        "ProductId",
+        "TenantData",
+        "EncryptionKeyType",
+        "TenantStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider tenant.</p>"
+        },
+        "TenantArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider tenant.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the tenant is for.</p>"
+        },
+        "TenantData":{
+          "shape":"TenantDataList",
+          "documentation":"<p>The tenant data, as a list of key-value pairs. The provider uses this information to provision your tenant.</p>"
+        },
+        "EncryptionKeyType":{
+          "shape":"EncryptionKeyType",
+          "documentation":"<p>The type of key that Security Hub uses to encrypt the tenant data.</p>"
+        },
+        "KmsEncryptionKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The ARN of the customer managed key that encrypts your tenant data. The response includes this parameter only if <code>EncryptionKeyType</code> is <code>CUSTOMER_MANAGED_KEY</code>.</p>"
+        },
+        "TenantStatus":{
+          "shape":"TenantStatus",
+          "documentation":"<p>The status of the tenant. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-tenant-status\">Tenant statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "TenantStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the tenant is in a failed status. This parameter is present when <code>TenantStatus</code> is <code>PROVIDER_PROVISIONING_FAILED</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      }
+    },
     "CreateTicketV2Request":{
       "type":"structure",
       "required":[
@@ -18200,6 +18738,12 @@
       "type":"integer",
       "max":50,
       "min":1
+    },
+    "CrossAccountRoleArnList":{
+      "type":"list",
+      "member":{"shape":"IamRoleArn"},
+      "documentation":"<p>A list that contains the ARN of the management account role. The list can contain one ARN.</p>",
+      "max":1
     },
     "CspmConnectorProviderName":{
       "type":"string",
@@ -18399,6 +18943,13 @@
         }
       },
       "documentation":"<p>Contains an instance of sensitive data that was detected by a customer-defined identifier.</p>"
+    },
+    "CustomerAccountId":{
+      "type":"string",
+      "documentation":"<p>A 12-digit Amazon Web Services account ID.</p>",
+      "max":12,
+      "min":12,
+      "pattern":"^[0-9]{12}$"
     },
     "CustomizableProperties":{
       "type":"list",
@@ -18706,6 +19257,168 @@
         }
       }
     },
+    "DeleteProviderDeploymentRequest":{
+      "type":"structure",
+      "required":["DeploymentId"],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider deployment to delete.</p>",
+          "location":"uri",
+          "locationName":"DeploymentId"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true,
+          "location":"querystring",
+          "locationName":"ClientToken"
+        }
+      }
+    },
+    "DeleteProviderDeploymentResponse":{
+      "type":"structure",
+      "required":[
+        "DeploymentId",
+        "DeploymentArn",
+        "DeploymentStatus"
+      ],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider deployment.</p>"
+        },
+        "DeploymentArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider deployment.</p>"
+        },
+        "DeploymentStatus":{
+          "shape":"DeploymentStatus",
+          "documentation":"<p>The status of the deployment after the delete request. For a new request, the value is <code>DELETING</code> if you started the deployment before, or <code>DELETED</code> if you didn't. For a repeated request with the same <code>ClientToken</code>, the value is the current status.</p>"
+        },
+        "DeploymentStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the deletion failed. This parameter is present when <code>DeploymentStatus</code> is <code>DELETE_FAILED</code>.</p>"
+        }
+      }
+    },
+    "DeleteProviderTenantRequest":{
+      "type":"structure",
+      "required":["TenantId"],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant to delete.</p>",
+          "location":"uri",
+          "locationName":"TenantId"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true,
+          "location":"querystring",
+          "locationName":"ClientToken"
+        }
+      }
+    },
+    "DeleteProviderTenantResponse":{
+      "type":"structure",
+      "required":[
+        "TenantId",
+        "TenantArn",
+        "TenantStatus"
+      ],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider tenant.</p>"
+        },
+        "TenantArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider tenant.</p>"
+        },
+        "TenantStatus":{
+          "shape":"TenantStatus",
+          "documentation":"<p>The status of the tenant after the delete request. The value is <code>DELETED</code>.</p>"
+        },
+        "TenantStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>The cause of the current status, if one is available.</p>"
+        }
+      }
+    },
+    "DeploymentParameter":{
+      "type":"structure",
+      "required":[
+        "Key",
+        "Value"
+      ],
+      "members":{
+        "Key":{
+          "shape":"KeyValuePairKey",
+          "documentation":"<p>The name of the parameter. The capability template declares the parameter names. For the parameters of each capability, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-setup.html#securityhub-v2-extended-plan-deployment-prereqs-provider-keys\">Tenant data and deployment parameters</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "Value":{
+          "shape":"KeyValuePairValue",
+          "documentation":"<p>The value of the parameter.</p>"
+        }
+      },
+      "documentation":"<p>A key-value pair for a parameter of a capability template.</p>"
+    },
+    "DeploymentParameterList":{
+      "type":"list",
+      "member":{"shape":"DeploymentParameter"},
+      "documentation":"<p>A list of up to 100 deployment parameters.</p>",
+      "max":100
+    },
+    "DeploymentResourceArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of the CloudFormation stack of a provider deployment.</p>",
+      "max":2048,
+      "min":20
+    },
+    "DeploymentStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a provider deployment. Valid values are as follows:</p> <ul> <li> <p> <code>CAPABILITY_PROVISIONING_IN_PROGRESS</code> – The provider is provisioning the capability.</p> </li> <li> <p> <code>CAPABILITY_PROVISIONING_COMPLETED</code> – The provider completed the provisioning of the capability. Security Hub waits until the tenant is ready and the provider sends the required provider parameters. You can't start the deployment in this status.</p> </li> <li> <p> <code>CAPABILITY_PROVISIONING_FAILED</code> – The provisioning of the capability failed. <code>DeploymentStatusReason</code> describes the cause.</p> </li> <li> <p> <code>PENDING_DEPLOYMENT</code> – The tenant is ready and the provider sent the required provider parameters. You can start the deployment. If <code>AutoDeploymentMode</code> is <code>ENABLED</code>, Security Hub starts it for you.</p> </li> <li> <p> <code>DEPLOYING</code> – CloudFormation creates or updates the stack and the stack set.</p> </li> <li> <p> <code>DEPLOYED</code> – CloudFormation completed the stack, and no stack instance failed or was cancelled in the stack operations of the latest deployment attempt. A stack instance that a later operation repaired doesn't count as failed.</p> </li> <li> <p> <code>DEPLOY_FAILED</code> – The stack operation failed, or at least one stack instance failed or was cancelled. <code>DeploymentStatusReason</code> describes the cause, for example, <code>UPDATE_STACK SUCCEEDED, but 2 FAILED of 10 stack instances in StackSet</code> followed by the stack set name.</p> </li> <li> <p> <code>DELETING</code> – CloudFormation deletes the stack and the stack set.</p> </li> <li> <p> <code>DELETE_FAILED</code> – The deletion failed. You can delete the deployment again.</p> </li> <li> <p> <code>DELETED</code> – Security Hub deleted the deployment.</p> </li> </ul>",
+      "enum":[
+        "CAPABILITY_PROVISIONING_IN_PROGRESS",
+        "CAPABILITY_PROVISIONING_COMPLETED",
+        "CAPABILITY_PROVISIONING_FAILED",
+        "PENDING_DEPLOYMENT",
+        "DEPLOYING",
+        "DEPLOY_FAILED",
+        "DEPLOYED",
+        "DELETING",
+        "DELETE_FAILED",
+        "DELETED"
+      ]
+    },
+    "DeploymentTargetType":{
+      "type":"string",
+      "documentation":"<p>The type of target of a provider deployment. Valid values are as follows:</p> <ul> <li> <p> <code>ALL_ACCOUNTS</code> – The deployment targets all accounts in the organization.</p> </li> <li> <p> <code>ORGANIZATIONAL_UNITS</code> – The deployment targets the accounts in the specified organizational units (OUs).</p> </li> </ul>",
+      "enum":[
+        "ALL_ACCOUNTS",
+        "ORGANIZATIONAL_UNITS"
+      ]
+    },
+    "DeploymentTargets":{
+      "type":"structure",
+      "required":[
+        "TargetType",
+        "OrganizationalUnitIds"
+      ],
+      "members":{
+        "TargetType":{
+          "shape":"DeploymentTargetType",
+          "documentation":"<p>The type of target. If the value is <code>ALL_ACCOUNTS</code>, the deployment targets all accounts in the organization. If the value is <code>ORGANIZATIONAL_UNITS</code>, the deployment targets the accounts in the OUs that you specify.</p>"
+        },
+        "OrganizationalUnitIds":{
+          "shape":"AutoDeploymentOrganizationalUnitIdList",
+          "documentation":"<p>The IDs of the target OUs, or the ID of the organization root. If <code>TargetType</code> is <code>ALL_ACCOUNTS</code>, specify only the ID of the organization root (<code>r-*</code>). If <code>TargetType</code> is <code>ORGANIZATIONAL_UNITS</code>, specify 1–50 OU IDs.</p>"
+        }
+      },
+      "documentation":"<p>The organizational units (OUs) or the organization root that a provider deployment targets.</p>"
+    },
     "DescribeActionTargetsRequest":{
       "type":"structure",
       "members":{
@@ -18877,6 +19590,10 @@
         "Features":{
           "shape":"Features",
           "documentation":"<p>A map of opt-in features and their current status and metadata for the account in the current Region.</p>"
+        },
+        "SecurityHubPlan":{
+          "shape":"SecurityHubPlan",
+          "documentation":"<p>The Security Hub plan for the account in the current Amazon Web Services Region. Valid values are the following:</p> <ul> <li> <p> <code>SECURITYHUB</code> - The standard Security Hub plan.</p> </li> <li> <p> <code>SECURITYHUB_ESSENTIALS</code> - The Security Hub Essentials plan, which includes opt-in capabilities you can use, such as network scanning (<code>NETWORK_SCANNING</code>), that aren't available with the <code>SECURITYHUB</code> plan.</p> </li> </ul> <p>After a call to <code>UpdateSecurityHubV2</code>, this value can take a short time to show the new plan.</p>"
         }
       }
     },
@@ -19196,6 +19913,10 @@
         "Tags":{
           "shape":"TagMap",
           "documentation":"<p>The tags to add to the hub V2 resource when you enable Security Hub.</p>"
+        },
+        "SecurityHubPlan":{
+          "shape":"SecurityHubPlan",
+          "documentation":"<p>The Security Hub plan to enable for the account in the current Amazon Web Services Region. Valid values are the following:</p> <ul> <li> <p> <code>SECURITYHUB</code> - The standard Security Hub plan.</p> </li> <li> <p> <code>SECURITYHUB_ESSENTIALS</code> - The Security Hub Essentials plan, which includes opt-in capabilities you can use, such as network scanning (<code>NETWORK_SCANNING</code>), that aren't available with the <code>SECURITYHUB</code> plan.</p> </li> </ul> <p>If you omit this parameter, the default is <code>SECURITYHUB_ESSENTIALS</code>.</p> <p>If Security Hub is already enabled with a different plan, the request fails with a <code>ConflictException</code>. To change the plan of an enabled account, use <code>UpdateSecurityHubV2</code>. If an organization policy sets a plan for the account in the current Amazon Web Services Region, the plan that you specify must match it.</p>"
         }
       }
     },
@@ -19226,6 +19947,14 @@
         "FAILED_TO_UPDATE",
         "PENDING_DELETION",
         "FAILED_TO_DELETE"
+      ]
+    },
+    "EncryptionKeyType":{
+      "type":"string",
+      "documentation":"<p>The type of key that Security Hub uses to encrypt the tenant data. Valid values are as follows:</p> <ul> <li> <p> <code>AWS_OWNED_KEY</code> – Security Hub uses an Amazon Web Services owned key. This is the default value.</p> </li> <li> <p> <code>CUSTOMER_MANAGED_KEY</code> – Security Hub uses the customer managed key in Key Management Service (KMS) that you specify in <code>KmsEncryptionKeyId</code>.</p> </li> </ul>",
+      "enum":[
+        "CUSTOMER_MANAGED_KEY",
+        "AWS_OWNED_KEY"
       ]
     },
     "EnumConfigurationOptions":{
@@ -19473,6 +20202,11 @@
         }
       },
       "documentation":"<p>Defines the settings and parameters required for integrating external security tools and services.</p>"
+    },
+    "FailedReason":{
+      "type":"string",
+      "documentation":"<p>The reason that a provisioning failed. The value can be up to 1,024 characters.</p>",
+      "max":1024
     },
     "FeatureDetail":{
       "type":"structure",
@@ -20949,6 +21683,182 @@
         }
       }
     },
+    "GetProviderDeploymentRequest":{
+      "type":"structure",
+      "required":["DeploymentId"],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider deployment to retrieve.</p>",
+          "location":"uri",
+          "locationName":"DeploymentId"
+        }
+      }
+    },
+    "GetProviderDeploymentResponse":{
+      "type":"structure",
+      "required":[
+        "DeploymentId",
+        "DeploymentArn",
+        "TenantId",
+        "ProductId",
+        "CapabilityId",
+        "CapabilityVersion",
+        "DeploymentTargets",
+        "TargetRegions",
+        "DeploymentParameters",
+        "AutoDeploymentMode",
+        "InvokerRoleArn",
+        "DeploymentStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider deployment.</p>"
+        },
+        "DeploymentArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider deployment.</p>"
+        },
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant that the deployment is for.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the deployment is for.</p>"
+        },
+        "CapabilityId":{
+          "shape":"CapabilityId",
+          "documentation":"<p>The identifier of the capability that the deployment deploys.</p>"
+        },
+        "CapabilityVersion":{
+          "shape":"CapabilityVersion",
+          "documentation":"<p>The version of the capability template that the deployment uses.</p>"
+        },
+        "DeploymentTargets":{
+          "shape":"DeploymentTargets",
+          "documentation":"<p>The organizational units (OUs) or the organization root that the deployment targets.</p>"
+        },
+        "TargetRegions":{
+          "shape":"AutoDeploymentRegionList",
+          "documentation":"<p>The Amazon Web Services Regions that the deployment targets.</p>"
+        },
+        "DeploymentParameters":{
+          "shape":"DeploymentParameterList",
+          "documentation":"<p>The values that you specified for the parameters of the capability template.</p>"
+        },
+        "AutoDeploymentMode":{
+          "shape":"AutoDeploymentMode",
+          "documentation":"<p>Shows whether Security Hub starts the deployment automatically after the provider completes the provisioning.</p>"
+        },
+        "InvokerRoleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The ARN of the deployment invoker role.</p>"
+        },
+        "CrossAccountRoleArns":{
+          "shape":"CrossAccountRoleArnList",
+          "documentation":"<p>The ARN of the management account role. This parameter is present only if the deployment uses a management account role.</p>"
+        },
+        "DeploymentStatus":{
+          "shape":"DeploymentStatus",
+          "documentation":"<p>The status of the deployment. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-status\">Deployment statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "DeploymentStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the deployment is in a failed status. This parameter is present when <code>DeploymentStatus</code> is <code>CAPABILITY_PROVISIONING_FAILED</code>, <code>DEPLOY_FAILED</code>, or <code>DELETE_FAILED</code>.</p>"
+        },
+        "DeploymentResourceArn":{
+          "shape":"DeploymentResourceArn",
+          "documentation":"<p>The ARN of the CloudFormation stack that the deployment creates. This parameter is present only after the deployment starts for the first time.</p>"
+        },
+        "DeploymentRequestToken":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The <code>ClientRequestToken</code> that Security Hub passed to CloudFormation when it last started the deployment. Use this token to find the matching CloudFormation stack operation.</p>"
+        },
+        "StartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the most recent deployment started.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      }
+    },
+    "GetProviderTenantRequest":{
+      "type":"structure",
+      "required":["TenantId"],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant to retrieve.</p>",
+          "location":"uri",
+          "locationName":"TenantId"
+        }
+      }
+    },
+    "GetProviderTenantResponse":{
+      "type":"structure",
+      "required":[
+        "TenantId",
+        "TenantArn",
+        "ProductId",
+        "TenantData",
+        "EncryptionKeyType",
+        "TenantStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider tenant.</p>"
+        },
+        "TenantArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider tenant.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the tenant is for.</p>"
+        },
+        "TenantData":{
+          "shape":"TenantDataList",
+          "documentation":"<p>The tenant data, as a list of key-value pairs. The provider uses this information to provision your tenant.</p>"
+        },
+        "EncryptionKeyType":{
+          "shape":"EncryptionKeyType",
+          "documentation":"<p>The type of key that Security Hub uses to encrypt the tenant data.</p>"
+        },
+        "KmsEncryptionKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The ARN of the customer managed key that encrypts your tenant data. The response includes this parameter only if <code>EncryptionKeyType</code> is <code>CUSTOMER_MANAGED_KEY</code> and you call the operation from the delegated administrator account. The response to the provider doesn't include this parameter.</p>"
+        },
+        "TenantStatus":{
+          "shape":"TenantStatus",
+          "documentation":"<p>The status of the tenant. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-tenant-status\">Tenant statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "TenantStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the tenant is in a failed status. This parameter is present when <code>TenantStatus</code> is <code>PROVIDER_PROVISIONING_FAILED</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      }
+    },
     "GetRecommendedPolicyV2Request":{
       "type":"structure",
       "required":["MetadataUid"],
@@ -21492,6 +22402,12 @@
       "type":"list",
       "member":{"shape":"HealthIssue"}
     },
+    "IamRoleArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an Identity and Access Management (IAM) role.</p>",
+      "max":2048,
+      "min":20
+    },
     "IcmpTypeCode":{
       "type":"structure",
       "members":{
@@ -21922,6 +22838,18 @@
       "max":10,
       "min":0
     },
+    "KeyValuePairKey":{
+      "type":"string",
+      "documentation":"<p>The key of a key-value pair. The value can be 1–128 characters.</p>",
+      "max":128,
+      "min":1
+    },
+    "KeyValuePairValue":{
+      "type":"string",
+      "documentation":"<p>The value of a key-value pair. The value can be 1–256 characters.</p>",
+      "max":256,
+      "min":1
+    },
     "KeywordFilter":{
       "type":"structure",
       "members":{
@@ -21935,6 +22863,19 @@
     "KeywordFilterList":{
       "type":"list",
       "member":{"shape":"KeywordFilter"}
+    },
+    "KmsEncryptionKeyId":{
+      "type":"string",
+      "documentation":"<p>A customer managed key in Key Management Service (KMS). Specify one of the following:</p> <ul> <li> <p>The key ID, for example <code>1234abcd-12ab-34cd-56ef-1234567890ab</code> </p> </li> <li> <p>The key ARN, for example <code>arn:aws:kms:aa-example-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab</code> </p> </li> <li> <p>The alias name, for example <code>alias/ExampleAlias</code> </p> </li> <li> <p>The alias ARN, for example <code>arn:aws:kms:aa-example-1:111122223333:alias/ExampleAlias</code> </p> </li> </ul>",
+      "max":2048,
+      "min":1,
+      "pattern":"^[a-zA-Z0-9:/_-]+$"
+    },
+    "KmsKeyArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an Key Management Service (KMS) key.</p>",
+      "max":2048,
+      "min":20
     },
     "LimitExceededException":{
       "type":"structure",
@@ -22492,6 +23433,80 @@
         }
       }
     },
+    "ListProviderDeploymentsRequest":{
+      "type":"structure",
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>Filters the results to deployments for the specified provider tenant.</p>",
+          "location":"querystring",
+          "locationName":"TenantId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in a single call. Valid range is 1–100. The default value is 25.</p>",
+          "location":"querystring",
+          "locationName":"MaxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token required for pagination. On your first call, set the value of this parameter to <code>NULL</code>. For subsequent calls, to continue listing data, set the value of this parameter to the value returned in the previous response. If you don't specify this parameter, the operation returns the first page of results.</p>",
+          "location":"querystring",
+          "locationName":"NextToken"
+        }
+      }
+    },
+    "ListProviderDeploymentsResponse":{
+      "type":"structure",
+      "required":["ProviderDeployments"],
+      "members":{
+        "ProviderDeployments":{
+          "shape":"ProviderDeploymentSummaryList",
+          "documentation":"<p>The provider deployments in your account, as <code>ProviderDeploymentSummary</code> objects.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to use to request the next page of results. Otherwise, this parameter is null.</p>"
+        }
+      }
+    },
+    "ListProviderTenantsRequest":{
+      "type":"structure",
+      "members":{
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>Filters the results to tenants for the specified product.</p>",
+          "location":"querystring",
+          "locationName":"ProductId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in a single call. Valid range is 1–100. The default value is 25.</p>",
+          "location":"querystring",
+          "locationName":"MaxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token required for pagination. On your first call, set the value of this parameter to <code>NULL</code>. For subsequent calls, to continue listing data, set the value of this parameter to the value returned in the previous response. If you don't specify this parameter, the operation returns the first page of results.</p>",
+          "location":"querystring",
+          "locationName":"NextToken"
+        }
+      }
+    },
+    "ListProviderTenantsResponse":{
+      "type":"structure",
+      "required":["ProviderTenants"],
+      "members":{
+        "ProviderTenants":{
+          "shape":"ProviderTenantSummaryList",
+          "documentation":"<p>The provider tenants in your account, as <code>ProviderTenantSummary</code> objects.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to use to request the next page of results. Otherwise, this parameter is null.</p>"
+        }
+      }
+    },
     "ListSecurityControlDefinitionsRequest":{
       "type":"structure",
       "members":{
@@ -22744,6 +23759,13 @@
     "MemberList":{
       "type":"list",
       "member":{"shape":"Member"}
+    },
+    "MessageId":{
+      "type":"string",
+      "documentation":"<p>The identifier of a provisioning request that Security Hub sends to a provider. The value is a universally unique identifier (UUID) in lowercase.</p>",
+      "max":36,
+      "min":36,
+      "pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     },
     "MetadataUidList":{
       "type":"list",
@@ -23752,6 +24774,13 @@
       },
       "documentation":"<p>Contains details about a product.</p>"
     },
+    "ProductId":{
+      "type":"string",
+      "documentation":"<p>The Amazon Web Services Marketplace product ID of an Extended plan product.</p>",
+      "max":255,
+      "min":1,
+      "pattern":"^[\\w\\-]+$"
+    },
     "ProductSubscriptionArnList":{
       "type":"list",
       "member":{"shape":"NonEmptyString"}
@@ -23839,6 +24868,73 @@
       "documentation":"<p>The initial configuration settings required to establish an integration between Security Hub and third-party provider.</p>",
       "union":true
     },
+    "ProviderDeploymentSummary":{
+      "type":"structure",
+      "required":[
+        "DeploymentId",
+        "DeploymentArn",
+        "TenantId",
+        "ProductId",
+        "CapabilityId",
+        "CapabilityVersion",
+        "DeploymentStatus",
+        "AutoDeploymentMode",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider deployment.</p>"
+        },
+        "DeploymentArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider deployment.</p>"
+        },
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant that the deployment is for.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the deployment is for.</p>"
+        },
+        "CapabilityId":{
+          "shape":"CapabilityId",
+          "documentation":"<p>The identifier of the capability that the deployment deploys.</p>"
+        },
+        "CapabilityVersion":{
+          "shape":"CapabilityVersion",
+          "documentation":"<p>The version of the capability template that the deployment uses.</p>"
+        },
+        "DeploymentStatus":{
+          "shape":"DeploymentStatus",
+          "documentation":"<p>The status of the deployment. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-status\">Deployment statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "AutoDeploymentMode":{
+          "shape":"AutoDeploymentMode",
+          "documentation":"<p>Shows whether Security Hub starts the deployment automatically after the provider completes the provisioning.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "StartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the most recent deployment started.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      },
+      "documentation":"<p>A summary of a provider deployment, as returned by <code>ListProviderDeployments</code>.</p>"
+    },
+    "ProviderDeploymentSummaryList":{
+      "type":"list",
+      "member":{"shape":"ProviderDeploymentSummary"},
+      "documentation":"<p>A list of provider deployment summaries.</p>"
+    },
     "ProviderDetail":{
       "type":"structure",
       "members":{
@@ -23862,6 +24958,30 @@
       "documentation":"<p>The third-party provider detail for a service configuration.</p>",
       "union":true
     },
+    "ProviderParameter":{
+      "type":"structure",
+      "required":[
+        "Key",
+        "Value"
+      ],
+      "members":{
+        "Key":{
+          "shape":"KeyValuePairKey",
+          "documentation":"<p>The name of the provider parameter. The capability template declares the parameter names.</p>"
+        },
+        "Value":{
+          "shape":"SensitiveKeyValuePairValue",
+          "documentation":"<p>The value of the provider parameter.</p>"
+        }
+      },
+      "documentation":"<p>A key-value pair for a provider parameter that the provider sends with <code>PutProviderParameters</code>.</p>"
+    },
+    "ProviderParameterList":{
+      "type":"list",
+      "member":{"shape":"ProviderParameter"},
+      "documentation":"<p>A list of up to 100 provider parameters.</p>",
+      "max":100
+    },
     "ProviderSummary":{
       "type":"structure",
       "members":{
@@ -23876,6 +24996,53 @@
         "ProviderConfiguration":{"shape":"ProviderDetail"}
       },
       "documentation":"<p>The connectorV2 third-party provider configuration summary.</p>"
+    },
+    "ProviderTenantSummary":{
+      "type":"structure",
+      "required":[
+        "TenantId",
+        "TenantArn",
+        "ProductId",
+        "TenantStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider tenant.</p>"
+        },
+        "TenantArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider tenant.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the tenant is for.</p>"
+        },
+        "TenantStatus":{
+          "shape":"TenantStatus",
+          "documentation":"<p>The status of the tenant. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-tenant-status\">Tenant statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "TenantStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the tenant is in a failed status. This parameter is present when <code>TenantStatus</code> is <code>PROVIDER_PROVISIONING_FAILED</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      },
+      "documentation":"<p>A summary of a provider tenant, as returned by <code>ListProviderTenants</code>. The summary doesn't include the tenant data or the encryption settings.</p>"
+    },
+    "ProviderTenantSummaryList":{
+      "type":"list",
+      "member":{"shape":"ProviderTenantSummary"},
+      "documentation":"<p>A list of provider tenant summaries.</p>"
     },
     "ProviderUpdateConfiguration":{
       "type":"structure",
@@ -23899,6 +25066,67 @@
       },
       "documentation":"<p>The parameters required to update the configuration of an integration provider.</p>",
       "union":true
+    },
+    "ProvisioningStatus":{
+      "type":"string",
+      "documentation":"<p>The provisioning status that a provider sends. Valid values are as follows:</p> <ul> <li> <p> <code>ACKNOWLEDGED</code> – The provider received the provisioning request.</p> </li> <li> <p> <code>IN_PROGRESS</code> – The provider provisions the tenant or the capability. The provider can send this status more than one time to update the provider parameters.</p> </li> <li> <p> <code>COMPLETED</code> – The provider completed the provisioning.</p> </li> <li> <p> <code>FAILED</code> – The provisioning failed. <code>FailedReason</code> describes the cause.</p> </li> </ul>",
+      "enum":[
+        "ACKNOWLEDGED",
+        "IN_PROGRESS",
+        "COMPLETED",
+        "FAILED"
+      ]
+    },
+    "PutProviderParametersRequest":{
+      "type":"structure",
+      "required":[
+        "MessageId",
+        "CustomerAccountId",
+        "ProvisioningStatus"
+      ],
+      "members":{
+        "MessageId":{
+          "shape":"MessageId",
+          "documentation":"<p>The identifier of the provisioning request that Security Hub sent to the provider. Use the value from the provisioning request.</p>",
+          "location":"uri",
+          "locationName":"MessageId"
+        },
+        "CustomerAccountId":{
+          "shape":"CustomerAccountId",
+          "documentation":"<p>The Amazon Web Services account ID of the customer that the provisioning request is for. The value must match the account in the provisioning request.</p>"
+        },
+        "ProvisioningStatus":{
+          "shape":"ProvisioningStatus",
+          "documentation":"<p>The status of the provisioning.</p> <p>Send <code>ACKNOWLEDGED</code> first, then <code>IN_PROGRESS</code> zero or more times, and then <code>COMPLETED</code> or <code>FAILED</code>. <code>COMPLETED</code> and <code>FAILED</code> are final, and you can't change one to the other. If you send any other status that doesn't follow the current status, Security Hub ignores the request and returns a successful response.</p>"
+        },
+        "FailedReason":{
+          "shape":"FailedReason",
+          "documentation":"<p>The reason that the provisioning failed. Specify this parameter only if <code>ProvisioningStatus</code> is <code>FAILED</code>. Your customer can see this value. The value can be up to 1,024 characters. It can't contain control characters, for example, tabs or line breaks.</p>"
+        },
+        "ProviderParameters":{
+          "shape":"ProviderParameterList",
+          "documentation":"<p>The values of the provider parameters that the capability template declares, as key-value pairs. You can specify up to 100 parameters. Security Hub doesn't store a key that the template doesn't declare. If you specify such a key, the response includes <code>Error</code>, which names the key.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "PutProviderParametersResponse":{
+      "type":"structure",
+      "required":["MessageId"],
+      "members":{
+        "MessageId":{
+          "shape":"MessageId",
+          "documentation":"<p>The identifier of the provisioning request.</p>"
+        },
+        "Error":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>A message that names the keys in <code>ProviderParameters</code> that the capability template doesn't declare. Security Hub doesn't store these keys, and stores the other provider parameters. The response includes this parameter only if the request contains a key that the template doesn't declare. If Security Hub ignores the request, or if the request repeats the <code>ClientToken</code> of a previous request, the response doesn't include this parameter.</p>"
+        }
+      }
     },
     "Range":{
       "type":"structure",
@@ -26432,6 +27660,14 @@
         "SecurityHubV2"
       ]
     },
+    "SecurityHubPlan":{
+      "type":"string",
+      "documentation":"<p>The Security Hub plan for an account in an Amazon Web Services Region. Valid values are the following:</p> <ul> <li> <p> <code>SECURITYHUB</code> - The standard Security Hub plan.</p> </li> <li> <p> <code>SECURITYHUB_ESSENTIALS</code> - The Security Hub Essentials plan, which includes opt-in capabilities you can use, such as network scanning (<code>NETWORK_SCANNING</code>), that aren't available with the <code>SECURITYHUB</code> plan.</p> </li> </ul>",
+      "enum":[
+        "SECURITYHUB",
+        "SECURITYHUB_ESSENTIALS"
+      ]
+    },
     "SecurityHubPolicy":{
       "type":"structure",
       "members":{
@@ -26493,6 +27729,13 @@
     "SensitiveDataResultList":{
       "type":"list",
       "member":{"shape":"SensitiveDataResult"}
+    },
+    "SensitiveKeyValuePairValue":{
+      "type":"string",
+      "documentation":"<p>The value of a key-value pair that can contain sensitive information. The value can be 1–256 characters.</p>",
+      "max":256,
+      "min":1,
+      "sensitive":true
     },
     "Sequence":{
       "type":"structure",
@@ -27533,6 +28776,120 @@
         }
       }
     },
+    "StartProviderDeploymentRequest":{
+      "type":"structure",
+      "required":["DeploymentId"],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider deployment to start.</p>",
+          "location":"uri",
+          "locationName":"DeploymentId"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "StartProviderDeploymentResponse":{
+      "type":"structure",
+      "required":[
+        "DeploymentId",
+        "DeploymentArn",
+        "TenantId",
+        "ProductId",
+        "CapabilityId",
+        "CapabilityVersion",
+        "DeploymentTargets",
+        "TargetRegions",
+        "DeploymentParameters",
+        "AutoDeploymentMode",
+        "InvokerRoleArn",
+        "DeploymentStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider deployment.</p>"
+        },
+        "DeploymentArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider deployment.</p>"
+        },
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant that the deployment is for.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the deployment is for.</p>"
+        },
+        "CapabilityId":{
+          "shape":"CapabilityId",
+          "documentation":"<p>The identifier of the capability that the deployment deploys.</p>"
+        },
+        "CapabilityVersion":{
+          "shape":"CapabilityVersion",
+          "documentation":"<p>The version of the capability template that the deployment uses.</p>"
+        },
+        "DeploymentTargets":{
+          "shape":"DeploymentTargets",
+          "documentation":"<p>The organizational units (OUs) or the organization root that the deployment targets.</p>"
+        },
+        "TargetRegions":{
+          "shape":"AutoDeploymentRegionList",
+          "documentation":"<p>The Amazon Web Services Regions that the deployment targets.</p>"
+        },
+        "DeploymentParameters":{
+          "shape":"DeploymentParameterList",
+          "documentation":"<p>The values that you specified for the parameters of the capability template.</p>"
+        },
+        "AutoDeploymentMode":{
+          "shape":"AutoDeploymentMode",
+          "documentation":"<p>Shows whether Security Hub starts the deployment automatically after the provider completes the provisioning.</p>"
+        },
+        "InvokerRoleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The ARN of the deployment invoker role.</p>"
+        },
+        "CrossAccountRoleArns":{
+          "shape":"CrossAccountRoleArnList",
+          "documentation":"<p>The ARN of the management account role. This parameter is present only if the deployment uses a management account role.</p>"
+        },
+        "DeploymentStatus":{
+          "shape":"DeploymentStatus",
+          "documentation":"<p>The status of the deployment. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-status\">Deployment statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "DeploymentStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the deployment is in a failed status. This parameter is present when <code>DeploymentStatus</code> is <code>CAPABILITY_PROVISIONING_FAILED</code>, <code>DEPLOY_FAILED</code>, or <code>DELETE_FAILED</code>.</p>"
+        },
+        "DeploymentResourceArn":{
+          "shape":"DeploymentResourceArn",
+          "documentation":"<p>The ARN of the CloudFormation stack that the deployment creates. This parameter is present only after the deployment starts for the first time.</p>"
+        },
+        "DeploymentRequestToken":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The <code>ClientRequestToken</code> that Security Hub passed to CloudFormation when it last started the deployment. Use this token to find the matching CloudFormation stack operation.</p>"
+        },
+        "StartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the most recent deployment started.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      }
+    },
     "StatelessCustomActionDefinition":{
       "type":"structure",
       "members":{
@@ -27740,6 +29097,40 @@
         "ACCOUNT",
         "ORGANIZATIONAL_UNIT",
         "ROOT"
+      ]
+    },
+    "TenantDataItem":{
+      "type":"structure",
+      "required":[
+        "Key",
+        "Value"
+      ],
+      "members":{
+        "Key":{
+          "shape":"KeyValuePairKey",
+          "documentation":"<p>The key of the tenant data item. The product sets the keys that it requires. For the keys that each product requires, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-setup.html#securityhub-v2-extended-plan-deployment-prereqs-provider-keys\">Tenant data and deployment parameters</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "Value":{
+          "shape":"SensitiveKeyValuePairValue",
+          "documentation":"<p>The value of the tenant data item. The product can set a format for the value.</p>"
+        }
+      },
+      "documentation":"<p>A key-value pair of tenant data.</p>"
+    },
+    "TenantDataList":{
+      "type":"list",
+      "member":{"shape":"TenantDataItem"},
+      "documentation":"<p>A list of up to 20 tenant data items.</p>",
+      "max":20
+    },
+    "TenantStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a provider tenant. Valid values are as follows:</p> <ul> <li> <p> <code>PROVIDER_PROVISIONING_IN_PROGRESS</code> – The provider is provisioning your tenant.</p> </li> <li> <p> <code>PROVIDER_PROVISIONING_COMPLETED</code> – The provider completed the provisioning of your tenant.</p> </li> <li> <p> <code>PROVIDER_PROVISIONING_FAILED</code> – The provisioning of your tenant failed. <code>TenantStatusReason</code> describes the cause.</p> </li> <li> <p> <code>DELETED</code> – You deleted the tenant.</p> </li> </ul> <p>For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-tenant-status\">Tenant statuses</a> in the <i>Security Hub User Guide</i>.</p>",
+      "enum":[
+        "PROVIDER_PROVISIONING_IN_PROGRESS",
+        "PROVIDER_PROVISIONING_COMPLETED",
+        "PROVIDER_PROVISIONING_FAILED",
+        "DELETED"
       ]
     },
     "Threat":{
@@ -28463,6 +29854,224 @@
       "type":"structure",
       "members":{}
     },
+    "UpdateProviderDeploymentRequest":{
+      "type":"structure",
+      "required":["DeploymentId"],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider deployment to update.</p>",
+          "location":"uri",
+          "locationName":"DeploymentId"
+        },
+        "DeploymentTargets":{
+          "shape":"DeploymentTargets",
+          "documentation":"<p>The organizational units (OUs) or the organization root to deploy to. This value replaces the current targets. If you don't specify this parameter, the current targets don't change.</p>"
+        },
+        "TargetRegions":{
+          "shape":"AutoDeploymentRegionList",
+          "documentation":"<p>The Amazon Web Services Regions to deploy to. If the capability supports multiple Regions, specify 1–50 unique Regions. Otherwise, specify only the Region of the endpoint that you call. This list replaces the current Regions. If you don't specify this parameter, the current Regions don't change.</p>"
+        },
+        "DeploymentParameters":{
+          "shape":"DeploymentParameterList",
+          "documentation":"<p>Values for the parameters of the capability template, as key-value pairs. You can specify up to 100 parameters. Security Hub validates the parameters against the capability template version of the deployment. This list replaces all current deployment parameters. Include each parameter that you want to keep. If you don't specify this parameter, the current deployment parameters don't change. For the parameters of each capability, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-setup.html#securityhub-v2-extended-plan-deployment-prereqs-provider-keys\">Tenant data and deployment parameters</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "AutoDeploymentMode":{
+          "shape":"AutoDeploymentMode",
+          "documentation":"<p>Specifies whether Security Hub starts the deployment automatically after the provider completes the provisioning. If you don't specify this parameter, the current mode doesn't change.</p>"
+        },
+        "InvokerRoleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The ARN of the deployment invoker role. The principal that calls this operation must have <code>iam:PassRole</code> permission on this role. If you don't specify this parameter, the current role doesn't change. For more information, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-prereqs.html\">Prerequisites for auto deployment of Extended plan products</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "CrossAccountRoleArns":{
+          "shape":"CrossAccountRoleArnList",
+          "documentation":"<p>The ARN of a role in the management account of your organization. Security Hub assumes this role by chaining from the deployment invoker role. If you don't specify this parameter, the current role doesn't change. If you specify it and the capability deploys from the management account, the list must contain one ARN in the management account of your organization. If the capability doesn't deploy from the management account, don't specify an ARN. For the account that each capability deploys from, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment.html#securityhub-v2-extended-plan-deployment-supported-products\">Supported products</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "UpdateProviderDeploymentResponse":{
+      "type":"structure",
+      "required":[
+        "DeploymentId",
+        "DeploymentArn",
+        "TenantId",
+        "ProductId",
+        "CapabilityId",
+        "CapabilityVersion",
+        "DeploymentTargets",
+        "TargetRegions",
+        "DeploymentParameters",
+        "AutoDeploymentMode",
+        "InvokerRoleArn",
+        "DeploymentStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "DeploymentId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider deployment.</p>"
+        },
+        "DeploymentArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider deployment.</p>"
+        },
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant that the deployment is for.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the deployment is for.</p>"
+        },
+        "CapabilityId":{
+          "shape":"CapabilityId",
+          "documentation":"<p>The identifier of the capability that the deployment deploys.</p>"
+        },
+        "CapabilityVersion":{
+          "shape":"CapabilityVersion",
+          "documentation":"<p>The version of the capability template that the deployment uses.</p>"
+        },
+        "DeploymentTargets":{
+          "shape":"DeploymentTargets",
+          "documentation":"<p>The organizational units (OUs) or the organization root that the deployment targets.</p>"
+        },
+        "TargetRegions":{
+          "shape":"AutoDeploymentRegionList",
+          "documentation":"<p>The Amazon Web Services Regions that the deployment targets.</p>"
+        },
+        "DeploymentParameters":{
+          "shape":"DeploymentParameterList",
+          "documentation":"<p>The values that you specified for the parameters of the capability template.</p>"
+        },
+        "AutoDeploymentMode":{
+          "shape":"AutoDeploymentMode",
+          "documentation":"<p>Shows whether Security Hub starts the deployment automatically after the provider completes the provisioning.</p>"
+        },
+        "InvokerRoleArn":{
+          "shape":"IamRoleArn",
+          "documentation":"<p>The ARN of the deployment invoker role.</p>"
+        },
+        "CrossAccountRoleArns":{
+          "shape":"CrossAccountRoleArnList",
+          "documentation":"<p>The ARN of the management account role. This parameter is present only if the deployment uses a management account role.</p>"
+        },
+        "DeploymentStatus":{
+          "shape":"DeploymentStatus",
+          "documentation":"<p>The status of the deployment. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-status\">Deployment statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "DeploymentStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the deployment is in a failed status. This parameter is present when <code>DeploymentStatus</code> is <code>CAPABILITY_PROVISIONING_FAILED</code>, <code>DEPLOY_FAILED</code>, or <code>DELETE_FAILED</code>.</p>"
+        },
+        "DeploymentResourceArn":{
+          "shape":"DeploymentResourceArn",
+          "documentation":"<p>The ARN of the CloudFormation stack that the deployment creates. This parameter is present only after the deployment starts for the first time.</p>"
+        },
+        "DeploymentRequestToken":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The <code>ClientRequestToken</code> that Security Hub passed to CloudFormation when it last started the deployment. Use this token to find the matching CloudFormation stack operation.</p>"
+        },
+        "StartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the most recent deployment started.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the deployment was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      }
+    },
+    "UpdateProviderTenantRequest":{
+      "type":"structure",
+      "required":["TenantId"],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The identifier of the provider tenant to update.</p>",
+          "location":"uri",
+          "locationName":"TenantId"
+        },
+        "KmsEncryptionKeyId":{
+          "shape":"KmsEncryptionKeyId",
+          "documentation":"<p>The customer managed key in Key Management Service (KMS) that Security Hub uses to encrypt the tenant data. Specify one of the following:</p> <ul> <li> <p>The key ID, for example <code>1234abcd-12ab-34cd-56ef-1234567890ab</code> </p> </li> <li> <p>The key ARN, for example <code>arn:aws:kms:aa-example-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab</code> </p> </li> <li> <p>The alias name, for example <code>alias/ExampleAlias</code> </p> </li> <li> <p>The alias ARN, for example <code>arn:aws:kms:aa-example-1:111122223333:alias/ExampleAlias</code> </p> </li> </ul> <p>The key must be in the same Amazon Web Services Region where you call the operation. It must be an enabled symmetric encryption key (<code>SYMMETRIC_DEFAULT</code>) with the key usage <code>ENCRYPT_DECRYPT</code>. To change from an Amazon Web Services owned key to a customer managed key, you must also set <code>EncryptionKeyType</code> to <code>CUSTOMER_MANAGED_KEY</code>. If you specify neither this parameter nor <code>EncryptionKeyType</code>, the encryption settings don't change.</p>"
+        },
+        "EncryptionKeyType":{
+          "shape":"EncryptionKeyType",
+          "documentation":"<p>The type of key that Security Hub uses to encrypt the tenant data. To change to an Amazon Web Services owned key, specify <code>AWS_OWNED_KEY</code> and don't specify <code>KmsEncryptionKeyId</code>. To change to a customer managed key, specify <code>CUSTOMER_MANAGED_KEY</code> and <code>KmsEncryptionKeyId</code>. If you specify neither this parameter nor <code>KmsEncryptionKeyId</code>, the encryption settings don't change.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to make sure that the operation completes no more than one time. If this token matches a previous request, Security Hub returns the result of the first request and doesn't perform the operation again.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "UpdateProviderTenantResponse":{
+      "type":"structure",
+      "required":[
+        "TenantId",
+        "TenantArn",
+        "ProductId",
+        "TenantData",
+        "EncryptionKeyType",
+        "TenantStatus",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "TenantId":{
+          "shape":"AutoDeploymentResourceId",
+          "documentation":"<p>The unique identifier of the provider tenant.</p>"
+        },
+        "TenantArn":{
+          "shape":"AutoDeploymentResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the provider tenant.</p>"
+        },
+        "ProductId":{
+          "shape":"ProductId",
+          "documentation":"<p>The identifier of the Extended plan product that the tenant is for.</p>"
+        },
+        "TenantData":{
+          "shape":"TenantDataList",
+          "documentation":"<p>The tenant data, as a list of key-value pairs. The provider uses this information to provision your tenant.</p>"
+        },
+        "EncryptionKeyType":{
+          "shape":"EncryptionKeyType",
+          "documentation":"<p>The type of key that Security Hub uses to encrypt the tenant data.</p>"
+        },
+        "KmsEncryptionKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The ARN of the customer managed key that encrypts your tenant data. The response includes this parameter only if <code>EncryptionKeyType</code> is <code>CUSTOMER_MANAGED_KEY</code>.</p>"
+        },
+        "TenantStatus":{
+          "shape":"TenantStatus",
+          "documentation":"<p>The status of the tenant. For the meaning of each status, see <a href=\"https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-extended-plan-deployment-monitor.html#securityhub-v2-extended-plan-deployment-tenant-status\">Tenant statuses</a> in the <i>Security Hub User Guide</i>.</p>"
+        },
+        "TenantStatusReason":{
+          "shape":"AutoDeploymentStatusReason",
+          "documentation":"<p>Describes why the tenant is in a failed status. This parameter is present when <code>TenantStatus</code> is <code>PROVIDER_PROVISIONING_FAILED</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was created.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the tenant was last updated.</p> <p>For more information about the validation and formatting of timestamp fields in Security Hub, see <a href=\"https://docs.aws.amazon.com/securityhub/1.0/APIReference/Welcome.html#timestamps\">Timestamps</a>.</p>"
+        }
+      }
+    },
     "UpdateSecurityControlRequest":{
       "type":"structure",
       "required":[
@@ -28504,6 +30113,25 @@
     "UpdateSecurityHubConfigurationResponse":{
       "type":"structure",
       "members":{}
+    },
+    "UpdateSecurityHubV2Request":{
+      "type":"structure",
+      "required":["SecurityHubPlan"],
+      "members":{
+        "SecurityHubPlan":{
+          "shape":"SecurityHubPlan",
+          "documentation":"<p>The Security Hub plan to use for the account in the current Amazon Web Services Region. Valid values are the following:</p> <ul> <li> <p> <code>SECURITYHUB</code> - The standard Security Hub plan.</p> </li> <li> <p> <code>SECURITYHUB_ESSENTIALS</code> - The Security Hub Essentials plan, which includes opt-in capabilities you can use, such as network scanning (<code>NETWORK_SCANNING</code>), that aren't available with the <code>SECURITYHUB</code> plan.</p> </li> </ul>"
+        }
+      }
+    },
+    "UpdateSecurityHubV2Response":{
+      "type":"structure",
+      "members":{
+        "HubV2Arn":{
+          "shape":"NonEmptyString",
+          "documentation":"<p>The ARN of the service resource.</p>"
+        }
+      }
     },
     "UpdateStandardsControlRequest":{
       "type":"structure",

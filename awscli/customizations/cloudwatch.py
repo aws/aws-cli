@@ -15,8 +15,7 @@ from awscli.customizations.utils import alias_command
 
 def register_rename_otel_commands(event_emitter):
     event_emitter.register(
-        'building-command-table.cloudwatch',
-        rename_otel_commands
+        'building-command-table.cloudwatch', rename_otel_commands
     )
 
 

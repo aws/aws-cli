@@ -15,8 +15,7 @@ import json
 import logging
 import os
 
-from botocore import xform_name
-from botocore.exceptions import NoCredentialsError, WaiterError
+from botocore.exceptions import NoCredentialsError
 
 from awscli.clidriver import CLIOperationCaller
 from awscli.customizations.emr import constants, exceptions
@@ -274,7 +273,7 @@ def join(values, separator=',', lastSeparator='and'):
     elif len(values) == 1:
         return values[0]
     else:
-        separator = '%s ' % separator
+        separator = f'{separator} '
         return ' '.join(
             [separator.join(values[:-1]), lastSeparator, values[-1]]
         )
@@ -308,6 +307,7 @@ def get_release_label(cluster_id, session, region, endpoint_url, verify_ssl):
     )
     if cluster is not None:
         return cluster.get('ReleaseLabel')
+
 
 def validate_s3_logging_configuration(monitoring_config, log_uri):
     """
@@ -371,9 +371,16 @@ def validate_s3_logging_configuration(monitoring_config, log_uri):
     application_logs_policy = log_type_upload_policy.get('application-logs')
 
     # LogUri is required if either system-logs or application-logs are missing or NOT disabled
-    system_logs_requires_log_uri = system_logs_policy is None or system_logs_policy != 'disabled'
-    application_logs_requires_log_uri = application_logs_policy is None or application_logs_policy != 'disabled'
-    log_uri_required = system_logs_requires_log_uri or application_logs_requires_log_uri
+    system_logs_requires_log_uri = (
+        system_logs_policy is None or system_logs_policy != 'disabled'
+    )
+    application_logs_requires_log_uri = (
+        application_logs_policy is None
+        or application_logs_policy != 'disabled'
+    )
+    log_uri_required = (
+        system_logs_requires_log_uri or application_logs_requires_log_uri
+    )
 
     log_uri_provided = log_uri is not None and log_uri.strip() != ''
 

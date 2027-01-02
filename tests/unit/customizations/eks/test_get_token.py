@@ -10,14 +10,12 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import base64
-import json
 from datetime import datetime
 
 import botocore
 
 from awscli.customizations.eks.get_token import GetTokenCommand, TokenGenerator
-from awscli.testutils import capture_output, mock, unittest
+from awscli.testutils import mock, unittest
 
 
 class BaseTokenTest(unittest.TestCase):

@@ -190,7 +190,9 @@ class TestAttachHistoryHandler(unittest.TestCase):
             attach_history_handler(
                 session=mock_session, parsed_args=parsed_args
             )
-            self.assertIn('Warning: Unable to record CLI history', mock_stderr.getvalue())
+            self.assertIn(
+                'Warning: Unable to record CLI history', mock_stderr.getvalue()
+            )
         self.assertFalse(mock_recorder.add_handler.called)
 
 

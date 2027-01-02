@@ -64,7 +64,7 @@ class BaseArtifactTest:
 
     def assert_no_pycache(self, directory: Path):
         failures = []
-        for root, dirs, files in os.walk(directory):
+        for root, dirs, _files in os.walk(directory):
             # Do not check the build directory since that is expected to have
             # __pycache__ folders generated inside it.
             if 'build' in dirs:

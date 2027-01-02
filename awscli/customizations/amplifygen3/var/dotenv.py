@@ -46,10 +46,9 @@ import os
 import re
 
 from awscli.customizations.amplifygen3.exceptions import (
-    ConfigError,
     AmplifyError,
+    ConfigError,
 )
-
 
 _KEY_PATTERN = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*=')
 # The shell's ``export KEY=VALUE``. Stripped only when an assignment
@@ -89,7 +88,7 @@ def parse_dotenv(path):
     if not os.path.isfile(path):
         raise ConfigError(f"Dotenv file not found: {path}")
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             text = f.read()
     except OSError as exc:
         raise ConfigError(f"Failed to read dotenv file {path}: {exc}")

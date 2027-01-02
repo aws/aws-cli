@@ -15626,6 +15626,14 @@
         "DataType":{
           "shape":"NameString",
           "documentation":"<p>The data type of the column for the distribution.</p>"
+        },
+        "NullCount":{
+          "shape":"NullableInteger",
+          "documentation":"<p>The number of rows with a null value in the column. Null values are not included in any bin.</p>"
+        },
+        "TailCount":{
+          "shape":"NullableInteger",
+          "documentation":"<p>The number of rows in values that are not included in the bins because they are less frequent than the values returned. Applies only to value distributions.</p>"
         }
       },
       "documentation":"<p>The distribution data for a statistic.</p>"

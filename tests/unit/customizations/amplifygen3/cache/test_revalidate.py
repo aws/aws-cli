@@ -59,14 +59,13 @@ from awscli.customizations.amplifygen3.cache.revalidate import (
     RevalidateCommand,
 )
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
     AmplifyError,
     AmplifyResourceNotFoundError,
+    AuthError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
-    GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,
 )
 

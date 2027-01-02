@@ -22,11 +22,10 @@ import argparse
 import json
 import socket
 import unittest
-
-import urllib3
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+import urllib3
 from botocore.exceptions import (
     ClientError,
     ConnectionClosedError,
@@ -46,50 +45,50 @@ from awscli.customizations.amplifygen3.api import (
     GIT_ACCOUNT_NOT_CONNECTED,
     GIT_REPOSITORY_ACCESS_DENIED,
     ROLE_PERMISSIONS_MODES,
-    UNSET,
-    AmplifyApiClient,
     SERVICE_NAME,
-    configured_region,
+    UNSET,
     WAF_REGION,
+    AmplifyApiClient,
+    _TranslatingClient,
+    build_access_control_rule,
+    configured_region,
     console_url_host,
     git_authorization_redirect_url,
     git_connect_url,
-    _TranslatingClient,
-    build_access_control_rule,
     normalize_role_permissions_mode,
     resolve_account_id,
     split_access_control_rule,
 )
 from awscli.customizations.amplifygen3.constants import CONSOLE_URL_HOST
-from awscli.customizations.amplifygen3.framework import (
-    DEFAULT_OUTPUT_DIRECTORY,
-)
-from awscli.customizations.globalargs import (
-    resolve_cli_connect_timeout,
-    resolve_cli_read_timeout,
-)
 from awscli.customizations.amplifygen3.exceptions import (
-    AuthError,
-    GitConnectionError,
     AmplifyError,
     AmplifyQuotaExceededError,
     AmplifyResourceConflictError,
     AmplifyResourceNotFoundError,
     AmplifyServiceError,
     AmplifyThrottledError,
+    AuthError,
+    GitConnectionError,
     NetworkError,
+    UnexpectedResponseError,
     UnknownOutcomeError,
     ValidationError,
-    UnexpectedResponseError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     CONFIGURATION_ERROR_RC,
     GENERAL_ERROR_RC,
     PARAM_VALIDATION_ERROR_RC,
     SERVICE_FAILURE_RC,
+    SERVICE_NOT_FOUND_RC,
     UNKNOWN_OUTCOME_RC,
     UNREACHABLE_RC,
-    SERVICE_NOT_FOUND_RC,
+)
+from awscli.customizations.amplifygen3.framework import (
+    DEFAULT_OUTPUT_DIRECTORY,
+)
+from awscli.customizations.globalargs import (
+    resolve_cli_connect_timeout,
+    resolve_cli_read_timeout,
 )
 
 _ROLE_ARNS = [
@@ -1397,7 +1396,7 @@ class TestDeleteApp(unittest.TestCase):
                 'ResourceConflictException', 'has children', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.delete_app('p')
 
 
@@ -1529,7 +1528,7 @@ class TestCreateEnvironment(unittest.TestCase):
                 'ResourceConflictException', 'exists', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.create_environment('p', 'staging', 'role_arn')
 
     def test_not_found_raises(self):
@@ -1539,7 +1538,7 @@ class TestCreateEnvironment(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.create_environment('p', 'staging', 'role_arn')
 
     def _sent(self, **kwargs):
@@ -1692,7 +1691,7 @@ class TestGetEnvironment(unittest.TestCase):
                 'ResourceNotFoundException', 'env missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.get_environment('p', 'prod')
 
 
@@ -2879,7 +2878,7 @@ class TestCreateIntegrationConfiguration(unittest.TestCase):
                 'ResourceConflictException', 'exists', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.create_integration_configuration(
                 'my-int', 'aws:s3:bucket', {}
             )
@@ -3088,7 +3087,7 @@ class TestUpdateIntegrationConfiguration(unittest.TestCase):
                 'ResourceConflictException', 'concurrent', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.update_integration_configuration('x', 'y', {})
 
 
@@ -3258,7 +3257,7 @@ class TestListDeployments(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.list_deployments('p', environment='staging')
 
     def test_not_found_without_env_raises_app_not_found(self):
@@ -3268,7 +3267,7 @@ class TestListDeployments(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.list_deployments('p')
 
 
@@ -3705,7 +3704,7 @@ class TestListEnvironmentVariables(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.list_environment_variables('p', 'prod')
 
 
@@ -3747,7 +3746,7 @@ class TestPutEnvironmentVariables(unittest.TestCase):
                 'ResourceConflictException', 'concurrent', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.put_environment_variables(
                 'p', 'prod', [{'Key': 'A', 'Value': '1', 'Type': 'PLAINTEXT'}]
             )
@@ -3870,7 +3869,7 @@ class TestUpdateAliasRouting(unittest.TestCase):
                 'ResourceConflictException', 'conflict', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.update_alias_routing('p', 'prod', 'prod', 'd-abc')
 
 
@@ -4154,7 +4153,6 @@ class TestPresignedUploadTimeouts(unittest.TestCase):
 class TestPutPresignedUrl(unittest.TestCase):
     def test_success(self):
         client, _ = _make_client()
-        import urllib3
 
         mock_pool = MagicMock()
         mock_pool.request.return_value = MagicMock(status=200)
@@ -5046,7 +5044,7 @@ class TestCreateDomainAssociation(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.create_domain_association(
                 'proj', 'www.acme.com', _ALIAS_ROUTING, 'ROUTE_53'
             )
@@ -5135,7 +5133,7 @@ class TestGetDomainAssociation(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.get_domain_association('proj', 'www.acme.com')
 
     def test_access_denied_maps_auth_message(self):
@@ -5229,7 +5227,7 @@ class TestUpdateDomainAssociation(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.update_domain_association(
                 'proj', 'www.acme.com', dns_management_type='MANUAL'
             )
@@ -5241,7 +5239,7 @@ class TestUpdateDomainAssociation(unittest.TestCase):
                 'ResourceConflictException', 'still creating', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.update_domain_association(
                 'proj', 'www.acme.com', dns_management_type='MANUAL'
             )
@@ -5335,7 +5333,7 @@ class TestDeleteDomainAssociation(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.delete_domain_association('proj', 'www.acme.com')
 
     def test_conflict_prefixes_service_message(self):
@@ -5345,7 +5343,7 @@ class TestDeleteDomainAssociation(unittest.TestCase):
                 'ResourceConflictException', 'in use', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.delete_domain_association('proj', 'www.acme.com')
 
     def test_bad_request_passes_through(self):
@@ -5463,7 +5461,7 @@ class TestListDomainAssociations(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.list_domain_associations('proj')
 
     def test_too_many_requests_maps_throttle_message(self):
@@ -5732,7 +5730,7 @@ class TestPutIdentityProviderConfig(unittest.TestCase):
         client._client.put_identity_provider_config = MagicMock(
             side_effect=_client_error('ResourceConflictException', 'conf', 409)
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.put_identity_provider_config(
                 'proj', 'my-idp', 'oidc', _OIDC_CONFIG
             )
@@ -5744,7 +5742,7 @@ class TestPutIdentityProviderConfig(unittest.TestCase):
                 'ResourceNotFoundException', 'no proj', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.put_identity_provider_config(
                 'proj', 'my-idp', 'oidc', _OIDC_CONFIG
             )
@@ -5893,7 +5891,7 @@ class TestDeleteIdentityProviderConfig(unittest.TestCase):
         client._client.delete_identity_provider_config = MagicMock(
             side_effect=_client_error('ResourceConflictException', 'c', 409)
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.delete_identity_provider_config('proj')
 
     def test_auth_error_raises_amplify_error(self):
@@ -5986,7 +5984,7 @@ class TestEnableAccessControl(unittest.TestCase):
         client._client.enable_access_control = MagicMock(
             side_effect=_client_error('ResourceNotFoundException', 'nope', 404)
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.enable_access_control('proj', 'Preview')
 
     def test_bad_request_passes_through(self):
@@ -6120,7 +6118,7 @@ class TestGetAccessControl(unittest.TestCase):
         client._client.get_access_control = MagicMock(
             side_effect=_client_error('ResourceNotFoundException', 'nope', 404)
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.get_access_control('proj', 'Preview')
 
     def test_auth_error_raises_amplify_error(self):
@@ -6218,7 +6216,7 @@ class TestUpdateAccessControl(unittest.TestCase):
         client._client.update_access_control = MagicMock(
             side_effect=_client_error('ResourceNotFoundException', 'nope', 404)
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.update_access_control(
                 'proj', 'Preview', scope='ALL_DEPLOYMENTS'
             )
@@ -6228,7 +6226,7 @@ class TestUpdateAccessControl(unittest.TestCase):
         client._client.update_access_control = MagicMock(
             side_effect=_client_error('ResourceConflictException', 'c', 409)
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.update_access_control(
                 'proj', 'Preview', scope='ALL_DEPLOYMENTS'
             )
@@ -6286,7 +6284,7 @@ class TestDisableAccessControl(unittest.TestCase):
         client._client.disable_access_control = MagicMock(
             side_effect=_client_error('ResourceNotFoundException', 'nope', 404)
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.disable_access_control('proj', 'Preview')
 
     def test_conflict_raises_amplify_error(self):
@@ -6294,7 +6292,7 @@ class TestDisableAccessControl(unittest.TestCase):
         client._client.disable_access_control = MagicMock(
             side_effect=_client_error('ResourceConflictException', 'busy', 409)
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.disable_access_control('proj', 'Preview')
 
     def test_auth_error_raises_amplify_error(self):
@@ -6377,7 +6375,7 @@ class TestListAccessControls(unittest.TestCase):
         client._client.list_access_controls = MagicMock(
             side_effect=_client_error('ResourceNotFoundException', 'nope', 404)
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.list_access_controls('proj')
 
     def test_bad_request_passes_through(self):
@@ -6751,7 +6749,7 @@ class TestCreateNetworkConnector(unittest.TestCase):
         client._client.create_network_connector = MagicMock(
             side_effect=_client_error('ResourceConflictException', 'dup', 409)
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.create_network_connector(
                 'conn',
                 _SUBNETS,
@@ -7022,7 +7020,7 @@ class TestUpdateNetworkConnector(unittest.TestCase):
                 'ResourceConflictException', 'still creating', 409
             )
         )
-        with self.assertRaises(AmplifyResourceConflictError) as ctx:
+        with self.assertRaises(AmplifyResourceConflictError):
             client.update_network_connector('conn', subnet_ids=_SUBNETS)
 
     def test_bad_request_passes_through(self):
@@ -7175,7 +7173,7 @@ class TestGetEnvironmentsForNetworkConnector(unittest.TestCase):
                 'ResourceNotFoundException', 'missing', 404
             )
         )
-        with self.assertRaises(AmplifyResourceNotFoundError) as ctx:
+        with self.assertRaises(AmplifyResourceNotFoundError):
             client.get_environments_for_network_connector('conn')
 
     def test_bad_request_passes_through(self):
@@ -7791,6 +7789,48 @@ class TestResolveAccountId(unittest.TestCase):
         session.create_client.return_value = sts
         with self.assertRaises(RuntimeError):
             resolve_account_id(session)
+
+
+class TestCreateCallsSendTags(unittest.TestCase):
+    """Each create wrapper behind a ``--tags`` flag sends ``tags`` as
+    ``Tags``, and sends no ``Tags`` member when it gets none.
+    (``create_network_connector`` and
+    ``create_integration_configuration`` have their own tests above.)
+    """
+
+    _SOURCE = {'ManualUploadSource': {'SourceUploadId': 'u1'}}
+
+    def _calls(self):
+        """``(client method, positional args)`` for each wrapper."""
+        return [
+            ('create_app', ('p', _ROLE_ARNS)),
+            ('create_environment', ('p', 'staging', 'arn:r')),
+            (
+                'create_deployment',
+                ('p', 'preview', self._SOURCE, 'description'),
+            ),
+            (
+                'create_domain_association',
+                ('p', 'www.acme.com', _ALIAS_ROUTING, 'MANUAL'),
+            ),
+        ]
+
+    def _sent(self, method, args, **kwargs):
+        client, _ = _make_client()
+        setattr(client._client, method, MagicMock(return_value={}))
+        getattr(client, method)(*args, **kwargs)
+        return getattr(client._client, method).call_args.kwargs
+
+    def test_tags_are_sent(self):
+        for method, args in self._calls():
+            with self.subTest(method=method):
+                sent = self._sent(method, args, tags={'team': 'web'})
+                self.assertEqual(sent['Tags'], {'team': 'web'})
+
+    def test_no_tags_member_without_tags(self):
+        for method, args in self._calls():
+            with self.subTest(method=method):
+                self.assertNotIn('Tags', self._sent(method, args))
 
 
 if __name__ == '__main__':

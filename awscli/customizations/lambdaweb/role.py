@@ -47,7 +47,9 @@ _EXPECTED_SERVICE_PRINCIPAL = constants.WEB_FUNCTION_SERVICE_PRINCIPAL
 _ROLE_PROPAGATION_SIGNATURE = 'cannot be assumed'
 
 
-def ensure_role(iam_client, function_name, override_arn=None):
+def ensure_role(
+    iam_client, function_name, partition, account_id, override_arn=None
+):
     """Return the role ARN to use for the function, creating it if needed.
 
     When ``override_arn`` is provided, the role is verified read-only and
@@ -67,7 +69,9 @@ def ensure_role(iam_client, function_name, override_arn=None):
     role, created = _create_role(iam_client, name)
     if created:
         try:
-            _put_execution_role_policy(iam_client, name)
+            _put_execution_role_policy(
+                iam_client, name, partition, account_id, function_name
+            )
         except ClientError as e:
             code = e.response.get('Error', {}).get('Code', 'Unknown')
             raise LambdaWebError(
@@ -82,11 +86,15 @@ def ensure_role(iam_client, function_name, override_arn=None):
     return role['Arn']
 
 
-def _put_execution_role_policy(iam_client, role_name):
+def _put_execution_role_policy(
+    iam_client, role_name, partition, account_id, function_name
+):
     iam_client.put_role_policy(
         RoleName=role_name,
         PolicyName=_INLINE_POLICY_NAME,
-        PolicyDocument=policies.execution_role_inline_policy(),
+        PolicyDocument=policies.execution_role_inline_policy(
+            partition, account_id, function_name
+        ),
     )
 
 

@@ -2345,6 +2345,10 @@
         "s3MonitoringConfiguration": {
           "shape": "ParametricS3MonitoringConfiguration",
           "documentation": "<p> Amazon S3 configuration for monitoring log publishing.</p>"
+        },
+        "managedLogs": {
+          "shape": "ManagedLogs",
+          "documentation": "<p>The managed logs configuration for the job run. Use this parameter to configure managed logs settings, such as whether logs can be retained by Amazon Web Services and the encryption key to use, through job template parameters.</p>"
         }
       },
       "documentation": "<p> Configuration setting for monitoring. This data type allows job template parameters to be specified within.</p>"
@@ -2361,6 +2365,10 @@
         "logUri": {
           "shape": "UriString",
           "documentation": "<p>Amazon S3 destination URI for log publishing.</p>"
+        },
+        "encryptionKeyArn": {
+          "shape": "KmsKeyArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the encryption key used to encrypt the logs stored in Amazon S3, specified using job template parameters.</p>"
         }
       },
       "documentation": "<p> Amazon S3 configuration for monitoring log publishing. You can configure your jobs to send log information to Amazon S3. This data type allows job template parameters to be specified within.</p>"

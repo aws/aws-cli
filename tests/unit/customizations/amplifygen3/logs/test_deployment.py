@@ -29,7 +29,6 @@ from awscli.customizations.amplifygen3.logs.deployment import (
     resolve_deployment_latest,
 )
 
-
 # ---------------------------------------------------------------------------
 # resolve_deployment_by_id
 # ---------------------------------------------------------------------------

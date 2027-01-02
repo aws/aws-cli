@@ -964,7 +964,8 @@
         "telephony":{"shape":"TelephonyChannelSubtypeConfig"},
         "sms":{"shape":"SmsChannelSubtypeConfig"},
         "email":{"shape":"EmailChannelSubtypeConfig"},
-        "whatsApp":{"shape":"WhatsAppChannelSubtypeConfig"}
+        "whatsApp":{"shape":"WhatsAppChannelSubtypeConfig"},
+        "task":{"shape":"TaskChannelSubtypeConfig"}
       },
       "documentation":"<p>Campaign Channel Subtype config</p>"
     },
@@ -979,7 +980,8 @@
         "telephony":{"shape":"TelephonyChannelSubtypeParameters"},
         "sms":{"shape":"SmsChannelSubtypeParameters"},
         "email":{"shape":"EmailChannelSubtypeParameters"},
-        "whatsApp":{"shape":"WhatsAppChannelSubtypeParameters"}
+        "whatsApp":{"shape":"WhatsAppChannelSubtypeParameters"},
+        "task":{"shape":"TaskChannelSubtypeParameters"}
       },
       "documentation":"<p>ChannelSubtypeParameters for an outbound request</p>",
       "union":true
@@ -1109,6 +1111,12 @@
       "documentation":"<p>The identifier of the contact flow for the outbound call.</p>",
       "max":500,
       "min":0
+    },
+    "ContactId":{
+      "type":"string",
+      "documentation":"<p>The identifier of a Connect contact. Matches Connect's ContactId, which is a string with no UUID pattern enforced.</p>",
+      "max":256,
+      "min":1
     },
     "CreateCampaignRequest":{
       "type":"structure",
@@ -1496,7 +1504,8 @@
         "Campaign-Telephony",
         "Campaign-Orchestration",
         "Campaign-WhatsApp",
-        "Campaign-WebNotification"
+        "Campaign-WebNotification",
+        "Campaign-Task"
       ]
     },
     "ExternalCampaignType":{
@@ -1757,6 +1766,10 @@
         "SUCCEEDED",
         "FAILED"
       ]
+    },
+    "Integer":{
+      "type":"integer",
+      "box":true
     },
     "IntegrationConfig":{
       "type":"structure",
@@ -2262,6 +2275,35 @@
       "max":500,
       "min":0
     },
+    "QuickConnectId":{
+      "type":"string",
+      "documentation":"<p>The identifier of the quick connect used to initiate the task. Mutually exclusive with contactFlowId/taskTemplateId.</p>",
+      "max":256,
+      "min":1
+    },
+    "ReferenceName":{
+      "type":"string",
+      "documentation":"<p>Reference name</p>",
+      "max":4096,
+      "min":1
+    },
+    "ReferenceType":{
+      "type":"string",
+      "documentation":"<p>Reference type</p>",
+      "enum":[
+        "URL",
+        "NUMBER",
+        "STRING",
+        "DATE",
+        "EMAIL"
+      ]
+    },
+    "ReferenceValue":{
+      "type":"string",
+      "documentation":"<p>Reference value</p>",
+      "max":4096,
+      "min":0
+    },
     "ResourceNotFoundException":{
       "type":"structure",
       "required":["message"],
@@ -2343,6 +2385,43 @@
         "refreshFrequency":{"shape":"Iso8601Duration"}
       },
       "documentation":"<p>Campaign schedule</p>"
+    },
+    "SegmentAttributeName":{
+      "type":"string",
+      "documentation":"<p>A segment attribute key, e.g. connect:ContactExpiry.</p>",
+      "max":128,
+      "min":1
+    },
+    "SegmentAttributeValue":{
+      "type":"structure",
+      "members":{
+        "valueString":{
+          "shape":"SegmentAttributeValueValueStringString",
+          "documentation":"<p>A string value.</p>"
+        },
+        "valueInteger":{
+          "shape":"Integer",
+          "documentation":"<p>An integer value, e.g. ContactExpiry.ExpiryDuration in minutes.</p>"
+        },
+        "valueMap":{
+          "shape":"SegmentAttributes",
+          "documentation":"<p>A nested map of segment attribute values.</p>"
+        }
+      },
+      "documentation":"<p>A segment attribute value. valueMap enables nested values such as ContactExpiry.ExpiryDuration.</p>"
+    },
+    "SegmentAttributeValueValueStringString":{
+      "type":"string",
+      "max":4096,
+      "min":0
+    },
+    "SegmentAttributes":{
+      "type":"map",
+      "key":{"shape":"SegmentAttributeName"},
+      "value":{"shape":"SegmentAttributeValue"},
+      "documentation":"<p>System-defined segment attributes passed through to StartTaskContact, e.g. connect:ContactExpiry.</p>",
+      "max":50,
+      "min":0
     },
     "ServiceLinkedRoleArn":{
       "type":"string",
@@ -2582,6 +2661,92 @@
       "box":true,
       "max":1.0,
       "min":0.0
+    },
+    "TaskChannelSubtypeConfig":{
+      "type":"structure",
+      "required":[
+        "outboundMode",
+        "defaultOutboundConfig"
+      ],
+      "members":{
+        "capacity":{"shape":"Capacity"},
+        "connectQueueId":{"shape":"QueueId"},
+        "outboundMode":{"shape":"TaskOutboundMode"},
+        "defaultOutboundConfig":{"shape":"TaskOutboundConfig"}
+      },
+      "documentation":"<p>Task Channel Subtype config</p>"
+    },
+    "TaskChannelSubtypeParameters":{
+      "type":"structure",
+      "required":["taskName"],
+      "members":{
+        "taskName":{"shape":"TaskName"},
+        "taskDescription":{"shape":"TaskDescription"},
+        "contactFlowId":{"shape":"ContactFlowId"},
+        "quickConnectId":{"shape":"QuickConnectId"},
+        "taskTemplateId":{"shape":"TaskTemplateId"},
+        "attributes":{"shape":"Attributes"},
+        "references":{"shape":"TaskReferences"},
+        "scheduledTime":{"shape":"TimeStamp"},
+        "previousContactId":{"shape":"ContactId"},
+        "relatedContactId":{"shape":"ContactId"},
+        "segmentAttributes":{"shape":"SegmentAttributes"}
+      },
+      "documentation":"<p>Parameters for the Task Channel Subtype</p>"
+    },
+    "TaskDescription":{
+      "type":"string",
+      "documentation":"<p>The description of the task shown to the agent in CCP.</p>",
+      "max":4096,
+      "min":0
+    },
+    "TaskName":{
+      "type":"string",
+      "documentation":"<p>The name of the task shown to the agent in CCP.</p>",
+      "max":1024,
+      "min":1
+    },
+    "TaskOutboundConfig":{
+      "type":"structure",
+      "members":{
+        "contactFlowId":{"shape":"ContactFlowId"},
+        "taskTemplateId":{"shape":"TaskTemplateId"}
+      },
+      "documentation":"<p>Default Task Outbound config. At least one of contactFlowId or taskTemplateId must be provided at task creation time; a contact flow is not required when a task template is supplied.</p>"
+    },
+    "TaskOutboundMode":{
+      "type":"structure",
+      "members":{
+        "agentless":{"shape":"AgentlessConfig"}
+      },
+      "documentation":"<p>Task Outbound Mode</p>",
+      "union":true
+    },
+    "TaskReference":{
+      "type":"structure",
+      "required":[
+        "value",
+        "type"
+      ],
+      "members":{
+        "value":{"shape":"ReferenceValue"},
+        "type":{"shape":"ReferenceType"}
+      },
+      "documentation":"<p>A reference attached to a task</p>"
+    },
+    "TaskReferences":{
+      "type":"map",
+      "key":{"shape":"ReferenceName"},
+      "value":{"shape":"TaskReference"},
+      "documentation":"<p>References attached to the task, shown in agent CCP.</p>",
+      "max":100,
+      "min":0
+    },
+    "TaskTemplateId":{
+      "type":"string",
+      "documentation":"<p>The identifier of the task template.</p>",
+      "max":500,
+      "min":1
     },
     "TelephonyChannelSubtypeConfig":{
       "type":"structure",

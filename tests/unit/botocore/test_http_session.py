@@ -489,7 +489,7 @@ class TestURLLib3Session(unittest.TestCase):
         assert 'http://***:***@proxy.com' in str(e.value)
 
     def test_aws_connection_classes_are_used(self):
-        session = URLLib3Session()  # noqa
+        session = URLLib3Session()  # noqa: F841
         # ensure the pool manager is using the correct classes
         http_class = self.pool_manager.pool_classes_by_scheme.get('http')
         self.assertIs(http_class, AWSHTTPConnectionPool)
@@ -520,7 +520,7 @@ class TestURLLib3Session(unittest.TestCase):
     def test_close_proxied(self):
         proxies = {'https': 'http://proxy.com', 'http': 'http://proxy2.com'}
         session = URLLib3Session(proxies=proxies)
-        for proxy, proxy_url in proxies.items():
+        for proxy, _proxy_url in proxies.items():
             self.request.url = f'{proxy}://example.com/'
             session.send(self.request.prepare())
 

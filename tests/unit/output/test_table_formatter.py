@@ -354,6 +354,14 @@ class Object:
         self.query = None
 
 
+class FakeQuery:
+    def __init__(self, value):
+        self.value = value
+
+    def search(self, response_data):
+        return self.value
+
+
 class TestTableFormatter(unittest.TestCase):
     maxDiff = None
 
@@ -368,6 +376,12 @@ class TestTableFormatter(unittest.TestCase):
         self.formatter = TableFormatter(Object(color='off'))
         self.formatter.table = self.table
         self.stream = StringIO()
+
+    def assert_query_renders_to(self, value, table):
+        self.formatter._args.query = FakeQuery(value)
+        self.formatter('OperationName', {}, stream=self.stream)
+        rendered = self.stream.getvalue()
+        assert rendered == table
 
     def assert_data_renders_to(self, data, table):
         self.formatter('OperationName', data, stream=self.stream)
@@ -421,3 +435,38 @@ class TestTableFormatter(unittest.TestCase):
             data=JMESPATH_FILTERED_RESPONSE_DICT,
             table=JMESPATH_FILTERED_RESPONSE_DICT_TABLE,
         )
+
+    def test_scalar_query_result(self):
+        self.assert_query_renders_to(
+            'RegionName',
+            '----------------\n'
+            '| OperationName|\n'
+            '+--------------+\n'
+            '|  RegionName  |\n'
+            '+--------------+\n',
+        )
+
+    def test_zero_query_result(self):
+        self.assert_query_renders_to(
+            0,
+            '---------------\n'
+            '|OperationName|\n'
+            '+-------------+\n'
+            '|  0          |\n'
+            '+-------------+\n',
+        )
+
+    def test_false_query_result(self):
+        self.assert_query_renders_to(
+            False,
+            '---------------\n'
+            '|OperationName|\n'
+            '+-------------+\n'
+            '|  False      |\n'
+            '+-------------+\n',
+        )
+
+    def test_empty_query_results_produce_no_output(self):
+        for value in (None, '', [], {}):
+            self.stream = StringIO()
+            self.assert_query_renders_to(value, '')
